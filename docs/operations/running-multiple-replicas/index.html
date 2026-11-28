@@ -1,0 +1,1241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Running multiple replicas · Reeve docs</title>
+<meta name="description" content="Read this page before scaling the backend out. It covers what you configure, what you see and what it costs. The design behind it (PostgreSQL as the arbiter, the cluster library, generations) is in th">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Running multiple replicas</a>
+<a href="../upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../architecture/device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../../architecture/device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../../architecture/data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../../architecture/automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../architecture/constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../../architecture/glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/security/authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../../architecture/security/authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Operations</p>
+<article class="doc">
+<h1 id="running-multiple-replicas">Running multiple replicas</h1>
+<p>Read this page before scaling the backend out. It covers what you configure, what you see and what it costs. The design behind it (PostgreSQL as the arbiter, the cluster library, generations) is in <a href="../../architecture/cluster/">the cluster architecture</a>.</p>
+<p><code>Coordination:Clustered</code> declares that a replica is one of a fleet. It turns on the coordination only a fleet needs:</p>
+<ul>
+<li>the Matter bridge's live-state relay</li>
+<li>the plugin roll's census of live replicas</li>
+<li>the membership reads behind the status page</li>
+<li>the default of observation replication</li>
+<li>the device-model job worker's start-up recovery scope and idle poll</li>
+<li>the <code>Cluster:LeaseTtl</code> allowance in the redescribe deadline</li>
+<li>the replica-id conflict check</li>
+</ul>
+<p>A single replica with the setting unset or <code>false</code> takes the direct path for these. Host-build comparison, owned work, held mutexes, <a href="#requests-between-replicas">requests between replicas</a> and <a href="#how-configuration-reaches-every-replica">how configuration reaches every replica</a> do not depend on the setting. The cluster library runs them at every replica count.</p>
+<h2 id="scaling-out">Scaling out</h2>
+<p><strong>Helm.</strong> Scale out in two upgrades. First set <code>coordination.clustered=true</code> while <code>replicaCount=1</code> and let that rollout finish. Then raise <code>replicaCount</code> to N, so the existing replica already runs with coordination before peers join.</p>
+<p><strong>Compose.</strong> Set <code>COORDINATION_CLUSTERED=true</code> and <code>REPLICA_ID=reeve-backend</code> in <code>.env</code> and run <code>docker compose up -d backend</code>. When it is healthy, apply <code>docker-compose.multi.yml</code> to start the peers. The base file defaults the id to <code>reeve-backend</code> and passes <code>COORDINATION_CLUSTERED=false</code> when the variable is unset. The overlay sets it to true and gives each peer its own id.</p>
+<p><strong>Move Docker workloads first.</strong> The Docker workload provider is supported on a single backend only. Before either step, move every workload off Docker (switch it to Manual, or reinstall it on Kubernetes), set the workload provider to Automatic and drop <code>docker-compose.docker-workloads.yml</code>. A clustered backend refuses to start otherwise (see <a href="#the-docker-workload-provider">the Docker workload provider</a>).</p>
+<p><strong>Frontend fleet.</strong> The chart's <code>replicaCount</code> sizes the backend fleet and, unless overridden, the frontend fleet. Set <code>frontend.replicaCount</code> to scale the stateless SPA independently. Frontend pods prefer separate nodes by default, and <code>frontend.affinity</code> replaces that preference. The top-level <code>affinity</code> applies to backend pods only.</p>
+<h2 id="what-becomes-mandatory">What becomes mandatory</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Coordination:Clustered=true</code> on every replica</td>
+<td>Turns on the fleet-only coordination listed above. Unit kinds, held mutexes, plugin connection leases, MQTT availability leadership and fire de-duplication work the same without it (<a href="#single-node-ownership-costs">single-node ownership costs</a>).</td>
+</tr>
+<tr>
+<td>A non-blank <code>REPLICA_ID</code> or <code>Workflow:Engine:ReplicaId</code>, unique to each replica</td>
+<td>Recovery boot state, MQTT membership, workflow run state and cluster membership use this one identity. Start-up refuses a host without either setting, clustered or not, and names both in its error. Duplicate ids make replicas overwrite the same membership entry and can make both believe they own exclusive work (<a href="#replica-identity-and-status">replica identity</a>).</td>
+</tr>
+<tr>
+<td>Redis reachable, and the same <code>RateLimiting:KeyPrefix</code> on every replica</td>
+<td>Every rate-limit budget counts in Redis. Replicas on different prefixes or Redis instances each grant the full budget. Redis is mandatory on every deployment, a single replica included (<a href="#redis-in-a-cluster">Redis in a cluster</a>).</td>
+</tr>
+<tr>
+<td><code>ForwardedHeaders:Enabled=true</code> (the chart's default), the ingress inside the trusted networks (the private ranges unless <code>forwardedHeaders.trustedNetworks</code> is set), and every proxy in front of the ingress counted in <code>forwardedHeaders.forwardLimit</code>, trusted and passing the client address on</td>
+<td>Otherwise the per-address sign-in and 2FA limits and the failed-login lock see the ingress's address for every client. One client can then spend every user's budget, and one person's wrong passwords block everyone. Every replica must carry the same trust configuration, or the lock counts differently on each. See <a href="../configuration/#redis-rate-limiting-and-shedding">configuration</a>.</td>
+</tr>
+<tr>
+<td>Migrations applied once</td>
+<td>Leave boot migration on and rely on the initializer lock, or set <code>Database:Startup:RunMigrationsOnStartup=false</code> on the serving replicas and run one migrate-only job.</td>
+</tr>
+<tr>
+<td>Session-affine routes for both database pools</td>
+<td>Object-storage admission uses session-level advisory locks on the dedicated gate pool, outside caller transactions, and on the application pool inside joined transactions. A statement error can leave a lock on that physical session, so a transaction-pooling proxy must not reassign either session without clearing advisory locks. Use direct PostgreSQL or session pooling for <code>Database:ObjectStoragePool</code> and <code>Database:Pool</code>.</td>
+</tr>
+<tr>
+<td><code>transaction_timeout</code> and <code>statement_timeout</code> at 0</td>
+<td>The cluster library refuses connections where either is non-zero (<a href="#database-session-settings">database session settings</a>).</td>
+</tr>
+<tr>
+<td>The same shutdown timings on every replica</td>
+<td>One replica's wait covers its peers' budgets (<a href="#timings">timings</a>).</td>
+</tr>
+<tr>
+<td>A fixed fleet size</td>
+<td>Set <code>Workloads:PluginRoll:FleetSize</code> (rendered by the chart) on every replica that may lead a plugin update. The chart ships no autoscaler (<a href="#a-plugin-update-reloads-one-replica-at-a-time">a plugin update reloads one replica at a time</a>).</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="clusteredfalse-with-several-replicas">Clustered=false with several replicas</h3>
+<p><code>Coordination:Clustered=false</code> with several backend replicas is a misconfiguration, and the most expensive one on this page. A deployment can have the right pod count, a reachable Redis and a working real-time backplane and still be broken because the setting is missing. Unit kinds, held mutexes and fire de-duplication still work, because the cluster library handles them at every replica count. The fleet-only coordination is off, though:</p>
+<ul>
+<li>Plugin rolls use a fleet of one, whatever <code>FleetSize</code> says, so a roll reloads only the replica that leads it.</li>
+<li>Observation replication defaults to off.</li>
+<li>The device-model job worker frees at start the running jobs claimed under its own host name, and polls every five minutes when idle.</li>
+<li>The replica-id conflict check does not run.</li>
+<li>A plugin instance that fails to start on one replica has its sources recorded Offline for the whole fleet, although its peers still run it.</li>
+</ul>
+<p>This list is not complete. The host-build check still compares every replica.</p>
+<p>Several unclustered backends on one database is a state the Docker provider cannot survive, because each one drives its own daemon. The peer monitor reports it, and enabling clustering then makes the Docker refusal apply.</p>
+<p>The <code>coordination</code> health check reports a live peer on an unclustered replica once that peer's lease has kept being renewed for <code>Coordination:PeerGrace</code> (3 minutes). The brief overlap of old and new pods in a rolling update is therefore not reported.</p>
+<h2 id="requests-between-replicas">Requests between replicas</h2>
+<p>A request one replica sends another travels over the cluster library's member ask, at every replica count. Examples are a flow step submitted to a replica that does not run the flow, a flow's end, a manual redescribe, a replica's logs and a recovery restart. The Matter bridge's commissioning verbs, its resync and the question of which replica holds its link use the library's keyed ask, which reaches whichever replica holds the <code>matter-bridge-link</code> unit.</p>
+<p>Each request and its answer are sealed with the replicas' shared Data Protection key ring before they reach Redis, and a handler's failure carries no text. The relay uses the Redis channels <code>reeve:ask:q:*</code> and <code>reeve:ask:r:*</code> and the keys <code>reeve:ask:c:*</code>, which a Redis ACL must allow.</p>
+<p>A replica is <strong>running</strong> while its member row reads <code>joining</code> or <code>active</code> with a valid lease, or <code>fenced</code> (the process lives and will be readmitted). A stopped replica (a <code>draining</code> row), a crashed one (an expired lease) and an id with no row are not running. A request for a flow's owner is sent only while the owner reads as running, and names the owner's process, so a new process under the same replica id answers that the flow's process is gone. In either case the replica that receives the next step adopts the flow.</p>
+<p><strong>A stopping replica takes no new request.</strong> It lets the requests it took from peers finish for up to a quarter of its shutdown timeout, cancels the rest and waits a sixteenth more. Only then does the library's own drain start. That drain waits out the requests running at its start (up to <code>ProxyReadTimeout</code>) and ends by writing <code>draining</code>. Until then, and for as long as it is fenced, the replica keeps its flows and their steps answer <code>FLOW_OWNER_BUSY</code>.</p>
+<p>An owner that crashed inside its lease reads as running until the lease expires. An owner cut off from Redis keeps renewing its lease in PostgreSQL, so it reads as running for as long as it is cut off.</p>
+<p>A flow step sent to either is withdrawn when the owner has not taken it within 5 s, and answers a retryable <code>FLOW_OWNER_BUSY</code>. The first submit after a crashed owner's lease has expired adopts the flow. A cut-off owner keeps it, and its steps run again once its Redis is back.</p>
+<p>Only flow steps have this 5 s bound. Other requests wait their whole answer budget before they end untaken.</p>
+<p>Two cases are refused rather than supported:</p>
+<ul>
+<li>
+<p><strong>A step that runs past the <code>/api</code> proxy timeout.</strong> A polling step's single submit may run for up to <code>ConfigFlow:PollingSubmitTimeoutMs</code> (180 s), but the <code>/api</code> proxies (the frontend image, the Compose balancer and the chart's ingress) cut the request at 120 s. The step then gets a 504 with no error code from the proxy, which the web application does not retry. A plugin keeps each poll short by running a long operation in the background and answering the poll at once.</p>
+</li>
+<li>
+<p><strong>An exit while fenced.</strong> The library writes <code>draining</code> only from <code>joining</code> or <code>active</code>. A replica that stops or crashes while fenced therefore keeps its <code>fenced</code> row, and the row reads as running until the same id joins again. This happens when a pod is replaced while its replica is fenced: on a Deployment <code>REPLICA_ID</code> is the pod name, so a new pod is a new id, and a StatefulSet pod removed by a scale-down never returns. Until then:</p>
+<ul>
+<li>the replica-status alerts for it never clear</li>
+<li>applied-snapshot activation waits for it for at most 5 minutes after its lease ended</li>
+<li>the plugins and secrets boxes read incomplete</li>
+<li>its removal from the Cluster tab answers 409</li>
+<li>the flows it owned answer <code>FLOW_OWNER_BUSY</code></li>
+</ul>
+<p>Once the pod is gone, delete the row:</p>
+<pre><code class="language-sql">DELETE FROM reeve_cluster.member WHERE replica_id = '&lt;id&gt;' AND state = 'fenced';
+</code></pre>
+<p>Run the DELETE only once the pod is gone. Deleting the row of a fenced replica whose process still runs makes it read as gone, so peers may adopt its flows. The same statement without the <code>state</code> filter is the housekeeping for rows that are <code>draining</code> or expired and whose pod is gone. The library never deletes member rows, so under a Deployment each pod replacement leaves one.</p>
+</li>
+</ul>
+<p><strong>Manual device redescribe</strong> uses the member ask on every deployment. The claiming replica first asks its local plugin instance. After <code>NotOwner</code>, or with no local instance, it tries the other running members in turn.</p>
+<ul>
+<li><code>TargetGone</code> and <code>NotTaken</code> move to the next peer, and so does a peer that also answers <code>NotOwner</code>.</li>
+<li>No owner before the job deadline produces <code>failed/no-owner</code> after retry backoff.</li>
+<li><code>NoAnswer</code> and relay failure leave the job running so lease recovery can retry it.</li>
+<li>With no running peer (always so on a single node), <code>NotOwner</code> produces <code>failed/unreachable</code> and a missing instance <code>failed/plugin-not-running</code>.</li>
+</ul>
+<h2 id="load-balancing-without-session-affinity">Load balancing without session affinity</h2>
+<p>The ingress needs no session affinity. Plain round-robin works, and so does a controller with no cookie persistence at all, such as Cilium's Gateway API implementation. The web application and the companion app open the hub WebSocket directly instead of negotiating a connection id first, so one connection is one request, and the Redis backplane carries every group and broadcast to whichever replica holds the socket. The route to the backend must pass WebSocket upgrades, because nothing falls back to server-sent events or long polling.</p>
+<p>Everything else a client does across requests (sessions, OIDC, passkey and TOTP challenges, config and repair flows, plugin OAuth, widget previews) is held in Redis, PostgreSQL or a signed cookie, whatever the replica count. Every named rate-limit budget is shared by all replicas through Redis, and every second-factor attempt, challenge and one-time token is spent atomically there. See <a href="../../architecture/security/authentication/">authentication</a>.</p>
+<h3 id="clients-that-negotiate-need-affinity">Clients that negotiate need affinity</h3>
+<p>The hubs still answer the SignalR negotiate call (offering the WebSocket transport only). A script built on a stock SignalR client, or a companion build that negotiates, connects fine against one replica or behind a sticky balancer and fails with an unknown connection id behind a round-robin one. Keep cookie affinity on the ingress until every such client is updated. The chart sets none. On ingress-nginx, add it under <code>ingress.annotations</code>:</p>
+<pre><code class="language-yaml">ingress:
+  annotations:
+    nginx.ingress.kubernetes.io/affinity: &quot;cookie&quot;
+    nginx.ingress.kubernetes.io/affinity-mode: &quot;persistent&quot;
+    nginx.ingress.kubernetes.io/session-cookie-name: &quot;reeve-affinity&quot;
+    nginx.ingress.kubernetes.io/session-cookie-path: &quot;/&quot;
+    nginx.ingress.kubernetes.io/session-cookie-samesite: &quot;Lax&quot;
+</code></pre>
+<h3 id="config-and-repair-flows-across-replicas">Config and repair flows across replicas</h3>
+<p>A config or repair flow runs every submit on the replica that started it, because a plugin may keep the flow's work in memory. A replica that receives a submit forwards it over the member ask and returns the owner's answer. A replica that is stopping starts no new submit and finishes the ones it has taken, for up to a quarter of <code>Hosting:ShutdownTimeoutSeconds</code>, then cancels them and answers 500. Once its member row reads <code>draining</code>, which follows the library's own drain, its flows continue on whichever replica receives their next submit.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Answer</th>
+<th>Meaning</th>
+<th>Client behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>503</code> <code>FLOW_OWNER_BUSY</code></td>
+<td>The owning replica is stopping, fenced (it continues its flows once readmitted) or not yet serving relayed submits; it did not take the submit within 5 s (crashed inside its lease, or cut off from Redis); the cluster roster could not be read within 2 s; or a step finished on a replica after a peer adopted its flow, in which case the step is not written and does not end the flow.</td>
+<td>The web application retries for 249 s, which covers the chart's default 214 s grace period (the longest a stop can last) and the 30 s lease of a replica killed before it wrote <code>draining</code>. The window does not grow if you raise the grace period. Only a <code>503</code> the receiving replica decides itself carries <code>Retry-After</code>.</td>
+</tr>
+<tr>
+<td><code>503</code> <code>PLUGIN_TYPE_NOT_LOADED</code></td>
+<td>The replica running the flow has not loaded its plugin type within <code>Plugins:TypeCatchUpTimeout</code>. The flow is kept.</td>
+<td>Retried the same way. If it persists, that replica needs a restart.</td>
+</tr>
+<tr>
+<td><code>504</code> <code>FLOW_OWNER_NO_ANSWER</code></td>
+<td>The owner took the submit and did not answer in time. It may still finish the step.</td>
+<td>Not repeated.</td>
+</tr>
+<tr>
+<td><code>504</code> with no error code</td>
+<td>From the proxy, for a step that ran past its 120 s.</td>
+<td>Not retried.</td>
+</tr>
+<tr>
+<td><code>410</code></td>
+<td>A submit for a flow that finished or was aborted on another replica. Only a flow's start creates its state, so nothing is written.</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="the-compose-multi-replica-stack">The Compose multi-replica stack</h3>
+<p><code>deploy/docker-compose.multi.yml</code> adds two peers (<code>backend2</code>, <code>backend3</code>) and a <code>balancer</code> in front of all three.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Balancing</td>
+<td>The balancer (<code>deploy/balancer/nginx.conf</code>) is plain round-robin with no affinity, so one browser's consecutive requests land on different replicas, as behind an affinity-free ingress. The frontend's nginx proxies to the name <code>backend</code>, which the overlay links to the balancer for the frontend alone. Docker's embedded DNS is re-read every 5 s, so a recreated replica is found on its new address. The <code>X-Reeve-Upstream</code> header carries the address of the replica that answered.</td>
+</tr>
+<tr>
+<td>Retries</td>
+<td>A <code>503</code> of an idempotent method (a GET) is resent to another replica, up to three tries. A POST or PATCH is never resent, and a timeout is not retried. When every replica answers 503, the client sees that 503. A 503 never ejects a replica from rotation (<code>max_fails=0</code>), or a fleet-wide 503 would answer 502. <code>deploy/scripts/balancer-retry-check.sh</code> runs the real balancer configuration against stub replicas to check this.</td>
+</tr>
+<tr>
+<td>Readiness</td>
+<td>nginx open source counts only connect errors and timeouts as failures, so a replica that listens but fails <code>/health/ready</code> stays in rotation. The client then sees the replica's own refusal (<code>replica_not_serving</code>).</td>
+</tr>
+<tr>
+<td>Timeouts</td>
+<td><code>/api/</code> and <code>/</code> are read for 120 s, the budget the cluster library sizes its action and acknowledgement timeouts inside. <code>/hubs/</code> and <code>/ws/</code> stay open for an hour. The balancer adds no request-size limit of its own. The frontend's nginx enforces them.</td>
+</tr>
+<tr>
+<td>Forwarded hops</td>
+<td>The balancer appends itself to <code>X-Forwarded-For</code>, so the replicas unwind two forwarded hops (the frontend's nginx and the balancer) from <code>TRUST_SUBNETS</code>. Unset, that trusts loopback and the private ranges, which also trusts every other container reachable on them (workload sidecars, the Docker gateway). Narrow it to the project network's own subnet if that matters. Every replica carries the same trust.</td>
+</tr>
+<tr>
+<td>No Docker workloads</td>
+<td>No replica has the Docker socket, the <code>docker</code> group or the <code>reeve-workloads</code> network. The Docker workloads overlay is for a single backend, so leave it out. Workloads run on the Manual provider with the adapter on the host.</td>
+</tr>
+<tr>
+<td>Per-replica state</td>
+<td>Each replica owns its plugin root, and the first backend keeps the base file's <code>reeve-plugins</code> volume. Every replica carries the same set of Android passkey origins (<code>AUTHENTICATION__WEBAUTHN__ANDROIDOWNBUILDORIGIN</code>, generated with <code>mobile/tools/apk-key-hash.sh</code>).</td>
+</tr>
+<tr>
+<td>Shutdown</td>
+<td>Each peer sets <code>stop_grace_period: 214s</code> and <code>Hosting__ShutdownTimeoutSeconds: &quot;204&quot;</code>, 10 s apart as the chart's grace period is, so a stop that begins saving at the host's deadline finishes before the container is killed.</td>
+</tr>
+<tr>
+<td>Test intervals</td>
+<td>The overlay shortens the observation-replication intervals (poll 100 ms, idle and hint intervals) and sets the followers to <code>Polling</code> for the multi-replica observation test. Do not copy these values. The product defaults are 250 ms and 60 s.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="what-trails-a-change-made-on-another-replica">What trails a change made on another replica</h3>
+<p>Plugin install and instance changes, config and repair flows, the recovery restart, workflow deletion, the object-storage switch, safe-mode sign-in, the identity-provider session refresh and the second-factor counters hold on any replica. The behaviours below remain per replica. Cookie affinity hides some of them from the user who made the change, but not from anyone else, so adding it does not fix them.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Effect behind round-robin</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Replica-count consumers</td>
+<td>The plugin roll and the device event sink read the declared count. Observation shares use live membership after their first successful refresh. Workload session relays, Matter bridge frame relays and defaulted cluster-port warnings run on every replica. The Matter live-state relay, forwarder and owner-side primary-database probe run only with <code>Coordination:Clustered</code> on.</td>
+</tr>
+<tr>
+<td>Matter bridge</td>
+<td>State and button presses behind round-robin are in <a href="../matter-bridge/#how-commands-behave-across-replicas">the Matter bridge guide</a>.</td>
+</tr>
+<tr>
+<td>Zigbee2MQTT shared ingest</td>
+<td>With <code>SharedIngest</code> and no <code>last_seen</code>, an identical repeat inside 10 s can be lost, because its copies alternate between replicas.</td>
+</tr>
+<tr>
+<td>Device and energy access</td>
+<td>Every access check (device reads, lists and commands, camera media, analytics and utility meters) and every realtime push is decided from the <code>access</code> configuration state, which each replica rebuilds when an access change is applied. A role, override, time window or user-status change is honoured on a replica once the write that made it is acknowledged. A replica that does not serve (starting, or fenced) refuses an access check with <code>ReplicaNotServingException</code> and sends no push.</td>
+</tr>
+<tr>
+<td>Automations and helpers</td>
+<td>An automation or trigger edit wakes every replica's trigger sync when the <code>automation</code> or <code>workflow</code> generation holding it is applied there, so arming follows within moments. A replica that has not applied it yet waits for the generation or for the next 30 s cycle of the owning path (the trigger host's for leader-owned trigger types, the replica's own for feed-driven ones). In that window the old trigger's fires start no run. A webhook served by the trigger leader can keep the previous secret or enabled state for at most the 30 s sync. A workflow, inputs or debug-mode edit applies from the next run without re-arming. A helper edit or a device rename re-wires every serving replica's helper graph once the write is acknowledged.</td>
+</tr>
+<tr>
+<td>Egress allowlist</td>
+<td>Follows the <code>egress</code> generation applied by each serving replica.</td>
+</tr>
+<tr>
+<td>Plugin instance page</td>
+<td>Loaded and pending build, update-available and blocked-outcome fields (<em>Requires restart</em>, <em>Rejected</em>, <em>Backend too old</em>) describe the replica that served the page, and its health badge names that replica. Reload completion is reported only after that same replica reports healthy or running. A workload the operator switched to Manual keeps its Docker binding, so its logs and status are unavailable on every replica of a clustered stack until it is reinstalled on Kubernetes or run on one backend.</td>
+</tr>
+<tr>
+<td>Install remedy badges</td>
+<td>Remedy bookkeeping is in memory, per replica, one slot per instance. <em>Requires restart</em> is fixed by a restart. <em>Backend too old</em> (the installed version declares a host range this backend is outside) is not, because the version comparison gives the same answer next boot. It carries the declared bound and the running host version, and clears on a successful start after a backend upgrade or on a newer install judgement. <em>Rejected</em> (registration refused) refuses again next boot, but a restart clears the badge.</td>
+</tr>
+<tr>
+<td>Cross-replica commands</td>
+<td>Opening a Matter bridge pairing window, rotating its code and removing a fabric answer 200 only once the bridge's own report shows the result, whichever replica served the call and whichever holds the bridge link. A resync answers 200 once the link holder has requested the rebuild. A replica that holds the link unit without a live link answers 400. When no replica holds the unit (as on a single node in safe mode), the call waits up to 10 s and answers 503. A 504 means the bridge did not report in time and the outcome is unknown. A 503 with <code>Retry-After: 1</code> means no replica held the link, or its holder was busy or unreachable, so nothing ran. A plugin configuration change, disable or uninstall is answered once every serving replica has applied it.</td>
+</tr>
+<tr>
+<td>Device source removal notice</td>
+<td>When an operator removes a device source or a whole device, the replica that served the DELETE tells the owning plugin (if it implements <code>IDeviceSourceRemovalHandler</code>) once the removal has committed, from a detached task bounded to 30 s. A replica that stops between the commit and the call, a timeout or a plugin failure leaves the plugin untold, and nothing retries.</td>
+</tr>
+<tr>
+<td>Plugin permission grants</td>
+<td>A permission change reaches every replica through the <code>plugin_grant</code> generation, in effect on a serving replica when the write is acknowledged. Each replica reloads every instance of that type that disagrees with the row, rebuilds disagreeing plugin alert subscribers and re-arms disagreeing armed WASM triggers. Until the reload runs, the replica does not dispatch to a disagreeing facade. The convergence repeats at doubling intervals (<code>Plugins:TypeCatchUpRetryDelay</code> up to <code>Plugins:TypeCatchUpRetryMaxDelay</code>) until everything agrees. A reload that failed after it stopped the instance is left to the recovery sweep (<code>Plugins:InstanceSweepInterval</code>, 60 s). An armed WASM trigger waits one more trigger cycle. An unreadable grant row keeps the old grant until the database answers. A start whose grant identity could not be resolved runs on an empty grant until the next generation or restart corrects it. The reload is a stop and start, so a plugin holding work between calls loses it.</td>
+</tr>
+<tr>
+<td>Object-storage backend switch</td>
+<td>Writes are refused from the moment a switch is accepted, while reads continue from the source through the claim. Cutover changes the active backend only after all storage leases drain, and long leases postpone a drain to a later scan.</td>
+</tr>
+<tr>
+<td>Camera viewer budget</td>
+<td>Held slots in PostgreSQL, counted inside the statement that grants one, so replicas do not over-admit outside a fence or a rolling update. A database error or an unknown commit still admits the viewer (the limiter degrades open). A replica that is not serving refuses it.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="single-node-ownership-costs">Single-node ownership costs</h2>
+<p>Owned work and held mutexes run through the cluster library at every replica count, a single node included, whatever <code>Coordination:Clustered</code> says. A single node pays for that as follows.</p>
+<p>Unit kinds start after the replica serves. The placer puts every kind on the only replica one placement pass (2 s) after it serves, not at boot. A fence stops them at its first step, and they start again at the first placement pass after readmission, so a PostgreSQL outage long enough to fence the replica stops them for its length.</p>
+<p>No mutex is granted before the replica serves or while it is fenced, and its holder loses it at drain start. A <code>Single</code> workflow run triggered during start-up, a fence or a drain is skipped (see <a href="#the-workflow-run-lock">the workflow run lock</a>). The workloads engine leads only once the replica serves, its units stop for the length of every fence and from drain start, and <code>switch-to-manual</code> answers 409 &quot;Another replica is currently coordinating…&quot; while the replica does not serve. A plugin install or update start waits out its lock budget and then answers <code>409 install_in_progress</code>.</p>
+<p>Every keyed fire pays a claim, and every Parallel or Queued run a slot. The workflow library is told it has peers at every replica count. A single node therefore claims each fire that carries a key in Redis (the window claim, which also collapses a repeat of the same key inside the window) and takes a PostgreSQL slot for each Parallel or Queued run, renewed every 10 s while it runs. A Parallel or Queued run that would start during a fence or a drain is refused its slot.</p>
+<p>A plugin connection lease is refused whenever the replica is not serving. Plugin instances start only after the replica first serves, but a fence or a drain later refuses leases again, and a database error reaches the plugin as an exception from the acquire. A plugin must retry the acquire on a bounded interval, because one that reads <code>null</code> as final never opens its connection. A lease whose holder crashed is free after at most 30 s, the mutex's time to live.</p>
+<p>The MQTT status topic reads offline for the takeover window. Only the leader's connection carries the broker-side Will, so a process crash of the leader leaves the topic <code>offline</code>, and a clean stop publishes <code>offline</code> before the leader releases. The leader also publishes <code>offline</code> when it loses leadership (a fenced replica included) and releases the mutex only once its link is down. A peer polls for the mutex about every 5 s, then reconnects with the Will and publishes <code>online</code>. The topic therefore reads offline from the leader's end until a replica has taken over, at every replica count, including a single node restarting.</p>
+<p>A late <code>offline</code> does not stay. While it leads, a connection watches its status topic and publishes <code>online</code> again whenever it sees the Will payload there. The broker's delayed Will for a dead leader (up to one and a half keep-alive periods after a node loss) or a resumed leader's step-down therefore leaves the topic <code>online</code>.</p>
+<p>The mutex is per broker and topic. Two instances on different brokers that share a topic name each have a leader. Reeve's Home Assistant discovery plugin uses <code>homeassistant/status</code>, a topic Reeve stands in for. A real Home Assistant on the same broker writes its own <code>offline</code> Will there with the same payload, so the leader answers it with <code>online</code> and every device that listens to the topic republishes its discovery each time. Do not share that topic between Reeve and a real Home Assistant.</p>
+<p>A leader the broker cannot reach lets go. Its mutex is released when its link drops or a connect is refused, so a peer that can reach the broker takes over.</p>
+<h2 id="how-coordination-works">How coordination works</h2>
+<p>PostgreSQL arbitrates ownership, liveness and held slots, so a partition collapses to one question for each replica: can it reach the database? There are two exceptions:</p>
+<ul>
+<li>Fire de-duplication, trigger cooldowns and the baby monitor's claims are window claims on the cluster library's Redis claims with the <code>Grant</code> policy. While Redis does not answer, each replica that sees an event runs it and a cooldown admits. Rate limits stay on Redis through the host's own store and fail closed.</li>
+<li>Config and repair flows keep their state and recorded owner in Redis, and a step write lands only while the writing process is still the recorded owner.</li>
+</ul>
+<p>Locks that guard owned work (plugin operations, plugin connections, the MQTT availability leader, workflow runs, the workloads engine) are held mutexes. A mutex is a slot with a 30 s time to live (<code>ClusterMutex:TimeToLive</code>), renewed every 10 s (<code>ClusterMutex:RenewInterval</code>), that fires <code>Lost</code> at fence step 0 and at drain start. The time to live minus the cluster safety margin must allow two renewals, or start-up refuses the options.</p>
+<p>Session advisory locks remain only for the boot steps (<code>BootLock</code>: the database initializer and the demo seed) and the object-storage admission gate. These run before the replica serves or outside its fence. They need a database session that belongs to their client: connect directly or through a pooler in session mode. Under transaction pooling the lock stays on a pooled server session after the client closes, so a second replica can land on it and also acquire. Npgsql has no multiplexing. A <code>ConnectionStrings__PrimaryDatabase</code> that sets <code>Multiplexing=true</code> is refused when it is parsed, so the backend does not start. Remove the keyword.</p>
+<p>The database initializer creates the first data-protection key before any replica loads its key ring, under a transaction-scoped advisory lock. Serving replicas also run this check at boot when migrations are disabled. The lock makes concurrent replicas create at most one replacement when all stored keys have expired or been revoked. A serving replica that cannot reach PostgreSQL fails through the counted boot-failure path rather than starting with a private key ring.</p>
+<p>Each replica is a member of the cluster library, which holds its lease and its status sections. Reeve elects no coordinator and keeps no assignment map. Work that must run on one replica is a unit kind registered with the cluster library, which places it. Placement is best-effort and correctness is hard: churn at the placement layer can cause a brief gap or a duplicated attempt, never double execution.</p>
+<h3 id="placed-unit-kinds">Placed unit kinds</h3>
+<p>These unit kinds are registered on every replica and placed by the cluster library.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Kinds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Workloads and devices</td>
+<td>the presence sweep (which also keeps the session-outage streaks), the observation sweep, the orphan sweep, the system-plugin bootstrap, <code>device-history-orphan-sweep</code>, <code>workload-storage-class-seed</code></td>
+</tr>
+<tr>
+<td>Plugins and repositories</td>
+<td>the plugin artifact store repair, the blueprint and widget repository syncs, <code>plugin-repository-sync</code>, <code>resource-index-sync</code>, the OAuth token refresh, <code>demo-content-seed</code></td>
+</tr>
+<tr>
+<td>Automations</td>
+<td>the workflow journal reconcile, the helper time tick, the trigger host, the baby monitor</td>
+</tr>
+<tr>
+<td>Matter</td>
+<td>the Matter bridge link (<code>matter-bridge-link</code>)</td>
+</tr>
+<tr>
+<td>Alerts and status (leader jobs)</td>
+<td><code>alert-maintenance</code>, <code>alert-delivery</code>, <code>cluster-workload-alert</code>, <code>replica-status-alert</code>, <code>replica-id-conflict-alert</code></td>
+</tr>
+<tr>
+<td>Maintenance and secrets (leader jobs)</td>
+<td><code>config-flow-reconciliation</code>, <code>command-cleanup</code>, <code>device-model-retention</code>, <code>onboarding-session-maintenance</code>, <code>plugin-grant-restore</code>, <code>secret-reference-refresh</code>, <code>trusted-keys-revalidation</code></td>
+</tr>
+<tr>
+<td>Periodic (leader jobs)</td>
+<td><code>discovery-cleanup</code>, <code>blueprint-validation</code>, <code>media-plane-path-sweep</code></td>
+</tr>
+<tr>
+<td>Storage</td>
+<td><code>object-storage-migration</code></td>
+</tr>
+<tr>
+<td>Configuration (leader jobs)</td>
+<td><code>applied-snapshots</code>, <code>applied-snapshot-retention</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The library also places three convergent units of its own: <code>reeve.once-sweeper</code>, <code>reeve.command-sweep</code> and <code>reeve.primitive-retention</code> (which deletes slot rows 24 h after they end).</p>
+<p>The placer assigns a kind to one serving replica, moves it when that replica drains, and starts it again elsewhere within the library's failover bound after a crash. A unit whose feature is off is still placed and does nothing. A start that throws is logged and retried with a growing backoff (1 s up to 30 s) until the replica loses the kind. The kinds a replica holds are in its <code>reeve</code> status section (<code>HeldUnitKinds</code>), refreshed every 3 s, and the Cluster tab lists them under each replica (&quot;Runs ...&quot;). The list is advisory: during a hand-over a kind can appear on two replicas for a moment. A replica in safe mode is offered none of the kinds that need a plugin or skip in safe mode (see <a href="#a-replica-in-safe-mode">a replica in safe mode</a>).</p>
+<p><strong>Leader jobs.</strong> Each alert, status, maintenance and periodic kind has one owner that runs its loop. A single node starts them one placement pass after it serves, and the replica-id conflict alert is registered on every node, clustered or not (at one replica it finds no conflict). Every replica still writes its own buffered alert raises every 10 s and at shutdown. Only the snooze expiry and the purge belong to <code>alert-maintenance</code>.</p>
+<p>Each job asks the library whether the replica still owns the kind immediately before an effect outside the cluster (a send, an announcement, a delete, a validation, a fetch of an index, a call to the media plane, a fetch from the secret store). A replica whose stop has begun therefore does none of them, but a pass already past that check finishes. A pause longer than the member lease between that check and the effect can still produce one stale effect. A delivery row the old owner had claimed keeps its claim until it expires and is then sent by the new owner.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Job</th>
+<th>Schedule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>config-flow-reconciliation</code>, <code>onboarding-session-maintenance</code></td>
+<td>One interval after the owner takes the kind, then every interval</td>
+</tr>
+<tr>
+<td><code>command-cleanup</code>, <code>device-model-retention</code></td>
+<td>Once at the start of the tenure, then every minute</td>
+</tr>
+<tr>
+<td><code>plugin-grant-restore</code></td>
+<td>Once at the start of the tenure, then every 15 seconds</td>
+</tr>
+<tr>
+<td><code>trusted-keys-revalidation</code></td>
+<td>Once at the start of the tenure, then every 30 seconds. It revalidates the installed signatures only when the hash of the trusted and revoked keys differs from the last one it revalidated, and is the only writer of that hash. A key write through the API wakes it (a hint on the cluster bus), so the recorded verdicts follow within seconds. A failing pass is retried on the same list after 30 seconds, then after twice as long, to at most 15 minutes, and a changed list runs at once.</td>
+</tr>
+<tr>
+<td><code>secret-reference-refresh</code></td>
+<td>One pass when the owner takes the kind, then its interval pass and every requested pass</td>
+</tr>
+<tr>
+<td><code>discovery-cleanup</code> (daily), <code>media-plane-path-sweep</code> (hourly)</td>
+<td>Once at the start of the tenure, then on the interval. The media-plane sweep also wakes when its owner applies a <code>media_plane</code> change.</td>
+</tr>
+<tr>
+<td><code>resource-index-sync</code></td>
+<td>25 s after the tenure starts, then on the interval</td>
+</tr>
+<tr>
+<td><code>plugin-repository-sync</code></td>
+<td>20 s after the tenure starts, then every <code>Plugins:SyncIntervalHours</code> (6 h)</td>
+</tr>
+<tr>
+<td><code>device-history-orphan-sweep</code></td>
+<td>One minute after the tenure starts, then on the interval. A device removal on any replica publishes a hint on the cluster bus.</td>
+</tr>
+<tr>
+<td><code>blueprint-validation</code></td>
+<td>At its configured hour of the day, so a hand-over does not repeat it</td>
+</tr>
+<tr>
+<td><code>workload-storage-class-seed</code></td>
+<td>Once per tenure. It offers <code>workloads.defaultStorageClassName</code> to the workload settings, which take it only while they have never been saved.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Secret reference refresh on demand.</strong> <code>POST /api/secrets/references/refresh</code> on any replica is run by the owner.</p>
+<ul>
+<li>On the owner, the call waits for the pass that serves it and answers <code>503</code> if the kind is lost before that pass finishes. On any other replica it answers <code>202</code> once the request is published.</li>
+<li>A request that reaches the owner while a pass runs is served by one more pass after it, so a call can be held for up to two passes. Past the proxy read timeout of 120 s the browser sees a <code>504</code> while the refresh still completes.</li>
+<li>If no replica owns the kind at that moment, the request is lost and the new owner's first pass refreshes.</li>
+<li>Every replica also refreshes its own cache of the references it holds when the owner publishes changed candidates and when its bus connection is restored, and restarts its local instances that use a rotated secret.</li>
+</ul>
+<p>Demo content is seeded by a durable cluster command of the kind <code>demo-content-seed</code>, not inside the request that asks for it. Any replica writes the command row and the kind's owner runs it. A run interrupted by the owner's loss is run again by the next owner, and every step resumes from what the previous attempt left. The run goes on once the plugin instance runs on the owner, and its devices count as synced only when they appear in the database within 30 s. When the instance cannot run there, the outcome says why. Any replica answers a run's progress from the same row, long-polling up to 2 s, and the row is kept for the library's command retention (24 hours).</p>
+<p>The object-storage migration runs on the owner of <code>object-storage-migration</code>, and a backend switch asked of any
+replica wakes that owner's loop. A new owner resumes whatever the former one left, and a snapshot interrupted midway
+is rebuilt from its first statement. The owner's writes are fenced: each chunk (5000 rows of the snapshot's delete,
+500-row batches, every progress save of 100 objects, every status save) is a transaction the database refuses once
+another replica has taken the kind, and a refused pass ends quietly. The claim and the cutover hold the storage drain
+for up to 30 s, which does not fit a fenced transaction (limited to 5 s), so they are ordinary transactions guarded by
+a compare-and-set on the migration's status. An abort asked of any replica marks the migration failed directly, and
+the owner's next status or progress save finds the row finished and ends its pass without writing.</p>
+<p>The OAuth token refresh checks ownership immediately before every refresh request. A refresh rotates the refresh token at the identity provider. Once the request is sent, the send, the read of the answer and the save of the rotated token proceed even if the stop begins meanwhile, because aborting would lose the token. The client's 10 s timeout bounds this, so the hand-over may overrun the stop budget by that long.</p>
+<p>The trigger host stops firing its schedule-driven and inbound triggers when the stop begins and disarms them when it loses the kind. Triggers fed by a per-replica ingest feed stay armed on every replica.</p>
+<p>The Matter bridge link holds the tenure itself. How its commands behave across replicas is in <a href="../matter-bridge/#how-commands-behave-across-replicas">the Matter bridge guide</a>.</p>
+<h3 id="the-workloads-engine">The workloads engine</h3>
+<p>The workload library's reconciler, watch plane, retained-volume scan and repairs run under a leader the library elects itself. That leadership makes a node the leader of nothing else: the node that leads plugin communication does not have to lead the workloads. The host's own workload units (presence, orphan and observation sweeps, system-plugin bootstrap) are placed by the cluster library as above.</p>
+<p>The leadership is a held mutex with the key <code>workloads-engine</code>. It is taken only once the replica serves, and renewed every 10 s. It ends at its time to live after a crash, so failover after a lost node takes up to about 35 s (the 30 s time to live plus the engine's 5 s retry). A fence ends it at fence step 3. The engine stops its units on <code>Lost</code>, and the overlap is the units' stop time beyond that step, including the container actions and workload row writes of the passes in flight. A draining replica loses it at drain start: the engine stops its units first, then resigns, and only then can a peer lead. After readmission the engine elects again.</p>
+<p>A replica that has begun shutting down hands its unit kinds over at the start of its drain, while they still run, and the library places them on a peer within its failover bound.</p>
+<h3 id="the-workflow-run-lock">The workflow run lock</h3>
+<p>The workflow run lock is a cluster mutex. A <code>Single</code> or <code>Restart</code> run holds one for its length, and the four workflow sweeps (execution history, version retention, debug-session retention and the compilation sweep) take it for one pass.</p>
+<ul>
+<li>A replica gets the lock and claims a keyed fire only while it serves, at every replica count. In a cluster, a fire it sees during its start-up, a fence or its drain is claimed and run by a serving peer that saw it too. A fire only that replica sees is not run: an event its own plugin connection ingested before closing, or a keyed fire of a leader-owned trigger between its drain start and the trigger host's stop. On a single node such a fire is dropped.</li>
+<li>A Cron or Sun fire carries no key and is not claimed, but a draining owner is refused the run lock or run slot its mode needs, so its run does not start.</li>
+<li>A draining replica's lock reads invalid at the start of its drain. Its run ends at its next heartbeat (at most 10 s later plus its cancel time) and releases the key. A peer starts a run only after that release, so there is no overlap.</li>
+<li>A fenced replica's run ends at its next heartbeat too. Its non-dispatch steps can therefore overlap a peer's run by up to 10 s after the fence's first step plus the step's cancel time. Dispatch is refused from fence step 4.</li>
+<li>A sweep already running when its lock is lost finishes its pass. A crashed replica's run lock frees after the mutex's 30 s time to live.</li>
+</ul>
+<h3 id="failover-and-overlap-bounds">Failover and overlap bounds</h3>
+<p>These are the cluster library's defaults, which Reeve keeps: <code>LeaseTtl</code> 30 s, <code>PlacementInterval</code> 2 s, <code>RenewTimeout</code> 3 s, <code>StopBudget</code> 5 s and <code>FencedTransactionTimeout</code> 5 s. The chart renders <code>LeaseTtl</code>, <code>RenewTimeout</code> and <code>StopBudget</code> explicitly and leaves <code>PlacementInterval</code> and <code>FencedTransactionTimeout</code> to the library.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Unit kinds</th>
+<th>Held mutexes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Crash or node loss</td>
+<td>Started on a peer within <code>LeaseTtl</code> + 3 × <code>PlacementInterval</code> + <code>FencedTransactionTimeout</code>, 41 s</td>
+<td>Free at the slot's time to live, at most 30 s after its last renewal</td>
+</tr>
+<tr>
+<td>Fence</td>
+<td>Stopped at fence step 0. The member lease is released at step 3, at most <code>RenewTimeout</code> after step 0, or runs out within <code>LeaseTtl</code> when the release goes unanswered. A peer takes the kind at its next placement pass.</td>
+<td><code>Lost</code> fires at step 0. The slot ends with the lease at step 3 when the release is answered. When it goes unanswered, the member row stays <code>active</code> and the slot ends at its time to live.</td>
+</tr>
+<tr>
+<td>Drain</td>
+<td>Handed over from drain start: a peer takes the kind once the unit's stop returned, or after <code>StopBudget</code></td>
+<td><code>Lost</code> fires at drain start. The slot stays held until the holder disposes it, so a peer acquires only after the holder has stopped.</td>
+</tr>
+<tr>
+<td>Pause past the lease, then resume</td>
+<td>The kind has moved on. One effect whose ownership check passed before the pause can still happen.</td>
+<td>The mutex reads invalid at resume, on the monotonic clock. One effect whose check passed before the pause can still happen.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A readmitted replica takes new tenures. The units it held start again only if the placer gives them back, and a mutex that read invalid stays invalid, so its holder acquires a new one.</p>
+<p><strong>What can overlap a peer after a fence.</strong> A peer can start once fence step 3 has passed. Work on the fenced replica that has not stopped by then overlaps it:</p>
+<ul>
+<li>a unit with an effect outside the cluster (the Matter bridge link, the OAuth refresh, alert delivery, the recovery override announcement, the secret fetch): one call already past its ownership check</li>
+<li>the workloads engine: its units' stop time beyond step 3, with the container actions and workload row writes of the passes in flight</li>
+<li>the workload lock: the rest of one provider switch</li>
+<li>a plugin connection: its close time when it observes <code>Lost</code>, or its poll interval plus its close time when it polls <code>IsStillOwnedAsync</code></li>
+<li>the MQTT availability leader: one publish</li>
+<li>a <code>Single</code> workflow run: up to 10 s of non-dispatch steps after step 0, plus the step's cancel time</li>
+<li>the workflow library's sweeps: the rest of one pass</li>
+<li>a plugin install, update, sync or retention pass, a broadcast apply on one replica, or the creation of an instance under the update-start lock: one step</li>
+<li>a config or repair flow: nothing, because a step that finishes after a peer adopted the flow is not written</li>
+</ul>
+<p>At a drain the mutex holders do not overlap, because each releases only after its effects stopped. A unit whose stop runs past <code>StopBudget</code> can overlap its successor by one call already past its check.</p>
+<h3 id="what-the-database-holds">What the database holds</h3>
+<p>The cluster library keeps owned work in its own schema, <code>reeve_cluster</code>. Read it for diagnosis and never write it, except for the documented delete of a member row above.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reeve_cluster.owned</code></td>
+<td>One row per unit kind, keyed by the kind's name. <code>owner_replica</code> and <code>owner_epoch</code> name the holder and are null while the kind is free. <code>token</code> is the fencing token, drawn anew for every tenure.</td>
+</tr>
+<tr>
+<td><code>reeve_cluster.slot</code></td>
+<td>One row per held slot. A mutex is a slot with a limit of one. <code>key</code> is the slot's key (<code>workloads-engine</code>, <code>plugin-conn:…</code>, <code>WorkflowRunBudget_…</code>, <code>workflow-run-slot:…</code>, <code>camera-viewer:…</code>, <code>camera-event-media:…</code>, <code>oidc-refresh:…</code>). <code>holder_replica</code> and <code>holder_epoch</code> name the holder, and <code>expires_at</code> is its time to live, which each renewal pushes out. A slot counts only while <code>expires_at</code> is ahead and the holder's member row, in that epoch, is active or draining. A crashed holder's row stays until the next acquire of that key deletes it.</td>
+</tr>
+<tr>
+<td><code>reeve_cluster.member</code></td>
+<td>One row per replica: epoch, state (<code>joining</code>, <code>active</code>, <code>draining</code>, <code>fenced</code>) and lease</td>
+</tr>
+<tr>
+<td><code>reeve_cluster.member_status</code></td>
+<td>Each replica's status sections, written once per renew interval</td>
+</tr>
+</tbody>
+</table></div>
+<p>The host registers no Redis slot, so the library's Redis <code>maxmemory-policy</code> check does not apply to it. The meter <code>Reeve.Cluster</code> reports <code>reeve_cluster_owned_takeover_duration_seconds</code>, <code>reeve_cluster_owned_release_overdue</code>, <code>reeve_cluster_slot_acquires_total</code>, <code>reeve_cluster_slot_renewals_total</code> and <code>reeve_cluster_slot_held</code> (see <a href="../observability/#instruments">observability</a>).</p>
+<h3 id="database-session-settings">Database session settings</h3>
+<p><strong><code>transaction_timeout</code> must be 0</strong> for the database role, the database and the session. Neither the Compose stack nor the Helm chart sets it. The cluster library checks every physical connection it opens and refuses one with a non-zero value (<code>TransactionTimeoutNotZero</code>). A replica that migrates at start fails its boot migration. With <code>Database:Startup:RunMigrationsOnStartup=false</code> the migrate-only job fails instead, and a replica that does not migrate never joins and stays unready. A fenced write on Reeve's own connection checks the same.</p>
+<p><strong><code>statement_timeout</code> must be 0</strong> for the same role, database and session, and for the application role too. The library refuses a non-zero value on its own connections with <code>StatementTimeoutNotZero</code>, and the application's fenced, claim and slot transactions refuse at begin.</p>
+<p>Clear both with <code>ALTER ROLE … RESET</code> and <code>ALTER DATABASE … RESET</code>, and do not set them in the connection string. A server-level value (<code>postgresql.conf</code> or <code>ALTER SYSTEM</code>) is not cleared by either. The check reads the session's effective value, so reset it at the server too. Fenced transactions need PostgreSQL 18 or later.</p>
+<p>Leave <code>idle_in_transaction_session_timeout</code> unset for the Reeve role, or above your longest upload. A storage call keeps its transaction open for the whole transfer, and the timeout would fail it after the object landed.</p>
+<h2 id="how-configuration-reaches-every-replica">How configuration reaches every replica</h2>
+<p>Configuration is written to PostgreSQL, and the same transaction appends an entry to the cluster library's change log. This covers users, roles and access overrides, plugin installations, instances and grants, devices and their sources, helpers, automations and triggers, workflows, utility meters, the egress allowlist, OIDC, media-plane, workload and Matter bridge settings. Every replica's applier reads the log, rebuilds the state of each changed type from one database snapshot, and publishes it as a new generation. Requests read the generation they pinned when they were admitted. Background work pins one per action and does nothing while the replica does not serve.</p>
+<p>A write is answered once every serving replica has applied it. The next request, on any replica, sees it. What follows the answer is the work a generation starts rather than holds: plugin instance starts and reloads, trigger arms, the Matter exposure gate's rebuild, the egress allowlist's install, the utility-meter index, the device ownership index, the workload-settings view, the OIDC metadata cache and the plugin type registry. Until a replica has done it, a request or background dispatch to a plugin instance the write retired is answered as though the instance were not running, and a fire from a retired trigger starts no run. The Matter gate and the egress allowlist keep their previous contents for that moment.</p>
+<p>A write waits for the slowest serving replica. A crashed replica is waited for until its lease runs out, so a write can take up to <code>AckTimeout</code> (51 s with the shipped timings) after a crash. A replica whose applier stops progressing for <code>ReconcileTimeout</code> plus <code>ApplyStallLimit</code> (45 s) fences itself and stops being waited for. When the wait runs out, the write answers <code>202</code> with <code>write_unconfirmed</code>: it is committed, but not every replica has confirmed it. The web application and the companion show a notice and re-read. In the web application, an error answer that carries <code>Reeve-Replication: unconfirmed</code> gets the same notice.</p>
+<p>A replica fences itself on its own facts: its lease could not be renewed, its applier stalled, an attempt hung, a fatal fault occurred, or the database moved to a new timeline after a failover. It never fences because a peer is ahead of it. <code>reeve_cluster_fences_total</code> counts fences by trigger. A fenced replica refuses requests (see <a href="#readiness-and-degradation">readiness and degradation</a>) and rejoins with a full load.</p>
+<p>A type whose load keeps failing keeps its replica in <code>Loading</code>. At start-up the process retries the load without listening until <code>Hosting__StartupTimeoutSeconds</code> (300 s) ends it with exit code 75, and the startup probe or the restart policy starts it again. On a rejoin after a fence, readiness reports <code>loading.failed</code>. The Error log names the type, the attempt's elapsed time against <code>ReconcileTimeout</code>, and the first unapplied entry. When no replica has acknowledged that entry yet, open a skip from it with <a href="#skips">the skip command</a>. When peers have already applied it, the fault is this replica's own, a skip is refused, and only a release that fixes the reconciler helps. Safe mode runs the reconcilers too, so it is not a way out.</p>
+<h3 id="timings">Timings</h3>
+<p>The values are the same on every replica and sized for a Raspberry Pi 4. The chart renders them from its <code>cluster</code> block, and the code carries the same defaults for the <code>Cluster:*</code> options. The shutdown pair is set by the chart and the Compose files. The compiled <code>Hosting:ShutdownTimeoutSeconds</code> default is 204 s (valid range 5 to 600), so a deployment that sets neither only needs a grace period above it. Give every replica the same values, because one replica's wait covers its peers' budgets.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Value</th>
+<th>What it bounds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Cluster:LeaseTtl</code></td>
+<td>30 s</td>
+<td>How long a crashed replica holds a write</td>
+</tr>
+<tr>
+<td><code>Cluster:ReconcileTimeout</code></td>
+<td>15 s</td>
+<td>One reconciler attempt, a full load included</td>
+</tr>
+<tr>
+<td><code>ApplyStallLimit</code>, <code>AckTimeout</code></td>
+<td>30 s, 51 s (derived)</td>
+<td>With <code>ReconcileTimeout</code>, how long an applier may stall before it fences (45 s), and the longest a write waits</td>
+</tr>
+<tr>
+<td><code>Cluster:ProxyReadTimeout</code></td>
+<td>120 s</td>
+<td>The shortest read timeout of any proxy in front of a replica</td>
+</tr>
+<tr>
+<td><code>Cluster:ActionTimeBudget</code></td>
+<td>55 s</td>
+<td>The longest a writing handler is declared to take (not enforced). <code>ReadIndexTimeout</code> + this + <code>AckTimeout</code> must stay below <code>ProxyReadTimeout</code>.</td>
+</tr>
+<tr>
+<td><code>Hosting:ShutdownTimeoutSeconds</code>, grace period</td>
+<td>204 s, 214 s (Compose); 199 s after a 5 s preStop sleep, 214 s (chart)</td>
+<td>Both must cover the member-request drain, 5/16 of the timeout (64 s), and then the library's drain, <code>StopBudget</code> + <code>ProxyReadTimeout</code> + 2 × <code>RenewTimeout</code> = 131 s: 195 s in all</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The shutdown budget must fit the drain.</strong> The member-ask dispatcher drains first, for a quarter of the host shutdown timeout plus a sixteenth of cancel grace, and then the library drains. The host shutdown timeout is one budget shared by every hosted service, and the orchestrator's kill deadline (the pod's <code>terminationGracePeriodSeconds</code>, Compose's <code>stop_grace_period</code>) must exceed it. The chart's render-time guard sizes the timeout and the grace period for both. Lowering either below those figures truncates the drain.</p>
+<p>With a PostgreSQL standby, the library waits for synchronous replication before it acknowledges. When the standby is asynchronous, every replica logs a warning (readiness is not affected). See <a href="../deployment/#postgresql-with-a-standby-cloudnativepg">PostgreSQL with a standby</a>. The proxy rules (resend only a <code>503</code>, read for at least <code>ProxyReadTimeout</code>) are in <a href="../deployment/#network-policy-and-ingress">deployment</a>. A release inside the build's window upgrades by a <a href="../upgrading/#upgrading-a-release-rolls-replica-by-replica">rolling update</a>. A full-stop release is a <a href="../upgrading/#the-full-stop">full stop</a>.</p>
+<h2 id="what-changes-when-you-scale-out">What changes when you scale out</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plugins</td>
+<td>Every in-process plugin loads on every replica. A plugin holding a long-lived connection must take a connection-ownership lease before connecting and self-fence when it loses it. A follower is healthy with a follower annotation, not degraded.</td>
+</tr>
+<tr>
+<td>Device commands</td>
+<td>The plugin instance resolves from a replica-local map. A workload's commands to a non-owning replica are written as durable rows and the owner delivers them on its own socket: reliable, with real latency. An in-process plugin whose connection lives on another replica passes the command to its connection-lease holder over the member ask, and the call fails fast when there is no holder (<a href="../../reference/plugins/">plugins</a>).</td>
+</tr>
+<tr>
+<td>Plugin updates</td>
+<td>An update's plugin roll reloads one replica at a time and waits for <code>Workloads:PluginRoll:FleetSize</code> live replicas before each turn (<a href="#a-plugin-update-reloads-one-replica-at-a-time">below</a>).</td>
+</tr>
+<tr>
+<td>Plugin code</td>
+<td>Reload, hot-registration and the three install markers (<em>Requires restart</em>, <em>Rejected</em>, <em>Backend too old</em>) are per replica, written by the replica that served the install. Install and uninstall reach every replica through the <code>plugin_type</code> generation, in effect on a serving replica when the write is acknowledged, or within <code>Plugins:TypeCatchUpTimeout</code> of it for an artifact still being pulled. A failed or cut-off apply is retried at doubling intervals until it succeeds. Instance create, delete, enable, disable and edit reach every replica through the <code>plugin_instance</code> generation. A replica asked for an installed type it has not loaded yet loads it on the spot and answers once it has. One that cannot within <code>Plugins:TypeCatchUpTimeout</code> answers 503 with <code>Retry-After</code>. A replica that could not hot-register says so, and rolling the deployment converges plugin code. Each replica's convergence stops instances whose row is disabled or gone and restarts a copy whose row an operator's edit has moved on, and until it has, it does not dispatch to the stale copy. An edit that reaches a replica during its own plugin-roll turn is refused there and leaves that replica's copy stopped. The next generation or the recovery sweep (<code>Plugins:InstanceSweepInterval</code>) starts it again. A plugin's own writes to its settings row advance no revision and restart nothing.</td>
+</tr>
+<tr>
+<td>Plugin workflow blocks per replica</td>
+<td>Each replica swaps or retires a native plugin's blocks itself. The plugin's admin page lists every counted replica with the block outcome of its last update (<em>Swapped live</em>, <em>After restart</em>, <em>Not swapped</em>) and of the uninstall (<em>Waiting for live runs</em>, <em>Blocks removed</em>, <em>Kept until restart</em>, with the count of runs still going). These come from the serving replica's records and the peers' last state reports. <em>No report</em> means the peer recorded nothing for the plugin, or runs an older build. When the members cannot be read, only the serving replica is shown. <em>Runs that use this plugin</em> opens the executions list filtered to the plugin's live runs, where each can be cancelled. Once none is left, a replica that kept the blocks still needs its restart to drop them.</td>
+</tr>
+<tr>
+<td>A replica that missed an uninstall</td>
+<td>Uninstall writes a durable type tombstone together with the installation-row deletion, and every replica's <code>plugin_type</code> generation carries it. The replica's sweep matches factory and WASM registrations to a manifest in the reportable install root, re-reads the tombstone under the type's locks and deletes the artifact before eviction. A reinstall that lands first wins, unreadable state changes nothing, and a removal that meets a busy lock or fails is retried. It keeps directories newer than the tombstone cutoff. It does nothing when the install root is missing or overlaps the bundled one. Both log a warning, and the directory is then removed by hand with a restart.</td>
+</tr>
+<tr>
+<td>An uninstall interrupted midway</td>
+<td>The tombstone commits with the removed installation rows, so every replica can finish local artifact deletion and type eviction if the origin crashes after the commit. The cluster's stored object copy is deleted after local files. A crash before that cleanup strands the object, because object storage has no uninstall sweep. A retry can answer 404 because the installation rows are already gone.</td>
+</tr>
+<tr>
+<td>Plugin artifacts</td>
+<td>Per-replica storage self-heals at boot from the recorded installed set, reading the cluster's own copy in object storage before the plugin's repository and re-populating that copy whenever it falls back. An unreachable source costs a plugin only when there is no usable object either, which includes an installation record that carries no digest. A plugin neither source can produce is absent, never a failed boot. The repair of an artifact the cluster holds no copy of runs every 6 hours on the owner of <code>plugin-artifact-store</code> and skips an artifact whose install lock is held. A drain whose put outlasts the stop budget leaves the lock held until the old owner disposes, so the new owner's first pass skips that artifact (an Information line names it). A fence between the owner's lock check and its put can leave one stray object after a peer's uninstall, which nothing reads.</td>
+</tr>
+<tr>
+<td>Config, options, action and repair flows</td>
+<td>Every submit runs on the process that started the flow, whichever replica receives it (<a href="#config-and-repair-flows-across-replicas">config and repair flows</a>).</td>
+</tr>
+<tr>
+<td>Automations</td>
+<td>Schedule-driven and inbound trigger types fire once cluster-wide, only from the replica that holds the <code>trigger-host</code> kind, armed on its own 30 s cycle. While no replica holds the kind, none runs them. Feed-driven triggers (state change, device event, geofence) run on every replica's own 30 s cycle and fire from whichever replica sees the event. The trigger-scoped claim collapses duplicate fires using the armed trigger identity, at every replica count.</td>
+</tr>
+<tr>
+<td>Egress allowlist</td>
+<td>A committed edit is loaded by the <code>egress</code> reconciler on every replica.</td>
+</tr>
+<tr>
+<td>Deleting a workflow</td>
+<td>Every replica cancels the runs it holds when its <code>workflow</code> pass applies the delete, and each cancelled run is audited once, by the replica that held it. A peer that has not applied the delete keeps its run until the run's next attempt, which the database refuses, so the run ends as a failure without its audit entry.</td>
+</tr>
+<tr>
+<td>Expression-derived helpers</td>
+<td>The dependency graph comes from the <code>helper</code> and <code>device</code> states of the generation an evaluation reads. The cycle check on save reads PostgreSQL under a graph-wide advisory lock, so two edits on different replicas cannot save a cycle together. Evaluating one helper is serial cluster-wide (a per-helper advisory lock is held through the read, compare and write), so replicas that both see a device change do not both emit it, and a later evaluation never writes an older value over a newer one. The debounce is per process.</td>
+</tr>
+<tr>
+<td>Peer plugin calls</td>
+<td>Resolve through the replica-local plugin map and do not cross replicas.</td>
+</tr>
+<tr>
+<td>Recovery restart</td>
+<td>Stops exactly the replica it names, and answers 202 only once that replica has confirmed it reset its failure count and is stopping. A fenced or safe-mode replica is reached too. An unnamed restart reads the roster of running replicas. It restarts this replica when the roster holds no other, and otherwise answers 400 (<code>RECOVERY_RESTART_TARGET_REQUIRED</code>), so name an id from <code>GET /api/admin/recovery/status</code>. A roster that cannot be read within 2 s answers 503. An id no running replica has is a 404. A replica that did not take the request is a 503, one that did not answer in time a 504, and one whose handler failed a 502. A replica that is not running cannot have its streak reset from the Cluster tab, but it self-heals into safe mode on its next boot attempt, after which &quot;Exit safe mode and restart&quot; works. A retry after a 504 that names the same id restarts the new process if the first one has already relaunched. A script that restarts a multi-replica deployment should read the replica ids from <code>GET /api/admin/recovery/status</code> first and always send <code>replicaId</code>. It should retry a 503 after its <code>Retry-After</code>, treat a 504 or 502 as an unknown outcome and reload the status before trying again, and stop on a 404.</td>
+</tr>
+<tr>
+<td>A replica in safe mode</td>
+<td>See <a href="#a-replica-in-safe-mode">below</a>.</td>
+</tr>
+<tr>
+<td>The workflow debugger</td>
+<td>The paused run lives in the memory of the replica that executes it. A step, resume or kill arriving on another replica is published on the cluster bus and applied by the replica holding the run, and its pause events reach every replica's hub through the backplane. A command lost to a Redis disconnect does nothing: the run stays paused until the command is sent again or the orphan timeout kills it. A replica that dies mid-run takes the run with it.</td>
+</tr>
+<tr>
+<td>Sign-in and second-factor limits</td>
+<td>Every attempt counter, challenge and one-time token, and every named rate-limit budget, is counted or consumed in one atomic step in Redis or PostgreSQL, so requests spread across replicas get no more tries than one replica allows. The named budgets and the failed-login gate fail closed while Redis does not answer. The global concurrency cap and the workload handshake limiter are per replica, because they guard that replica's own connection pool and crypto work.</td>
+</tr>
+<tr>
+<td>Object-storage backend switch</td>
+<td>Decided in the database on every storage call (<a href="#object-storage-backend-switch">object-storage backend switch</a>).</td>
+</tr>
+<tr>
+<td>Plugin object storage</td>
+<td>Shared across replicas but last-write-wins with no version precondition. Pair it with a lease when mutual exclusion matters. A filesystem backend makes it per replica.</td>
+</tr>
+<tr>
+<td>MQTT client ids</td>
+<td>Must be replica-unique (<a href="#replica-identity-and-status">replica identity</a>).</td>
+</tr>
+<tr>
+<td>Telemetry</td>
+<td>No replica is elected to write it (<a href="#telemetry-de-duplication">telemetry de-duplication</a>).</td>
+</tr>
+<tr>
+<td>Shared subscriptions</td>
+<td>Nothing shards by default. Zigbee2MQTT shards its device-state stream only with <code>SharedIngest=true</code>, which needs <code>last_seen</code> enabled on the bridge: a sharded burst reaches replicas out of order, and without the bridge's timestamp a cumulative counter reads as reset and is billed again. Its share group carries the plugin instance id. Its retained bridge, device-list and availability topics stay broadcast, and a retained state is not replayed to a shared subscription after a reconnect. Home Assistant MQTT discovery subscribes its retained discovery configs on every replica, so any replica can send a command, and ingests state on the one replica holding the instance's ingest lease. The holder gives the lease up once its broker link has been down for 15 s, and another replica takes over within about a minute. WASM MQTT subscriptions stay broadcast. A subscription the broker refuses is logged at warning and retried after 5 s, then at a doubling delay capped at 5 min. A broker without shared-subscription support may grant a <code>$share</code> filter that never matches, which nothing reports.</td>
+</tr>
+<tr>
+<td>A device's push</td>
+<td>Who may receive it is read at broadcast time from the <code>access</code> state of the generation the push reads. A revoked or disabled user is out of the audience on every serving replica once the change is acknowledged. A replica that does not serve skips the push.</td>
+</tr>
+<tr>
+<td>Replica status reports</td>
+<td>See <a href="#replica-identity-and-status">replica identity and status</a>.</td>
+</tr>
+<tr>
+<td>The admin hub</td>
+<td>Each replica rechecks its tracked admin connections when it applies an access change and every 5 s. With a working database, removal is within one backstop interval. During a database outage, a connection is removed after <code>RecheckGrace</code> has elapsed since its last successful check. Checks run one at a time, so with a stalled database removal can take <code>RecheckGrace</code> plus one check timeout per tracked admin connection. <code>AdminPermissionRevalidation:Interval</code> and <code>CheckTimeout</code> must be from 1 ms to about 49.7 days, and <code>RecheckGrace</code> may be zero but not negative.</td>
+</tr>
+<tr>
+<td>Adapter observations</td>
+<td>A sidecar's session terminates on one replica, so only that replica's plugin hears its frames. With observation replication on, the frames a plugin opts into also reach the other replicas through Redis (<a href="#observation-replication">observation replication</a>).</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="a-plugin-update-reloads-one-replica-at-a-time">A plugin update reloads one replica at a time</h3>
+<p>The update's leader sends one replica at a time its turn. The replica claims it in PostgreSQL, reloads, and releases the claim, and the next turn follows its report. The peers go first, ordered by replica id, and the leader goes last. While a turn runs the other replicas keep serving, so an adapter refused by the reloading replica connects to another one. A failure halts the walk with the rest of the fleet on the old version, until an operator retries or gives up (<a href="../upgrading/#a-plugin-update-that-halts">a plugin update that halts</a>).</p>
+<p><strong><code>FleetSize</code> is per-process configuration</strong>, resolved when the leader adopts a roll and not stored in the roll row. Set the same value on every replica that may lead. If values differ, a leadership change can change the target and therefore the fleet wait. The target is configuration alone: <code>FleetSize</code> on a clustered host, one on an unclustered host (which warns if a larger value is configured). Membership never changes it. The chart renders the effective replica count on a clustered host and ships no autoscaler.</p>
+<p>A clustered host without <code>FleetSize</code> refuses to start a plugin update (<code>fleet_size_unset</code>, 409) before anything is installed, pinned or adopted. It also warns at start-up and reports the <code>plugin-roll-fleet</code> health check degraded. A roll already in flight when the setting is missing continues against a target of one, and a new value takes effect after the leader restarts.</p>
+<p>The census is the cluster library's leased members that are not fenced or draining, each peer with the process id of its <code>reeve</code> status section. A member read fault, a result missing this replica, or a counted peer whose section is missing or more than 45 s old fails the census, and the roll then waits with &quot;the census could not be read&quot;. Each stage call rereads membership before selecting a turn, so it never sends a turn to an absent id.</p>
+<p>Below the target, the stage waits for enough live members, with no overall fleet-wait timeout. Above it, the stage processes every member in the current census.</p>
+<p>With <code>FleetSize</code> 1 (one replica, the chart's default) a turn may fence the only replica serving. A crashed pod remains in the census until its lease runs out (<code>Cluster:LeaseTtl</code>, 30 s), so it can hold the roll for at most that long. A stopping replica is written <code>draining</code> only at the end of its drain, so until then it is counted: a turn sent to it is declined and re-sent, and nothing is lost.</p>
+<p>An instance that another operation (a permission-grant reload, a configuration restart) was restarting while the new version arrived can come back on the previous build. The replica's activation of the new version reloads it once more onto the installed version, so no pod restart is needed.</p>
+<p>The options are in <a href="../workloads-configuration/#the-plugin-roll">configuration</a>.</p>
+<h2 id="replica-identity-and-status">Replica identity and status</h2>
+<p><strong>Every process needs a replica id</strong>: <code>REPLICA_ID</code>, else <code>Workflow:Engine:ReplicaId</code>. The host refuses to start without one, or with one too wide for the workflow column. The same id serves workflow rows, MQTT identity, recovery and cluster membership. A process also draws a process id at start, so a restarted pod that reuses its replica id is a different process. A clustered host refreshes its replica-id claim and withdraws it on a graceful stop, so a second live process under the same id raises the &quot;Replica id conflict&quot; alert and an ordinary restart does not. On a Deployment the chart sets <code>REPLICA_ID</code> to the pod name. On a StatefulSet it is the stable pod name.</p>
+<p><strong>MQTT.</strong> Client ids are derived from the replica id, the plugin instance and the connection's role, so they are distinct per replica and per connection. The broker disconnects the older of two connections that share an id, so a fixed id across replicas is a permanent reconnect storm. A shared subscription group is named after the connection's role, the same on every replica. Connections use clean sessions, a 15 s keep-alive (a half-open link is detected in about 1.5 times that) and a bounded connect timeout. A TLS broker is trusted only through the operator-supplied CA, and a wrong or missing CA fails closed. Retained Will and Birth status topics belong to the replica holding the plugin's mutex, so a peer dropping its connection does not flip a shared status to offline.</p>
+<p><strong>Status reports.</strong> Each replica publishes its <code>reeve</code> section of the cluster status registry (PostgreSQL, every 3 s) from memory and bounded plugin-health reads. A source not yet observed reads <code>unknown</code>, never empty. The report interval is validated: two reports must fit in the roster's 45 s staleness window, and the interval must cover the plugin-health reads. A section older than 45 s, or unreadable, is no report, and the replica reads as silent. The roster always includes the replica answering the operator.</p>
+<p>The owner of <code>replica-status-alert</code> reads the sections every 30 s and raises the plugin-fault, secret-provider, unresolved-reference and safe-mode alerts while any live report shows the condition. A replica that stops reports nothing after 45 s and, once the reader has seen it silent for two minutes, stops holding an alert open. An alert clears only on a report that says the condition is gone, and never while a known replica has not reported. A pass that cannot read the cluster status changes nothing, and after a gap the replicas report again at different moments, so clears wait until each has reported. A replica that has just restarted reports what it does not know yet as unknown, which keeps the alert as it is. The owner also waits two minutes after it takes the kind before it treats a silent replica as gone. The details are in <a href="../../reference/alerts/#replica-status-reports">alerts</a>.</p>
+<h2 id="redis-in-a-cluster">Redis in a cluster</h2>
+<p>Redis is mandatory on every deployment. Start-up aborts if it does not answer PING within <code>Redis:StartupWaitSeconds</code> or reports a version below 8.4 (waiting for it does not count as a failed boot). Reeve keeps these in Redis:</p>
+<ul>
+<li>plugin install broadcasts and cluster-bus hints, and the member-ask relay</li>
+<li>OAuth state (15-minute TTL, with the PKCE verifier), repair-flow sessions (sliding TTL), config-flow state and widget preview sessions</li>
+<li>sign-in challenges, second-factor counters and rate-limit counters</li>
+<li>workload adapter presence (the ground truth for session liveness)</li>
+<li>telemetry last values and copy claims</li>
+<li>window claims for fire de-duplication and cooldowns</li>
+<li>observation-replication streams</li>
+</ul>
+<p>Failure behaviour differs by feature:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>While Redis does not answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rate limits, failed-login gate</td>
+<td>Fail closed</td>
+</tr>
+<tr>
+<td>Fire de-duplication, trigger cooldowns, baby monitor claims</td>
+<td>Admit (<code>Grant</code>): each replica that sees an event runs it</td>
+</tr>
+<tr>
+<td>Telemetry de-duplication</td>
+<td>Fails open: duplicate rows, no lost readings (<a href="#telemetry-de-duplication">below</a>)</td>
+</tr>
+<tr>
+<td>Workload presence</td>
+<td>A read for one instance propagates the fault, so a Redis blip is never read as &quot;offline&quot; and healthy sockets are not force-closed. Fleet-wide presence reads and writes swallow faults.</td>
+</tr>
+<tr>
+<td>Workload handshake limiter</td>
+<td>Fails open</td>
+</tr>
+<tr>
+<td>OAuth, repair and config flows</td>
+<td>Cannot resume on a peer replica</td>
+</tr>
+<tr>
+<td>Cross-replica frame delivery</td>
+<td>Commands to a device whose adapter session another replica holds fail for the length of the outage, with or without observation replication</td>
+</tr>
+<tr>
+<td>Cluster-bus subscriptions</td>
+<td>A subscription made during the outage logs <code>Cluster bus: Redis disconnected; subscription to channel … deferred until reconnect</code> at Warning and subscribes when Redis returns. A subscribe that times out while connected logs <code>failed to subscribe to channel …; retrying</code> and is retried from 5 s, doubling, capped at 5 min. Once subscribed, a component that mirrors database state re-reads it. Hints published meanwhile are not replayed.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Redis Cluster is supported: Reeve avoids multi-key commands, and observation keys share an <code>{instanceId}</code> hash tag. The <code>redis</code> health check is degraded-tagged: <code>Degraded</code> on a failed ping, <code>Unhealthy</code> after three in a row, and it never pulls a replica out of rotation.</p>
+<p><strong>Protect Redis.</strong> It holds sessions, flow state and device observations. The chart's built-in Redis has no password by default, and plugin workloads run in the release namespace by default, so a plugin's container can reach it and read session ids. Set <code>redis.builtin.passwordSource</code> and <code>networkPolicy.enabled</code> (which then admits only the backend pods to the built-in Redis), or use an external Redis that requires authentication and let nothing but the backend reach it. See <a href="../configuration/#redis-redis">Redis</a>.</p>
+<h3 id="telemetry-de-duplication">Telemetry de-duplication</h3>
+<p>No replica is elected to write telemetry. A row's key is derived from the reading: the device's own timestamp when it lies within <code>TelemetryIngest:SourceTimeWindow</code> (two minutes) of capture, plus source, metric and value. A duplicate insert is skipped, so a timestamped reading delivered to several replicas is stored once. A plugin must never time a broadcast reading with its replica's clock, or every replica stores its own row.</p>
+<p>Change-only storage compares each reading with the last value the cluster stored for that series, kept in Redis, so a value that returns to an earlier one is stored however delivery was split. The last value moves only after the rows commit. A record nothing has written for half its day-long life is rewritten unchanged, so it cannot expire under a device that keeps re-sending one value (one write per half-life). A replica stopped between the commit and that move leaves it one value behind, so a return to that value is not stored until the series changes again (at most a day).</p>
+<p>Readings with no usable timestamp are recorded at each replica's capture time, so only the first replica to claim the copy within <code>TelemetryIngest:CopyDedupWindow</code> (3 s) stores it.</p>
+<ul>
+<li>The claim is the value together with the value before it in that replica's own ordered stream. A claim owner may re-claim its own key, so every repeat in that replica's stream is stored.</li>
+<li>A failed batch releases its claims.</li>
+<li>A claim is held for <code>TelemetryIngest:CopyClaimCommitWindow</code> (30 s) while its batch commits, and is shortened afterwards to expire one dedup window after the reading arrived. A replica killed mid-batch holds its claims for that window.</li>
+<li>A copy arriving after the claim expires may be stored again.</li>
+<li>A replica starting mid-stream claims against the shared last stored value until its own stream establishes a predecessor.</li>
+</ul>
+<p>When Redis fails, the store fails open at once while disconnected and skips Redis for five seconds after a failure (each attempted operation bounded to 500 ms). Ingest continues, repeated change-only values can add rows, and cross-replica copy suppression is unavailable for that time. <code>reeve_telemetry_dedup_store_failures_total</code> counts failures and skipped calls.</p>
+<h2 id="observation-replication">Observation replication</h2>
+<p>A workload adapter holds one session, on one replica, and that replica's plugin builds its view of the devices from the adapter's frames. Every other replica's copy of the plugin sees none of them. Observation replication gives them those frames.</p>
+<p><code>Workloads:ObservationReplication:Enabled</code> controls whether this path runs. Unset, it follows <code>Coordination:Clustered</code>. Set <code>Workloads__ObservationReplication__Enabled=true</code> or <code>false</code> to override that, including on a single replica. The chart leaves it unset and relies on its <code>Coordination__Clustered</code> value, and the Compose multi-replica overlay turns coordination on.</p>
+<ul>
+<li>The owner appends the frame kinds a plugin opts into to one Redis stream per workload instance. Kinds the plugin does not list, such as the Matter adapter's key-value store, never leave the owner's process.</li>
+<li>Every other replica polls the streams of the instances its plugins follow and hands the frames to the plugin's observer, in order. The owner keeps calling the ingestor, and commands, replies and every side effect stay on the owner.</li>
+<li>Loss is reported, never assumed away. A replica that cannot vouch for its view tells the plugin through a gap, and the plugin falls back to what it does without replication until a checkpoint closes the gap.</li>
+</ul>
+<p>Nothing here engages on a single replica, and correctness does not depend on the numbers below. A budget that is too small makes history shorter and gaps more frequent, but does not make any replica act on wrong state. The options and their defaults are in <a href="../workloads-configuration/#observation-replication">configuration</a>. Every budget and limit is a default an operator may override, and the chart's Redis <code>maxmemory</code> is only the chart's default too.</p>
+<p><strong>Membership and the budget.</strong> The observation budget uses live cluster membership, refreshed in the background once
+the cached view reaches <code>InstanceCountCacheSeconds</code> (10 s). Writers continue with the cached share meanwhile. A join
+or leave can leave replicas with different derived budgets for at most that interval plus the bounded membership read.
+A draining replica leaves the count but can keep reading until shutdown, overstating the budget by at most
+<code>ReaderMaxReplyBytes</code> for that peer. A crashed replica can stay counted for the membership lease, understating it by
+the same amount. An explicit <code>TotalBudgetBytes</code> does not vary with membership. Until the first refresh completes, the
+share assumes one instance and one replica. A refresh that exceeds <code>InstanceCountRefreshTimeoutMilliseconds</code> counts as
+a failed read, logged once per outage, and failed reads keep the last successful count. When replication is disabled,
+calculating the share makes no membership read.</p>
+<h3 id="plugin-reloads-and-replicated-sessions">Plugin reloads and replicated sessions</h3>
+<p>A session resolves its opt-in once, when it opens, so a reload ends the sessions of the plugin it reloads, on each replica, by itself. There is nothing to do after installing a plugin update. The replica doing the reload declines new registrations for that plugin's workload instances, closes the sessions it owns, waits for the ones that replicate observation to finish closing, swaps the assembly and lifts the refusal. The adapter reconnects on its own, and the session that comes back resolves its opt-in against the loaded plugin. An instance with the opt-in off has no replication state to drain, so its close is ordered but not awaited.</p>
+<p>You see a short burst of refusals in the gateway log, and one session recycle per workload instance of that plugin:</p>
+<pre><code class="language-text">Declining the workload session for instance 0c73170d…: the plugin instance … is being reloaded on this
+replica. The adapter will reconnect.
+</code></pre>
+<p>A plugin update reloads one replica at a time, so an adapter the reloading replica refuses reconnects to another one. An install that is not an update, a configuration edit and a WASM activation reload every replica at once. The recycle is then fleet-wide, and observation stops for the assembly swap plus the adapter's reconnect delay. Each refusal counts as a failed attempt on the adapter side and advances its jittered backoff (500 ms doubling toward a 30 s cap), so the gap is longer than the swap itself and still shorter than a pod restart.</p>
+<p><strong>If a session will not close, the reload goes ahead anyway</strong> after <code>Workloads:Gateway:InstallEvacuationTimeoutSeconds</code> (15 s) and names the instance that was still live. Its owner will not vouch for the rest of that session.</p>
+<p><strong>Three things make a reload proceed without that protection, and each says so at warning level.</strong> Grep the gateway log of the replica that reloaded before you conclude a reload was clean:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>What the log says</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The workload instances could not be read, so nothing was fenced</td>
+<td><code>Reloading plugin instance … WITHOUT fencing its workload sessions</code></td>
+</tr>
+<tr>
+<td>A session would not finish closing inside the evacuation timeout</td>
+<td><code>Reloading with workload instance … still live after …</code></td>
+</tr>
+<tr>
+<td>The reload outran <code>Workloads:Gateway:InstallFenceMaxHoldSeconds</code> (120 s) and the fence lifted under it</td>
+<td><code>The registration fence for plugin instance … expired before its reload finished</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A clean reload logs <code>Fenced N workload instance(s) of plugin instance … for its reload</code> and nothing else. That line is the only positive evidence: without it, a reload that fenced nothing reads exactly like one that fenced everything.</p>
+<p>An assembly swap is not the only thing that replaces a plugin object. Editing an instance's configuration does it too, on the replica the operator used and on every peer that applies the change, and so does activating a WASM plugin. All three take the same fence, so expect one session recycle per workload instance when you edit a live integration.</p>
+<p>A WASM activation can trip the fence's deadline routinely. It holds a fence for every instance of that plugin type that is running or enabled (a row that is down can already own a session) and then stops and starts them in sequence, so one slow instance spends <code>InstallFenceMaxHoldSeconds</code> on behalf of all of them. A burst of expired-hold warnings naming different instances of one plugin type after a WASM install means the deadline needs raising for a fleet that size, not that any one instance misbehaved.</p>
+<h3 id="reading-the-metrics">Reading the metrics</h3>
+<p><strong><code>behind_owner_seconds</code> depends on the reader mode.</strong> With <code>Polling</code> at the default 250 ms interval, mean lag is near half a second. Quiet <code>Adaptive</code> and <code>Interrupt</code> readers can add up to the 5 s idle interval when a hint is lost. Alert on the trend, not the absolute value: a view that keeps falling further behind is a Redis or sizing problem.</p>
+<p><strong><code>behind_owner_seconds</code> does not measure how slow the owner's plugin is.</strong> It is the age of the owner's cursor (Redis time minus the last time the owner touched its high-water mark), and the heartbeat touches that mark every second whether or not a frame moved. <code>reeve_workload_observation_publish_delay_seconds</code> measures each frame from its arrival at the gateway to its append to the stream, so it carries the owner's dispatch time, which the stream waits for. Read the two together: <code>publish_delay_seconds</code> says how long the owner took to rule on a frame, and <code>behind_owner_seconds</code> how far a follower trails the owner's cursor once it was published.</p>
+<p><strong><code>reeve_workload_observation_incomplete</code>.</strong> Page on <code>side=&quot;owner&quot;</code>, which answers &quot;is the owner's own view holed&quot;. A reader that may not restore a checkpoint (the session owner following its own instance outside a handover) reports 0 on <code>side=&quot;replica&quot;</code>. One that is draining, and may restore, reports what it finds. A plugin install ends the sessions of the plugin it reloads, so the sessions that come back have nothing against them. A <code>side=&quot;owner&quot;</code> that stays at 1 after an install points to a real problem, unless one of the three warnings above is in that replica's log, in which case that reload ran wholly or partly unfenced.</p>
+<p><code>side=&quot;owner&quot;</code> has one blind spot. It is reported when a session's handover runs, and a session whose consumer could not be resolved within two seconds at open has no handover, so an instance can hold a live session with neither side reporting. It logs at warning: <code>Resolving the observation consumer of workload … failed or took longer than …; the session dispatches without a handover</code>. If an instance is absent from both series while its adapter is plainly connected, look for that line. Restarting the adapter builds the session again.</p>
+<h3 id="choosing-a-reader-mode">Choosing a reader mode</h3>
+<p>Every replica that does not hold an adapter's session reads that adapter's stream. <code>ReaderMode</code> decides when:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Reads</th>
+<th>Idle cost</th>
+<th>Delay of the first entry after a quiet spell</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Polling</code></td>
+<td>Every <code>PollInterval</code> (250 ms), whether or not anything was appended</td>
+<td>3.7 rounds a second; about 3 to 3.5 % of a core per reader process</td>
+<td>Up to one <code>PollInterval</code>; 150 to 160 ms p50 in the bench</td>
+</tr>
+<tr>
+<td><code>Interrupt</code></td>
+<td>When the owner's hint arrives, plus a full round every <code>IdlePollInterval</code> (5 s)</td>
+<td>0.2 rounds a second; about 1.2 to 1.8 % of a core</td>
+<td>A pub/sub round trip, about 30 ms p50 in the bench; up to <code>IdlePollInterval</code> if the hint is lost</td>
+</tr>
+<tr>
+<td><code>Adaptive</code> (default)</td>
+<td>Like <code>Interrupt</code> while quiet, like <code>Polling</code> from the first entry until eight empty rounds pass</td>
+<td>As <code>Interrupt</code> while quiet</td>
+<td>As <code>Interrupt</code> after a quiet spell, as <code>Polling</code> under steady traffic</td>
+</tr>
+</tbody>
+</table></div>
+<p>The figures come from an isolated bench on a shared desktop CPU (<code>tools/bench/workload-observation-replication/</code>), not from a full backend or small hardware. Up to one entry a second per instance, <code>Interrupt</code> is the cheaper and faster of the two hinted modes, and <code>Adaptive</code> pays off only at hint rates well above that.</p>
+<p>A plugin that calls <code>CatchUpAsync</code> when translating a command reads the owner's cursor at once, whatever the mode. Commands are unaffected by the mode.</p>
+<ul>
+<li>A lost hint costs latency, never data. The full round reads every instance, and a bus reconnect triggers one. The worst case is <code>IdlePollInterval</code>, when a hint is lost, when an owner runs a host that publishes no hints, or when an owner uses <code>Polling</code>.</li>
+<li>The idle interval delays noticing a Redis restart, an owner that stopped replicating, and a newly installed instance, each by up to <code>IdlePollInterval</code>. The interval counts from the end of the last full round, so a run of hints can never postpone it.</li>
+<li>A failed round backs off (one <code>PollInterval</code>, doubling to a 5 s cap) before it is retried. While a retry is owed, no dirty round runs, so a storm of hints cannot postpone or skip the retry.</li>
+<li>Under sustained traffic, each instance can cause a read per owner batch (up to 50 a second at the 20 ms batch interval). <code>Adaptive</code> switches to one full round per interval instead.</li>
+<li>Session open and close markers are not hinted. A reader waiting on hints sees a closed session on its next full round.</li>
+<li><code>BehindOwner</code>, shown in the Replication badge of the physical device page's header (Advanced mode) and returned by <code>GetFreshnessAsync</code>, adds how long ago the reader last read the cursor to the owner's own lag. On a quiet <code>Interrupt</code> or <code>Adaptive</code> replica it grows to about <code>IdlePollInterval</code> plus up to a 1 s heartbeat. That is expected, and the <code>behind_owner_seconds</code> metric still reports the owner's lag at the moment of a round.</li>
+</ul>
+<p>Set the mode with <code>Workloads__ObservationReplication__ReaderMode</code>, or <code>workloads.observationReplication.readerMode</code> in the chart. Every replica should run the same mode. A mixed fleet is safe but slower: an <code>Interrupt</code> or <code>Adaptive</code> replica hears no hint from an owner on <code>Polling</code>, so it reads that owner's instances only on its full round. When replication is off on a single node, no reader loop runs.</p>
+<h3 id="what-it-keeps-in-redis">What it keeps in Redis</h3>
+<p>Per workload instance, all under one hash tag: the stream (<code>reeve:workload:obs:{&lt;instance id, no dashes&gt;}</code>), a cursor hash that orders sessions, the latest checkpoint the owner's plugin produced, and the last measured size. Cluster-wide: the set of instances that hold observation bytes (<code>reeve:workload:obs:instances</code>), which divides the budget, and a liveness key.</p>
+<p><strong>Retention has no time limit.</strong> An entry stays until its instance's share pushes it out. A quiet instance's stream can hold frames that are weeks old. A stopped instance keeps its stream and checkpoint until its chain has been closed for <code>DormantAfterHours</code> (24 hours), when the sweep deletes them. That is the price of a session order that survives restarts. The stream holds only what plugins opted in to. Checkpoints hold whatever the plugin chose to put in them, and the plugin contract forbids secrets there.</p>
+<p><strong>Disabling the feature does not free its memory.</strong> The sweep that trims and removes streams runs only while the feature is enabled, so the keys stay as they were. Nothing reads them, and turning it back on continues the same chain. To get the memory back, delete <code>reeve:workload:obs:*</code> while the feature is off.</p>
+<h3 id="cost-model">Cost model</h3>
+<pre><code class="language-text">share   = min(PerStreamBudgetBytes, total / instances)
+total   = TotalBudgetBytes, or when unset
+          min(64 MiB, TotalBudgetPercentOfMaxmemory% × RedisMaxmemoryBytes − replicas × ReaderMaxReplyBytes)
+history = share / (entries per second × bytes per entry)
+</code></pre>
+<p>The budget bounds memory whatever the traffic. At rest the streams hold at most <code>total</code>, and between an append and its trim at most 1.5 × <code>total</code>. Each replica adds, transiently, one poll reply (<code>ReaderMaxReplyBytes</code>) and one append batch per session it owns. What varies between installations is how much history the budget buys, and so how often a lagging replica recovers from a checkpoint instead of reading.</p>
+<p>An entry costs its payload plus field names and an id, roughly two hundred bytes on top of the payload. Measure your own (<a href="#sizing-from-your-own-measurements">below</a>).</p>
+<p><code>instances</code> counts every instance holding observation bytes, including a stopped one whose chain has not been dormant for <code>DormantAfterHours</code>. An instance whose plugin opts into nothing, or whose session ran with replication off, is not counted. Adding one shrinks every share. Each stream converges to its new share on its next append, and quiet ones on the next sweep.</p>
+<p><code>CheckpointIntervalSeconds</code> has to fit inside that history. A restoring replica takes the checkpoint's state and resumes reading from the id the checkpoint named. When the checkpoint is older than the history the share buys, that id has been trimmed, so the replica reports a <code>SequenceJump</code> and reads on from wherever the stream starts. It recovers, but every such recovery costs a gap. The default is 60 s, which 8 MiB covers only below roughly sixty entries a second at 2 KB an entry, and far less at larger frames. In the bench, 64 KiB entries at 50/s left 2.5 s of history, and with checkpoints every 5 s two runs in four reported the jump. A 24 MiB share, or a 1 s interval, cleared it in every run. Set the interval from <code>history</code>, not from the default.</p>
+<p>Without <code>RedisMaxmemoryBytes</code> (an external Redis the chart cannot see) the derived total is its 64 MiB ceiling.</p>
+<p>The owner's cost is one guarded Redis transaction and one memory measurement per batch (a batch every 20 ms while frames arrive, sooner under load), plus a heartbeat each second when nothing was appended. An idle heartbeat is one guarded transaction with no memory measurement and no trim, and a session's first heartbeat trims once. A replica's cost is a couple of pipelined round trips per poll, whatever the number of instances it follows.</p>
+<p>As arithmetic with the defaults: with the chart's 256 MiB <code>maxmemory</code> and two replicas, <code>total</code> is min(64, 51.2 − 2) = 49.2 MiB. Each instance gets the full 8 MiB up to six instances, and the share falls below the 1 MiB <code>MinShareBytes</code> from the fiftieth. How much history 8 MiB buys depends on the adapter's traffic, which ranges from a few frames a minute in a quiet home to hundreds a second while a large fabric re-primes after an adapter restart.</p>
+<p>A share below <code>MinShareBytes</code> refuses nothing. Histories get shorter, larger checkpoints are rejected (a checkpoint may use at most half the share), and replicas report more <code>trimmed-past</code> gaps and gaps that stay open. The health check and <code>reeve_workload_observation_share_below_min</code> report it.</p>
+<h3 id="sizing-from-your-own-measurements">Sizing from your own measurements</h3>
+<p>Size from what your deployment does, with replication enabled, over a period that includes the busiest thing it does (an adapter restart, a rolling backend restart):</p>
+<ol>
+<li><strong>Traffic per workload:</strong> <code>sum by (workload, kind) (rate(reeve_workload_observations_appended_total[5m]))</code>.</li>
+<li><strong>What a stream holds, and for how long.</strong> <code>reeve_workload_observation_bytes</code> is reported by the replica that owns the session, so sum it across replicas. <code>reeve_workload_observation_share_bytes</code> is already the largest share across a replica's instances of the workload, so take the max across replicas. In Redis, <code>MEMORY USAGE reeve:workload:obs:{&lt;instance id, no dashes&gt;} SAMPLES 0</code> gives one stream's bytes, and <code>XINFO STREAM</code> on the same key gives its first and last entry ids. Entry ids are Redis time in milliseconds, so their difference is the history that stream holds.</li>
+<li><strong>Whether that history is enough.</strong> A replica falls behind by more than the history only when it stalls (a paused process, a slow plugin observer, a poll loop that could not reach Redis). Rising <code>reeve_workload_observation_gaps_total{reason=&quot;trimmed-past&quot;}</code> means it happens, and a long <code>reeve_workload_observation_checkpoint_age_seconds</code> means the recovery it forces replays a lot.</li>
+<li><strong>The instance count:</strong> <code>SCARD reeve:workload:obs:instances</code>, or the count the health check prints.</li>
+<li><strong>Headroom for everything else:</strong> Redis's <code>used_memory</code> against <code>maxmemory</code>, with replication on. Redis runs with <code>noeviction</code>, so a full Redis refuses writes. The observation writer pauses on that refusal (<code>reeve_workload_observation_writer_paused</code>), but the cache, sessions and backplane feel it too.</li>
+</ol>
+<p><code>reeve_workload_observation_budget_needed_bytes{knob}</code> says which limit binds and what it has to become to restore <code>MinShareBytes</code> for the current count. While the share is under it, exactly one of <code>knob=&quot;maxmemory&quot;</code>, <code>&quot;total_budget&quot;</code> or <code>&quot;per_stream_budget&quot;</code> is above zero, the same knob and figure the health check names. Then:</p>
+<ul>
+<li>Raise Redis <code>maxmemory</code>, and <code>RedisMaxmemoryBytes</code> with it. The chart does this for its built-in Redis. For any other, set <code>workloads.observationReplication.redisMaxmemoryBytes</code>. This helps only while the derived total is under its 64 MiB ceiling, which is when the gauge names <code>maxmemory</code>.</li>
+<li>Set <code>TotalBudgetBytes</code> for more than the ceiling, or a figure you choose. It is used as given, so make sure Redis has room for 1.5 × that value on top of everything else. The health check reports a total above half of <code>RedisMaxmemoryBytes</code>. Once a total is set, or <code>MinShareBytes × instances</code> passes the ceiling, the gauge and the health check name <code>total_budget</code>.</li>
+<li>To give each instance more history without growing the total, raise <code>PerStreamBudgetBytes</code>, but only if the total divided by the instance count is already above it. Otherwise the total binds.</li>
+</ul>
+<p>Recovery times measured on a test setup of two replicas, two workload instances and one Redis, with the feature on. They are that setup's numbers, not a guarantee, but the right order of magnitude to alarm against:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>What happened</th>
+<th style="text-align:right">Back to a named owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Both replicas restarted, one at a time</td>
+<td style="text-align:right">1 min 57 s</td>
+</tr>
+<tr>
+<td>The replica holding the sessions was killed</td>
+<td style="text-align:right">31 s</td>
+</tr>
+<tr>
+<td>Redis was restarted</td>
+<td style="text-align:right">13 s unavailable; every stream, cursor and the presence key survived</td>
+</tr>
+</tbody>
+</table></div>
+<p>The handover does not wait on a supersede notification. The time is spent noticing a dead replica and waiting for the adapter to reconnect, and <code>HandoverGrace</code> (5 s) does not set it either.</p>
+<p>A rolling restart, one replica at a time with each waiting for <code>/health/ready</code>, leaves every replica reporting the instance complete again (the owner from its own session, the others through replication). A replica that comes back finds the chain where it left it and reads forward. One whose position the share has passed recovers from the owner's checkpoint. Watch <code>reeve_workload_observation_gaps_total</code> through the rollout: a <code>cold-start</code> per instance on a replica that lost its position is expected, and anything else is worth reading. Read how far a follower runs behind from <code>reeve_workload_observation_behind_owner_seconds</code>, where it should sit near the poll interval.</p>
+<h3 id="health-sweep-and-diagnostics">Health, sweep and diagnostics</h3>
+<p>The <code>observation-replication</code> check in <code>/health/details</code> is degraded-tagged and never unhealthy: without replication, plugins do what they do on a single replica. It reads only in-process state, never Redis, and reports, naming up to three instances at a time:</p>
+<ul>
+<li>a share below <code>MinShareBytes</code>, with the <code>maxmemory</code> or <code>TotalBudgetBytes</code> that would restore it</li>
+<li><code>TotalBudgetBytes</code> above half of <code>RedisMaxmemoryBytes</code></li>
+<li>a writer on this replica paused by Redis's out-of-memory refusal for longer than <code>OomRetryMaxSeconds</code></li>
+<li>this replica's view of an instance incomplete for more than five minutes. This leaves out an instance whose session this replica holds (the owner side reports that), and only notes, without degrading, one whose plugin cannot restore a checkpoint.</li>
+<li>a poll loop that has not finished a round in ten of its longest regular sleeps (<code>PollInterval</code> in <code>Polling</code>, <code>IdlePollInterval</code> in <code>Interrupt</code> and <code>Adaptive</code>, so 50 s at the default idle interval), or in 10 s (twice its longest backoff), whichever is longer</li>
+</ul>
+<p>The <code>reeve_workload_observation_reader_mode</code> gauge and the start-up line <code>Observation reader loop started (mode …)</code> confirm which mode a replica runs.</p>
+<p>The leader runs a sweep every <code>InstanceRegistrationSeconds</code> (60 s). It reconciles the instance set with the cursors in Redis, trims streams that have reached their share, and deletes dormant chains and keys left without a cursor. It also marks the chain of any instance whose session never opened one, so that every replica sees the gap (<code>reeve_workload_observation_taints_total{source=&quot;not_replicating&quot;}</code>). Every step is idempotent, and a failure costs that instance, not the pass.</p>
+<p><strong>A gap in the feature itself is not trusted.</strong> Every replica running the feature extends the liveness key. It lapses after 120 s with no such replica, or when Redis loses it. The sweep then marks every chain as broken once (<code>reeve_workload_observation_taints_total{source=&quot;alive_lost&quot;}</code>). Turning it off everywhere, or a full outage longer than two minutes, therefore costs one checkpoint round per instance when it comes back. Turning it off on one replica does not, because that replica's sessions are still recorded in the chain, without their frames, and the others report the time as a gap.</p>
+<p>The device detail page shows, in Advanced mode, each workload instance's state on the replica that served the page: where its view comes from (the local session, replication, or neither), whether it is complete, how far behind the owner it is, and whether the owner is paused.</p>
+<h2 id="read-replicas">Read replicas</h2>
+<p>A second, read-only database context binds to the optional <code>ReplicaDatabase</code> connection. It is injected only into services classified replica-safe: analytics, device and location history, utility aggregation and high-volume collection listings. Everything else stays on the primary.</p>
+<p>Read-only is not replica-safe. Token revocation, one-time-code replay protection and session role sync are read-only, and a stale answer to any of them is a security defect. Authentication, authorization, security and rate-limiting reads therefore never leave the primary. Neither does any read-after-create target (get-by-id, detail views, personal dashboards), which is why no read-your-writes stickiness is needed. The <code>postgresql-replica</code> health check asserts that the endpoint is a standby (<code>pg_is_in_recovery()</code>), so a connection string pointing at the primary is reported rather than accepted. Unset the connection and every read falls back to the primary.</p>
+<h2 id="readiness-and-degradation">Readiness and degradation</h2>
+<p><code>/health/live</code> answers while the process runs. <code>/health/ready</code> reflects hard dependencies and the replica's own phase: the primary database, the cluster library's check (the replica has joined and is serving) and the <code>safe-mode</code> check. Redis, discovery and the read replica are degraded-tagged. They appear in <code>/health/details</code> for alerting and never pull a pod out of rotation. An outage of one of them degrades parts of the product while authentication, scenes, dashboards and automations keep working, and taking the pod out of the load balancer would turn a partial outage into a total one. Multi-replica correctness needs Redis, but that is enforced at start-up, not by the readiness probe. See <a href="../observability/#health-checks">observability</a>.</p>
+<p>A replica that is not serving, fenced or behind answers API requests with a problem document whose top-level <code>errorCode</code> is <code>replica_not_serving</code>, <code>replica_fenced</code> or <code>replica_behind</code>, plus <code>Retry-After</code>. A write whose commit is refused mid-request answers <code>503</code> <code>write_refused</code>, or <code>202</code> <code>write_unconfirmed</code> once entries were appended. The refusal is logged and carries <code>Retry-After</code> and the security headers.</p>
+<p>Sign-in, health, metrics, <code>/version</code>, system status, replica logs, the recovery endpoints, <code>/api/admin/cluster/skips</code> and <code>/api/admin/cluster/status</code> (both need <code>home.manage</code>) still answer on a fenced replica, so an operator can reach it. <code>GET /api/admin/cluster/status</code> answers every member's row, sections and fence history as JSON, with Redis down and on a fenced replica.</p>
+<h3 id="what-a-fenced-replica-does">What a fenced replica does</h3>
+<p>A fenced replica stops its unit kinds at fence step 0 and leaves the rest of the coordination at once. It claims no device-model job and no automation fire, and hands no running plugin instance to commands, notifications, alert deliveries, peer plugin calls or discovery scans. It takes its share back once the cluster library reports it <code>Serving</code> after that fence (the unit kinds at the library's next placement pass), whatever <code>/health/ready</code> says for other reasons. The log reads <code>This replica is fenced: it aborted N open connections…</code> at the fence and <code>This replica serves again after fence N…</code> at readmission.</p>
+<p>Its plugin instances keep running and receiving device events, so an automation fired by an event that only the fenced
+replica hears does not run during the fence. An event a peer also hears runs there. A plugin connection lease and the
+MQTT availability mutex read lost from fence step 0: the leader publishes <code>offline</code> and releases, and a plugin that
+observes <code>IPluginConnectionLease.Lost</code> or polls <code>IsStillOwnedAsync</code> closes its connection and disposes the lease,
+after which a peer may take the device. The plugin operation locks read lost from step 0 too, so an install, update,
+sync or retention pass stops at its next step. The demo seed's boot lock stays held, because it is taken only at boot.
+A fire queued just before the fence is dropped. Two races remain at the instant of the fence: an alert delivery
+already in flight spends an attempt, and the boot-time demo seeder can try to start an instance that is already
+running.</p>
+<h3 id="a-replica-in-safe-mode">A replica in safe mode</h3>
+<p>A replica in safe mode is fenced on the host side. <code>/health/ready</code> answers 503, so on Kubernetes the Service drops it, and a middleware refuses every request outside the fenced-member exemptions with 503 <code>replica_not_serving</code>. Compose's balancer ignores readiness, so there only the refusal applies. It stays <code>Serving</code> in the cluster library, so a peer's Cluster tab lists it and restarts it over the member ask. A lone replica is not reachable through the Service until it restarts. See <a href="../troubleshooting/#a-single-replica-in-safe-mode-on-kubernetes">troubleshooting</a>.</p>
+<ul>
+<li>It does not take the workloads-engine mutex. It advertises the <code>safe-mode</code> capability before it joins, and the placer gives it no kind that forbids it. The trigger host, alert delivery, the OAuth refresh, the secret rotation, the blueprint, widget and resource-index syncs, the artifact-store repair, the system-plugin bootstrap, the Matter bridge link, the config-flow reconciliation and the baby monitor run on a peer. A lone replica in safe mode leaves those unowned and keeps running the database-only kinds.</li>
+<li>It runs no plugins, so a request that needs a plugin type loaded (starting a flow, creating an instance) is refused.</li>
+<li>OIDC answers 503 on the sign-in routes it still serves, so a federated sign-in whose challenge or callback lands there (Compose) fails and has to be retried. A login page loaded from it shows the password form and no provider button until a reload lands elsewhere. With local login disabled it accepts a password only from an account holding the Administrator role.</li>
+</ul>
+<h3 id="skips">Skips</h3>
+<p>The host binary opens and closes a skip without starting the host or joining the cluster. Run it with the replica's usual configuration:</p>
+<pre><code class="language-bash">dotnet Reeve.Api.dll --cluster-skip open --type &lt;type&gt; --from &lt;seq&gt; --reason &lt;text&gt; --by &lt;name&gt;
+dotnet Reeve.Api.dll --cluster-skip close --id &lt;id&gt; --by &lt;name&gt;
+dotnet Reeve.Api.dll --cluster-skip list
+</code></pre>
+<p><code>--from</code> comes from the Error log of the failing type, which names the type and the first unapplied seq. A successful open prints <code>Opened &lt;id&gt;</code>. Keep the id, or read it back with <code>list</code>. <code>list</code> prints each open skip (id, type, first seq, operator, time, reason) from the freshest member's <code>skips</code> status section, and exits 1 rather than print an empty list when no replica reports that section yet. A listing from a lagging member may still show a closed skip. Control characters are stripped from printed fields, because they arrive through the HTTP endpoint.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Exit code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Success. Closing prints the repair seq, and closing a skip again is not an error.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Open refused: replicas have already acknowledged <code>--from</code> or beyond (<code>Refused(AckedSeq &lt;n&gt;)</code>).</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Malformed command (prints usage) or any error, including an unknown id.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The command waits at most 30 s for the synchronous standby. On that timeout it prints <code>Cluster skip command timed out while waiting for the standby…</code> and exits 1, but the open may have committed under an id it never printed. Do not open again, which would open a second skip. Each running replica logs a Critical line <code>A skip is open: … (skip &lt;id&gt;, opened by &lt;name&gt;: &lt;reason&gt;)</code> at its next read of the open skips, and <code>reeve_cluster_skip_open</code> rises for the type. Take the id from that line. A timed-out close is simply run again.</p>
+<h3 id="lowering-a-version-or-protocol-floor">Lowering a version or protocol floor</h3>
+<p>The host binary lowers a cluster floor without starting the host or joining the cluster:</p>
+<pre><code class="language-bash">dotnet Reeve.Api.dll --cluster-floor lower-version --version &lt;X.Y.Z|none&gt; --by &lt;name&gt;
+dotnet Reeve.Api.dll --cluster-floor lower-protocol --protocol &lt;N&gt; --by &lt;name&gt;
+</code></pre>
+<p>Every flag is required. <code>none</code> clears the version floor, and a version is the plain <code>X.Y.Z</code> of the old build, without <code>+&lt;build&gt;</code> or <code>-rc.N</code>. The command reads the database like the skip command and needs the backend's environment and a <code>REPLICA_ID</code> no member uses. In a rollback it runs while every replica is stopped, so use a one-off container of the backend image (<code>docker compose run --rm -e REPLICA_ID=floor-cli backend dotnet Reeve.Api.dll --cluster-floor …</code>, or a pod from the image with the backend's secrets). The command is check-then-act: a starting or still-joining replica is not seen, so a full stop remains the rule around it.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Exit code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td><code>Lowered …</code>, or <code>Not lowered: …</code> when the floor is already at or below the value, so a retry is a success.</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>Changed: …</code>: the floor moved while the command ran. Run it again.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Refused: a member holds a valid lease in a state other than <code>joining</code> (named on stderr). Stop it first. A cleanly stopped or killed replica also blocks it until its lease ends (<code>LeaseTtl</code>, 30 s), so wait and run it again.</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Malformed command (anything but <code>X.Y.Z</code> or <code>none</code>; prints usage) or any other error (prints the cause). A 30 s standby timeout also exits 1 and the floor may have been lowered. Run it again, and a lowering that landed answers <code>Not lowered</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The sequence around it, a full stop, is in <a href="../upgrading/#rolling-back-after-a-floor-raise">upgrading</a>.</p>
+<h3 id="object-storage-backend-switch">Object-storage backend switch</h3>
+<p>An object-storage backend switch holds on any number of replicas. Every storage call reads the active backend and the migration state from the database, so a write on any replica is refused from the moment the switch is accepted, and every replica reads and writes the new backend from the moment the cutover commits. It is safe to purge the old backend as soon as the admin page shows the migration done. Do not switch backends during a rolling update, since a replica still on an older release does not take part. The provider list is a change-log aggregate (<code>object-storage</code>): adding, editing or removing a provider reaches every replica through the change log without polling.</p>
+<ul>
+<li>The claim takes write admission exclusively, then drains in-flight write leases. Cutover closes general admission and drains all leases. Each admission hold is capped at half <code>ObjectStorage:Gate:SharedWaitTimeout</code> (5 s with the 10 s default), and new calls wait or retry while it is held.</li>
+<li>If a drain is postponed, the owner of <code>object-storage-migration</code> releases its locks and scans again after 3, 6, 12, 24, then 48 s, capped at 60 s. A completed attempt resets the delay to 3 s. A replica whose host is gone releases its share within about half a minute, unless a connection pooler sits between it and PostgreSQL.</li>
+<li>While a migration runs, object-storage writes are blocked, so an install refuses with <code>artifact_store_migrating</code> and a <code>503</code> until it finishes. A read is refused only while a claim or cutover step holds the barrier. Otherwise it reaches the source backend, so a cold replica can still boot from a stored artifact throughout the copy.</li>
+<li>The pre-download size gate of an install reads the replica's own hint of the active backend's cap, which an idle replica refreshes on its next storage call or poll, up to a minute later. Between a cutover and that refresh, the same artifact can refuse with <code>artifact_too_large</code> on one replica and install on another. The write itself is always checked against the cap of the backend it lands on.</li>
+</ul>
+<h3 id="connection-pools">Connection pools</h3>
+<p>Budget PostgreSQL <code>max_connections</code> for every replica's pools, at their caps:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pool</th>
+<th>Cap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Application</td>
+<td><code>Database__Pool__MaxSize</code></td>
+</tr>
+<tr>
+<td>Object-storage gate</td>
+<td><code>Database__ObjectStoragePool__MaxSize</code> (8)</td>
+</tr>
+<tr>
+<td>Cluster library</td>
+<td>four pools capped at <code>Database__Pool__MaxSize</code>, a renewal pool of 8, a read-index pool of 16, and unpooled applier connections</td>
+</tr>
+</tbody>
+</table></div>
+<p>Real use is a handful of connections, but a burst can reach the caps.</p>
+<h2 id="the-mqtt-broker-is-the-operators">The MQTT broker is the operator's</h2>
+<p>Reeve ships no broker, and scaling the backend scales none. Every replica's MQTT integrations connect to the broker named in the plugin instance's settings, so a highly available MQTT setup is a clustered broker of your own.</p>
+<h2 id="the-docker-workload-provider">The Docker workload provider</h2>
+<p>The Docker workload provider is bound to one backend replica's daemon, so it runs on a single backend only. A clustered host refuses to start while Docker is the stored provider or a live workload is managed on it (exit code 75, with a message naming the rule), and refuses a save that selects it. A workload row frozen by the operator's switch to Manual, or by the host's hold of one, counts as the operator's own runtime, which the engine never touches. A switch in progress still counts as Docker in use. Automatic provider selection never picks Docker in a cluster, because Docker's probe is per replica and would resolve differently on each. The provider stays registered for preview, orphan handling and an explicit test. Use Kubernetes or Manual for several replicas.</p>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Camera WebRTC signalling: what the host relays, and what it never touches · Reeve docs</title>
+<meta name="description" content="Some cameras cannot be proxied. A Matter 1.5 camera speaks WebRTC and nothing else: its WebRtcTransportProvider cluster carries SDP strings and candidate lists, and there is no HTTP origin to dial. Fo">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../../operations/secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../../operations/running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../../operations/upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../../operations/backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../../operations/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../operations/troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Camera WebRTC signalling</a>
+<a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../security/authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../security/authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../../operations/matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../../operations/media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Architecture</p>
+<article class="doc">
+<h1 id="camera-webrtc-signalling-what-the-host-relays-and-what-it-never-touches">Camera WebRTC signalling: what the host relays, and what it never touches</h1>
+<p>Some cameras cannot be proxied. A Matter 1.5 camera speaks WebRTC and nothing else: its
+<code>WebRtcTransportProvider</code> cluster carries SDP strings and candidate lists, and there is no HTTP origin
+to dial. For those, <code>ICameraMediaSource</code> has nothing to return, and the picture is only reachable if
+the viewer and the camera become peers, or if the shared media plane pulls the camera and becomes the
+viewer's peer instead.</p>
+<p><code>ICameraWebRtcSource</code> is the second, optional camera interface. A plugin that implements it can
+negotiate a peer connection between the viewer and its camera, with the backend relaying the
+negotiation and carrying none of the media. The proxy contract and the media plane's own rules are on
+<a href="../camera-media/">camera-media.md</a>.</p>
+<pre><code class="language-text">viewer --ws--&gt; backend --in-process--&gt; plugin --&gt; camera
+       &lt;--ws--         &lt;--callback--          &lt;--
+
+media:  viewer ===============================&gt; camera
+        viewer &lt;=fMP4= backend &lt;=== workload
+
+with a media plane deployed, for a camera the plane can pull:
+
+viewer --ws--&gt; backend --WHEP--&gt; media plane --RTSP--&gt; camera
+       &lt;--ws--         &lt;--------
+
+media:  viewer ===========================&gt; media plane ==&gt; camera
+</code></pre>
+<h2 id="the-route-and-the-vocabulary">The route and the vocabulary</h2>
+<p><code>GET /api/devices/{id}/camera/webrtc.ws</code> is a WebSocket, session cookie only, authorised and
+slot-gated exactly like <code>stream.ws</code>. One socket is one negotiation, and closing it ends the session on
+the device.</p>
+<p>Seven message kinds, all JSON, all <code>{&quot;type&quot;: …}</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>type</th>
+<th>direction</th>
+<th>carries</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ice-servers</code></td>
+<td>host → viewer</td>
+<td><code>iceServers</code> and <code>iceTransportPolicy</code>: empty and <code>all</code> unless viewer STUN is configured. Always first, and the go-ahead to build</td>
+</tr>
+<tr>
+<td><code>outcome</code></td>
+<td>viewer → host</td>
+<td>how a configured negotiation ended; read by the host's codec before it is parsed as a signal, and never a <code>CameraSignal</code>; see <a href="#what-the-viewer-builds-and-reports">What the viewer builds and reports</a></td>
+</tr>
+<tr>
+<td><code>keepalive</code></td>
+<td>host → viewer</td>
+<td>nothing; it exists so an idle socket is not read as a dead one</td>
+</tr>
+<tr>
+<td><code>offer</code></td>
+<td>viewer → camera</td>
+<td><code>sdp</code></td>
+</tr>
+<tr>
+<td><code>answer</code></td>
+<td>camera → viewer</td>
+<td><code>sdp</code>, and <code>via</code> (see below)</td>
+</tr>
+<tr>
+<td><code>candidate</code></td>
+<td>both</td>
+<td><code>candidate</code>, <code>sdpMid</code>, <code>sdpMLineIndex</code>. A viewer's candidate is one line of at most 1024 characters or it is dropped; on a configured plane session it is forwarded to the plane by a WHEP <code>PATCH</code></td>
+</tr>
+<tr>
+<td><code>end</code></td>
+<td>both</td>
+<td><code>reason</code>, the sentence only</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>CameraEndReason</code> is host-side vocabulary and does not travel: the plugin's machine-readable reason
+decides what the host does and what Matter is told, and the viewer is shown the sentence beside it.</p>
+<h3 id="the-host-reads-the-envelope-not-the-payload">The host reads the envelope, not the payload</h3>
+<p><code>Sdp</code> and <code>candidate</code> are strings it forwards verbatim, with two exceptions that sit in the plane's
+session and nowhere else: a configured session reads each viewer candidate it forwards and the plane's
+answer (see <a href="#a-configured-session-forwards-the-viewers-candidates">A configured session forwards the viewer's candidates</a>),
+and a host-negotiated ingest splices the camera's candidates into its answer. The codec checks that a
+viewer's <code>candidate</code> is a single line of at most 1024 characters on every route, so a plugin or the
+plane is never handed a second SDP line through it.</p>
+<h3 id="via-is-the-hosts-measurement-of-its-own-routing"><code>via</code> is the host's measurement of its own routing</h3>
+<p>It is the one field the host adds to a relayed message, and it names which hop produced the answer:
+<code>media-plane</code>, or <code>camera</code> for everything else. The viewer cannot work this out itself, since an answer
+from the plane and one from the camera behind it are the same shape, and which one arrived is the first
+thing a stalled picture turns on. It is enforced in both directions: the host stamps <code>camera</code> on any
+answer reaching it unstamped, and the sink handed to a plugin clears the field on everything it raises,
+so a plugin naming a hop never reaches the viewer.</p>
+<h3 id="only-the-host-originates-ice-servers">Only the host originates <code>ice-servers</code></h3>
+<p>A client that sends one is not relayed: the policy is the host's decision, not something a viewer may
+assert. Anything else unreadable is dropped and the negotiation carries on, because the viewer writes
+every byte on this socket and a fumbled candidate must not end a session.</p>
+<h3 id="both-camera-sockets-need-their-own-proxy-location-in-compose">Both camera sockets need their own proxy location in Compose</h3>
+<p>On Kubernetes <code>/api</code> is routed straight at the backend Service and nginx-ingress upgrades on its own. In
+Compose the frontend container is the shared origin, and its <code>/api/</code> proxy forwards no <code>Upgrade</code> header,
+so <code>stream.ws</code> and <code>webrtc.ws</code> each have their own location in <code>frontend/nginx.conf</code>.</p>
+<h2 id="the-relay">The relay</h2>
+<h3 id="signalling-is-bounded-with-backpressure-not-loss">Signalling is bounded with backpressure, not loss</h3>
+<p>The relay carries signalling both ways and never touches media. The queue from the camera holds 256
+signals, a full candidate exchange several times over, and a full queue makes the writer wait rather than
+dropping: a dropped ICE candidate half-connects a session, which is worse than a slow one.</p>
+<h3 id="a-keepalive-runs-well-under-the-front-proxys-idle-limit">A keepalive runs well under the front proxy's idle limit</h3>
+<p>Once the peers are talking this socket carries nothing, so the relay sends a <code>keepalive</code> every 20 seconds,
+well under the 60 seconds the front proxy allows an idle response on the API prefix.</p>
+<h3 id="the-negotiation-loop-is-the-sockets-only-writer">The negotiation loop is the socket's only writer</h3>
+<p>A WebSocket forbids two concurrent sends, so every send goes through the negotiation loop, apart from the
+shutdown close, which takes the send lock.</p>
+<h3 id="the-cameras-teardown-is-bounded-and-the-encoder-is-released-before-the-slot">The camera's teardown is bounded, and the encoder is released before the slot</h3>
+<p>Disposing the plugin's session ends it on the device. The relay waits at most ten seconds for that before
+giving the viewer slot back regardless, because a plugin dialling a vanished workload can hang for as long
+as its own timeout; a hang then costs the encoder, not the gate. The encoder is released before the slot
+that admitted it.</p>
+<h3 id="a-refusal-is-an-http-answer">A refusal is an HTTP answer</h3>
+<p>The socket is accepted only once the plugin has a session, so a refusal reaches the viewer as an HTTP
+status and a sentence; nothing may escape after the 101.</p>
+<h2 id="the-viewer-offers">The viewer offers</h2>
+<p>Both back ends accept a remote offer (Matter through <code>ProvideOffer</code>, go2rtc through <code>webrtc/offer</code>), so
+the viewer offering gives the player one code path. It also settles who the peers are: with the viewer's
+own SDP on the wire, the backend cannot be a party to the connection, because it never holds a
+fingerprint.</p>
+<h2 id="the-third-path-a-camera-the-media-plane-pulls">The third path: a camera the media plane pulls</h2>
+<p>An operator may deploy a shared media server, and a plugin may say where that server can pull one of its
+cameras from. When both are true the far peer is the plane rather than the camera, and the host answers
+the negotiation itself: it registers a path over the plane's control API, posts the viewer's offer to
+WHEP and relays the answer back. The socket, the vocabulary and the ladder are unchanged, and the viewer
+is never told the plane exists. The plane's ownership, path and switch rules, and how its own timers are
+rendered from the same number, are in <a href="../../reference/media-plane/">Media plane</a>.</p>
+<h3 id="a-viewers-candidates-go-nowhere-unless-viewer-stun-is-configured">A viewer's candidates go nowhere, unless viewer STUN is configured</h3>
+<p>The plane's answer carries every candidate it has, and where it has a public address the viewer's own
+connectivity checks reach its one muxed port, so the connection comes up from an offer that carried none
+and the host parses no viewer SDP. Where the plane's only off-LAN address is one it learned by STUN, a
+viewer off the LAN connects only if the plane sends first, and the plane can send only to an address it
+has been told: that is the one case in which the host forwards candidates.</p>
+<h3 id="the-ladder-is-committed-by-the-answer-not-by-the-session">The ladder is committed by the answer, not by the session</h3>
+<p>A plane that will not take the registration, cannot be reached to take it, or takes it and then refuses
+the viewer, leaves the camera on the transport it already had: the host opens the plugin's own
+negotiation instead and passes it the same offer, so the viewer is answered by the camera rather than told
+there was no room. Only after an answer has gone out is the choice final; a plane that fails later ends
+that negotiation, and the client drops to the rung below on its own. The client knows a single WebRTC
+route, so from there the next rung is fMP4, not the direct peer connection. Before spending anything on
+the device the host asks two questions, in order: whether this replica's own ingest already holds that
+camera (a host-negotiated pull holds the encoder a fallback would ask for, and a second request turns a
+refusal into a broken camera), and then <code>CanNegotiateAsync</code>, the contract's allocation-free probe. When
+the camera refuses anyway, the viewer is shown the camera's reason rather than the plane's.</p>
+<h3 id="the-window-is-the-viewers-and-every-other-budget-derives-from-it">The window is the viewer's, and every other budget derives from it</h3>
+<p>The browser gives the negotiation twenty seconds from the moment the player mounts, cleared only by media
+arriving. Everything below it is sized to fit:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>budget</th>
+<th>value</th>
+<th>derives from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the viewer's window</td>
+<td><strong>20 s</strong> (<code>MEDIA_DEADLINE_MS</code>)</td>
+<td>the authority; nothing above it</td>
+</tr>
+<tr>
+<td>the backend's WHEP wait</td>
+<td><strong>16 s</strong> (<code>WhepWait</code>)</td>
+<td>the plane's own, plus one step</td>
+</tr>
+<tr>
+<td>the plane's own source dial</td>
+<td><strong>14 s</strong> (<code>cameras.mediaPlane.readTimeout</code>)</td>
+<td>the one configured number</td>
+</tr>
+<tr>
+<td>one host-negotiated ingest</td>
+<td><strong>12 s</strong> (<code>IngestBudget</code>)</td>
+<td>the plane's own, less one step; it holds a camera that answers ten seconds after the offer, as one with no route to the internet does while it waits on its own STUN server, plus the candidate grace</td>
+</tr>
+<tr>
+<td>a held path's wait to be ready</td>
+<td><strong>4 s</strong> (<code>PathReadyWait</code>, at most 8 s)</td>
+<td>spent before the viewer is offered to the plane, for a held path only; neither adds to the 16 s. A held camera that never comes up is refused after the wait, and the viewer falls back with the rest of its twenty seconds</td>
+</tr>
+</tbody>
+</table></div>
+<p>Only the middle number is configured. The two either side are derived from it in
+<code>CameraMediaPlaneOptions</code>, one <code>LadderStep</code> (2 s) apart, so the three cannot be moved independently. The
+chart refuses a <code>readTimeout</code> outside 10 s to 16 s, because at seventeen the backend is still waiting for
+the plane after the browser has given up.</p>
+<p>The backend's sixteen seconds let the plane's own verdict arrive rather than being cut off. Typically, a
+viewer reaching a cold on-demand path is answered in about 2.5 s, a warm one in 0.1 s, and a path whose
+source is slow or absent is refused with 400 at the plane's <code>readTimeout</code>, not a hang. That refusal fires
+the fallback, and the viewer keeps the rest of its twenty seconds to dial the camera.</p>
+<h3 id="a-camera-the-plane-cannot-dial-is-pulled-from-the-backend">A camera the plane cannot dial is pulled from the backend</h3>
+<p>A Matter camera has no address for anybody: it negotiates, and only the backend can hold that
+negotiation. Such a plugin declares <code>CameraPlaneIngest.HostNegotiated</code>, and the host registers a path
+pointing at itself: the plane pulls over WHEP from a route on the backend, offers <code>recvonly</code>, and the
+route answers with the camera's own SDP. The scheme follows the ingest address, <code>whep</code> for <code>http</code> and
+<code>wheps</code> for <code>https</code>. The viewer's side is unchanged: it reads from the plane, which is the leg the fMP4
+remux is cut from.</p>
+<p>Facts that shape that route:</p>
+<ul>
+<li>The plane gives it <code>readTimeout</code>, cut to the second. The whole exchange with the device (reaching
+the plugin, offering, waiting for the answer and its candidates) fits inside the 12-second
+<code>IngestBudget</code>, under the plane's own so a camera that is too slow is refused here rather than cut there,
+where nothing says why. Nothing can be cached between attempts, because each offer carries new ICE
+credentials. Neither the per-path <code>whepHandshakeTimeout</code> nor the global <code>webrtcHandshakeTimeout</code> is
+this budget.</li>
+<li>The path is on demand, so it is dialled once per reader and not retried. With no reader no request
+reaches the route; with one reader, exactly one, cut at <code>readTimeout</code>, after which the source is
+destroyed rather than re-offered. A camera that cannot answer in time costs that viewer their click and
+nothing else, and nothing warms up behind a failure.</li>
+<li>The negotiation sends no ICE servers and the answer carries its candidates. The plane applies an
+answer once and takes no candidate after it, so the host buffers the camera's early candidates until the
+answer can be sent whole, waits a grace for more (<code>IngestCandidateGrace</code>, 750 ms) for a camera that never
+says it has sent its last, and splices the trickled candidates into the answer's own media section, back
+to front, changing nothing else. An answer that already carries them is passed through untouched. mDNS
+candidate names are refused on this route.</li>
+<li>The teardown follows the <code>Location</code>. The session <code>Location</code> is absolute and names the replica that
+answered (<code>IngestAddress</code> is the replica's own address, not the Service's), so the session is ended
+where it lives rather than on whichever replica a Service would pick.</li>
+<li>One camera, one ingest session. The camera has one encoder, so a session the replica still holds is
+ended before the new offer is answered: a fresh <code>ProvideOffer</code> while the previous session holds the
+encoder is refused by the camera itself. A fallback viewer is not sent to the device while the plane
+holds it. The capacity ceiling (<code>IngestCapacity</code>, 32 per replica) counts cameras, so a replica at its
+limit can still renegotiate anything it already holds. Sessions outlive the request, are identified by
+the handle in the URL the plane receives, and are refused when the replica is going down. A session is
+always disposed on abandon, or an encoder keeps running on a device nobody watches.</li>
+</ul>
+<p>The route is authenticated by a credential derived per camera path from one configured secret and
+compared in fixed time, presented as HTTP Basic because that is what the plane sends when the address it
+was told to pull carries a userinfo. A credential that leaks opens that one camera's negotiation and no
+other; without the secret the host serves no ingest.</p>
+<p><code>ICameraPlaneIngestSource</code> is what a plugin implements to take part: one call answering how the plane may
+get a device (an address to dial, a negotiation to ask for, or null for neither). The plugin deploys
+nothing, holds no credential for the plane and never calls it.</p>
+<p>A camera that declares an ingest is served by the plane even if its plugin could also peer with the
+viewer directly: the plugin is the only party that knows whether its own peering is reachable, so
+declaring the ingest is how it says which it wants.</p>
+<p>A camera's path outlives its viewers. It is registered on the first negotiation and left there, because
+the plane dials the camera on demand and drops it when the last viewer goes; the host rewrites the path
+only when the camera's address has changed. See <a href="../../operations/deployment/">deployment</a> for what the
+operator deploys and <a href="../../operations/configuration/">configuration</a> for the settings.</p>
+<h2 id="remote-viewers-reach-the-plane-through-stun-first">Remote viewers reach the plane through STUN first</h2>
+<p>Without a forwarded port the plane's only off-LAN address is one it learned by STUN, and a viewer reaches
+it only if the plane sends to the viewer's own mapped address first. The offer carries no candidates and
+the plane cannot learn the address as peer-reflexive until a check gets through, so without forwarding
+every off-LAN session fails. STUN comes before TURN because it needs no account, no credential and no
+budget, and the statistics below show whether anyone needs more. The public-port setup is an equally
+supported setup: it reaches networks STUN cannot, and the choice is the operator's.</p>
+<h3 id="viewer-stun-is-opt-in-and-validated-entry-by-entry">Viewer STUN is opt-in and validated entry by entry</h3>
+<p>With nothing configured, <code>ice-servers</code> stays <code>[]</code> and <code>all</code>, viewer candidates for a plane session are
+dropped, the viewer sends nothing new and no statistics are collected. The browser's STUN list is its own
+option, <code>Cameras:MediaPlane:ViewerStunUrls</code>. An invalid entry (anything but <code>stun:host[:port]</code>) is
+dropped with a startup warning naming its index, never its value, and the valid entries stay; an empty
+one is skipped silently, because an unset Compose variable binds <code>&quot;&quot;</code>. Plane STUN never implies viewer
+STUN: on a port forward behind a node's source NAT, viewer STUN and trickle make the plane's checks leave
+from the node's address rather than the forwarded one, and remote viewers fall back where empty ICE
+servers connect.</p>
+<h3 id="a-configured-session-forwards-the-viewers-candidates">A configured session forwards the viewer's candidates</h3>
+<p>A session is <em>configured</em> when its <code>ice-servers</code> message carried servers, which is when
+<code>Cameras:MediaPlane:ViewerStunUrls</code> holds a valid entry, the plane is configured and the session is a
+plane session. An unconfigured session, and every camera-direct one, drops viewer candidates bound for the
+plane; a fallen-back camera gets every candidate.</p>
+<ul>
+<li>Each candidate is one <code>PATCH</code>, in arrival order, to the resource the WHEP <code>POST</code> returned, as an
+<code>application/trickle-ice-sdpfrag</code> body: the offer's <code>m=</code> line for the section the candidate's <code>sdpMid</code>
+names (else its <code>sdpMLineIndex</code>, else the first), <code>a=mid:</code> with that section's index, and the candidate
+verbatim. No fragment carries <code>ice-ufrag</code> or <code>ice-pwd</code>, so none can restart ICE. An mDNS (<code>.local</code>) host
+and the empty end-of-candidates value are not forwarded: the plane cannot use the first and has nothing
+to apply for the second.</li>
+<li>A failure never ends the session. A network error, a timeout, a 502, 503 or 504 is retried once after
+250 ms. A 4xx or a 500 is not, because the plane answers 500 to a fragment it cannot apply and a repeat
+gets the same answer. Each attempt is cut at one second, since the <code>PATCH</code> runs inline in the viewer's
+pump. A failure after the retry is counted and logged at debug. At most 50 candidates are forwarded per
+session; later ones are dropped and counted.</li>
+<li>What the host reads. Each forwarded candidate for its address and type, and the plane's answer for
+<code>srflx</code> and public <code>host</code> candidates. From the two the session derives <code>home</code>, <code>outside</code> or <code>unknown</code>
+for the viewer, and discards the addresses.</li>
+<li>The outcome. The relay hands a configured plane session the first <code>outcome</code> it receives and ignores
+the rest; on any other session it drops it. Because the viewer reports after it has been told the
+negotiation ended, a host-originated <code>end</code> on a configured plane session keeps the reader going for up
+to five seconds, until the outcome arrives or the viewer closes. An unconfigured session is torn down at
+once.</li>
+<li>The record. When a configured plane session is disposed, once, it hands one record to a recorder
+that counts it and writes a <code>media_plane_viewer_negotiations</code> row on the thread pool. Nothing waits for
+the insert, so it cannot delay the viewer slot or the plane's <code>DELETE</code>; a failed insert is logged and
+dropped, as is the row of a session that ends while its replica drains. A session that never reported is
+recorded as <code>unreported</code>. The columns are flags and classes (<code>answered</code>, <code>plane_srflx</code>,
+<code>plane_public_host</code>, <code>viewer_srflx</code>, <code>viewer_network</code>, <code>result</code>, <code>pair</code>, <code>ice_connected</code>), and check
+constraints refuse anything else, so no address can be stored: addresses are gone before the record
+exists. The table is a hypertable on <code>started_at</code> with 62 days of retention.</li>
+<li>What reads it. <code>GET api/admin/media-plane/viewer-stats?window=24h|30d</code> answers counts by network,
+result and pair, the ICE-failure share among answered <code>outside</code> viewers, and the same for answered
+viewers with no srflx while the plane had a public address. <code>status.viewerIce</code> exists only while viewer
+STUN is on, and flags the plane when the last five answered negotiations in 15 minutes all lacked both a
+plane server-reflexive and a public plane host candidate; that is all the host knows, not why. Each share
+also counts the answered sessions that never reported. Both read <code>cameras.media.view</code>. A failure counts
+only when the viewer reported it with ICE never connected.</li>
+</ul>
+<p>A viewer can falsify its own outcome, so the figures are operator statistics and never a security
+decision. Viewers on networks STUN cannot cross keep fMP4, and a camera with no fMP4 rung has no picture
+there.</p>
+<h2 id="no-relay-and-no-disclosure-policy">No relay, and no disclosure policy</h2>
+<p>A viewer that cannot route to a camera reaches the media plane, which answers with its own addresses and
+keeps the camera off the wire, without a component to operate, a shared secret to hold or a credential
+to mint per viewer. The host originates the <code>ice-servers</code> message only as the go-ahead a client waits for
+before building anything. Without viewer STUN it is a literal: an empty list and <code>all</code>. The viewer STUN
+setting can fill the list with <code>stun:</code> servers, and nothing else.</p>
+<h2 id="what-the-viewer-builds-and-reports">What the viewer builds and reports</h2>
+<p>The viewer builds its <code>RTCPeerConnection</code> from the <code>ice-servers</code> message: <code>iceServers</code> and
+<code>iceTransportPolicy</code>, each server <code>urls</code> as a string or strings plus optional <code>username</code> and
+<code>credential</code>. The check is on shape only. Anything of the wrong shape, from one bad entry to an unknown
+policy, makes the whole payload <code>[]</code> with no policy, which is the unconfigured case. The offer and the
+trickled candidates are unchanged, and a failed negotiation takes the ladder's existing routes out.</p>
+<p>A configured session, and only that one, reports. It sends one <code>outcome</code> message on the signalling
+socket, at most once:</p>
+<pre><code class="language-json">{&quot;type&quot;:&quot;outcome&quot;,&quot;result&quot;:&quot;connected&quot;,&quot;pair&quot;:&quot;stun&quot;}
+{&quot;type&quot;:&quot;outcome&quot;,&quot;result&quot;:&quot;fell-back&quot;,&quot;iceConnected&quot;:false}
+</code></pre>
+<ul>
+<li><code>connected</code> is sent on the first frame over WebRTC: the element playing, or the decoder reporting a
+frame (see <a href="#when-the-viewer-gives-up">When the viewer gives up</a>). <code>pair</code> is the selected pair's class,
+decided in the browser from <code>getStats()</code>: <code>relay</code> when the local candidate is a relay, <code>lan</code> when the
+remote address is private (RFC 1918, link-local, loopback, shared 100.64/10, unique-local IPv6 or an
+mDNS name), <code>public-port</code> when it is a public <code>host</code> candidate, and <code>stun</code> for any other public address
+or an address the browser withholds (a peer-reflexive remote). A first frame whose stats name no pair
+sends no <code>outcome</code>, and the host records the session as unreported.</li>
+<li><code>fell-back</code> or <code>no-fallback</code> is sent when the negotiation fails, by whether the camera has an fMP4 rung
+(<code>CameraWebRtcVideo</code>'s <code>hasFallback</code>, true when the preview has a socket URL), with <code>iceConnected</code>
+saying whether ICE reached <code>connected</code> first. Each negotiation reports on its own socket, so the retry
+after a <code>silent</code> failure reports separately.</li>
+<li>A failure the socket itself caused, a close or an error, cannot be reported, and a loss after the first
+frame is a drop that sends no failure report. It follows <code>connected</code> except when the failure lands
+before the stats call resolves or that call fails, and then the session is unreported.</li>
+<li>A URL of the right shape that the browser cannot parse makes the constructor throw, and that session
+fails like any other.</li>
+<li>No message carries an address: the classes are all the host receives.</li>
+</ul>
+<p>An unconfigured session, which is every session on an installation without viewer STUN, sends no
+<code>outcome</code>.</p>
+<h2 id="the-ladder">The ladder</h2>
+<p><code>stream-info</code> states which rungs exist; the client climbs down them.</p>
+<ol>
+<li>A peer connection, when the plugin negotiates. Nothing on the host side gates it, so no setting
+turns live view off and an installation configures nothing for it.</li>
+<li>fMP4 over the socket, when it does not, or when the negotiation fails.</li>
+<li>Snapshots, and then a notice.</li>
+</ol>
+<p>A failed negotiation drops to the socket quietly: it is no evidence about the socket, so it must not
+spend the socket's escalation or ask the backend anything. On a camera that publishes no proxied media at
+all, the negotiation is the live transport and escalates like one.</p>
+<p><code>stream-info</code> does not require a media origin: a camera that only negotiates has none, and demanding one
+would answer 503 for a camera that works.</p>
+<h2 id="when-the-viewer-gives-up">When the viewer gives up</h2>
+<p>The player writes the negotiation off when the socket closes, when the camera sends <code>end</code>, when ICE
+reaches <code>failed</code>, when ICE stays <code>disconnected</code> for eight seconds, when no track has arrived twenty
+seconds after the socket opened, or when the element refuses the media it was given.</p>
+<ul>
+<li>Only media stops the clock, not ICE connecting. A pair can come up and carry nothing: the camera
+accepted the session, allocated no encoder, and says so to no one. Clearing the deadline on <code>connected</code>
+would leave that viewer watching a black box with no state left to move.</li>
+<li>Media is either proof: the element's <code>playing</code> or the decoder's frames. While ICE is connected and
+nothing has played, the player reads <code>getStats()</code> every second. A video <code>inbound-rtp</code> <code>framesDecoded</code>
+above its value when the pair (re)connected counts as the first frame if the element is playing, or once
+a paused element's <code>play()</code> resolves; a refused <code>play()</code> counts for nothing and the deadline runs on.
+The check stops while ICE is <code>disconnected</code>, so a frame decoded before a drop cannot pass for one during
+the grace. Received bytes with no decoded frame are still no picture.</li>
+<li><code>disconnected</code> is not <code>failed</code>. ICE recovers from a lost path on its own, so failing on the first one
+would drop a working session over a Wi-Fi handover. A camera taken off the network settles in
+<code>disconnected</code> and never leaves, so the state cannot be ignored either; hence a grace rather than a
+verdict either way.</li>
+</ul>
+<p><code>ontrack</code> may arrive with an empty <code>streams</code>: grouping tracks into a stream is the sender's choice, and
+Matter cameras need not make it. The player collects bare tracks into one stream of its own, so the sound
+arriving after the picture adds to it rather than replacing it.</p>
+<h3 id="a-deadline-buys-one-more-attempt-anything-the-far-end-said-demotes-at-once">A deadline buys one more attempt; anything the far end said demotes at once</h3>
+<p>A deadline passing is the absence of evidence, so it buys one more attempt rather than a verdict: the
+first attempt is what started the plane's on-demand pull, and the source it timed out on is up by the time
+the second arrives (about 2.5 s cold against 0.1 s warm). The second attempt is given eight seconds
+rather than another twenty. Every other route out (an <code>end</code> frame, a closed socket, ICE failing, an
+element refusing the media) carries something the far end said, and re-asking only delays the same
+answer. A played frame clears a half-spent count; it never revives a spent one, because by then the socket
+is carrying the picture and yanking it back would cost a working stream.</p>
+<h3 id="a-drop-after-the-first-frame-opens-an-outage">A drop after the first frame opens an outage</h3>
+<p>Once the element has played, any of those routes out is reported as a drop, and the player hangs up at once
+so the dead session holds no viewer slot. A camera switched to privacy does exactly this: it stops its
+media without a word and the plane ends every reader. So a drop opens an outage, whose contract is the
+reverse of a verdict's:</p>
+<ul>
+<li>A drop does not demote at once. The viewer redials on the transport's recovery backoff (four redials,
+2, 5, 15 and 30 seconds apart), and every failure of a redial that never plays counts against that run.
+A private camera refuses each offer, so the viewer neither hot-loops nor gives the rung up on the first
+refusal. The outage is remembered against the negotiated route, so a stream-info refetch mid-outage does
+not turn the next refusal into a verdict.</li>
+<li>A pair must hold to earn this. A drop after at least ten seconds of picture starts a fresh run; a
+shorter play continues the run it is in. A pair that only ever flaps spends one run and is then written
+off for the page.</li>
+<li>A spent run hands the socket a turn, not a verdict. A pair that never comes back may be the path
+rather than the camera, and the socket may still reach it. The outage then alternates the two rungs, one
+attempt every thirty seconds. While the socket stands in for a held pair, its own escalation does not
+run: it never freezes, never paces itself in minutes and never settles on stills.</li>
+<li>The outage ends when the camera is seen again. A picture on either rung ends it. When the socket is
+what plays, the pair gets its turn back as an ordinary first attempt; if that fails without playing it is
+written off for the page with fMP4 carrying the live picture, which stops the two rungs trading places.</li>
+</ul>
+<p>A device panel also knows the camera's livestream-privacy state. While it is on, the panel shows that
+instead of a picture and runs no live rung; when it turns off, the player starts over with every budget
+fresh. Surfaces without device state rely on the outage handling above.</p>
+<p>Where the negotiation drops to depends on what else the camera publishes. With a socket below it, the
+demotion is silent and remembered against the negotiated route alone; a still URL that gains a token is
+not a reason to retry a failed transport. With nothing below it, the negotiation rebuilds on the
+transport's own backoff and settles a verdict only once that is spent; its recovery probe is then the
+still route, which cannot say whether a viewer slot came free, but not healing at all is worse.</p>
+<h2 id="what-this-does-not-change">What this does not change</h2>
+<ul>
+<li>The backend carries no media. <code>CameraSignal</code> holds SDP and candidate strings; there is no byte
+channel and no URL a plugin could hand back for the host to read frames from. A plugin that must
+terminate a session publishes fMP4 through <code>ICameraMediaSource</code>.</li>
+<li>A viewer is a viewer. A negotiation takes a slot from the same per-camera budget as a stream, renewed
+and released on the same terms.</li>
+<li>The camera's own budget is the binding one. The host gates on <code>MaxViewers</code>; a camera gates on its
+encoders, and the reference Matter hardware reports one. That limit is invisible here, so the plugin
+refuses with a reason naming the device rather than letting the host's larger number promise something
+the camera will not give.</li>
+<li>The phone keeps fMP4. The mobile app ships no WebRTC stack and is a read-oriented companion, so MSE
+stays the floor and the fMP4 rung must remain.</li>
+</ul>
+<h2 id="what-a-plugin-has-to-do">What a plugin has to do</h2>
+<p>Implement <code>ICameraWebRtcSource</code> on the plugin instance. <code>OpenWebRtcSessionAsync</code> answers with a
+<code>CameraWebRtcOpening</code>: a session the host pushes viewer signals into, <code>NotSupported</code> when the device has
+no WebRTC, or <code>Refused(reason, detail)</code> when it has one and cannot give it now. The refusal is not
+decoration: the reference Matter camera reports one encoder, so &quot;busy&quot; is the ordinary answer, and the
+detail is what the viewer is shown. Name the camera, not the gate.</p>
+<p><code>CanNegotiateAsync</code> is the side-effect-free half. It defaults to true, and a plugin that owns every camera
+it publishes can leave it alone. Override it where that is not so: a plugin object lives on every backend
+replica while the workload it drives lives on exactly one, so a non-owning replica that answers true
+advertises a transport each session then fails. A false answer therefore holds for the asking replica only.</p>
+<p>The rules the types cannot state:</p>
+<ul>
+<li>Opening is all or nothing. A call that allocates on the device and then throws leaves an encoder the
+host has no handle to release. The host turns a throw into a refusal, so it never sees the session.</li>
+<li>The sink is live from the call, not from the return. A camera that signals before the socket is
+pumping is queued, not lost. It stops accepting once the negotiation ends; a signal raised after that is
+discarded rather than faulted, so a plugin flushing from its own teardown does not hang.</li>
+<li>Order is preserved on the way to the viewer, and the plugin owes the same. A transport that can
+reorder or drop, such as a message plane with a bounded drop-oldest queue, must restore order before
+raising, because a candidate that arrives after the answer is a session that half-connects.</li>
+<li><code>SendAsync</code> throwing ends the negotiation. The host does not retry it, and the viewer sees no error
+page: the ladder drops a rung.</li>
+<li>Disposal must end the session on the device, and is bounded: the host waits ten seconds before
+giving the viewer slot back regardless.</li>
+<li><code>CameraWebRtcSessionOptions</code> carries nothing. It is an empty record. Build the camera's peer with no
+ICE servers. A camera-direct session gives the viewer none either.</li>
+</ul>
+<p>A workload on the pod network has no candidate a browser can reach, so a plugin whose camera is its own
+workload is reachable through a media plane the operator deployed, or not at all.</p>
+<p>A plugin that implements <code>ICameraPlaneIngestSource</code> as well owes one more thing: the address it declares
+is dialled by the plane, not by the host, so it has to be one the plane can reach and it must carry the
+camera's own credentials rather than a viewer's.</p>
+<h2 id="what-the-host-does-and-does-not-enforce">What the host does and does not enforce</h2>
+<p>Nothing about the media path. The host forwards candidates in both directions without choosing among
+them, and reads them only where a configured plane session needs a viewer's address or type, so what each
+peer discloses is what its own stack chose to gather. The only lever is which of the two the viewer
+negotiates with, the camera or the plane. On a home network both peers are already on the LAN, so in a
+camera-direct session each learns the other's address.</p>
+<p>Where the plane carries the camera, the camera is not a peer at all: the plane pulls it over RTSP or from
+this backend, and the viewer learns the plane's addresses instead, which belong to a server the operator
+deployed, published a media port for and pointed viewers at.</p>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

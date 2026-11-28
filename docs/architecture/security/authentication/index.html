@@ -1,0 +1,976 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authentication · Reeve docs</title>
+<meta name="description" content="How a person or a machine proves who they are. For what they may then do, see authorization. The hard rules this page relies on are catalogued in constraints; the residual risks are collected in known">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../../assets/docs.css">
+<script src="../../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../../" style="padding: 12px 0">Home</a>
+<a href="../../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../../../operations/secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../../../operations/running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../../../operations/upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../../../operations/backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../../../operations/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../../operations/troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../../device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../../data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../../automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../../glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Authentication</a>
+<a href="../authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../../../operations/matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../../../operations/media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Security</p>
+<article class="doc">
+<h1 id="authentication">Authentication</h1>
+<p>How a person or a machine proves who they are. For what they may then do, see
+<a href="../authorization/">authorization</a>. The hard rules this page relies on are catalogued in
+<a href="../../constraints/#security">constraints</a>; the residual risks are collected in
+<a href="../known-limitations/">known limitations</a>.</p>
+<h2 id="principals">Principals</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Principal</th>
+<th>Credential</th>
+<th>Where it lives</th>
+<th>Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Session</td>
+<td>Opaque <code>HttpOnly</code> cookie naming a server-side record in Redis</td>
+<td>Browser cookie jar; platform secure storage on the phone</td>
+<td>The web application and the Android companion</td>
+</tr>
+<tr>
+<td>Personal access token</td>
+<td><code>pat_</code>-prefixed high-entropy bearer, stored as a hash with a display prefix</td>
+<td>Wherever the owner put it: a script, a scheduler, an agent</td>
+<td>Automation outside the clients</td>
+</tr>
+<tr>
+<td>Workload token</td>
+<td><code>rwt_</code>-prefixed 256-bit bearer, stored as a SHA-256 digest</td>
+<td>Mounted into the sidecar workload</td>
+<td>A workload talking to its gateway and self-scope endpoints</td>
+</tr>
+</tbody>
+</table></div>
+<p>A workload token is read from the <code>Authorization</code> header only and fails closed: an unknown, expired,
+revoked or malformed token resolves to no principal and never throws. It carries no permission codes;
+it scopes the call to its own instance and the endpoint enforces the recorded consent. PAT and workload
+principals share one raw-token shape check, and the two prefixes differ so the principals never
+collide. Tokens are covered in <a href="../authorization/#personal-access-tokens">authorization</a>.</p>
+<p>A refused bearer writes an audit entry only when it names a token the backend knows: a revoked or expired
+personal access token, or one presented from outside its address allowlist. A value of the wrong shape, an
+unknown token, a refused workload token and an unknown second-factor challenge are logged at debug level and
+write nothing, so a caller without credentials cannot grow the audit log at request rate.</p>
+<h2 id="sessions">Sessions</h2>
+<p>Web and mobile sign-in produces a <strong>server-side session record</strong> behind an opaque <code>HttpOnly</code>,
+<code>SameSite=Lax</code> cookie, marked <code>Secure</code> when the request arrived over HTTPS. There is no refresh
+endpoint and no client-held bearer token; a cold start revalidates the cookie against the
+current-user endpoint. Signed tokens survive only as an internal access-token envelope and as the
+one-shot bootstrap password-change token. The phone uses the same session, mirrored into platform
+secure storage. See <a href="../../constraints/#sessions-are-server-side-records-behind-an-opaque-cookie">the constraint</a>.</p>
+<p>Keeping no token in browser storage removes the exfiltration target and makes revocation immediate:
+sign-out and password change delete the session record, which a self-contained token cannot express.
+The price is a re-authentication round trip on every page load. Clients never store a token.</p>
+<p>Session lifetime comes from configuration (<code>Redis:SessionLifetimeDays</code>); the browser cookie expiry is one
+constant shared by every site that appends the cookie. Both slide while the session is used. The stored
+record is written with fixed serializer options and under fixed Redis key namespaces; changing either
+makes every live session unreadable.</p>
+<p>The session id is the cookie value and therefore a live bearer credential. It never reaches a log line;
+a log line that must correlate one session across replicas carries its fingerprint, the first eight hex
+characters of the SHA-256 of the id. Redis exception messages can name the command but contain no key;
+their <code>Exception.Data[&quot;Redis-Message&quot;]</code> can still contain the raw key, so do not add a log sink or
+enricher that captures <code>Exception.Data</code> unless it drops that entry.</p>
+<h3 id="requests-another-site-sends-with-the-session">Requests another site sends with the session</h3>
+<p><code>SameSite=Lax</code> keeps the cookie off cross-site writes, but a page on another port of the same host, or on a
+sibling subdomain, is the same <em>site</em> and gets the cookie attached. So the backend refuses, before
+authentication, any request that carries the session cookie (and no <code>pat_</code> or <code>rwt_</code> bearer), changes state
+(every method but <code>GET</code>, <code>HEAD</code>, <code>OPTIONS</code> and <code>TRACE</code>) or opens a WebSocket (every realtime hub), and whose
+browser says <code>Sec-Fetch-Site: same-site</code> or <code>cross-site</code>, unless its <code>Origin</code> is listed in
+<code>Cors:AllowedOrigins</code>. The answer is 403 with <code>errorCode: cross_site_request_refused</code>, and the backend logs a
+warning naming the method, path, fetch site and origin; nothing is audited, because the request has no
+authenticated user yet and a hostile page could otherwise grow the audit log at request rate.</p>
+<p><code>same-origin</code> (the application itself, also behind the development proxy) and <code>none</code> (an address typed or
+bookmarked by the user) pass. A request <strong>without</strong> <code>Sec-Fetch-Site</code> passes too: browsers send Fetch Metadata
+only to secure origins (HTTPS or <code>localhost</code>), so on a plain-HTTP LAN address the check never fires, and the
+phone app and scripts send none. Personal access tokens and workload tokens are not session-authenticated and
+are not affected. See <a href="../known-limitations/#a-plain-http-address-has-no-cross-site-request-check">known limitations</a>.</p>
+<h3 id="the-session-is-read-on-every-request-only-the-slide-is-throttled">The session is read on every request; only the slide is throttled</h3>
+<p>Reading the record is what makes a deleted record refuse the very next request, so it is never cached.
+Sliding (resetting both Redis TTLs and re-issuing the cookie) happens at most once per
+<code>Redis:SessionSlideIntervalMinutes</code> per session on each replica, remembered in that replica's memory. A
+replica that has not seen the session, or has evicted the entry, slides once more. Between slides both
+lifetimes run down by up to one interval, so an idle session expires somewhere between the lifetime minus
+the interval and the full lifetime. Start-up refuses an interval that is not below both the session
+lifetime and the cookie lifetime; keep it far below them.</p>
+<p><strong>A slide also re-reads the user's roles and permissions from the database.</strong> The session holds a
+snapshot taken at sign-in, and the claim-gated policies, hubs and controllers read that snapshot. A grant
+changed without a purge (the boot-time seeder giving a role a new default, a migration) would otherwise
+wait for the next sign-in, which a 30-day sliding session may never need. On a slide the handler compares
+the database's grants with the snapshot and, if they differ, rewrites the snapshot and answers that
+request from the new set; every replica reads it from Redis from then on. A grant or a revocation made by
+any path other than the admin API therefore reaches a live session within one slide interval, and at the
+first request a freshly started replica serves for that session. A user the database does not know, or
+who is not Active, has the session refused and removed at that check. When the database cannot answer (a
+transient connection failure), the slide is skipped: the request is answered from the stored snapshot,
+neither lifetime is extended, and the session's requests on that replica try the slide again a minute later,
+so a database that does not answer at all stalls only the requests of a session that arrive before its read gives
+up, once a minute, rather than every request. Revocation does not wait on it, because every purge below deletes the record that each request reads.</p>
+<h3 id="changes-that-purge-sessions-at-once">Changes that purge sessions at once</h3>
+<p>Because the snapshot is what claim-gated endpoints authorize from, every change to what a user may do
+purges that user's sessions in the same operation: disabling or deleting the user, a password reset or
+change, a role's permission delta (a name-only edit excepted), and detaching a wrongly attached identity
+link (the cookie handler never re-checks the link). Changing how an account is entered also invalidates
+every cookie issued before it.</p>
+<h3 id="live-signalr-revocation">Live SignalR revocation</h3>
+<p>Every hub connection is indexed locally by a session fingerprint or PAT id and user id. A successful
+revocation publishes a Redis cluster hint after the durable change; each replica applies it locally and
+aborts matching sockets on receipt. A connection authenticated just before its filter registers it can
+miss that hint; the next backstop pass closes this connect-then-hint race. See
+<a href="../../constraints/#sessions-are-server-side-records-behind-an-opaque-cookie">the constraint</a>. Live camera streams join the
+same index by their session, so a hint ends them too; the Matter-bridge stream has no session and is
+indexed by its bridge user only, which hints reach and the backstop pass skips
+(<a href="../../camera-media/#access-is-checked-when-a-stream-opens-and-a-revocation-ends-it">camera media</a>).</p>
+<p>The raw session id stays in the connection registry's process-local entry only so the backstop can read
+the raw-id Redis key. It is never logged or sent in a cluster hint; Redis session keys and set members
+keep their raw-id schema.</p>
+<p>Each replica revalidates live credentials at <code>SignalR:CredentialRevalidation:Interval</code> (60 seconds by
+default). Authority is evaluated by credential kind:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Credential</th>
+<th>Revoked when</th>
+<th>Verified when</th>
+<th>Ages toward abort when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Session</td>
+<td>Redis has no record, the record belongs to another user, or a successful Postgres read says the user is not Active</td>
+<td>Redis read succeeds with a record for the connection's user; a Postgres outage does not change this</td>
+<td>Redis read fails or the record cannot be deserialized</td>
+</tr>
+<tr>
+<td>PAT</td>
+<td>A successful Postgres read finds it missing, revoked, expired, owned by another user, or its user not Active</td>
+<td>Postgres read succeeds and finds a live PAT for an Active user</td>
+<td>Postgres read fails</td>
+</tr>
+</tbody>
+</table></div>
+<p>The stores are independent for this decision: Postgres can accelerate session revocation while readable,
+but Redis is authoritative for sessions. A Postgres outage therefore does not age valid Redis sessions;
+a Redis outage does not age PATs whose Postgres records remain valid. An unreadable credential is aborted
+on the first pass at or after two intervals from its last successful verification; no per-connection delay
+is added. A credential that cannot be verified from connect is aborted in about three intervals plus the
+sequential Redis and Postgres read durations and scheduler delay. Lost hints are detected within one
+interval plus the sequential read durations of two ticks. Failed store reads are logged with the exception
+type only, because Redis timeout details can include the raw session key. Malformed records are counted
+separately, and unverified aborts produce one aggregate warning per tick.</p>
+<p>Credential expiry is checked in the backstop, so expiry without an explicit revocation hint closes within
+the lost-hint bound. Hints cover logout, logout-all, password change, OIDC refresh termination, PAT revoke
+and revoke-all, user disable, and user deletion. A user hint closes all credentials for that user.</p>
+<h3 id="a-credential-re-check-inside-a-live-session">A credential re-check inside a live session</h3>
+<p>An endpoint that answers 401 about a <em>credential</em> inside an already-authenticated session (a mistyped
+current password on a password change or a factor disable) must be flagged as a credential re-check.
+Both clients treat an unflagged 401 as the end of the session and tear it down, which signs the user out
+mid-dialog. On the phone every call and the hub connection ride one shared cookie-carrying HTTP client; a
+second client has its own cookie jar and every call it makes comes back unauthorised. See
+<a href="../../constraints/#web-and-mobile-client-rules">the constraint</a>.</p>
+<h2 id="primary-and-second-factors">Primary and second factors</h2>
+<p>Primary authentication is a <strong>password</strong> or a <strong>federated identity</strong>. TOTP and WebAuthn credentials
+are second factors and step-up proofs, never a way in on their own.</p>
+<p>The invariant that every account keeps a way in counts passwords and <em>live</em> provider links only (the
+provider still configured and enabled), never a raw row count. A passkey is bound to one handset, so an
+account whose only entry lived on one device would be one lost phone from unrecoverable; and counting
+stored rows rather than live links would call an account safe when the provider behind its only link had
+been deleted. Removing the last way in is refused.
+See <a href="../../constraints/#sign-in-rules">the sign-in rules</a>.</p>
+<p>Disabling a second factor or revoking a credential requires a purpose-bound step-up token, plus the
+current password when, and only when, the account actually has one. Whether a password is owed is read
+from the account, never from an implicit required field that would let model binding refuse first.
+Demanding a password from a passwordless account makes the check impossible to satisfy.</p>
+<p>Password verification never throws, so a wrong password and a missing account are indistinguishable. It
+mirrors the change-password path so the two cannot disagree, and it checks for a blank password only after
+the lookup, so a blank is no timing shortcut. An account with no credential has not proved one; answering
+otherwise would tell a caller holding a hijacked session that the account is passwordless. Setting a first
+password on an account that already has one is refused rather than treated as a reset.</p>
+<h3 id="step-up-tokens">Step-up tokens</h3>
+<p>A step-up token records the single ceremony it authorises: disabling two-factor authentication,
+revoking a credential, regenerating backup codes, adding a factor, setting a first password, or revealing
+one stored secret (<code>reveal_secret</code>, which audits the field location and never the value). The purpose is
+stored by name, parsed case-sensitively against the defined values, and compared at redemption; user and
+purpose are one string, so a peek cannot be laxer than the redemption. The token lifetime is defined once,
+so the store expiry and the advertised <code>expiresAt</code> cannot drift.</p>
+<p>Without that binding, a user talked into stepping up for a low-stakes action hands over a token good
+for any of them: a token minted to replace a lost code sheet would register an attacker's passkey.
+Adding a way in and removing one are the same confused deputy in opposite directions. Each
+sensitive ceremony has its own purpose. Setting a first password is separate
+because its token can be minted by an account holding no second factor at all.</p>
+<p><strong>Peek first, redeem at the commit gate.</strong> A handler peeks the proof before anything else and redeems it
+only at the final commit, so a typo or a policy-rejected password does not burn a proof that may have cost
+a forced identity-provider round trip, and a caller without a proof cannot destroy the real browser's
+in-flight challenge. The peek precedes any password check, so a hijacked session cannot use the endpoint
+as a password oracle. If the commit fails after the redeem, the proof stays spent: it is spent exactly
+when the account changes. A request with no body reaches the handler and gets <code>step_up_required</code> rather
+than a binding 400.</p>
+<p>A step-up challenge shares a store with login challenges and is told apart in both directions by ordinal
+comparison: a login door that answered a step-up challenge would mint a full session from a narrow proof,
+and a step-up challenge can never be answered at the login door. A password step-up is only the floor for
+an account with no second factor. An account that owns a factor the host cannot verify (WebAuthn relying
+party unset) is gated on raw ownership, so a password never stands in for a hidden passkey. The method
+chooser offers only what the host can verify; an empty list carries a reason only when there is nothing to
+offer.</p>
+<p><strong>Step-up through an identity provider</strong> is offered only for providers whose round trip can be forced. It
+uses a signed <code>HttpOnly</code> cookie carrying the PKCE payload, separate from the login flow's cookie so one
+ceremony cannot complete or destroy the other. Identity comes only from the assertion's issuer and subject
+pair, both compared because a subject is unique only within its issuer. The state must agree with the
+browser that began the ceremony. Freshness rests on the callback, not on <code>prompt=login</code> (a hint in a URL
+the caller navigates): <code>max_age=0</code> is requested and <code>auth_time</code> must be later than the ceremony's start,
+less a deliberately tight one-minute drift tolerance; a missing <code>auth_time</code> fails closed. PKCE material is
+single-use even when a leg fails. Validation precedes the token lookup, and no log row names the other
+account. An unknown challenge and &quot;no forceable link&quot; give the same answer.</p>
+<h3 id="the-second-factor-login-challenge">The second-factor login challenge</h3>
+<p>After a successful primary authentication on an account with a confirmed second factor, no session
+cookie is issued. The response carries an opaque challenge token containing no user identity, plus the
+methods the account has enrolled (otherwise the screen assumes TOTP and dead-ends a security-key-only
+user). The password step does not report how many backup codes are left: that would disclose recovery
+state to someone who has proved only a password.</p>
+<p>The client mints a high-entropy verifier first and the server stores only its hash; the raw verifier must
+be presented at redemption and is compared in fixed time. An attacker can hand a victim a link, but
+cannot make the victim's client hold the attacker's verifier. <strong>The verifier must never be read from a
+URL, a redirect, a route parameter, an intent extra or any header an attacker can cause the victim to
+send</strong>, and each client holds it in exactly one process-wide place. A verifier-less challenge is refused
+at mint; missing or empty commitments fail closed; an absent and a wrong verifier give one
+indistinguishable refusal.</p>
+<p>A peek never counts an attempt: tokens travel in URLs, so the binding is checked before the challenge is
+resolved, or a leaked token could exhaust the legitimate browser's attempts. Five wrong second-factor
+attempts destroy the challenge; challenges also expire after a few minutes, and a missing and an expired
+challenge are indistinguishable. The wire error for an expired challenge stays <code>challenge_expired</code>,
+because the clients match it to say &quot;sign in again&quot;; <code>wrong_code</code> is also a 401 and means the opposite, so
+clients decide on the machine-readable <code>detail</code>, never the status.</p>
+<p>TOTP accepts plus or minus one 30-second step and compares in constant time. The step counter is recorded
+on the enrolment row rather than on challenge state, so the same six digits cannot be replayed through a
+freshly minted challenge. Only a step later than the last accepted one is accepted, so an older code still
+inside the window cannot be used after a newer one. This is indistinguishable from a wrong code and spends
+an attempt the same way; the one legitimate case it can catch is two authenticator apps sharing a secret,
+with opposite clock skew, used within about a minute of each other. The later app's step is accepted first,
+and the earlier app's next code then works.</p>
+<h3 id="two-factor-enrolment-and-backup-codes">Two-factor enrolment and backup codes</h3>
+<p>Enrolment returns the ten one-shot backup codes exactly once, in the response that creates them, and only
+when the account held none: an account with an unused set gets an empty set, because replacing it would
+kill codes the user may have written down. A confirmed account is refused with 409; re-enrolling means
+turning the factor off and on. Recovery codes minted by a first passkey are created only after the
+credential is persisted, under the same rule.</p>
+<p>Regenerating a set refuses while the user still holds unused codes, and refuses when no confirmed factor
+exists: the raw values cannot be recovered from the stored hashes, so there is no way back from replacing
+a sheet the user wrote down, and codes with no factor could never be redeemed. The one path that may
+replace a live set returns the replacement in the same response. An exhausted set is replaced, not added
+to. Codes are deleted only when no factor remains, so they survive an admin clear while a passkey
+remains. Unknown and used codes are one indistinguishable failure.</p>
+<p><strong>&quot;Has a confirmed factor&quot; is answered from the credential tables directly, never from the WebAuthn
+service</strong>, which reports no credentials whenever the relying party is unconfigured on the host. An
+operator clearing that configuration for a moment would otherwise prune or refuse backup codes for every
+passkey-only account. Pruning, regeneration and the low-codes warning all read that one answer.</p>
+<p>A non-system administrator cannot clear or reset the second factor of a more privileged user, and an
+administrator cannot clear another administrator's (an account holding a system role, or the built-in
+administrator): only the built-in administrator can. Nobody else can clear the built-in administrator's
+factor in the application, so a lost one is recovered with the database procedure in
+<a href="../../../operations/troubleshooting/#getting-the-bootstrap-administrator-back">troubleshooting</a>. Clearing is
+idempotent: it is audited and answers 204 when nothing is enrolled. Adding or removing a second factor
+(enrolling or confirming TOTP, registering or revoking a passkey, an administrator clearing either, a
+redeemed reset link) and generating recovery codes commit the change, its audit rows and any recovery
+codes minted or pruned with it in one save, so a failed audit write leaves the factors as they were. An admin clearing passkeys while a
+TOTP enrolment stands does not prune recovery codes. Credential listings include token ids but never
+plaintext, and the admin token endpoint refuses another user's token even given a stolen id.</p>
+<h3 id="credential-storage">Credential storage</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Credential</th>
+<th>Storage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Password</td>
+<td>PBKDF2; the hasher version and iteration count are recorded with the hash and read back from it</td>
+</tr>
+<tr>
+<td>Backup code</td>
+<td>Argon2id at interactive parameters, <code>XXXXX-XXXXX</code> over an exactly-32-symbol alphabet (50 bits), a 12-byte salt per code</td>
+</tr>
+<tr>
+<td>TOTP secret</td>
+<td>Encrypted at rest through its own protector purpose</td>
+</tr>
+<tr>
+<td>WebAuthn credential</td>
+<td>Public key and credential id; no secret material</td>
+</tr>
+<tr>
+<td>Personal access token</td>
+<td>Hash only, plus a short display prefix</td>
+</tr>
+<tr>
+<td>Workload token</td>
+<td>SHA-256 digest only, returned once at mint or rotate</td>
+</tr>
+</tbody>
+</table></div>
+<p>The default password policy is eight characters with at least three of the four character classes; a
+whitespace-only password is refused. A password provided at user creation, even an empty one, is always
+policy-checked, and a missing password does not make an account &quot;OIDC-only&quot;, because creation cannot
+attach an identity link and would produce an account with no way in.</p>
+<p>These parameters are part of the stored data and must never be changed in place: the backup-code scheme
+(alphabet, length, salt size, Argon2id parameters), the protector purpose of TOTP secrets, the session
+record's serializer options and the Redis key namespaces. Re-tuning the backup-code scheme makes every
+stored code unverifiable, and a fast hash would let codes this short be ground from a database dump.</p>
+<h2 id="timing-and-the-failed-login-lock">Timing and the failed-login lock</h2>
+<p>Failure paths in the login door cost the same work as the success path. A shared dummy hash is
+verified against whenever there is no real credential row, and it encodes the hasher's current version
+and iteration count on purpose. Heavy relations are loaded only after
+password verification succeeds, so response time cannot distinguish &quot;no such account&quot; from &quot;wrong
+password&quot;. A failed attempt is recorded even if the client hangs up after proving the password.</p>
+<p>Repeated failed password sign-ins block the <strong>source address</strong>, never the account
+(<a href="../../constraints/#sign-in-rules">constraint</a>). Each
+<code>POST /api/auth/login</code> that gets past the <code>DisableLocalLogin</code> refusal takes a permit for its address,
+before the account is looked up except on a safe-mode replica (below), from a fixed window of
+<code>Auth:Lockout:DurationSeconds</code> (900) that the address's first counted attempt starts. Past
+<code>Auth:Lockout:MaxAttempts</code> (5) the request is refused. The permit is kept on a wrong password, an unknown
+name, an inactive account or an error before the verdict, and returned when the password is right. A
+safe-mode refusal of a member never takes one. A success does not clear earlier failures: with any valid
+account at the same address, an attacker could otherwise reset his own budget. Concurrent guesses cannot
+overshoot: at most <code>MaxAttempts</code> permits are held per address at once, so no more than that many can be
+waiting on a verdict together. A returned permit is handed to whichever window is running when the verdict
+lands; if the window turned over after the permit was taken, the return frees a slot in the next one.
+Timed that way, a caller with a valid account can move unused budget forward, so one window can verify up
+to twice <code>MaxAttempts</code> passwords, while the average stays at most <code>MaxAttempts</code> per window length.
+<code>Auth:Lockout:Enabled=false</code> turns the lock off; the <code>auth</code> rate limit stays.</p>
+<p><strong>Accepted:</strong> because a correct password holds its permit until its verdict, more than <code>MaxAttempts</code>
+correct sign-ins racing from one address can briefly see 429 until the earlier ones hand their permits
+back, and a return that keeps losing to concurrent takes leaves its permit spent. That is the price of
+never holding more than <code>MaxAttempts</code> permits per address at once.</p>
+<p>A blocked address gets 429 with <code>Retry-After</code> set to the seconds left in its window, the problem detail
+&quot;Too many failed sign-in attempts from this address. Try again later.&quot;, the audit event
+<code>auth.login.blocked</code> (no user id; the address in the description) and the metric outcome <code>locked</code>. The
+decision is taken before any account lookup or hash, so on a healthy replica the answer is the same for
+every name and password and tells nothing about either. Failed-login audit entries carry the source
+address in their description. No one can lock another person's password sign-in; a stream of wrong passwords
+blocks only the address it is counted as. That is the client's own only when the forwarded-headers chain
+reaches it: when a proxy is not trusted, not counted, or hides the client, the counted address is a
+proxy's, and a block on it refuses everyone behind that proxy.</p>
+<p>The address is <code>HttpContext.Connection.RemoteIpAddress</code> after the forwarded-headers middleware, never a
+header read directly and never a body value. An IPv4-mapped IPv6 address counts as its IPv4 address, IPv4
+is counted per address, IPv6 per /64, and a request with no address shares one <code>unknown</code> bucket. The /64
+stops rotation inside one end site's subnet, not across a larger delegation: a /56 or /48 holds 256 or
+65,536 /64s, each with its own budget, and the per-address <code>auth</code> limit shares the same key. The same key
+partitions every per-address rate-limit policy. Only this endpoint counts into the lock: the second-factor,
+step-up, password-change, passkey and reset-link doors keep their own limits. Wrong second-factor codes,
+including the five that destroy a challenge, do not count against the address lock.</p>
+<p>Wrong authenticator codes at sign-in count against the <strong>account</strong> instead. A fresh challenge costs only
+the password, so the challenge's own five attempts and the per-address 2FA buckets alone let a password
+holder try about 50 codes a minute from one address. Each <code>POST /api/auth/2fa/verify</code> with a TOTP code
+takes a permit keyed by the user id, from the same <code>Auth:Lockout</code> window and budget as the address lock
+(<code>MaxAttempts</code> 5 per <code>DurationSeconds</code> 900), whatever address and challenge it comes from. A right code
+returns its permit; a wrong or replayed code keeps it, and a success does not clear earlier failures. Past
+the budget a TOTP code is refused before it is checked, with 429, <code>Retry-After</code>, the problem detail
+<code>totp_locked</code> and the audit reason <code>account_locked</code>. Backup codes and passkeys are neither counted nor
+refused: they cannot be guessed, and they are the way back in. <code>Auth:Lockout:Enabled=false</code> turns this
+count off with the address lock.</p>
+<p><strong>Accepted:</strong> someone who has the password can keep the account's authenticator-code sign-in locked by
+spending its budget every window. The account still signs in with a backup code or a passkey, and an
+administrator who sets a new password ends the attacker's supply of challenges. That is the price of
+bounding guesses at one account to <code>MaxAttempts</code> per window, about 480 a day, from any number of addresses.</p>
+<h3 id="every-counter-and-one-time-token-holds-across-replicas">Every counter and one-time token holds across replicas</h3>
+<p>Behind a balancer with no session affinity, concurrent requests for one account land on different
+replicas. Every piece of security state is therefore counted or consumed in one atomic step in shared
+storage, never read, changed in memory and written back, which lets two requests read the same value.
+Stores live in Redis because the halves of a ceremony may land on different pods.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Where</th>
+<th>How it is spent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Second-factor attempts on a challenge</td>
+<td>Redis</td>
+<td>One <code>INCR</code> on a counter beside the entry, in a transaction that runs only while the entry exists; the attempt past five deletes the challenge; an aborted <code>EXEC</code> is retried a few times</td>
+</tr>
+<tr>
+<td>Second-factor challenge, on success</td>
+<td>Redis</td>
+<td>A delete that reports whether it removed the entry; only the request that removed it (TOTP, backup code, passkey, password or provider) signs in or mints a step-up token</td>
+</tr>
+<tr>
+<td>TOTP step counter</td>
+<td>PostgreSQL</td>
+<td>A concurrency token: of two verifies that read one step, the second to save is a replay</td>
+</tr>
+<tr>
+<td>Backup codes</td>
+<td>PostgreSQL</td>
+<td>A concurrency token on the set; a conflicting consume re-reads and re-matches, so a code is spent once and no concurrent consume undoes another</td>
+</tr>
+<tr>
+<td>Passkey enrolment and assertion challenges</td>
+<td>Redis</td>
+<td><code>GETDEL</code></td>
+</tr>
+<tr>
+<td>Step-up proof</td>
+<td>Redis</td>
+<td><code>GETDEL</code></td>
+</tr>
+<tr>
+<td>Admin-issued TOTP reset link</td>
+<td>Redis</td>
+<td><code>GETDEL</code></td>
+</tr>
+<tr>
+<td>OIDC hand-off</td>
+<td>Redis</td>
+<td><code>GETDEL</code>; a wrong verifier burns the hand-off</td>
+</tr>
+<tr>
+<td>An OIDC session's identity-provider refresh token</td>
+<td>Redis, in the session entry</td>
+<td>Refreshed under a PostgreSQL slot lease of limit one per session; the token the provider issues is written as soon as it answers, and a refused one deletes the session, by a transaction conditioned on the entry still holding the token spent</td>
+</tr>
+<tr>
+<td>Failed-login permits per source address</td>
+<td>Redis, through the rate-limit storage</td>
+<td><code>INCR</code> and <code>PEXPIRE ... NX</code> in one transaction take a permit and start the window; a <code>DECR</code> in a transaction conditioned on the key existing and being above zero returns one</td>
+</tr>
+</tbody>
+</table></div>
+<p>Single-use always means one <code>GETDEL</code>, never a <code>GET</code> then a <code>DEL</code>, and a malformed payload counts as
+absent. The passkey, step-up, admin-reset-link and OIDC hand-off stores live in Redis on every replica
+count; there is no in-memory variant. Every named rate-limit policy counts through the rate-limit storage
+in Redis, shared by every replica (see <a href="../authorization/#rate-limiting">rate limiting</a>).</p>
+<p>When Redis is unreachable these doors fail closed: the rate limiter, the failed-login lock and the
+challenge stores throw, and the request is answered with an error rather than let through uncounted. A
+factor change that races a verify on the same account (a disable, an admin reset or a code-sheet
+regeneration saved just after a verify spent a step or a code) is answered 409, and repeating it succeeds.</p>
+<h2 id="forwarded-headers-and-trusted-networks">Forwarded headers and trusted networks</h2>
+<p>Behind a proxy the counted address is only right when forwarded headers are trusted for it. The Compose
+stack and the Helm chart turn forwarded headers on, and a backend with forwarded headers on and no trust
+list configured trusts loopback, <code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, <code>192.168.0.0/16</code> and <code>fc00::/7</code>, so that
+one attacker behind the ingress does not block sign-in for everyone.</p>
+<p>One optional setting replaces that default: <code>ForwardedHeaders:TrustedNetworks</code> in the backend,
+<code>TRUST_SUBNETS</code> in the Compose <code>.env</code>, <code>forwardedHeaders.trustedNetworks</code> in the chart. <code>KnownNetworks</code>
+and <code>KnownProxies</code> also work and are unioned with <code>TrustedNetworks</code>; any entry in any of them replaces
+the default. An entry that does not parse fails the boot, because dropping it would silently trust the
+rest or the default. Only the middleware may set <code>X-Original-For</code>. When a peer outside the list sends
+<code>X-Forwarded-For</code>, the log warns that it was ignored: the signal that the proxy is outside the list.</p>
+<p>The counted address is the <code>X-Forwarded-For</code> entry <code>ForwardLimit</code> hops from the right, so every hop
+between the client-facing edge and the backend must be both counted and trusted, and none may hide the
+client. The chart's <code>forwardLimit</code> is 1, which counts the address the ingress controller saw. The Compose
+stack's is 1, the frontend's nginx; a TLS proxy in front of it needs the limit raised by one. When the counted
+address is itself trusted and <code>X-Forwarded-For</code> still names an earlier hop, the backend logs a warning at most
+every ten minutes: a trusted proxy is counted as the client, or a client on a trusted network sent the header
+itself. A TCP proxy
+without PROXY protocol in front of the ingress makes every client count as that proxy, with no warning.
+Behind a CDN whose entry is counted, the origin must accept only the CDN's address ranges, or a direct
+caller chooses its own counted address. <code>ForwardedHeaders:ForwardedForHeaderName</code> reads the address from
+another header instead, such as a CDN's single-value <code>CF-Connecting-IP</code> with <code>ForwardLimit</code> 1; the same
+trust rules apply, and the origin must again accept only the CDN's ranges, or the header can be forged.
+Anything on a private network that reaches the backend without the proxy can name its counted address;
+an operator whose backend is reachable that way sets the trusted networks to the proxy's address or
+narrowest subnet. Operator settings are in <a href="../../../operations/configuration/">configuration</a>.</p>
+<h2 id="passkeys">Passkeys</h2>
+<p>The relying-party id and the allowed origins come <strong>only from configuration, never from the request
+<code>Host</code> header</strong>, and no raw credential bytes reach a log. The origin policy alone validates the shape of
+an origin, because the WebAuthn library passes an <code>android:</code> origin through and then rejects every real
+assertion. Android origins are the APK key-hash form: the <code>android:apk-key-hash:</code> prefix plus a
+43-character base64url digest. The colon-separated hex fingerprint form is refused with or without the
+prefix, because a bare fingerprint counts as a configured web origin and suppresses the derived browser
+origin too.</p>
+<p>The accepted set is not the typed list: blanks are dropped, <code>https://&lt;RpId&gt;</code> is derived only when the list
+is all-Android, and an empty list derives nothing. Availability is gated on the relying-party id alone. An
+Android origin outside the effective set is refused naming the value that arrived, since debug and
+release builds are signed differently. With no relying-party configuration the server answers &quot;not
+configured&quot; for that method rather than pretending it is available. The validators are deliberately
+narrow so a half-configured host still boots.</p>
+<p>The relying-party id is part of every credential, so changing the deployment domain forces
+re-enrolment. That is protocol behaviour, not a defect.</p>
+<p>Ceremony rules:</p>
+<ul>
+<li><code>requireUserVerification</code> is false at the login door, because demanding it would lock out roaming
+authenticators that cannot do it. Only the step-up ceremony that removes a factor requires it, and its
+options are stored with the challenge, since rebuilding them from configuration would drop step-up to the
+global default. An assertion lacking user verification is a retriable error, distinct from a 401 that
+would trip the client's session teardown.</li>
+<li>Registration excludes active credentials (revoked ones may be re-enrolled) and binds the user handle to
+the user id, since the key is a second factor only.</li>
+<li><code>clientDataJSON</code> is client-supplied and parsed without ever throwing.</li>
+<li>The single-use proof is spent after every refusal unrelated to the human proving themselves, and inside
+the write, so two concurrent finishes cannot both leave a credential. Only the verify whose delete
+removed the parent challenge may succeed.</li>
+<li>Fetching assertion options does not consume a parent-challenge attempt, or five calls would lock the
+challenge. The credential-id allow-list in those options is gated by the challenge binding, because the
+door is free to call, and the binding is peeked before the single-shot consume so an unbound caller
+cannot destroy the real browser's prompt.</li>
+<li>The WebAuthn library exposes no error codes, so its messages are mapped to reason codes. An unknown reason
+is treated as the generic one, so the client's retry loop always ends.</li>
+</ul>
+<h2 id="federated-identity">Federated identity</h2>
+<h3 id="linking">Linking</h3>
+<p>Linking is deliberately conservative. An incoming identity is matched to an existing account by nothing
+but these two rules:</p>
+<ol>
+<li>by issuer and subject, where the issuer is the configured provider's, never the token's <code>iss</code>;</li>
+<li>then by e-mail, when the address is authoritative: the provider sent <code>email_verified</code> true, or the
+provider is marked trusted for e-mail linking and sent no <code>email_verified</code> claim. Two accounts with that
+address refuse the link. An account that has a password is linked this way only when the provider is
+marked trusted for e-mail linking.</li>
+</ol>
+<p>The provider's username never selects an account, because a provider may let its users choose
+<code>preferred_username</code> or <code>nickname</code>. An identity that matches neither rule is auto-provisioned as a new
+account when the provider allows it, under the provider's username or, when that name is taken, the first
+free <code>&lt;name&gt;-&lt;n&gt;</code>; otherwise it is refused. To attach such an identity to an existing account, an
+administrator links it from the user's detail page.</p>
+<p>Matching normalises e-mail case; <code>email_verified</code> accepts &quot;1&quot; and &quot;yes&quot;; the operator's trust flag fills a
+missing claim but never overrides an explicit false. Auto-provisioning refuses to create a second account
+on an e-mail already in use, and stores the address only when it is authoritative: an account provisioned
+from an unverified claim has no e-mail, so the address cannot later pull its real owner into that account. The users table has no unique e-mail index, so the service guards duplicates,
+persists why an identity was not attached, and never echoes the address to an anonymous caller. Attaching
+an external identity to a password account hands the identity provider control of that account, so
+without the e-mail trust flag that attachment is an administrator action on the user's detail page; turn the
+flag on only for a provider whose verified addresses you would trust with every password account. An attached link takes its issuer from the stored provider, because a free-form issuer creates a
+silently dead link.</p>
+<p>Identity-provider issuers must be absolute HTTP(S) URIs, and a callback URI is accepted only when it is
+already an absolute <code>http</code> or <code>https</code> URI: on Linux a leading-slash relative path parses as an absolute
+<code>file://</code> URI and would be sent to the provider as one. Anonymous endpoints expose only a provider's id
+and display name; the full configuration stays behind the integrations permission.</p>
+<p>A sign-in through a provider asks for the account's second factor like a password sign-in, unless that
+provider has <code>SkipTwoFactor</code> set (off by default), which trusts the provider's own authentication instead.
+Turning it on is audited on its own.</p>
+<h3 id="role-sync">Role sync</h3>
+<p><strong>Role sync is destructive and authoritative.</strong> When &quot;use roles from the identity provider&quot; is on, every
+sync strips the account's roles and re-grants whatever the claim matched, falling back to the default
+household role when nothing matched rather than refusing the sign-in, so a claim typo cannot lock the
+operator out. A mistyped claim name therefore demotes every federated user, administrators included, on
+their next sign-in. The one exception is the built-in administrator, which keeps Administrator (see
+below). Claim values are upper-cased for matching. The sync writes its audit entry in the same save and only when the role set
+changes; the entry distinguishes <code>claim_empty</code> (a configuration fault) from <code>no_match</code>, and records the
+values the provider actually sent. One implementation serves the callback and the refresh, so the two
+doors cannot disagree.</p>
+<p>Roles must always be loaded with their permissions attached. A bare role resolves to an empty
+permission set, which is then written into the stored session.</p>
+<p><strong>Group membership cannot revoke the identity linked to the built-in administrator.</strong> Removing that
+person from the provider's admin group only changes what the next sync's claim says; the sync adds
+Administrator back regardless, and logs a warning each time it does. Revoking that access means disabling
+the identity at the provider, or, since a non-flagged administrator cannot manage the built-in account at
+all, signing in as the built-in administrator, unlinking the identity, and rotating the account's
+password.</p>
+<p>Besides sign-in, a sync runs on a request whose session's identity-provider access token has expired,
+when the session holds a refresh token and has not synced in the last five minutes. A federated sign-in that
+passes through Reeve's own second factor keeps the provider, refresh token and access-token expiry in the
+second-factor challenge, and the session the TOTP, backup-code or passkey door opens carries them, so it
+syncs and ends at the provider's refusal like one opened straight from the callback. Those session-local
+tests come before any database read. Each request reads the <code>oidc</code> state from its pinned generation to
+rule out providers that do not sync roles. A sync that proceeds reads the settings from PostgreSQL. When a
+provider is added, removed, or its issuer or metadata address changes, reconciliation drops that
+provider's cached provider document.</p>
+<h3 id="a-sessions-refresh-runs-once-and-ends-the-session-only-on-a-refusal">A session's refresh runs once and ends the session only on a refusal</h3>
+<p>A browser sends several requests at once, and without affinity they land on different replicas with the
+same expired token. Each takes a lease (30 seconds) before calling the provider: a held slot of limit one
+in PostgreSQL, keyed by a hash of the session id (the id is a secret) and never renewed, so a holder that
+dies frees the session after 30 seconds. A replica that is not serving, or whose grant is still not known
+after one retry, answers <code>503</code> instead of refreshing. A fence ends the holder's slot at once, so a peer
+can refresh while the holder's one provider call is still in flight; a provider with reuse detection may
+then end that session. The holder re-reads the session first, and if a peer already refreshed it, uses
+that result. A request that finds the lease taken re-reads the session every 100 ms for up to 15 seconds
+and authenticates with the peer's result as soon as it lands. The provider call and the ID-token
+validation share a 10-second bound, and the role sync has its own 10 seconds; the lease is held until the
+final write, and the whole holder path fits inside the 30-second lease. None of the three runs on the
+request's own aborted-request token: the provider has rotated by the time a browser disconnects, so the
+token it issued is stored even when nobody is left waiting for it. A request authenticates only once the
+session's sync mark has moved, and the comparison is on any change of it.</p>
+<p>The lease is only mutual exclusion. The result is written by a compare-and-set on the refresh token the
+holder spent, so a holder whose lease lapsed can never overwrite a newer token, and a sign-out in the
+meantime is not undone. The token the provider issues is stored the moment it answers, conditioned on the
+spent token, without moving the session's expiry or its role-sync time, and before the ID token is
+validated and the roles are written; a failure in either later step leaves the session holding the token
+the provider accepts next time. A Redis error on a write is ambiguous, so the step re-reads and retries
+once. The session is deleted only when the provider answers <code>invalid_grant</code> to the token the session still
+holds, again conditioned on it, never because a peer spent it first. Any other failure (the provider
+unreachable or slow, an error status, an ID token that fails validation, a failed role write) refuses that
+one request and leaves the session and its token for the next one; a request still waiting when its 15
+seconds run out gets the same answer.</p>
+<p>That refusal is answered <strong>503 with <code>Retry-After: 5</code></strong>, not 401: a 401 is the web client's dead-session
+signal, and the session here is alive. The web client parses that 503 as &quot;try again&quot;, keeps the session
+and retries; it does not show the sign-in page, clear auth state or redirect. A genuine end of session
+(the provider refusing the token the session holds, or no session at all) is answered 401 and torn down.
+A replica that crashes between the provider answering and that token being stored still costs that user a
+sign-in. <code>auth_time</code> on the refresh leg is no freshness signal, because step-up never refreshes.</p>
+<p>Cached roles are never served through a provider outage, because that would extend a revoked role for as long as
+the provider is down.</p>
+<p><strong>A new signing key is fetched when a token names one.</strong> Each replica caches a provider's metadata and key
+set for 15 minutes. An ID token whose key is not in the cached set makes the replica refetch it once and
+validate again; further unknown keys inside the next 30 seconds reuse that fetch, so a burst costs at most
+one metadata and one key-set request per provider per replica per 30 seconds. Callers that arrive while the
+fetch runs wait for it. An unusable document (no keys, wrong issuer) is rejected before it replaces the
+cache. A key the provider does not publish fails validation. A lapsed signing certificate only logs a
+warning.</p>
+<h3 id="authorization-urls">Authorization URLs</h3>
+<p>Login and step-up share one authorization-URL builder, so two copies cannot drift. The step-up ceremony
+strips the operator-tuned <code>prompt</code> and <code>max_age</code> and sets its own by targeted edits of the query string;
+parsing and re-serialising would alter <code>scope</code> or <code>acr_values</code>. What was begun comes from the signed state,
+who completed it from the assertion. Login and step-up states share one HMAC key and are told apart by a
+purpose field checked in both directions. Step-up fields in a signed state are nullable, all null for an
+ordinary login, so a forgotten check fails closed.</p>
+<h3 id="native-sign-in-from-the-phone">Native sign-in from the phone</h3>
+<p>The native flow forces a fresh login (RFC 8252), so a silent single-sign-on completion cannot hand the app
+the victim's session. The app mints a challenge-binding verifier that never leaves its process; only the
+SHA-256 commitment travels, sealed in the signed state, because the raw verifier must never reach the
+backend through a URL the system browser can log. A native state without a commitment fails closed.</p>
+<p>The backend returns to the app through a custom URI scheme with no path (the platform authenticator
+rebuilds the result as <code>{scheme}://{host}?{query}</code> and drops a path). Only a top-level navigation can
+follow a redirect to a custom scheme, so only a navigation gets the 302. Any installed app can register
+that scheme, so the value it carries is an opaque one-time hand-off, never a challenge token, useless
+without the verifier. The hand-off is a verifier-hash-bound Redis record, because the browser leg and the
+app's redemption may reach different replicas, and the app redeems it on its own HTTP client, since the
+system browser has a separate cookie jar. This is the only native call that sets a keepable cookie; the
+phone has no equivalent of the web application's OIDC challenge entry point. The app does not use an Android App Link for this
+hand-off, because Android fixes <code>android:host</code> in the manifest at build time and a self-hosted deployment's host
+is unknown then. The residual risk is in <a href="../known-limitations/">known limitations</a>.</p>
+<h2 id="local-sign-in-and-safe-mode">Local sign-in and safe mode</h2>
+<p><code>DisableLocalLogin</code> refuses every password sign-in, before any account is looked up. A replica in safe mode
+lifts that refusal for <strong>accounts that hold the Administrator role</strong>: the built-in administrator seeded from
+the <code>BootstrapAdmin</code> configuration section and any other account given that role. Safe mode turns every OIDC
+endpoint off, so without this a broken provider would lock the operators out of the Cluster tab. An
+administrator must still be Active and give the right password.</p>
+<p>On a healthy replica <code>DisableLocalLogin</code> answers 403 before anything is counted. On a safe-mode replica every
+other name, including a member, a custom role carrying the same permissions, and a name that does not exist,
+is refused with the same 403 before its password is checked and before the
+<a href="#timing-and-the-failed-login-lock">failed-login lock</a> is consulted, so the refusal neither counts against the
+address nor answers a password question the healthy replicas would not. An administrator's name then goes
+through the lock like any sign-in: 429 from a blocked address, and a wrong password counts against the address
+only. A refusal is audited as <code>auth.login.safe_mode_refused</code>. When an administrator's password passes, the
+replica records <code>auth.login.safe_mode_bypass</code>. That entry says only that the password was accepted. The entry
+saved with it says what followed: a password change, a second-factor challenge or a session.</p>
+<p><strong>The refusal discloses which names are administrators. This is accepted.</strong> In safe mode with
+<code>DisableLocalLogin</code> set, members and unknown names answer 403, while an administrator answers 401 for a wrong
+password and 401 when disabled, and only an administrator's attempt spends the time of a password hash.
+Anyone who can reach a safe-mode replica can therefore list the administrator names. A healthy replica gives
+no such signal.</p>
+<p><strong>What the rule costs.</strong> A safe-mode replica answers sign-in (its fence exempts it) and a Compose balancer
+still sends it requests, so an administrator can sign in with a password against policy by retrying until the
+request lands there; a Kubernetes Service lists no safe-mode pod. An administrator already holds
+<code>integrations.manage</code>, which turns <code>DisableLocalLogin</code> off, so this gives the role nothing it lacks, but it
+gives someone holding an administrator's password, and not their identity-provider session, a way past the
+provider. Do not widen it to members or to any permission-based test: the rule names the Administrator
+role, not its permissions, and a custom role carrying every one of them is still refused.</p>
+<p><strong>The built-in administrator is kept usable.</strong> It is the one administrator the rule is guaranteed to find
+with a password, since every other administrator can be a federated account with none. The <code>User</code> entity
+refuses to disable it or give it a role set without Administrator, and every writer of status or roles goes
+through the entity (<a href="../../constraints/#sign-in-rules">constraint</a>).
+The refusal is checked before the last-administrator check, and the API answers 409
+<code>built_in_administrator</code>. OIDC role sync with &quot;use roles from the identity provider&quot; keeps Administrator on it
+whatever the claim says, and the <code>auth.oidc.roles_synced</code> entry records <code>builtInAdministratorKept</code>. Every run
+of the database initializer finds it by the flag, recreates it if missing, gives it a password from
+<code>BootstrapAdmin:InitialPassword</code> if it has none, and restores the Administrator role. It leaves status alone:
+the built-in administrator's status is the operator's decision, and a disabled one only produces a warning,
+since other password-holding administrators are still admitted in safe mode. Since failures are counted per
+address, nobody can lock the built-in administrator out with wrong passwords; they can only block the address
+they are counted as, which is their own when the proxy chain is configured as above and a shared proxy's when
+it is not. The way out when the password or second factor is lost, or the operator's own address is blocked,
+is in <a href="../../../operations/troubleshooting/">troubleshooting</a>.</p>
+<p>The bootstrap administrator's credential is flagged must-change: its first sign-in issues a short-lived,
+single-purpose change token instead of a session. The change-password hand-over opens with an empty current
+password field.</p>
+<h2 id="deployment-managed-oidc">Deployment-managed OIDC</h2>
+<p>A deployment can declare the whole OIDC feature as <code>Managed:Oidc</code> (see
+<a href="../../../operations/managed-configuration/">managed configuration</a>): the two switches and the
+providers, each with a declared <code>Id</code> and its client secret as a value, a file or a reference. Every replica
+reads its own copy of the section live, so sign-in and the callback use the declared providers and secrets, and the
+API refuses a write to the OIDC settings with <code>feature_managed</code> after the permission check. Sessions and linked
+identities refer to the provider <code>Id</code>, which is why the deployment declares it. A secret held as a file or reference
+is bound to the provider that declared it, never to a list position. Disabling local login is applied only while an
+administrator has an identity linked to a declared issuer; while that fails local login stays enabled and an alert is
+raised.</p>
+<h2 id="mobile-client-boundaries">Mobile client boundaries</h2>
+<p>The Android companion follows the same model with platform-specific edges. The user-facing behaviour is
+described in <a href="../../clients/">clients</a>; the security-relevant rules are these.</p>
+<ul>
+<li><strong>Cleartext HTTP is closed everywhere.</strong> The app ships a network security configuration that forbids
+cleartext for all traffic, with no exceptions and no per-host entries. The shared HTTP client goes
+through the platform's native handler and every WebView, the camera sheet included, is bound by it. To
+drive a local rig from a phone or emulator, put HTTPS in front of it; never add a host to the file,
+because it ships inside the app. The same file trusts
+user-installed certificate authorities beside the system ones, so a server behind a private CA works once the
+operator installs that CA on the phone; which CAs a phone trusts is the phone owner's decision.</li>
+<li><strong>The sign-in screen is two steps driven by the server.</strong> Step one asks only for the server address;
+step two renders what <code>GET /api/auth/login-options</code> says that address accepts: a credential form when
+local login is on, a row per identity provider, and a notice only when neither applies.</li>
+<li><strong>Passkeys and biometrics fail towards the other factor, never towards a dead end.</strong> Every flavour of
+&quot;no credential provider here or nothing to offer&quot; maps to unavailable, so the challenge screen degrades to
+the authenticator code; a passkey that reports unavailable is withdrawn for the rest of the challenge.
+Meaning comes from the platform error's type, never its localised message. A biometric prompt that did
+not run costs an unlock, not the session; only a prompt that ran and came back against the user is a
+denial.</li>
+<li><strong>A challenge has no session.</strong> Clearing the parked challenge is the whole teardown; the client never
+leaves the user on a sign-in form while a session is live, and a cancel that arrives while a verification
+could still establish a session defers to it.</li>
+<li><strong>Backup codes are shown once and parked first.</strong> The client writes them to a process-lived holder before
+showing them and sweeps it whole on discard or completion; copied codes are marked sensitive to the
+clipboard preview, and the screen is protected from screenshots while it shows them.</li>
+<li><strong>Sign-out scrubs every surface outside the app UI</strong>: launcher widgets, dynamic and pinned shortcuts,
+offline cache files, clipboard clips the app made, pending pre-selections and the WebView cookie jar. One
+surface's failure must not wedge another, and the coordinator is resolved eagerly so the scrub runs at
+all (<a href="../../constraints/#web-and-mobile-client-rules">constraint</a>).
+What Android does not let the app clear at once is listed in <a href="../known-limitations/">known limitations</a>.</li>
+<li><strong>Commissioning secrets stay in memory.</strong> The Matter setup passcode and the Thread operational dataset,
+which contains the network key, are mapped and never logged.</li>
+</ul>
+<h2 id="failure-modes">Failure modes</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Every federated user is suddenly an ordinary member</td>
+<td>The roles claim name is wrong, or its values name no role here. Read the role-sync audit entry.</td>
+</tr>
+<tr>
+<td>A user shows a new role but can do nothing until re-login</td>
+<td>Roles were loaded without permissions, so an empty set went into the session.</td>
+</tr>
+<tr>
+<td>Federated sign-in refused with &quot;ask an administrator to attach this identity&quot;</td>
+<td>The matched account has a password, or the e-mail already belongs to an account.</td>
+</tr>
+<tr>
+<td>Federated sign-in fails now and then with 503 &quot;OIDC is disabled while the host is running in safe mode&quot;, or the login page shows only the password form with no provider button</td>
+<td>One replica is in safe mode and the balancer sent that step of the flow, or the login page's options request, to it. Reloading usually lands elsewhere; bring the replica out of safe mode from the Cluster tab.</td>
+</tr>
+<tr>
+<td>Two accounts for one person</td>
+<td>The subject matched no link and no authoritative e-mail matched an account, so the identity was auto-provisioned; a provider username never selects an account. Resolve the duplicate and attach the link by hand.</td>
+</tr>
+<tr>
+<td>An administrator's password sign-in works now and then although local login is disabled</td>
+<td>The request landed on a replica in safe mode, which admits administrators. Each one is audited as <code>auth.login.safe_mode_bypass</code>. Members get 403 on every replica.</td>
+</tr>
+<tr>
+<td>Sign-in answers 429 &quot;Too many failed sign-in attempts from this address&quot;</td>
+<td>The source address used up <code>Auth:Lockout:MaxAttempts</code> (five) inside its window (fifteen minutes). <code>Retry-After</code> gives the seconds left.</td>
+</tr>
+<tr>
+<td>Every user is refused with 429 at once after a few wrong passwords from anyone</td>
+<td>Forwarded headers are not trusted for the proxy in front, so every client counts as the proxy's address. The log warns that <code>X-Forwarded-For</code> from the proxy was ignored; turn forwarded headers on (the Compose and Helm defaults) and, if the proxy is outside the private ranges, add it to the trusted networks (<code>TRUST_SUBNETS</code>, <code>forwardedHeaders.trustedNetworks</code>).</td>
+</tr>
+<tr>
+<td>Every user is refused with 429 at once, and no warning about an ignored <code>X-Forwarded-For</code></td>
+<td>The header was applied, but the entry <code>ForwardLimit</code> hops from the right is a proxy's for every client: a hop in front of the ingress is not counted, or a TCP proxy without PROXY protocol hides the client. An uncounted HTTP proxy that is trusted shows as the warning that the counted address is in the trusted networks while <code>X-Forwarded-For</code> still names an earlier hop. The blocked address in the <code>auth.login.blocked</code> audit entry, and in the backend's &quot;Password sign-ins from {address} are blocked&quot; log line, is then one of your own proxies or nodes. Count every hop in <code>ForwardLimit</code>, trust each one, and pass the client through TCP proxies with PROXY protocol.</td>
+</tr>
+<tr>
+<td>A federated user's requests answer 503 with <code>Retry-After</code> for a while and then work again without signing in</td>
+<td>The identity provider was unreachable or slow when the session's access token lapsed. The session and its refresh token were kept, and the web client retried rather than sign the user out; the log says &quot;OIDC refresh of session {fingerprint} failed; the session is kept&quot;.</td>
+</tr>
+<tr>
+<td>Federated users are signed out when their provider token lapses</td>
+<td>The provider answered <code>invalid_grant</code>: the refresh token was revoked, or spent by a replica that crashed mid-refresh. The log names the session by its fingerprint and says the provider refused it.</td>
+</tr>
+<tr>
+<td>A write or a realtime connection answers 403 with <code>cross_site_request_refused</code></td>
+<td>A page from another site or port of the same host sent it with the user's session. If that page is yours (a dashboard on another port, a second frontend), add its origin to <code>Cors:AllowedOrigins</code>.</td>
+</tr>
+<tr>
+<td>A second-factor screen stops accepting codes</td>
+<td>Five wrong attempts destroyed the challenge; repeat primary sign-in.</td>
+</tr>
+<tr>
+<td>Passkeys stop working after a domain change</td>
+<td>The relying-party id is part of the credential. Re-enrol.</td>
+</tr>
+<tr>
+<td>Passkeys refuse with &quot;not configured&quot;</td>
+<td>No relying-party configuration; the server declines the method rather than faking it.</td>
+</tr>
+<tr>
+<td>Passkey sign-in fails on every attempt with no configuration error</td>
+<td>An origin is mistyped in a way that is not detectably malformed. Compare the refused origin named in the log with the configured list.</td>
+</tr>
+<tr>
+<td>Sign-in forces a password change</td>
+<td>The bootstrap administrator credential is flagged must-change and issues a short-lived, single-purpose change token instead of a session.</td>
+</tr>
+<tr>
+<td>A mistyped password signs the user out mid-dialog</td>
+<td>The request was not flagged as a credential re-check, so the client's 401 handler tore the session down. Flag endpoints that answer 401 about a credential inside an authenticated session.</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

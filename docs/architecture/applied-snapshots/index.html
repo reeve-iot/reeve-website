@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Applied snapshots · Reeve docs</title>
+<meta name="description" content="Some configuration cannot take effect the instant a replica reads it. A deployment declares the desired state in a configuration section. The fleet must agree on one version of it, install it in a con">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../../operations/secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../../operations/running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../../operations/upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../../operations/backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../../operations/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../operations/troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Applied snapshots</a>
+<a href="../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../security/authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../security/authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../../operations/matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../../operations/media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Architecture</p>
+<article class="doc">
+<h1 id="applied-snapshots">Applied snapshots</h1>
+<p>Some configuration cannot take effect the instant a replica reads it. A deployment declares the desired state in a
+configuration section. The fleet must agree on one version of it, install it in a controlled step, and keep serving the
+last version that worked while a new one is refused. An applied snapshot is the mechanism for that.</p>
+<p>This page covers the stored versions, the code that turns a declaration into a version, the reconciler that serves the
+active version, and the owned unit that decides when a declared version becomes active. Shared rules of managed
+configuration are in <a href="../constraints/">constraints</a>. The operator view is in
+<a href="../../operations/managed-configuration/#applied-snapshots">configuration</a>.</p>
+<h2 id="the-pieces">The pieces</h2>
+<pre><code class="language-text"> Section in the deployment's configuration         (the declaration)
+        |  carry secret forms, strict bind once, canonical form, SHA-256
+        v
+ candidate: { feature, sha, schema version, document }     held by each replica
+        |  repository (one transaction, head row locked)
+        v
+ core.applied_snapshot_versions   one immutable row per applied version
+ core.applied_snapshot_heads      one row per feature: active pointer, pending, effects, release
+ change log entry  applied_snapshot / &lt;feature&gt;
+        |
+        v
+ applied_snapshot reconciler on every replica
+        |  decrypt inline secrets, resolve file and reference secrets
+        v
+ AppliedSnapshotState in the generation  -&gt;  IFeatureConfig&lt;TConfig&gt;.TryGet()
+</code></pre>
+<p>A feature plugs in with <code>IAppliedSnapshotFeature&lt;TConfig&gt;</code> and <code>AddAppliedSnapshotFeature&lt;TConfig&gt;</code>, optionally with a
+seeder that copies a snapshot back into the feature's rows. Its descriptor names the key, section, schema version, secret
+fields and validation. Its behaviour judges whether a candidate may be applied now and runs the activation effects.</p>
+<h2 id="the-declaration">The declaration</h2>
+<p>A feature is managed when its section is present in the configuration, decided once at start. The declaration is bound
+strictly. An unknown key, a wrong type or a failed <code>Validate</code> is a shape error. A shape error never stops the boot: the
+replica keeps serving what is installed, reports the error and raises <code>configuration.invalid</code> for the feature. Only a
+configured <code>Managed:Directory</code> that does not exist stops the boot.</p>
+<p>The declared value becomes a canonical document with a fixed key order. Its SHA-256 identifies a version, so replicas
+reading the same declaration agree. A section that disappears while the replica runs does
+not remove the installed snapshot. The status shows &quot;declaration missing&quot; and <code>configuration.invalid</code> stays raised until
+the section returns.</p>
+<h3 id="how-a-secret-form-crosses-the-binder">How a secret form crosses the binder</h3>
+<p>The Microsoft configuration binder renumbers lists, skips null, empty and scalar elements of object lists, appends to
+collections that already have items and re-keys enum and integer keyed maps. A secret form (<code>X_FILE</code>, <code>X_REF</code>) has to
+stay on its element through all of that. The codec rewrites each secret form at a declared secret site into a carrier
+value with a prefix no operator writes, binds the copy once, and turns each carrier back into its form at the position
+the binder gave it.</p>
+<ul>
+<li>A problem found after the bind (an unresolved reference, a carrier that could not be placed) names the bound
+position. A problem found before it (unknown key, secret given in two forms, misplaced <code>_FILE</code> or <code>_REF</code> suffix)
+names the configuration key. The two differ only for sparse lists: <code>Endpoints:2</code> is position <code>Endpoints:1</code> when
+<code>Endpoints:1</code> is absent.</li>
+<li>A carrier in a non-text setting, one the binder dropped, or a value that begins with the carrier prefix refuses the
+declaration and names the field.</li>
+<li>A value the binder cannot read is a shape error naming the setting by its configuration key.</li>
+</ul>
+<p>Skipped elements are accepted silently and left out of the SHA, so a feature whose elements matter by count or identity
+must check that in its own <code>Validate</code>. A skipped element holding a secret is never lost silently, because its
+carrier is missing from the bound tree and the declaration is refused. Every <code>TConfig</code> collection must default to empty,
+because the binder appends to defaults.</p>
+<h2 id="secrets">Secrets</h2>
+<p>A feature lists its secret fields (<code>Token</code>, <code>Endpoints:*:Password</code>). A secret can be given in three forms.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Form</th>
+<th>Stored as</th>
+<th>Resolved</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>inline value</td>
+<td>protected with the feature's data-protection purpose, per field</td>
+<td>decrypted when the version is loaded</td>
+</tr>
+<tr>
+<td><code>X_FILE</code></td>
+<td>the path</td>
+<td>read from each replica's file system when the version is loaded</td>
+</tr>
+<tr>
+<td><code>X_REF</code></td>
+<td>the reference</td>
+<td>resolved through the secret resolver when the version is loaded</td>
+</tr>
+</tbody>
+</table></div>
+<p>The stored document never holds a plaintext secret or a resolved value. Resolved values are registered with the
+known-secret registry, so logs redact them. The SHA covers the declared forms, so rotating the value behind a file or
+reference does not change it and is picked up on the next load.</p>
+<p>All references of a version resolve together under one deadline of half the reconcile timeout. A reference that does not
+answer counts as unresolved. An unresolved reference leaves the feature without a record: <code>TryGet()</code> returns null, and
+<code>configuration.invalid</code> and the status section name the field and reference, never the value.</p>
+<p>A replica that left a version unserved because of an unresolved reference re-checks it every 30 seconds. When it
+resolves, the replica appends an <code>applied_snapshot</code> change entry so every replica reconciles again. It does this at most
+once every five minutes per feature, and only for a reference reason.</p>
+<h2 id="storage">Storage</h2>
+<p><code>core.applied_snapshot_versions</code> holds one row per applied version: feature, version number, SHA, document, creation time
+and superseded time. Rows change only to set the superseded time. <code>core.applied_snapshot_heads</code> holds one row per
+feature: the active version, the last version number ever issued and the states below. Version numbers only grow.</p>
+<p>A feature is released by setting <code>active_version</code> to null, never by deleting its head row, because a deleted row would
+let the next activation reuse version number 1.</p>
+<h3 id="the-head-row">The head row</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Columns</th>
+<th>Meaning</th>
+<th>Cleared by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>active</td>
+<td><code>active_version</code>, <code>effects_done_version</code></td>
+<td>the version the fleet serves, and the version whose effects completed</td>
+<td>un-manage</td>
+</tr>
+<tr>
+<td>pending</td>
+<td><code>pending_sha</code>, <code>pending_code</code>, <code>pending_reason</code>, <code>pending_since_utc</code></td>
+<td>the fleet declares a SHA that is not active and is refused for a reason since a time</td>
+<td>an activation, un-manage, or a pass finding nothing declared that is not active</td>
+</tr>
+<tr>
+<td>effects</td>
+<td><code>effects_error</code>, <code>effects_failing_since_utc</code></td>
+<td>the effects of the active version have not completed and the last attempt failed</td>
+<td>the effects succeeding, an activation or un-manage</td>
+</tr>
+<tr>
+<td>release</td>
+<td><code>released_by</code>, <code>released_at_utc</code></td>
+<td>a replica released the head at a time</td>
+<td>an activation</td>
+</tr>
+</tbody>
+</table></div>
+<p>Refusal codes:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fleet_not_agreed</code></td>
+<td>the replicas do not all declare the same SHA</td>
+</tr>
+<tr>
+<td><code>effects_not_done</code></td>
+<td>the fleet agrees, but the effects of the active version have not completed</td>
+</tr>
+<tr>
+<td><code>executor_lacks_feature</code></td>
+<td>the owner's build does not know the feature</td>
+</tr>
+<tr>
+<td><code>references_unresolved</code></td>
+<td>a reference of the owner's declaration does not resolve on the owner</td>
+</tr>
+<tr>
+<td><code>declaration_changed</code></td>
+<td>the owner's declaration was replaced after its SHA was compared</td>
+</tr>
+</tbody>
+</table></div>
+<p>A feature's judge may add codes. The refusal time is keyed on the SHA alone, so a blocker that flips between two codes
+does not restart it.</p>
+<h2 id="the-repository">The repository</h2>
+<p>The repository is the only writer. Each operation runs in one transaction that first locks the feature's head row
+(<code>SELECT ... FOR UPDATE</code>), so writers of one feature are serialised and different features do not wait for each other.
+This relies on read committed isolation. A caller that must be fenced passes a factory that opens the fenced
+transaction on the same context.</p>
+<ul>
+<li><strong>Activate.</strong> The caller passes the head state it evaluated against (active version and release time). A different head
+answers <code>HeadChanged</code> and writes nothing, and so does a candidate with the active SHA. Otherwise the transaction
+supersedes the active version, appends the new one, moves the pointer, clears the other states and appends the
+<code>applied_snapshot</code> change entry itself, because the tables are not mapped to change capture.</li>
+<li><strong>Record and clear refusal.</strong> Record stores code, reason and first-refused time and appends nothing. Recording the
+active SHA as pending throws.</li>
+<li><strong>Record effects failure, mark effects done.</strong> A failure of a no-longer-active version writes nothing.</li>
+</ul>
+<h2 id="the-reconciler">The reconciler</h2>
+<p><code>applied_snapshot</code> is a change-log aggregate keyed by feature. On every replica the reconciler loads the active version
+of each registered feature, unprotects its inline secrets, resolves files and references, registers the values for
+redaction and builds the feature's record into one <code>AppliedSnapshotState</code> in the generation. A version written under a
+schema newer than the build can read is not served, and the feature reports it.</p>
+<p>After each published generation a replica calls the feature's change hook once per installed version it has not yet
+announced. A throwing hook is logged and called again on the next publication. The hook does local work such as closing
+a client or rebuilding a cache and never decides whether the version applies.</p>
+<p><code>IFeatureConfig&lt;TConfig&gt;</code> answers from the state. With no applied version, or an unmanaged feature, it answers version 0,
+a value the feature supplies. Unmanaged, <code>EnsureWritable</code> stays open so the feature's own editing path works.</p>
+<h2 id="what-each-replica-reports">What each replica reports</h2>
+<p>The status section carries <code>declaredSnapshots</code>: per declared feature, the SHA, or the shape error, or &quot;declaration
+missing&quot;, plus the unresolved references.</p>
+<p>Collecting status does no secret-store I/O. A per-replica checker verifies each declaration's references at start, on
+change and every 30 seconds, in its own loop with a 15 second budget. A check that ignores its deadline is abandoned five
+seconds later and the status says the references have not been checked. A check publishes an immutable
+<code>(sha, unresolved, checkedAt)</code> record. The status reports a SHA only when the record's SHA equals the current
+declaration's, so after a reload it reports none until the next check. Only the newest check publishes.</p>
+<h2 id="the-executor">The executor</h2>
+<p><code>applied-snapshots</code> is an owned unit: one owner in the fleet, eligible only where the capability <code>applied-snapshots/1</code> is
+advertised, never in safe mode. Every replica advertises it next to <code>safe-mode</code>, so a build that does not know it never
+owns the unit.</p>
+<p>The owner runs a pass every 15 seconds and whenever its reconciler sees an <code>applied_snapshot</code> change entry. A pass covers
+the features in the heads, those the running replicas declare and those the build registers, so a feature added by a
+rolling upgrade is evaluated even by an owner that does not know it. Each feature is handled on its own view (see
+<a href="#consistency-of-the-activation-decision">Consistency of the activation decision</a>), and one failing feature does not stop
+the others.</p>
+<h3 id="fleet-evaluation">Fleet evaluation</h3>
+<p>The evaluation is a pure function of one view: the feature's head and the roster read after it, with each replica's
+declared SHA and member-lease validity. It uses nothing from the owner's process, so any owner gives the same answer.</p>
+<p><strong>Release.</strong> A head released by un-manage records the releasing replica. While that replica's member lease is valid and it
+is not yet in the roster, it blocks, because it no longer declares the feature and has not yet said so. The block lifts
+when the lease is gone. Once the replica is in the roster it blocks like any replica that does not declare, or agrees
+when it returns with the section. A <code>fenced</code> row never holds this clause, and for 5 minutes after the fence it blocks
+through agreement. After that it no longer counts, so the fleet may reactivate the old declaration until the next
+replica that boots without the section releases the head again.</p>
+<p>Un-manage runs only after the replica's own join, so every release has a live member lease behind it. A replica that
+became <code>Exited</code> never releases.</p>
+<p><strong>Agreement.</strong> Every replica that counts must have a report, declare the feature, carry no error or unresolved
+reference, and report the same SHA. The blocker lists the first failing condition of each replica, with differing SHAs
+grouped. A running replica counts, except a <code>fenced</code> one whose lease ended more than 5 minutes before the roster read
+(database clock). A fenced replica can only block, never agree, because its status writes are refused after the lease
+TTL. A replica that returns under the same id gets a new epoch.</p>
+<p><strong>The declaration that waits.</strong> The most declared SHA among counted replicas that is not active, ties broken by ordinal
+SHA order. The system status headline uses the same rule.</p>
+<h3 id="activation">Activation</h3>
+<p>The owner reads its own declaration once, and the judge and the activation use that candidate. Steps run in this order.</p>
+<ol>
+<li><strong>Owed effects.</strong> When the head's active version differs from the version whose effects are recorded as done, the
+owner (still owning the unit) loads the version, decrypts and resolves it, runs the effects and records them done. A
+failure is recorded in the effects state and retried every pass. It never blocks evaluation of a split fleet. Effects
+never read <code>IFeatureConfig&lt;T&gt;</code>, resolve only fleet-resolvable references, and must be idempotent and harmless for a
+version that is no longer active, because they are external actions that cannot be fenced. A new owner finishes what
+the previous one did not.</li>
+<li><strong>Nothing waits.</strong> No running replica declares anything not active: a stale pending state is cleared, and the pass
+ends for the feature.</li>
+<li><strong>Not agreed.</strong> Recorded as pending <code>fleet_not_agreed</code> on the SHA that waits.</li>
+<li><strong>Effects not done.</strong> The fleet agrees but the active version's effects are incomplete: <code>effects_not_done</code>, and
+nothing new is activated.</li>
+<li><strong>Executor lacks the feature.</strong> The owner's build does not register it: <code>executor_lacks_feature</code>.</li>
+<li><strong>Judgement.</strong> The owner proceeds only when its own declaration has the agreed SHA. A lagging report waits for the next
+pass. The feature's behaviour judges the candidate here and a refusal is recorded with its own code and reason. A
+declaration replaced after the comparison is recorded as <code>declaration_changed</code>.</li>
+<li><strong>Activation.</strong> The version, the moved head and the change entry commit in one transaction opened through the owner's
+fence, so a stale owner writes nothing. The effects then run and are recorded in a second transaction. A crash
+between the two leaves the effects owed, and the next owner repeats them.</li>
+</ol>
+<h3 id="consistency-of-the-activation-decision">Consistency of the activation decision</h3>
+<p>Activation is a guarded write whose guard joins a fact of the head (the release stamp, written by un-manage on any
+replica) with facts of the cluster roster (running, member lease, reports). The head can be locked and compared. The
+roster is a lock-free read as of its <code>ReadAt</code>. The code therefore fixes the order of the reads and compares only the
+head.</p>
+<p>For each feature the pass reads the head, then the whole roster in one call. The fleet evaluation uses only that view.
+The owner judges and activates in the fenced transaction, where the head row is locked and <code>active_version</code> and
+<code>released_at_utc</code> are compared with the view's head. If either differs, nothing is written and the pass ends for the
+feature.</p>
+<p>This is enough because a release is the un-manage of a replica after its own join, and it always changes
+<code>active_version</code> from a version to none.</p>
+<ul>
+<li>A release committed before the head read is seen by the head, and its releaser's join committed earlier, so the roster
+holds its member row. A releaser that runs without a report of its own epoch blocks agreement, and one that drains
+holds a valid lease until it ends. One fenced for over 5 minutes, or whose lease ended, is the accepted reactivation.</li>
+<li>A release committed after the head read changes <code>active_version</code>, so the compare-and-set fails.</li>
+<li>A change after the roster read that does not touch the head (a join, a lease ending, a report) cannot make a committed
+activation unsafe. A join is followed by a release that the cases above catch.</li>
+</ul>
+<p>A writer of the head that does not change <code>active_version</code> would need its own field in the token.</p>
+<p>This rests on six guarantees of the cluster library, which each library upgrade must keep:</p>
+<ol>
+<li>One live tenure per replica id. A join under an existing id takes the row over only when it is <code>fenced</code> or <code>draining</code>
+or its lease has expired, and gets a new epoch.</li>
+<li>The join commits before the replica phase leaves <code>Starting</code>.</li>
+<li>A report is bound to the epoch of its member, so a rejoin can drop an old report but never attribute it to the new
+process.</li>
+<li>A member lease is judged on the database clock in the statement that reads it, and a draining row is not renewed.</li>
+<li>The library connects to the primary only, so a status read after a commit sees that commit.</li>
+<li>A fenced transaction holds the owned row <code>FOR SHARE</code>, so it cannot commit after the unit changed owner.</li>
+</ol>
+<p>The pending record, its clearing and the judge's refusals are written without a compare-and-set, and a stale one lasts
+until the next pass rewrites it. Facts the judge reads from the replica's live state (for example a provider in use) are
+not compared at commit, so a feature must tolerate their changing or check them again where it acts.</p>
+<h2 id="retention">Retention</h2>
+<p>The owned job <code>applied-snapshot-retention</code> runs every 6 hours and deletes versions superseded more than 30 days ago. It
+never deletes the active version or a head row, so the version counter keeps growing.</p>
+<h2 id="un-managing-a-feature">Un-managing a feature</h2>
+<p>A serving replica that boots without the section of a feature it knows reads that feature's head. If a version is active,
+the replica runs the feature's seeder with the active snapshot and releases the head, in one transaction. The
+migrate-only job never does this, because it mounts no managed directory and every feature would look un-managed.</p>
+<p>An inline secret is carried over. A file or reference secret is resolved and written when it still resolves, and left
+not set when the answer is definitive (gone, destroyed, forbidden, malformed). A source that does not answer within the
+resolution budget (<code>Unavailable</code>, a timeout, an I/O error other than a missing file) refuses the release of that
+feature, because writing &quot;not set&quot; for a secret that still exists would lose it for good. A seeder failure rolls back
+the transaction. In both cases the head stays active, the boot continues, <code>configuration.invalid</code> is reported through the
+<code>Unmanage</code> issue source naming fields and no values, and the next restart tries again.</p>
+<p>On release the active version becomes none, the pending and effects states are cleared, the head records <code>released_by</code>
+and <code>released_at_utc</code>, and an <code>applied_snapshot</code> change entry makes every replica fall back to the rows. Only the first
+replica finds an active head.</p>
+<p>A replica without the section keeps serving the snapshot while the head is active, and a release marker in the view
+makes it read the rows after the seed. While a feature is still served from a snapshot, its panel edits are refused,
+because the release would overwrite them with the seed. The release takes no membership fence: while a process holds a
+valid lease no other process can join under that id, and a lapsed lease means the process is gone.</p>
+<h2 id="alerts-and-status">Alerts and status</h2>
+<p><code>configuration.pending</code> is raised for a feature when its pending state or failing effects have stood for 15 minutes, and
+on nothing else. The text names the reason of each old condition. The owner raises and clears it at the end of each
+pass, touching only rows keyed by feature alone.</p>
+<p>The system status lists per feature the declaration most running replicas report, the active version (number, SHA,
+activation time), the states <code>pending</code>, <code>effects</code> and <code>released</code> (each null when it does not hold) and each replica's
+declaration error or unresolved references. The section is omitted when no feature is declared as a snapshot.</p>
+<h2 id="rules">Rules</h2>
+<ul>
+<li>The active version is only replaced by a successful activation. A failed or refused one leaves it serving.</li>
+<li>Secret resolution never runs on the status path. Each resolving path has its own budget: reconcile half of
+<code>ReconcileTimeout</code>, the checker 15 seconds per declaration, the pass 15 seconds per feature.</li>
+</ul>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

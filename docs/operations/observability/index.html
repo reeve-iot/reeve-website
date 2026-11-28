@@ -1,0 +1,1490 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Observability · Reeve docs</title>
+<meta name="description" content="Reeve exports telemetry and bundles no monitoring stack: there is no Prometheus, Grafana or tracing backend in the production stack, because operators already run those. Dashboards and alert rules shi">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Observability</a>
+<a href="../troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../architecture/device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../../architecture/device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../../architecture/data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../../architecture/automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../architecture/constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../../architecture/glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/security/authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../../architecture/security/authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Operations</p>
+<article class="doc">
+<h1 id="observability">Observability</h1>
+<p>Reeve exports telemetry and bundles no monitoring stack: there is no Prometheus, Grafana or tracing backend in the
+production stack, because operators already run those. Dashboards and alert rules ship as importable files under
+<code>deploy/observability/</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>deploy/observability/grafana/dashboards/*.json</code></td>
+<td>Dashboards for Grafana 10.0 or later, including <code>reeve-cluster.json</code> (membership, change-log convergence, ownership and mutexes, the replica bus). They expect a Prometheus data source and tell replicas apart by the scrape target's <code>instance</code> label</td>
+</tr>
+<tr>
+<td><code>deploy/observability/prometheus/alerts.yml</code></td>
+<td>Alert rules: group <code>reeve</code> for every installation, group <code>reeve-cluster</code> for the cluster library's series (several of its rules need more than one replica to fire). Check them with <code>promtool check rules deploy/observability/prometheus/alerts.yml</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The Helm chart can also bundle the dashboards as a ConfigMap and render a ServiceMonitor (<a href="#kubernetes">Kubernetes</a>).</p>
+<h2 id="channels">Channels</h2>
+<p>The backend emits OpenTelemetry metrics and traces and can serve a Prometheus scrape endpoint. Both metric channels
+carry the same instruments; the choice is deployment policy, not application behaviour. A blank endpoint means that
+channel is off.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Channel</th>
+<th>Transport</th>
+<th>Setting</th>
+<th>Chart value</th>
+<th>Compose variable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Metrics</td>
+<td>OTLP over HTTP/protobuf</td>
+<td><code>OpenTelemetry:MetricsEndpoint</code> (empty: no OTLP metrics exporter)</td>
+<td><code>observability.metrics.endpoint</code></td>
+<td><code>OTEL_METRICS_ENDPOINT</code></td>
+</tr>
+<tr>
+<td>Traces</td>
+<td>OTLP over HTTP/protobuf</td>
+<td><code>OpenTelemetry:TracesEndpoint</code> (empty: tracing is not registered)</td>
+<td><code>observability.traces.endpoint</code></td>
+<td><code>OTEL_TRACES_ENDPOINT</code></td>
+</tr>
+<tr>
+<td>Metrics</td>
+<td>Prometheus text at <code>GET /metrics</code></td>
+<td><code>Metrics:PrometheusEnabled</code> (default <code>false</code>: the route is not mapped)</td>
+<td><code>metrics.prometheusEnabled</code></td>
+<td><code>METRICS_PROMETHEUS_ENABLED</code></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Enable only the channels something consumes.</strong> Each metrics channel is its own reader with its own copy of every
+stream, so running the OTLP push and <code>/metrics</code> together doubles the memory the points occupy (see
+<a href="#stream-cardinality">stream cardinality</a>).</li>
+<li><strong><code>/metrics</code>.</strong> With <code>Metrics:BearerToken</code> set, a scrape without <code>Authorization: Bearer &lt;token&gt;</code> answers 401; unset,
+the endpoint is open. The chart enables the endpoint automatically when <code>prometheus.enabled</code> and
+<code>prometheus.serviceMonitor.enabled</code> are both true, overriding an explicit <code>false</code>; set
+<code>metrics.prometheusEnabled: true</code> for another scraper. For Compose, set <code>METRICS_PROMETHEUS_ENABLED=true</code> in <code>.env</code>
+and restart the backend. Do this whenever you load the shipped alert rules, which alert when backend metrics are
+missing. A scrape that answers 200 without a content type is turned into a failure, so a broken exporter shows as a
+failed scrape rather than an empty one.</li>
+<li><strong>Tracing is off until <code>OpenTelemetry:TracesEndpoint</code> is set.</strong> Until then the host does not subscribe to the ASP.NET
+Core, HttpClient, EF Core, Npgsql, Redis or workflow activity sources. <code>OpenTelemetry:EnableRedisInstrumentation</code>
+(default <code>false</code>) adds Redis client spans when tracing is on.</li>
+</ul>
+<p>Runtime and ASP.NET Core metric instrumentation are always registered. A static scrape configuration:</p>
+<pre><code class="language-yaml">scrape_configs:
+  - job_name: reeve
+    static_configs:
+      - targets: [&quot;&lt;api-host&gt;:8080&quot;]
+    authorization:
+      type: Bearer
+      credentials: &quot;&lt;token&gt;&quot;
+</code></pre>
+<h2 id="health-checks">Health checks</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Contract</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /health/live</code></td>
+<td><code>200</code> <code>text/plain</code> <code>Healthy</code></td>
+<td>Liveness: healthy whenever the process runs</td>
+</tr>
+<tr>
+<td><code>GET /health/ready</code></td>
+<td><code>200</code> when every <code>ready</code>-tagged check passes, else <code>503</code></td>
+<td>Readiness: PostgreSQL, safe mode and the replica's own cluster state (a fenced, loading or not yet admitted replica fails it)</td>
+</tr>
+<tr>
+<td><code>GET /health/details</code></td>
+<td><code>200</code> <code>application/json</code>. Anonymous: <code>{ status, safeMode, checks[{ name, status }] }</code>. With <code>home.manage</code>: also <code>duration</code>, <code>safeModeReason</code>, <code>unresolvedSecretReferenceCount</code>, <code>unresolvedSecretReferencesAsOf</code> and each check's <code>description</code> and <code>duration</code></td>
+<td>Report for monitors and dashboards, including checks that do not affect readiness. A caller without <code>home.manage</code> gets the anonymous form, never a 401 or 403. It answers 503 on a replica in safe mode, since the <code>safe-mode</code> check is unhealthy there. The secret count is per replica; <code>null</code> means that replica's scan failed or has not completed</td>
+</tr>
+</tbody>
+</table></div>
+<p>Unmatched routes, a bare <code>/health</code> included, return an RFC 7807 <code>application/problem+json</code> document carrying a trace
+id, not a health response.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Tag</th>
+<th>Probe</th>
+<th>Why that tag</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>postgresql</code></td>
+<td><code>ready</code></td>
+<td>Open a connection</td>
+<td>Nothing can be served without it</td>
+</tr>
+<tr>
+<td><code>reeve-cluster</code></td>
+<td><code>ready</code></td>
+<td>The cluster library's serving check and its readiness reasons, from memory</td>
+<td>The replica serves only in the library's <code>Serving</code> phase; an open skip is reported in the description and never changes the status</td>
+</tr>
+<tr>
+<td><code>safe-mode</code></td>
+<td><code>ready</code></td>
+<td>Unhealthy while the replica runs in safe mode</td>
+<td>A safe-mode replica leaves rotation; recovery goes through a peer or a restart</td>
+</tr>
+<tr>
+<td><code>self</code></td>
+<td><code>live</code></td>
+<td>None</td>
+<td>Liveness only</td>
+</tr>
+<tr>
+<td><code>postgresql-replica</code></td>
+<td><code>degraded</code></td>
+<td>Open a connection to <code>ReplicaDatabase</code> and check <code>pg_is_in_recovery()</code>; healthy when none is configured</td>
+<td>Replica-safe reads fall back to the primary</td>
+</tr>
+<tr>
+<td><code>redis</code></td>
+<td><code>degraded</code></td>
+<td>Ping; <code>Degraded</code> on a failure, <code>Unhealthy</code> after three in a row</td>
+<td>A Redis outage must not pull every replica out of rotation at once; the realtime backplane and the session store degrade meanwhile</td>
+</tr>
+<tr>
+<td><code>discovery</code></td>
+<td><code>degraded</code></td>
+<td>The last discovery scan completed within twice its <code>IntervalSeconds</code></td>
+<td>A stuck scan only delays new devices</td>
+</tr>
+<tr>
+<td><code>coordination</code></td>
+<td><code>degraded</code></td>
+<td>Another live replica has been present for longer than <code>Coordination:PeerGrace</code> while <code>Coordination:Clustered</code> is off</td>
+<td>It names a configuration error the operator fixes on every replica</td>
+</tr>
+<tr>
+<td><code>plugin-roll-fleet</code></td>
+<td><code>degraded</code></td>
+<td>The plugin roll's fleet configuration is usable</td>
+<td>Plugin updates are refused until it is configured</td>
+</tr>
+<tr>
+<td><code>secret-provider-&lt;id&gt;</code></td>
+<td><code>degraded</code></td>
+<td>Authenticated provider health request</td>
+<td>A provider outage affects references, not the whole instance</td>
+</tr>
+<tr>
+<td><code>observation-replication</code></td>
+<td><code>degraded</code>, never unhealthy</td>
+<td>In-process state only, never Redis (<a href="../running-multiple-replicas/#health-sweep-and-diagnostics">details</a>)</td>
+<td>Without replication, plugins do what they do on a single replica</td>
+</tr>
+</tbody>
+</table></div>
+<p>Only <code>ready</code>-tagged checks affect <code>/health/ready</code>. Redis start-up is checked separately: the host does not start until
+Redis answers PING within <code>Redis:StartupWaitSeconds</code> and reports version 8.4 or later.</p>
+<p>The permission-filtered <code>GET /api/system/status</code> adds what a probe should not expose: the security box reports
+key-ring posture, the active and oldest key-encryption-key versions and the count of key rows still wrapped by an older
+version (read from envelope metadata, without decrypting rows), and the configured host CA certificates. The workloads
+box reads each instance's live volume status one at a time. That is the only storage Reeve reports on: it does not
+monitor the disks of its hosts, its database or its object storage, so watch those with your infrastructure monitoring.</p>
+<h2 id="what-to-alert-on">What to alert on</h2>
+<p><strong>Alert on <code>/health/details</code>, not on readiness.</strong> An anonymous monitor sees each check's status; read the descriptions
+with a <code>home.manage</code> credential. Degraded checks never pull a pod out of rotation, so readiness alone hides them.</p>
+<h3 id="the-reeve-group">The <code>reeve</code> group</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Alert</th>
+<th>Fires when</th>
+<th>For</th>
+<th>Severity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HighErrorRate</code></td>
+<td>Server errors above 5 % of requests. A device command's <code>502</code> (the plugin did not carry it out) or <code>504</code> (adapter timeout) is a device outcome and is not counted; <code>reeve_device_commands_total</code> covers device health</td>
+<td>5 min</td>
+<td>Critical</td>
+</tr>
+<tr>
+<td><code>WorkflowExecutionFailureSpike</code></td>
+<td>Automation failure rate above 10 %</td>
+<td>2 min</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td><code>UncaughtWorkflowErrors</code></td>
+<td><code>reeve_workflow_node_errors_total{caught=&quot;false&quot;}</code> above 0.1 per second</td>
+<td>5 min</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td><code>PluginUnhealthy</code></td>
+<td><code>reeve_plugin_errors_total</code> above 0.1 per second</td>
+<td>2 min</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td><code>DbConnectionsExhausted</code></td>
+<td><code>pg_stat_activity_count</code> above 80 (needs a PostgreSQL exporter)</td>
+<td>1 min</td>
+<td>Critical</td>
+</tr>
+<tr>
+<td><code>BackendDown</code></td>
+<td><code>absent(reeve_workload_instances)</code>: the workload gauge is observed on every scrape, so it is present whenever the backend is</td>
+<td>2 min</td>
+<td>Critical</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="the-reeve-cluster-group">The <code>reeve-cluster</code> group</h3>
+<p>The <code>reeve_cluster_*</code> series exist on every installation, a single replica included; rules about peers, fencing a replica beside others or the replica bus have nothing to report on one node. The timings are
+the cluster defaults: <code>LeaseTtl</code> 30 s, <code>ReconcileTimeout</code> 15 s, applier stall fence 45 s, <code>ReleaseGrace</code> 12 s, and a
+library drain of up to 131 s, which starts after the member-request drain (up to 5/16 of the shutdown timeout). A
+rolling deploy drains and fences one pod at a time and moves every owned kind once, so each rule either excludes a
+draining pod, waits out the drain with <code>for:</code>, or is silenced for an hour by a replica that started or restarted (a new
+<code>instance</code> label or a counter reset). Replicas are told apart by <code>instance</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Alert</th>
+<th>Fires when</th>
+<th>Severity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ClusterReplicaNotServing</code></td>
+<td>A replica is outside the serving phase for 2 minutes, a draining pod excepted</td>
+<td>Critical</td>
+</tr>
+<tr>
+<td><code>ClusterReplicaFenced</code></td>
+<td>Any fence not caused by a graceful stop (<code>applier_stall</code>, <code>stuck_attempt</code>, <code>fatal_fault</code>, <code>zero_row_renewal</code>, <code>timeline</code>, <code>unanswered_activation</code>)</td>
+<td>Critical</td>
+</tr>
+<tr>
+<td><code>ClusterReplicaFencedOutsideDeploy</code></td>
+<td>A <code>fence_start</code> fence, with the process still scraped 3 minutes later (a deploy's pod exits within its drain)</td>
+<td>Critical</td>
+</tr>
+<tr>
+<td><code>ClusterReplicaRejoined</code></td>
+<td>A rejoin of either decision</td>
+<td>Critical</td>
+</tr>
+<tr>
+<td><code>ClusterCaptureDiscarded</code>, <code>ClusterWriteRefused</code></td>
+<td>Any increase over 15 minutes</td>
+<td>Critical</td>
+</tr>
+<tr>
+<td><code>ClusterSkipOpen</code></td>
+<td>An open skip for 2 minutes</td>
+<td>Critical</td>
+</tr>
+<tr>
+<td><code>ClusterApplierLagging</code></td>
+<td>The change-log head is ahead of a serving replica's generation for 45 s</td>
+<td>Critical</td>
+</tr>
+<tr>
+<td><code>ClusterSlotRenewalLost</code></td>
+<td>A mutex renewal answers anything but <code>renewed</code></td>
+<td>Critical</td>
+</tr>
+<tr>
+<td><code>ClusterReplicaBehindRefusals</code></td>
+<td>Requests refused with <code>replica_behind</code> (<code>replica_not_serving</code> and <code>replica_fenced</code> follow every deploy and are not alerted)</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td><code>ClusterApplierAttemptsFailing</code></td>
+<td>Reconciler attempts end <code>failed</code> or <code>timed_out</code></td>
+<td>Warning</td>
+</tr>
+<tr>
+<td><code>ClusterReleaseOverdue</code></td>
+<td>A release request is past <code>ReleaseGrace</code> for 2 minutes</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td><code>ClusterTakeoverAtSteadyState</code></td>
+<td>Owned work changed owner and no replica started or stopped within the hour</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td><code>ClusterLeaseRenewalSlow</code>, <code>ClusterLeaseRenewalUnanswered</code></td>
+<td>Renewal p99 above 1 s over 30 minutes, held for 10; any <code>unknown</code> or <code>not_mine</code> outcome</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td><code>ClusterSupersededPinsGrowing</code></td>
+<td>Pins on superseded generations above 20 and up by more than 20 in an hour, held for 30 minutes</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td><code>ClusterBusReceiveShortfall</code></td>
+<td>A replica receives under half of what the others publish, for 15 minutes, outside the hour after a restart</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td><code>ClusterWorkflowWakesLost</code></td>
+<td>Suspension wakes ending <code>lost</code>, <code>dropped</code> or <code>failed</code></td>
+<td>Warning</td>
+</tr>
+<tr>
+<td><code>ClusterTriggerRunsDropped</code></td>
+<td><code>reeve_trigger_runs_dropped_total</code>, <code>shutting_down</code> excepted (every deploy produces it)</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td><code>ClusterTelemetryDedupStoreFailing</code></td>
+<td><code>reeve_telemetry_dedup_store_failures_total</code> rises for 5 minutes</td>
+<td>Warning</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>ClusterApplierLagging</code> needs <code>reeve_cluster_change_log_head</code> and <code>reeve_cluster_generation_head</code> on the same scrape
+target; the change-log head stands still while a replica is not polling, so it is checked on serving replicas only. A
+replica that is gone stops reporting rather than reporting a bad phase, so pair <code>ClusterReplicaNotServing</code> with an <code>up</code>
+alert on the backend target.</p>
+<h3 id="worth-watching-beyond-the-shipped-rules">Worth watching beyond the shipped rules</h3>
+<ul>
+<li>Any increase in <code>reeve_trigger_runs_dropped_total</code>: a trigger fired and its run never ran. With
+<code>reason=&quot;queue_full&quot;</code>, raise <code>Automations:TriggerRuns:MaxConcurrent</code> if long-sleeping automations fill every slot.</li>
+<li>Any increase in <code>reeve_trigger_runs_unordered_total</code>: a run gave up waiting for the fire queued before it (same
+automation, <code>Automations:TriggerRuns:AdmissionOrderWaitSeconds</code>) and was admitted out of order; the same advice about
+<code>MaxConcurrent</code> applies.</li>
+<li>Any increase in <code>reeve_telemetry_dedup_store_failures_total</code>: Redis operations failed or were skipped during the
+five-second backoff, so change-only de-duplication and cross-replica copy suppression are briefly unavailable and a
+reading may be stored more than once (<a href="../running-multiple-replicas/#telemetry-de-duplication">telemetry de-duplication</a>).</li>
+<li>Any increase in <code>reeve_device_ingest_queue_dropped_total</code>: device ingest items were dropped before they were stored.</li>
+<li>A gap between <code>reeve_cluster_bus_published_total</code> and <code>reeve_cluster_bus_received_total</code> for one channel: missed
+broadcasts.</li>
+<li><code>reeve_cluster_redis_policy_uses_total{policy=&quot;grant&quot;}</code>: window claims admitted because Redis failed.</li>
+<li>The count of automations parked in a suspended state, the depth of parked plugin updates, telemetry table growth on
+any history table with no retention policy, and the blocked-egress log.</li>
+<li><code>reeve_plugin_alc_retained_total</code>: native plugin load contexts still alive at the one-hour unload check. The
+one-hour retention warning in the log names the plugin and context. Boot-only factory contexts are kept until restart
+by design and do not enter these checks. A context a live block swap took a plugin's blocks from does: it unloads
+once a later swap replaces those blocks, and counts as retained while a later fallback keeps them registered until
+the replica restarts.</li>
+</ul>
+<h3 id="observation-replication">Observation replication</h3>
+<p>On a multi-replica installation with observation replication enabled, the degraded-tagged <code>observation-replication</code>
+check reports the budget and the views. Beyond the check, these are worth an alert, with thresholds taken from what
+your deployment normally shows; <a href="../running-multiple-replicas/#observation-replication">running multiple replicas</a>
+explains how to read them.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>What it means</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reeve_workload_observation_share_below_min</code> is 1</td>
+<td>Too many instances for the budget; histories are short</td>
+<td>Raise the knob <code>reeve_workload_observation_budget_needed_bytes</code> is non-zero for (<code>maxmemory</code>, <code>total_budget</code> or <code>per_stream_budget</code>) to the value it gives</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_writer_paused</code> above 0 for minutes</td>
+<td>Redis refuses writes as out of memory, and everything else in Redis is refusing too</td>
+<td>Find what fills Redis; size <code>maxmemory</code></td>
+</tr>
+<tr>
+<td>Sustained <code>reeve_workload_observation_incomplete{side=&quot;owner&quot;}</code> (or <code>side=&quot;replica&quot;</code>)</td>
+<td>A view is known to be holed and nothing has closed the gap</td>
+<td>Check that the plugin publishes checkpoints, and the gap reasons</td>
+</tr>
+<tr>
+<td>Rising <code>reeve_workload_observation_gaps_total{reason=&quot;trimmed-past&quot;}</code></td>
+<td>Replicas fall behind by more than the history the share buys</td>
+<td>More budget per instance, or find why the replica stalls</td>
+</tr>
+<tr>
+<td>Rising <code>…_gaps_total</code> with <code>writer-overflow</code>, <code>reader-overflow</code> or <code>entry-too-large</code></td>
+<td>Bursts larger than a queue, or frames larger than the entry limit</td>
+<td>Raise the matching queue or entry limit, if the burst is normal for you</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_behind_owner_seconds</code> persistently above the configured reader interval</td>
+<td>Replicas act on state that far behind</td>
+<td>Check Redis latency and the poll loop; quiet <code>Adaptive</code> and <code>Interrupt</code> readers can add up to the idle interval</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_bus_received_total{channel=&quot;observation_appended&quot;}</code> flat on a replica while <code>reeve_cluster_bus_published_total{channel=&quot;observation_appended&quot;}</code> rises on another, under <code>Interrupt</code> or <code>Adaptive</code></td>
+<td>That replica's hint subscription is down; it reads only on its full round</td>
+<td>Check the replica's Redis connection; nothing is lost</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_hints_published_total</code> rising faster than <code>reeve_cluster_bus_published_total{channel=&quot;observation_appended&quot;}</code> on the same owner pod</td>
+<td>The owner's bus fails to publish (it logs a warning per failure)</td>
+<td>Check the owner's Redis connection; readers fall back to their full round</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_publish_delay_seconds</code> climbing</td>
+<td>The owner's plugin is slow to handle frames, so the stream falls behind</td>
+<td>Look at the plugin's dispatch, not at Redis; <code>behind_owner_seconds</code> does not show this</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_dispatch_gate_timeouts_total</code> increasing</td>
+<td>A plugin call hung long enough that later sessions stopped waiting for it</td>
+<td>Look at the plugin, not at replication</td>
+</tr>
+<tr>
+<td>Any increase in <code>reeve_workload_observation_taints_total{source=&quot;alive_lost&quot;}</code></td>
+<td>No replica carrying the feature ran for two minutes, or Redis lost the liveness key; the next sweep marked every chain broken</td>
+<td>Expected after a downgrade or full outage; otherwise check Redis persistence</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="error-reporting">Error reporting</h2>
+<p>Errors can go to any service that speaks the Sentry protocol (Sentry, Bugsink, GlitchTip). The backend and the browser
+application switch on separately, each with its own project DSN. Both are off by default, and neither SDK loads while
+its side is off. A DSN is a project's client key and only permits submitting events.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Chart value</th>
+<th>Compose variable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ErrorReporting:Environment</code> (default <code>production</code>)</td>
+<td><code>errorReporting.environment</code></td>
+<td><code>ERROR_REPORTING_ENVIRONMENT</code></td>
+</tr>
+<tr>
+<td><code>ErrorReporting:Backend:Enabled</code>, <code>…:Dsn</code></td>
+<td><code>errorReporting.backend.enabled</code>, <code>.dsn</code></td>
+<td><code>ERROR_REPORTING_BACKEND_ENABLED</code>, <code>…_DSN</code></td>
+</tr>
+<tr>
+<td><code>ErrorReporting:Frontend:Enabled</code>, <code>…:Dsn</code>, <code>…:Tunnel</code></td>
+<td><code>errorReporting.frontend.enabled</code>, <code>.dsn</code>, <code>.tunnel</code></td>
+<td><code>ERROR_REPORTING_FRONTEND_ENABLED</code>, <code>…_DSN</code>, <code>…_TUNNEL</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A malformed setting refuses start-up rather than reporting nowhere: a side switched on without a DSN, a value that is
+not a DSN, a frontend DSN whose key has characters other than letters, digits and <code>_</code> (the browser SDK refuses it, so a
+dashed UUID the service itself accepts fails here; Bugsink shows its keys without dashes), or a tunnel that is not a
+path on the application's own host (absolute and protocol-relative values are refused). The chart refuses the render
+for a missing DSN.</p>
+<p><strong>Backend.</strong> Unhandled request exceptions and log events at Error and above become events; Information and Warning log
+events ride along as breadcrumbs. The release is the backend's informational version. The SDK posts through the egress
+guard like every outbound client, and follows no redirects, because its authentication header would travel with them.
+A service on a private address needs a <code>PrivateHost</code> entry in the egress allowlist (the panel, or <code>Managed:Egress</code>);
+a <code>Host</code> entry also works, but any <code>Host</code> entry rejects every host not on the list. A refused post shows in the blocked-egress log under the subsystem <code>core:error-reporting</code>. Events carry no
+user, cookies or request bodies. The SDK does not wrap the backend's other HTTP clients, so plugin and workflow calls
+get no trace headers or breadcrumbs from it. With <code>networkPolicy.enabled</code>, the chart opens egress to the DSN host's
+port.</p>
+<p><strong>Browser.</strong> At start the application reads <code>GET /api/client-config</code>, which answers without a session because the
+sign-in screen reports too; it carries only the frontend DSN, tunnel, environment and release (values every visitor's
+browser receives anyway) and nothing while the frontend side is off. Reported are errors caught by error boundaries,
+route errors (tagged with the route pattern; a route that does not exist is not an error), uncaught errors and unhandled
+promise rejections. Events carry no user, cookies, headers, bodies or query strings, and the application's API calls get
+no trace headers. The production CSP allows <code>connect-src 'self' wss: https:</code>, so a DSN host reached over plain HTTP needs a
+tunnel.</p>
+<p><strong>Tunnel.</strong> With <code>Tunnel</code> set, the browser posts each event to that same-origin path instead of the DSN host. Route the
+path to the service's envelope endpoint (<code>/api/&lt;project&gt;/envelope/</code>) in the ingress or gateway: it keeps the service off
+the public internet and out of reach of content blockers. Empty posts straight to the DSN host.</p>
+<p><strong>Source maps.</strong> The bundle is built with hidden source maps and debug IDs; the image serves no maps. The <code>sourcemaps</code>
+target of <code>frontend/Dockerfile</code> holds the bundle with its maps, for upload by <code>sentry-cli</code>:</p>
+<pre><code class="language-bash">docker buildx build --target sourcemaps --output type=local,dest=./sourcemaps frontend
+sentry-cli --url https://errors.example.com sourcemaps upload ./sourcemaps
+</code></pre>
+<p>Debug IDs come from the files' content, so upload from the same build that produced the served image.</p>
+<h2 id="metrics">Metrics</h2>
+<h3 id="meters">Meters</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Meter</th>
+<th>Emitted by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Reeve.Domain</code></td>
+<td>Workflow execution, device commands, authentication, realtime delivery, discovery, the cluster bus</td>
+</tr>
+<tr>
+<td><code>Reeve.Analytics</code></td>
+<td>Analytics query routing</td>
+</tr>
+<tr>
+<td><code>Reeve.Workloads</code></td>
+<td>Managed workload instance state</td>
+</tr>
+<tr>
+<td><code>Reeve.Workloads.Observation</code></td>
+<td>Observation replication: the owner's writer, each replica's reader, handovers, checkpoints, the sweep and the budget</td>
+</tr>
+<tr>
+<td><code>Reeve.MediaPlane</code></td>
+<td>Viewer negotiations through the media plane, when viewer STUN is configured</td>
+</tr>
+<tr>
+<td><code>Reeve.Helpers</code></td>
+<td>Helper evaluation: requests triggered, requests dropped on queue overflow, dependency rows, queue depth</td>
+</tr>
+<tr>
+<td><code>Reeve.Infrastructure.Observability</code></td>
+<td>The secret-masking registry (<code>reeve_known_secret_*</code>)</td>
+</tr>
+<tr>
+<td><code>Reeve.Infrastructure.Plugins</code></td>
+<td>Native plugin load-context unloads (<code>reeve_plugin_alc_*</code>)</td>
+</tr>
+<tr>
+<td><code>Reeve.Wasm</code></td>
+<td>The embedded WASM runtime: compiled modules held in its cache</td>
+</tr>
+<tr>
+<td><code>Reeve.Cluster</code></td>
+<td>The cluster library (membership, ownership, fencing, change log, request admission), exported by name. The <code>reeve_cluster_*</code> rows below list its instruments, names and tag values. Its histograms keep the library's second-sized bucket advice</td>
+</tr>
+<tr>
+<td><code>Reeve.Plugins.*</code></td>
+<td>Any loaded plugin. Subscribed by wildcard, so a plugin naming its meter in that namespace is collected with no host change; the host knows about no specific plugin</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="conventions">Conventions</h3>
+<ul>
+<li><strong>Labels are bounded.</strong> No label carries an unbounded value: observation-replication metrics are labelled by the
+manifest's workload id, never an instance id, and trigger drop metrics carry no automation label.</li>
+<li><strong>Store-sampling gauges emit every state on each scrape</strong>, 0 when absent, so a value that empties reports 0 instead
+of going stale. A store they cannot read publishes no measurement at all, so the series goes stale rather than
+reporting zero; a stale series is not &quot;none&quot;.</li>
+<li><strong>Pushed per-instance gauges stop tracking beyond a cap.</strong></li>
+<li><strong>Cluster-wide gauges are reported by every replica.</strong> Where a gauge reads the shared store (for example
+<code>reeve_workflow_active_suspensions</code>), every replica reports the same number: take one replica's, or the max, never
+the sum.</li>
+</ul>
+<h3 id="stream-cardinality">Stream cardinality</h3>
+<p>Every metric stream (one instrument, per reader) allocates room for its cardinality limit, the number of distinct label
+combinations it keeps, when the instrument is first seen, and holds it for the process lifetime. The host sizes the
+limits itself:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Streams</th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Every stream</td>
+<td><code>OpenTelemetry:MetricCardinalityLimit</code>, default 64; most labels are fixed enums</td>
+</tr>
+<tr>
+<td><code>dotnet.exceptions</code>, <code>reeve_plugin_errors_total</code>, <code>reeve_device_commands_total</code>, <code>reeve_discovery_scan_duration_seconds</code></td>
+<td>At least 200: a series per exception type or per installed plugin</td>
+</tr>
+<tr>
+<td><code>Reeve.Workloads.Observation</code>, every <code>Reeve.Plugins.*</code> meter</td>
+<td>At least 200: a workload id, and labels the host never sees</td>
+</tr>
+<tr>
+<td><code>reeve_workflow_node_errors_total</code>, <code>reeve_workflow_supersession_total</code></td>
+<td>At least 1 000</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observations_appended_total</code></td>
+<td>At least 1 000: workload id times frame kind</td>
+</tr>
+<tr>
+<td><code>aspnetcore.routing.match_attempts</code></td>
+<td>At least 1 000: route template times match status</td>
+</tr>
+<tr>
+<td><code>http.server.request.duration</code></td>
+<td>At least 2 000</td>
+</tr>
+</tbody>
+</table></div>
+<p>The per-instrument values are floors: a configured default above them applies to those instruments too. A stream that
+sees more label combinations than its limit keeps counting; further measurements land in one extra series tagged
+<code>otel.metric.overflow=&quot;true&quot;</code>, so totals stay correct while the breakdown is lost. If that series appears on a
+dashboard, raise <code>OpenTelemetry:MetricCardinalityLimit</code>; each step costs memory for every metric, per enabled reader.
+The price is paid per reader: the two readers of a pod with about 100 instruments hold about 4 MiB of points between
+them, and turning off the reader nobody consumes halves that. Histograms keep the bucket boundaries their instrument
+advises.</p>
+<h3 id="metric-families">Metric families</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Family</th>
+<th>Labels</th>
+<th>Reads</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HTTP server request duration</td>
+<td>Method, status code, route; <code>error_type</code> on server errors only, naming the unhandled exception's type or the status code</td>
+<td>Request rate and latency</td>
+</tr>
+<tr>
+<td>Automation executions and duration</td>
+<td>Status, trigger type</td>
+<td>Throughput and failure rate; status is <code>succeeded</code>, <code>failed</code>, <code>cancelled</code> or <code>timed_out</code></td>
+</tr>
+<tr>
+<td>Plugin errors</td>
+<td>Plugin</td>
+<td>Per-plugin health</td>
+</tr>
+<tr>
+<td>Device commands</td>
+<td>Plugin, result</td>
+<td>Actuation volume and failure by integration</td>
+</tr>
+<tr>
+<td>Real-time messages sent</td>
+<td>Filtered</td>
+<td>Push activity</td>
+</tr>
+<tr>
+<td>Login attempts</td>
+<td>Result</td>
+<td>Authentication health</td>
+</tr>
+<tr>
+<td>Analytics routing</td>
+<td>Source (<code>raw</code> or <code>hourly</code>)</td>
+<td>Which store analytics queries land on; a ratio near zero or one means the routing threshold is mistuned for the workload</td>
+</tr>
+<tr>
+<td>Database activity and query timing</td>
+<td>—</td>
+<td>Connection pressure and slow queries</td>
+</tr>
+<tr>
+<td>Plugin context unloads</td>
+<td>Plugin type, kind (<code>instance</code> or <code>factory</code>)</td>
+<td>Unload checks in progress, which drop to zero after the one-hour check even when a context is retained, and contexts still alive at that check</td>
+</tr>
+<tr>
+<td>Observation replication</td>
+<td>Workload id, plus kind, reason, outcome, side or path</td>
+<td>Traffic replicated per workload, stream bytes against their share, gaps by reason, how far replicas trail the owner, handovers by outcome, paused writers and the budget report</td>
+</tr>
+</tbody>
+</table></div>
+<p>To compare the query plan and timing of a changed statement against the current one on a scaled copy of production
+data, use <code>tools/sql-plan-compare</code>.</p>
+<h3 id="instruments">Instruments</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Type</th>
+<th>Labels and notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reeve_workflow_executions_total</code></td>
+<td>counter</td>
+<td><code>status</code>, <code>trigger_type</code></td>
+</tr>
+<tr>
+<td><code>reeve_workflow_execution_duration_seconds</code></td>
+<td>histogram</td>
+<td><code>status</code>, <code>trigger_type</code></td>
+</tr>
+<tr>
+<td><code>reeve_active_workflows</code></td>
+<td>up-down counter</td>
+<td>Absent until a workflow first runs</td>
+</tr>
+<tr>
+<td><code>reeve_workflow_node_errors_total</code></td>
+<td>counter</td>
+<td><code>block_type</code>, <code>policy</code>, <code>caught</code>, <code>exception_type</code></td>
+</tr>
+<tr>
+<td><code>reeve_workflow_supersession_total</code></td>
+<td>counter</td>
+<td><code>workflow_id</code>, <code>mode</code>, <code>outcome</code></td>
+</tr>
+<tr>
+<td><code>reeve_workflow_debug_sessions_total</code></td>
+<td>counter</td>
+<td><code>outcome</code> (<code>completed | failed | cancelled | killed | abandoned</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_workflow_debug_pause_duration_seconds</code></td>
+<td>histogram</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>reeve_workflow_suspensions_total</code></td>
+<td>counter</td>
+<td><code>kind</code> (<code>trigger | template | sleep | sub_workflow | property</code>, the last a wait on a device property), <code>outcome</code> (<code>succeeded | failed | cancelled | timed_out</code>: the status the resumed segment ended with, counted when that segment ends). It undercounts: a cancelled wait is recorded only when the caller found the run's state row still parked, or the engine won that row's terminal transition, and endings closed through the whole-log tear-down are recorded for no kind. Treat it as a floor on resolutions; the active gauge has no such gap</td>
+</tr>
+<tr>
+<td><code>reeve_workflow_suspension_duration_seconds</code></td>
+<td>histogram</td>
+<td><code>kind</code></td>
+</tr>
+<tr>
+<td><code>reeve_workflow_active_suspensions</code></td>
+<td>observable gauge</td>
+<td><code>kind</code> (<code>trigger | template | sleep | sub_workflow | property</code>: <code>sub_workflow</code> is a run parked on a run it started, <code>property</code> a wait on a device property). Suspension rows still <code>Suspended</code>, read from the store once per collection and per reader: a row a waker has taken but not re-entered is already out, and a row left by a dead replica stays in until a waker retakes it or its deadline passes. Every replica reports the same cluster-wide number</td>
+</tr>
+<tr>
+<td><code>reeve_workflow_recovery_claimed_rows</code></td>
+<td>histogram</td>
+<td>Run rows each recovery pass claimed, one measurement per pass on every replica, zero included. A row can be claimed by more than one pass. <code>_count</code> stops rising while a pass is busy as well as when the sweep has stopped or its claim fails. <code>le=&quot;0&quot;</code> is passes that found nothing; buckets end at 1 000, the most <code>Workflow:Engine:ResumeMaxBatch</code> allows</td>
+</tr>
+<tr>
+<td><code>reeve_workflow_recovery_endings_total</code></td>
+<td>counter</td>
+<td><code>reason</code> (<code>dispatched_by_another_run | block_not_idempotent_during_recovery | block_not_idempotent_at_reentry | replayed_by_recovery | resume_failed | not_admitted | resume_value_invalid</code>): claimed runs recovery ended without re-entering them, spelled as the <code>reason</code> of the run's <code>workflow.execution.ended_by_recovery</code> audit entry. <code>replayed_by_recovery</code> is not a lost run (it started again from the beginning); <code>resume_value_invalid</code> is a run whose checkpoint does not read back, abandoned rather than replayed</td>
+</tr>
+<tr>
+<td><code>reeve_workflow_suspension_wakes_total</code></td>
+<td>counter</td>
+<td><code>outcome</code> (<code>taken | not_ready | not_mine | lost | held | dropped | failed</code>). <code>held</code> is not terminal: a held wake is counted again when a pass takes, refuses or drops it, so the terminal outcomes add up to the wakes published. A trigger's wake <code>held</code> or <code>dropped</code> is a run that waited a poll interval or more past its fire</td>
+</tr>
+<tr>
+<td><code>reeve_trigger_runs_dropped_total</code></td>
+<td>counter</td>
+<td><code>reason</code> (<code>queue_full | notification_queue_full | shutting_down</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_trigger_runs_unordered_total</code></td>
+<td>counter</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>reeve_device_commands_total</code></td>
+<td>counter</td>
+<td><code>plugin</code>, <code>result</code></td>
+</tr>
+<tr>
+<td><code>reeve_device_ingest_queue_dropped_total</code></td>
+<td>counter</td>
+<td><code>sink_kind</code>, <code>reason</code>: device ingest items dropped</td>
+</tr>
+<tr>
+<td><code>reeve_window_claim_errors_total</code></td>
+<td>counter</td>
+<td><code>use</code>: window claims admitted because Redis failed in a way the cluster library does not decide</td>
+</tr>
+<tr>
+<td><code>reeve_device_ingest_batch_size</code></td>
+<td>histogram</td>
+<td><code>plugin_type</code>: state updates per device ingest batch; buckets end at 50, the most one batch takes. Mostly <code>le=&quot;1&quot;</code> means updates arrive further apart than <code>DeviceIngest:BatchWindow</code>, so the per-batch device view is loaded once per update</td>
+</tr>
+<tr>
+<td><code>reeve_telemetry_dedup_store_failures_total</code></td>
+<td>counter</td>
+<td><code>operation</code> (<code>read | claim | release | settle | advance | forget</code>): Redis failures and calls skipped during the five-second backoff. A failed <code>settle</code> leaves claims at the 30 s commit window, so copies are de-duplicated for longer rather than stored twice</td>
+</tr>
+<tr>
+<td><code>reeve_plugin_errors_total</code></td>
+<td>counter</td>
+<td><code>plugin</code>, <code>error_type</code></td>
+</tr>
+<tr>
+<td><code>reeve_auth_logins_total</code></td>
+<td>counter</td>
+<td><code>result</code> (<code>success | failure | locked</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_signalr_messages_sent_total</code></td>
+<td>counter</td>
+<td><code>filtered</code> (<code>true | false</code>; <code>true</code> marks a send that reached fewer users than were eligible)</td>
+</tr>
+<tr>
+<td><code>reeve_discovery_candidates_total</code></td>
+<td>counter</td>
+<td><code>type</code></td>
+</tr>
+<tr>
+<td><code>reeve_discovery_scan_duration_seconds</code></td>
+<td>histogram</td>
+<td>Per provider</td>
+</tr>
+<tr>
+<td><code>reeve_matter_bridge_button_presses_total</code></td>
+<td>counter</td>
+<td><code>outcome</code> (<code>delivered | deduplicated | send_failed | forwarded | no_receiver | dropped | stale | queue_full</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_bus_published_total</code></td>
+<td>counter</td>
+<td><code>channel</code></td>
+</tr>
+<tr>
+<td><code>reeve_cluster_bus_received_total</code></td>
+<td>counter</td>
+<td><code>channel</code>, counted after the own-origin skip</td>
+</tr>
+<tr>
+<td><code>reeve_workload_instances</code></td>
+<td>observable gauge</td>
+<td><code>state</code>, read from the repository on every scrape</td>
+</tr>
+<tr>
+<td><code>reeve_media_plane_viewer_negotiations_total</code></td>
+<td>counter</td>
+<td><code>result</code> (<code>connected | fell-back | no-fallback | unreported</code>), <code>pair</code> (<code>lan | public-port | stun | relay | none</code>), <code>viewer_network</code> (<code>home | outside | unknown</code>), <code>plane_srflx</code>; counted by the replica that served the session, never an address, user or camera</td>
+</tr>
+<tr>
+<td><code>reeve_helper_evaluations_triggered_total</code></td>
+<td>counter</td>
+<td><code>trigger_source</code> (<code>device | helper | user</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_helper_evaluation_dropped_total</code></td>
+<td>counter</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>reeve_helper_dependencies_registered</code></td>
+<td>up-down counter</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>reeve_helper_evaluation_queue_depth</code></td>
+<td>observable gauge</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>reeve_wasm_cached_modules</code></td>
+<td>observable gauge</td>
+<td>Compiled WASM modules in the runtime cache (native memory); one per live WASM block plugin</td>
+</tr>
+<tr>
+<td><code>reeve_known_secret_oversized_registrations_total</code></td>
+<td>counter</td>
+<td>Observed secret values skipped by the masking registry for size (<a href="#secret-masking">secret masking</a>)</td>
+</tr>
+<tr>
+<td><code>reeve_plugin_alc_unloading</code></td>
+<td>gauge</td>
+<td>Native plugin load contexts that have begun unloading</td>
+</tr>
+<tr>
+<td><code>reeve_plugin_alc_retained_total</code></td>
+<td>counter</td>
+<td>Contexts still alive at the one-hour check</td>
+</tr>
+<tr>
+<td><code>reeve.analytics.routing</code></td>
+<td>counter</td>
+<td><code>source</code> (<code>raw | hourly</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_replica_phase</code></td>
+<td>observable gauge</td>
+<td><code>phase</code> (<code>starting</code>, <code>loading</code>, <code>catching_up</code>, <code>activated</code>, <code>serving</code>, <code>fencing</code>, <code>fenced</code>, <code>draining</code>, <code>exited</code>): 1 for the current phase, 0 for the others</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_fences_total</code></td>
+<td>counter</td>
+<td><code>trigger</code> (<code>fence_start</code>, <code>applier_stall</code>, <code>stuck_attempt</code>, <code>fatal_fault</code>, <code>zero_row_renewal</code>, <code>timeline</code>, <code>unanswered_activation</code>). A database switchover or failover fences a serving replica once: with <code>timeline</code> when its renewal reaches the new primary before its fence start, otherwise with <code>fence_start</code> or <code>zero_row_renewal</code></td>
+</tr>
+<tr>
+<td><code>reeve_cluster_fence_step_overruns_total</code></td>
+<td>counter</td>
+<td><code>step</code> (<code>4</code>, <code>5</code>, <code>6</code>): fence steps not awaited past <code>StopBudget</code></td>
+</tr>
+<tr>
+<td><code>reeve_cluster_lease_renewal_duration_seconds</code></td>
+<td>histogram</td>
+<td><code>outcome</code> (<code>renewed</code>, <code>other_timeline</code>, <code>not_mine</code>, <code>unknown</code>): renewal round trips, the commit's wait for the standby included. <code>unknown</code> got no answer within <code>RenewTimeout</code> (3 s) or got an error</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_applier_full_load_duration_seconds</code></td>
+<td>histogram</td>
+<td><code>outcome</code> (<code>loaded</code>, <code>failed</code>): each full load on start and on every rejoin; size <code>ReconcileTimeout</code> from it</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_change_log_head</code></td>
+<td>observable gauge</td>
+<td>The change-log head as the applier last read it</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_change_log_horizon</code></td>
+<td>observable gauge</td>
+<td><code>horizon_seq</code> as the applier last read it; 0 until retention first deletes</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_change_log_retained</code></td>
+<td>observable gauge</td>
+<td>Entries the log keeps</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_generation_head</code></td>
+<td>observable gauge</td>
+<td>The head the replica's current generation stands for</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_generation_pins</code></td>
+<td>observable up-down counter</td>
+<td><code>generation</code> (<code>current</code>, <code>superseded</code>): scopes holding a pin; pins on a superseded generation are the long-lived ones (a WebSocket or SSE connection keeps its connect-time pin)</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_applier_attempt_duration_seconds</code></td>
+<td>histogram</td>
+<td><code>aggregate_type</code>; <code>outcome</code> (<code>accepted</code>, <code>failed</code>, <code>timed_out</code>); <code>pass</code> (<code>full</code>, <code>incremental</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_applier_deferred_running</code></td>
+<td>observable up-down counter</td>
+<td><code>aggregate_type</code>: deferred work started by a publication and not yet returned</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_applier_deferred_oldest_age_seconds</code></td>
+<td>observable gauge</td>
+<td><code>aggregate_type</code>: age of the oldest running deferred work; it grows for work that ignores its <code>Superseded</code> token</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_applier_invalid_cursor_reloads_total</code></td>
+<td>counter</td>
+<td>Passes that found the local cursor invalid and reloaded every type: the log was rewound (a failover that lost a suffix, a restore) or retention passed the cursor. Each is also an Information line</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_rejoins_total</code></td>
+<td>counter</td>
+<td><code>decision</code> (<code>rejoin</code>, <code>higher_epoch</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_rejoin_duration_seconds</code></td>
+<td>histogram</td>
+<td>Time out of service a rejoin ended; with the defaults it includes <code>RejoinBackoff</code> (60 s) after a short epoch</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_drain_duration_seconds</code></td>
+<td>histogram</td>
+<td><code>outcome</code> (<code>drained</code>, <code>unanswered</code>, <code>taken_over</code>). <code>unanswered</code>: the <code>draining</code> write got no answer, so writers wait for the lease to expire as after a crash</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_drain_awaited_requests</code></td>
+<td>observable gauge</td>
+<td>Requests and hub invocations running at drain step 1 that still are (at most <code>ProxyReadTimeout</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_activation_refusals_total</code></td>
+<td>counter</td>
+<td><code>reason</code> (<code>activation.protocol-floor</code>, <code>activation.version-floor</code>): one per <code>RenewInterval</code> while refused</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_commit_duration_seconds</code></td>
+<td>histogram</td>
+<td><code>transaction</code> (<code>library</code>, <code>fenced</code>); <code>outcome</code> (<code>committed</code>, <code>unknown</code>, <code>failed</code>). With synchronous replication, the wait for the standby plus the primary's flush and one round trip; a fenced commit also waits on the change-log append lock</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_owned_takeover_duration_seconds</code></td>
+<td>histogram</td>
+<td><code>kind</code>: from the write that gave a unit to its new owner to the new owner starting it</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_owned_release_overdue</code></td>
+<td>up-down counter</td>
+<td><code>kind</code>: release requests past <code>ReleaseGrace</code>, reported by the placer's replica only</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_owned_running</code></td>
+<td>observable gauge</td>
+<td><code>kind</code>: tenures this replica runs; <code>sum by (kind)</code> across replicas is the number of owners (a handover can sum to 0 or 2 for one scrape)</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_skip_open</code></td>
+<td>up-down counter</td>
+<td><code>aggregate_type</code>: open skips as each replica reads them; N replicas report N per skip</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_capture_discards_total</code></td>
+<td>counter</td>
+<td>Transactions that ended around EF Core, whose captured entries were discarded</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_admission_refusals_total</code></td>
+<td>counter</td>
+<td><code>reason</code> (<code>replica_not_serving</code>, <code>replica_fenced</code>, <code>replica_behind</code>): requests refused by the library before anything ran; safe-mode refusals come from the host and are not counted here</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_write_refused_total</code></td>
+<td>counter</td>
+<td>Requests answered <code>503 write_refused</code></td>
+</tr>
+<tr>
+<td><code>reeve_cluster_write_unconfirmed_total</code></td>
+<td>counter</td>
+<td>Requests answered <code>202 write_unconfirmed</code></td>
+</tr>
+<tr>
+<td><code>reeve_cluster_slot_acquires_total</code></td>
+<td>counter</td>
+<td><code>store</code> (<code>postgresql</code>, <code>redis</code>); <code>result</code> (<code>acquired</code>, <code>full</code>, <code>not_serving</code>, <code>unknown</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_slot_renewals_total</code></td>
+<td>counter</td>
+<td><code>store</code>; <code>result</code> (<code>renewed</code>, <code>ended</code>, <code>not_serving</code>, <code>unknown</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_slot_held</code></td>
+<td>observable gauge</td>
+<td><code>store</code>: slots this process holds</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_retention_deleted_total</code></td>
+<td>counter</td>
+<td><code>record</code> (<code>claim</code>, <code>once</code>, <code>flight</code>, <code>budget</code>, <code>budget_id</code>, <code>counter</code>, <code>slot</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_cluster_redis_policy_uses_total</code></td>
+<td>counter</td>
+<td><code>primitive</code> (<code>claim</code>, <code>single_flight</code>, <code>budget</code>, <code>slot</code>); <code>policy</code> (<code>grant</code>, <code>refuse</code>): times a Redis primitive applied its unavailable-Redis policy</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observations_appended_total</code></td>
+<td>counter</td>
+<td><code>workload</code>, <code>kind</code>: entries the owner appended</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_bytes</code></td>
+<td>observable gauge</td>
+<td><code>workload</code>: stream and checkpoint bytes at the last trim, summed over the sessions this replica owns</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_share_bytes</code></td>
+<td>observable gauge</td>
+<td><code>workload</code>: the share streams are trimmed to; the largest where a workload has several instances</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_gaps_total</code></td>
+<td>counter</td>
+<td><code>workload</code>, <code>reason</code> (<code>cold-start | sequence-jump | trimmed-past | chain-broken | session-ended-unclean | entry-too-large | writer-overflow | writer-paused | reader-overflow | redis-restarted | owner-incomplete | not-replicated | observer-failed</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_behind_owner_seconds</code></td>
+<td>histogram</td>
+<td><code>workload</code>: Redis time minus the owner's last high-water refresh, sampled every poll</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_publish_delay_seconds</code></td>
+<td>histogram</td>
+<td><code>workload</code>: from arrival at the gateway to the stream, the owner's dispatch included</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_writer_paused</code></td>
+<td>up-down counter</td>
+<td><code>reason</code> (<code>oom</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_transaction_retries_total</code></td>
+<td>counter</td>
+<td><code>operation</code>: guarded writes that lost a race and were retried</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_share_below_min</code></td>
+<td>observable gauge</td>
+<td>1 while the share is under <code>MinShareBytes</code></td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_budget_needed_bytes</code></td>
+<td>observable gauge</td>
+<td><code>knob</code> (<code>maxmemory | total_budget | per_stream_budget</code>): while the share is under <code>MinShareBytes</code>, what the binding knob must be raised to; 0 for the others</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_handover_seconds</code></td>
+<td>histogram</td>
+<td><code>workload</code>, <code>outcome</code> (<code>clean | forced | buffer-full | timeout | redis-error</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_dispatch_gate_wait_seconds</code></td>
+<td>histogram</td>
+<td><code>workload</code></td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_dispatch_gate_timeouts_total</code></td>
+<td>counter</td>
+<td>Gate holders given up on after <code>HandoverDrainTimeout</code></td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_superseded_closes_total</code></td>
+<td>counter</td>
+<td><code>workload</code>, <code>path</code> (<code>pending | not-current | registration</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_taints_total</code></td>
+<td>counter</td>
+<td><code>source</code> (<code>not_replicating | alive_lost</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_incomplete</code></td>
+<td>observable gauge</td>
+<td><code>workload</code>, <code>side</code> (<code>owner | replica</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_checkpoint_bytes</code></td>
+<td>histogram</td>
+<td><code>workload</code></td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_checkpoint_age_seconds</code></td>
+<td>histogram</td>
+<td><code>workload</code></td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_reader_rounds_total</code></td>
+<td>counter</td>
+<td><code>kind</code> (<code>full | dirty</code>), <code>cause</code> (<code>timer | hint | busy | full-reply | requested | retry</code>)</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_hints_published_total</code></td>
+<td>counter</td>
+<td><code>workload</code>: hints handed to the cluster bus</td>
+</tr>
+<tr>
+<td><code>reeve_workload_observation_reader_mode</code></td>
+<td>observable gauge</td>
+<td><code>mode</code> (<code>polling | interrupt | adaptive</code>), <code>state</code> (<code>steady | busy | idle</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The change-log gauges</strong> report what the replica's applier last read, at its poll (every <code>ApplyPollInterval</code>) or in a
+pass's snapshot. They report nothing before the applier's first read, stand still while it does not poll (<code>starting</code>,
+<code>fenced</code>, after the exit), and a replaced pod's series goes stale with the pod, so a query over a window that spans a
+deploy also finds the old pod's series. On a serving pod a series that stays missing past the first poll is a fault.</p>
+<h2 id="traces">Traces</h2>
+<p>Two activity sources are registered by the application itself, beside the auto-instrumented ASP.NET Core, HttpClient,
+EF Core, Npgsql and (optionally) Redis spans.</p>
+<p><strong><code>Reeve.Infrastructure.Automations.WorkflowEngine</code></strong>:</p>
+<pre><code class="language-text">workflow.execute                          one span per execution
+  workflow.id, automation.id, trigger.id, workflow.result
+  ├── workflow.block.execute              one span per node executed
+  │     workflow.id, workflow.execution.id, workflow.node.id,
+  │     workflow.node.block_type_id, workflow.block.display_name,
+  │     workflow.depth, workflow.outputs.count
+  │     [on error] status=Error, workflow.node.error_policy, workflow.node.error_caught
+  └── (EF Core, HTTP, Redis, Npgsql spans from auto-instrumentation)
+</code></pre>
+<p>The parent span is set to error status and tagged with <code>workflow.result</code> on non-success paths.</p>
+<p><strong><code>Reeve.Infrastructure.Plugins.InstanceLane</code></strong> publishes one span per plugin instance lane operation, named
+<code>plugin.instance.&lt;kind&gt;</code> (<code>start</code>, <code>restart</code>, <code>stop</code>, <code>reload</code>, <code>reloadforgrant</code>, <code>forget</code>) and tagged
+<code>reeve.plugin.instance_id</code>. The span covers the operation's wait behind earlier operations on that instance. It is the
+root of a trace of its own, because what a plugin starts in it outlives the caller; when a caller enqueued the
+operation inside a trace, the span carries a link to the caller's span. It is tagged <code>reeve.plugin.lane.result</code> (<code>ok</code>,
+<code>stopped</code>, <code>failed</code>, <code>failedtostop</code>, <code>cancelled</code>, <code>gone</code> and so on); <code>failed</code> and <code>failedtostop</code> set error status. The
+span carries no status description, because the failure's text comes from plugin code; the log line has it.</p>
+<p>An inbound request span carries the HTTP semantic-convention attributes ASP.NET Core sets, each once. Its <code>url.query</code>
+keeps the parameter names and redacts every value.</p>
+<p><strong>Spans carry no secrets.</strong> Workflow input and output values, authentication tokens and signing keys, and broker
+passwords or connection strings are omitted. An outbound HTTP span made through the plugin or workflow egress pipeline
+carries no path text in <code>url.full</code>: the route template the plugin names, or a keyed fingerprint, stands in for it,
+because a plugin's path can carry a token. Anything added to a span is checked against that list.</p>
+<h2 id="logs">Logs</h2>
+<p>Logs go to standard output for the platform to collect. HttpClient request logs default to Warning; set
+<code>Serilog__MinimumLevel__Override__System.Net.Http.HttpClient=Information</code> to see each request.</p>
+<p>Two application-level logs are read through the interface rather than through log aggregation:</p>
+<ul>
+<li><strong>The blocked-egress log</strong> records every refused outbound call with host, port, reason, subsystem and the plugin or
+automation it belongs to; it turns &quot;the integration silently does nothing&quot; into a diagnosable event. <code>egress.view</code>
+reads it.</li>
+<li><strong>The plugin call log</strong> summarises every outbound call through the vended client: method, host, path, status and
+duration. Bodies, headers and the query string are never captured, nor is the path's text, since plugins carry
+credentials there (a webhook token, a bridge key): the log shows the route template the plugin names for the request,
+or <code>/&lt;redacted:1a2b3c4d&gt;</code>, a fingerprint that is equal for equal paths within one backend process and shows nothing
+of the path. Workflow HTTP blocks and scripts keep the path in the run log, which only those who can view the
+workflow's runs read.</li>
+</ul>
+<p>Permission denials are logged with the exact missing code; the client sees a generic message.</p>
+<p><strong>Levels worth knowing:</strong></p>
+<ul>
+<li>A cluster mutex lost without being asked logs <code>Mutex &lt;key&gt; is lost: &lt;reason&gt;</code> at Warning (a validity deadline that
+passed, a renewal the library refused, or a fence). A loss the holder asked for, or one caused by a graceful stop, is
+Debug.</li>
+<li>A <code>/health/ready</code> 503 whose only cause is the replica's own boot or stop phase (starting, loading, catching up,
+activated, draining, exited), with every other ready check healthy, logs at Information; so does one whose only cause
+is safe mode, and a <code>/health/details</code> 503 whose only unhealthy check is <code>safe-mode</code>. Any other unready answer logs at
+Error. A request a safe-mode replica refuses logs at Warning, like a fenced member's.</li>
+</ul>
+<h3 id="secret-masking">Secret masking</h3>
+<p>The host masks registered secret values immediately before configured Serilog sinks receive each event, and in
+exported span attributes and status descriptions. Mutable span tags are rewritten; an immutable span event or link
+that contains a match causes the span to be dropped before export.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Entry class</th>
+<th>Registration source</th>
+<th>Lifetime and bounds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Configured secrets</td>
+<td>Start-up configuration values whose keys identify passwords, secrets, tokens or signing keys, including the passwords parsed from database and Redis connection strings</td>
+<td>Process lifetime; never evicted</td>
+</tr>
+<tr>
+<td>Source-keyed current values</td>
+<td>Integration, trigger, plugin OAuth, repository credential, config-flow and sensitive runtime-settings stores; resolved secret references keyed by their full reference string</td>
+<td>Kept while current for their source key; on rotation the previous value stays for <code>Observability:KnownSecrets:RotationRetention</code> (24 hours). A reference is registered after successful resolution and refresh; a failed resolution registers nothing</td>
+</tr>
+<tr>
+<td>Observed values</td>
+<td>Plugin Data Protection protect and unprotect, unkeyed trigger and config-flow observations, the WASM <code>protect</code> host function</td>
+<td>LRU pool bounded by <code>Observability:KnownSecrets:MaximumValues</code> (20 000) and an estimated <code>MaximumMemoryBytes</code> (32 MiB); each value is capped at the smaller of <code>MaximumObservedValueBytes</code> (16 KiB) and one sixty-fourth of the pool budget. Oversized values are skipped and counted in <code>reeve_known_secret_oversized_registrations_total</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>MinimumLength</code> defaults to eight characters. Matching covers percent-encoded, form-encoded, JSON-escaped and
+base64/base64url substrings. Every new pattern rebuilds the matcher under a lock, so masking runs on an immutable
+snapshot at the cost of work proportional to all registered patterns for each new value.</p>
+<p>The matcher cannot recover a hashed, truncated or split value, workload container stdout, workflow run payloads or
+memory dumps, and two safe-mode start-up writes to standard error bypass Serilog. Masking is a safety net:
+code still avoids logging secrets, and workflow payload key masking stays in force.</p>
+<h2 id="the-audit-trail">The audit trail</h2>
+<p>The audit trail is detection, not prevention. Rows carry no append-only constraint and no hash chain, so write access
+to the database can rewrite history undetectably; treat the trail as evidence for an operator, not as tamper-proof (see
+<a href="../../architecture/security/known-limitations/">known limitations</a>).</p>
+<p>Every privileged mutation writes a row: user and role administration, plugin install, configuration and uninstall,
+automation version rollback, repository credentials, egress changes, self-service password change, token issue and
+revocation, every second-factor lifecycle event, and any role sync that changed a role set. Anything that changes what
+an account can do, or how it signs in, writes its row in the same save as the change, so the trail can neither describe
+a rolled-back demotion nor miss a committed one. Metadata never carries a plaintext secret; credential events record
+the identifier only.</p>
+<p>Plugins report operator-actionable problems through a separate issue registry with a stable code and a severity,
+optionally with a fix hint and a guided repair (<a href="../../reference/repairs/">repairs</a>). Health checks answer &quot;is the system
+up&quot; and the audit trail answers &quot;who did what&quot;; neither is where an operator finds &quot;this bridge needs re-authorising&quot;.
+Issue metadata is visible to any administrator, so a plugin never puts a secret in it.</p>
+<h2 id="kubernetes">Kubernetes</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>prometheus.enabled</code>, <code>prometheus.serviceMonitor.enabled</code></td>
+<td>Renders a ServiceMonitor (interval <code>30s</code>, scrape timeout <code>10s</code>, extra <code>labels</code>, <code>honorLabels</code>) so the Prometheus operator discovers the backend, and turns <code>/metrics</code> on</td>
+</tr>
+<tr>
+<td><code>metrics.bearerToken</code>, <code>metrics.bearerTokenSource</code></td>
+<td>The scrape token. With a ServiceMonitor, Prometheus reads it from the rendered Secret, so the source is an inline value, an existing Secret or an external secret; a <code>file</code> source has no Secret to reference and is refused</td>
+</tr>
+<tr>
+<td><code>grafana.dashboards.enabled</code></td>
+<td>Bundles the dashboards as a ConfigMap labelled for a Grafana dashboard sidecar (<code>grafana.dashboards.label</code>, default <code>grafana_dashboard</code>, value <code>&quot;1&quot;</code>)</td>
+</tr>
+<tr>
+<td><code>observability.metrics.endpoint</code>, <code>observability.traces.endpoint</code></td>
+<td>The OTLP endpoints</td>
+</tr>
+</tbody>
+</table></div>
+<p>A workload can declare a metrics port and path in its manifest, which renders a named service port plus scrape
+annotations; no custom resource is needed. <strong>Per-node workloads need node-level scraping</strong>: a host-network workload's
+scrape annotations are emitted on its Service, and a ClusterIP Service round-robins across the per-node pods, so
+annotation-based discovery samples one node per interval. Scrape the node addresses directly for per-node metrics.</p>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

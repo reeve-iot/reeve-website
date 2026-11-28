@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plugin distribution · Reeve docs</title>
+<meta name="description" content="How a plugin is packaged and published, how an operator installs, updates and rolls one back, and what the operator is actually deciding when they do.">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../../operations/secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../../operations/running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../../operations/upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../../operations/backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../../operations/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../operations/troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../architecture/device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../../architecture/device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../../architecture/data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../../architecture/automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../architecture/constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../../architecture/glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/security/authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../../architecture/security/authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Plugin distribution</a>
+<a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../../operations/matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../../operations/media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Reference</p>
+<article class="doc">
+<h1 id="plugin-distribution">Plugin distribution</h1>
+<p>How a plugin is packaged and published, how an operator installs, updates and rolls one back, and
+what the operator is actually deciding when they do.</p>
+<h2 id="what-the-operator-is-trusting">What the operator is trusting</h2>
+<p>Installing a native plugin means running someone else's code in the backend process with full trust.
+There is no sandbox, and the permission grants are <strong>consent and audit, not containment</strong> — see
+<a href="../plugins/#nothing-sandboxes-a-native-plugin">nothing sandboxes a native plugin</a>. Everything on this
+page therefore answers one question: <em>is this artifact the one the publisher I already decided to
+trust actually shipped?</em> It answers nothing about what the code does.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>What it proves</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Digest or hash verification</td>
+<td>The bytes are the bytes the manifest or index named.</td>
+</tr>
+<tr>
+<td>Ed25519 signature</td>
+<td>The keyholder you trusted produced this artifact.</td>
+</tr>
+<tr>
+<td>Anomaly confirmation</td>
+<td>The identity behind this release changed since the version you are running.</td>
+</tr>
+<tr>
+<td>Permission grant</td>
+<td>What the plugin asked for, and what you allowed it to ask the host for.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Out of the box the trusted-key list holds one key, the official Reeve publisher's, which the host build
+carries (see <a href="#the-official-publisher-key-is-built-in">the official publisher key is built in</a>). Nothing else
+is verified until an operator trusts it.</p>
+<h2 id="channels">Channels</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Channel</th>
+<th>Integrity anchor</th>
+<th>Signature</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>OCI artifact</strong> (a tar layer plus the manifest in the config blob)</td>
+<td>The config and layer digests declared in the manifest, verified against the fetched blobs; for the version an owning index lists, the manifest digest the index names</td>
+<td>Verified and recorded when present; never a hard refusal</td>
+</tr>
+<tr>
+<td><strong>GitHub release</strong></td>
+<td>Manifest <code>sha256</code>, streamed and hashed in one pass</td>
+<td>Verified; refused when signatures are required</td>
+</tr>
+<tr>
+<td><strong>GitLab release</strong> (the host is part of the slug, so self-hosted works)</td>
+<td>Manifest <code>sha256</code></td>
+<td>Verified; refused when signatures are required</td>
+</tr>
+</tbody>
+</table></div>
+<p>OCI is the primary channel. The digest is free, independently verifiable, never expires and works on a
+self-hosted registry. The official plugins are published as OCI artifacts on <code>ghcr.io</code>.</p>
+<p>Signature status describes the artifact, not the transport. An OCI plugin whose release carries a signature and
+whose publisher key is available is recorded as verified, and the loader re-verifies the same module at load. Only
+the hard refusal depends on the channel.</p>
+<p>Compiled artifacts come from a release or an OCI reference only. There is no channel that fetches them from a git
+branch.</p>
+<h2 id="the-publisher-index">The publisher index</h2>
+<p>A resource index is its own entity: a generated file listing, per entry, the resource type, source,
+latest version, digest and an optional yanked flag. The built-in official index is
+<code>https://raw.githubusercontent.com/reeve-iot/reeve-index/main/index.json</code>.</p>
+<ul>
+<li>An index entry wins over a standalone registration of the same resource; between indexes a
+priority field decides, and handover re-points the source without a reinstall.</li>
+<li>Sync is a conditional fetch: unchanged content means no new versions, with no fallback to
+polling every repository. The expensive fan-out belongs in the index's own build, not in every
+installation.</li>
+<li>One credential attaches to the index and is inherited by its child repositories and by the
+registry it names; a GitHub plugin repository inherits it only from an index served from GitHub.</li>
+<li>A deployment may declare the indexes (<code>Managed:Indexes</code>, see
+<a href="../../operations/managed-configuration/">managed configuration</a>): the admin page is then read-only, and the
+marketplaces offer the declared indexes only. An index token given as a file or reference is read at start and follows its index, not its position.</li>
+<li>A <code>yanked</code> entry lets a publisher react to a vulnerability without waiting for every subscriber to remove the
+repository by hand. Each sync of the repository the index owns for that entry marks the version the entry names,
+or every version when it names none, as yanked: the marketplace no longer offers it, a card whose offered version
+its own index entry yanks carries a Yanked chip until that sync, auto-update never takes it, the repository page
+shows it yanked, and installing it from an installed plugin's version list asks for confirmation first. A mark
+records the index that set it and whether it covered every version. It stays on its version when the entry moves
+on to a later release, and a sync clears it when that index lists the version without <code>yanked</code>, when the entry is
+removed or the repository leaves that index, or when the index lifts the all-versions yank that set it. There is
+no operator un-yank. A sync whose registry walk fails still applies the index's yanks to the releases it already
+holds. An installed plugin whose versions are all yanked keeps its marketplace
+page, with its instances and auto-update controls, and offers no version. A yanked entry may omit its source; the
+repository the index created for it is kept, with its installations and subscriptions.</li>
+<li>An index carries metadata only, so it can be public while artifacts stay private. A public index
+listing private resources reveals that they exist.</li>
+</ul>
+<p>For an OCI plugin or widget, the entry's digest is the manifest digest of the version it lists, and for a
+repository the index owns that version is the newest the host offers: a newer tag is not recorded, offered as
+latest or auto-updated until the index lists it, and a release recorded earlier above it is withdrawn. Tags that
+are not versions (<code>latest</code>, <code>stable</code>) and tags that spell a listed version differently (<code>1.2.00</code>, <code>01.2.0</code>, <code>1.2</code>,
+<code>1.2.0-</code>, <code>1.2.0+build</code> for <code>1.2.0</code>) are not offered, and their recorded releases are withdrawn. A widget repository
+the index owns pulls exactly the listed version: when the registry has no tag for it, nothing is pulled, the cached
+widget stays, and the repository shows a sync error. An index version that no OCI tag can carry, one that is not a
+semantic version (<code>nightly</code>, <code>2026.11.20.1</code>) or one with build metadata (<code>1.2.0+build</code>; a tag cannot hold <code>+</code>), fails
+the sync of the plugin or widget repository it names: nothing is offered or pulled, releases recorded earlier and the
+cached widget stay, and the repository shows the listing as its sync error. The listed version is refused when the registry serves a manifest that hashes to anything else;
+the host hashes the manifest itself and does not trust the digest the registry reports. Older versions are
+anchored only in the registry's manifest.</p>
+<p>A compromised index can point at a bad artifact. The defence is transport security plus digest verification;
+indexes themselves are not signed.</p>
+<h3 id="repository-credentials">Repository credentials</h3>
+<p>Per-repository access tokens live encrypted in a credential vault. They are never returned by any API
+and never logged, travel only over https, attach only to requests whose host belongs to that repository
+(for GitLab, also to its own port and project), and are dropped on a redirect that leaves that scope. An
+index credential is sent only to an https index URL. Logs may carry only a short hash prefix as a drift fingerprint.</p>
+<p>Self-hosted repositories often sit on private addresses. The private-address guard is lifted only for hosts an
+operator has approved by name. The built-in repository host allowlist is <code>github.com</code>, <code>gitlab.com</code>,
+<code>raw.githubusercontent.com</code> and <code>ghcr.io</code>. Any other host, such as a self-hosted registry, is added with
+<code>Repositories:AllowedHosts</code>, and a plain-HTTP LAN registry with <code>Repositories:PlainHttpRegistries</code>.</p>
+<h2 id="signing">Signing</h2>
+<p>Signing is opt-in. Reeve runs no key infrastructure, and the takeover threat is handled by the update-review
+dialog.</p>
+<p>A manifest may carry a base64 Ed25519 <code>signature</code> over the UTF-8 lowercase hex of the artifact's SHA-256, not over
+the raw bytes.</p>
+<p>Verification always runs and is always recorded on the instance:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Verified</code></td>
+<td>The signature checks out against a key the operator accepted.</td>
+</tr>
+<tr>
+<td><code>Unsigned</code></td>
+<td>No signature in the manifest, or no key available for that repository.</td>
+</tr>
+<tr>
+<td><code>VerificationFailed</code></td>
+<td>A signature is present and does not verify.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Whether a non-verified install is refused is a policy setting (<code>Plugins:RequireSignature</code>, and <code>Plugins:RequireSignatureWasm</code> for WASM modules).</p>
+<h3 id="one-signature-per-build">One signature per build</h3>
+<p>A release in the list format (see <a href="#one-artefact-several-builds">one artefact, several builds</a>) signs
+every build separately: each build's <code>signature</code> is over the hex SHA-256 of that build's entry
+assembly, and every build is signed by the same key. The installation records one status and one key,
+and only when every build agrees: a list whose builds verify to different statuses or by different keys
+is refused whole as <code>invalid_build</code>, so a release is never partly admitted. A list is signed in all its
+builds or in none; a mix is <code>invalid_build</code>.</p>
+<h3 id="generating-and-using-a-key">Generating and using a key</h3>
+<pre><code class="language-bash">openssl genpkey -algorithm Ed25519 -out private.pem
+openssl pkey -in private.pem -pubout -outform DER | tail -c 32 | base64 -w0
+</code></pre>
+<p>Fingerprints are SHA-256 over the raw 32 key bytes, so they match <code>base64 -d | sha256sum</code>. Keep the
+private key out of source control and out of the database.</p>
+<h3 id="the-trusted-key-list">The trusted key list</h3>
+<p>Operators trust publisher keys in one global list. An active key there verifies releases in any
+repository, including ones added later, by hand, or through a different index. The operator is
+trusting the keyholder, not the URL that served the artifact.</p>
+<p>A key's signer label narrows what it is offered. A trusted key with a <code>Signer</code> label is tried only on releases
+whose <code>signedBy</code> is empty or equal to it. A release whose label no trusted key carries is recorded as <code>Unsigned</code>
+(<code>key_not_configured</code>), exactly as with an empty list; a signature that the offered keys do not verify is
+<code>VerificationFailed</code>. Only a pinned repository key reports a label mismatch as <code>key_mismatch</code>. Because nothing
+records which key signed a release before it is downloaded, an update's pre-download check assumes the key that
+verified the installed release while that key is still offered; the check after download is the one that decides.</p>
+<p>The global list makes key rotation additive: trust the new key, ship, then revoke the old one. Both verify in the
+meantime, so no correctly signed plugin passes through a failure state.</p>
+<p>A per-repository key override holds one source to a specific key. While it is set, the trusted list is not
+consulted for that repository at all. The cost is that a pinned repository does not follow a globally trusted
+rotation: it reports a proposed rotation and waits.</p>
+<p>A deployment can declare the list. With <code>Managed:TrustedKeys</code> present the global list is the one the deployment
+writes, the page shows it read-only, and trusting or revoking a key through the API answers <code>409</code> with the error code
+<code>feature_managed</code>; a repository's pinned key stays editable. <code>Revoked</code> blocks a stored installation key exactly as a revoked
+row does, and a change of the declared lists revalidates the installed signatures once, on one replica. See
+<a href="../../operations/managed-configuration/#trusted-signing-keys-managed">managed configuration</a>.</p>
+<p>Revocation is soft. The row survives so &quot;who admitted this key, and when&quot; stays answerable, and revoking
+re-verifies every repository immediately, which shows whether anything was still relying on the old key. Re-trusting a revoked key reinstates that row rather than splitting one
+key's history across two.</p>
+<h3 id="the-official-publisher-key-is-built-in">The official publisher key is built in</h3>
+<p>The host build carries the official Reeve publisher's Ed25519 public key and trusts it from the first boot, with
+no operator action. The trust is rooted in the host build, not in the index: the official index advertises the
+same key, but that copy stays a proposal like any other index's.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Key</td>
+<td><code>cBRVRW8USjsP1GEff8x7fynepDJlyamt4Y05VY2//I8=</code></td>
+</tr>
+<tr>
+<td>Fingerprint</td>
+<td><code>SHA256:ec63b8d4e789af9258bffab05315ed1e3b9c6c19887061bb67d8f56b252ba91a</code></td>
+</tr>
+<tr>
+<td>Signer label</td>
+<td><code>reeve</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>It is an ordinary row of the trusted key list, created with the database schema. The Trusted keys page shows it as
+&quot;Shipped with Reeve&quot; instead of a user.</p>
+<ul>
+<li>The operator decides after that. The row can be revoked like any other, and nothing writes it again. Trusting the
+key again after a revoke makes it the operator's decision, recorded under their name.</li>
+<li>A declared list replaces it. With <code>Managed:TrustedKeys</code> the declared lists are the whole trusted list and the
+built-in row is not read: list the key under <code>Trusted</code> to keep first-party releases verified
+(<a href="../../operations/managed-configuration/#trusted-signing-keys-managed">managed configuration</a>).</li>
+<li>It earns the Verified badge. The plugin types list counts the built-in key alongside
+<code>Plugins:VerifiedPublicKeys</code>, so a first-party plugin that verified against it shows the badge with nothing
+configured, and loses it when the key is revoked and the installation is no longer verified.</li>
+<li>It changes no enforcement default. <code>Plugins:RequireSignature</code> and <code>Plugins:RequireSignatureWasm</code> stay off;
+the built-in key decides only what a release verifies against.</li>
+</ul>
+<h3 id="an-index-proposes-only-an-operator-pins">An index proposes; only an operator pins</h3>
+<p>A publisher index may advertise its signing key at index level, because one publisher signs everything it
+lists. That key is stored as a proposal and verifies nothing until an operator compares the fingerprint and
+accepts it. A sync never changes the verifying key.</p>
+<p>Whoever can replace the index file can replace both the artifact digest and the key, so an
+index-supplied key proves publisher consistency, not authenticity. From the host's position a
+legitimate rotation and a compromised index are indistinguishable. When an index advertises a key
+different from a pinned one, the repository shows <strong>both fingerprints</strong> behind an explicit replace
+action and changes nothing on its own.</p>
+<p>Confirm a new fingerprint through the publisher's own channel before replacing a pinned key.</p>
+<h3 id="before-pinning-a-key-in-an-existing-environment">Before pinning a key in an existing environment</h3>
+<p>Confirm the key verifies a real release first. A wrong key turns unsigned into verification-failed
+and raises a critical dropped-signature anomaly on the next update — it fails for every release and
+looks exactly like a wrong key.</p>
+<p>The signed payload is the manifest's artifact hash, not the release row's stored digest.
+Verifying against the wrong one produces the same symptom.</p>
+<pre><code class="language-bash">printf '302a300506032b6570032100' | xxd -r -p &gt; pk.der &amp;&amp; echo '&lt;key-base64&gt;' | base64 -d &gt;&gt; pk.der
+printf '%s' '&lt;manifest sha256&gt;' &gt; payload.bin &amp;&amp; echo '&lt;signature-base64&gt;' | base64 -d &gt; sig.bin
+openssl pkeyutl -verify -rawin -pubin -inkey pk.der -sigfile sig.bin -in payload.bin
+</code></pre>
+<p>Setting or clearing a key revalidates that repository's installed instances immediately. Otherwise an instance
+left verified against a key nobody trusts would make the next update look like a dropped signature and raise a
+false critical.</p>
+<h3 id="before-installation-the-marketplace-chip">Before installation: the marketplace chip</h3>
+<p>A release that is not installed yet has no artifact to hash, so the catalog chip reports only what
+catalog metadata supports: <code>Signed</code> when a signature and a candidate key are both present,
+<code>Unverified</code> when a signature is present with no candidate key, <code>Unsigned</code> when the publisher shipped
+none. A trusted key whose signer label differs from the release's <code>signedBy</code> is not a candidate for it, so the
+built-in official key does not make a third-party release under its own label read <code>Signed</code>.</p>
+<p>For a list the chip reads the builds' signatures: <code>Signed</code> or <code>Unverified</code> when every build carries one,
+<code>Unsigned</code> when none does.</p>
+<p><code>Signed</code> is a prediction, not a cryptographic result: pin the wrong key and the chip reads
+<code>Signed</code> while the install records a verification failure. A key merely <em>proposed</em> by an index never
+earns it. <code>Unverified</code> is the only actionable chip and links to the page where the key is trusted or
+overridden; <code>Unsigned</code> cannot be fixed by configuring a key at all.</p>
+<h2 id="install">Install</h2>
+<p>The order is fixed: hash verification, then the signature check, then anomaly
+acknowledgement. An acknowledgement satisfies only the last step, is bound to one release and one
+anomaly set, and triggers a full re-verification. There are no blanket acknowledgements, and no
+acknowledgement ever weakens an earlier check.</p>
+<p>Hardening applied on the way in: the artifact is streamed and hashed in one pass with a size cap
+enforced as it goes; a manifest over one megabyte is rejected; <code>dllAssetName</code> must match a strict
+filename pattern with no path separators; tar extraction is path-containment checked and size-capped,
+skips debug symbols, and unlinks an existing file before rewrite so overwriting a loaded assembly
+does not fail with a sharing violation; and the artifact must be a genuine managed assembly (PE
+header plus CLR metadata), checked at install and defensively again at load.</p>
+<p>The asset download host is checked against the provider allowlist before any request is made, and again by the
+HTTP client that performs the download.</p>
+<p>The validated manifest is persisted next to the artifact, and the loader resolves the entry assembly from its
+<code>dllAssetName</code>, never from a filename glob.</p>
+<p>After load, the discovered factory's plugin type id <strong>must equal the manifest's</strong> or the instance
+start is refused and <code>plugin.load.identity_mismatch</code> is audited. A hand-edited on-disk manifest is
+obeyed, which is inside the trust model; a swapped artifact is still caught by the assembly watcher's
+hash (within an hour when its length and timestamp are preserved); load-time verification stays the gate.</p>
+<h3 id="one-artefact-several-builds">One artefact, several builds</h3>
+<p>A release is either flat (one entry assembly at the top of the layer, with top-level <code>sha256</code>, <code>signature</code> and
+<code>minBackendVersion</code>) or a list, written by <code>reeve-plugindev pack</code> (the <code>Reeve.PluginDev</code> dotnet tool). A list's OCI layer holds one directory per target framework plus the manifest at
+its top:</p>
+<pre><code>net10.0/Reeve.Plugins.Foo.dll   (+ its deps.json and dependencies)
+net11.0/Reeve.Plugins.Foo.dll
+reeve-plugin.json
+</code></pre>
+<p>and the manifest declares <code>builds[]</code>, each <code>{targetFramework, sha256, minBackendVersion, signature?}</code>.
+<code>dllAssetName</code>, <code>signedBy</code>, capabilities and the rest stay top-level; <code>sha256</code>, <code>signature</code>,
+<code>minBackendVersion</code> and <code>compatibility</code> live only inside a build. A flat manifest
+is read as a list of one (its framework is read from the assembly), so every check below applies to
+both.</p>
+<p>Install, restore and re-pull extract the layer into a <strong>staging directory</strong>, <code>.staging/</code> at the top of the
+install root, never into the version directory. It shares the version directories' filesystem, which is what
+makes the move below a rename, and every reader of the install root (manifest scans, the manifest cache, the
+<code>Reeve.Plugins.*.dll</code> convention glob) skips it, so no loader, pruner or orphan report ever sees a layer that
+is still being judged. All three arms then run the same checks: the entry of every build exists and is a
+managed assembly (a flat manifest is a list of one), its <code>TargetFrameworkAttribute</code> equals the declared
+framework, its SHA-256 equals the declared <code>sha256</code>,
+and its signature verifies to the same status and key as every other build; a WASM module must be one. A
+<code>reeve-plugin.json</code> anywhere below the layer's top is refused, for a WASM layer as for a native one; and no
+reader of the install root offers a manifest that lies inside another manifest's directory, so one planted
+in a plugin's own subtree is never a second plugin the boot pin could pick. Any mismatch refuses the whole release. A refusal deletes the staging directory and never touches the version
+directory, so a refused same-version reinstall leaves the live files unchanged. Only a layer that passed every check (and, for an
+install, stored its artefact) moves into the version directory: a new version by renaming the staging
+directory, atomically, never by copying a tree. A same-version reinstall cannot rename the directory (a live
+load context reads files from it by path), so its old files move aside under <code>.staging/</code>, the layer's move
+in and the manifest goes last; the directory then holds exactly the new layer (empty old subdirectories are
+removed), and a failure on the way puts the old set back. If putting a file back fails too, the error is
+reported with the first and the set kept aside under <code>.staging/</code>. A <code>.staging</code> segment anywhere below a scanned root is skipped, so an install root nested in
+the bundled root is covered too. A staging directory a crash left behind is ignored by every
+reader and removed by the next install once a day old.</p>
+<p>Every version directory holds a <code>.artifact-sha256</code> file naming the digest of the artefact it was written from. A
+replica reuses a directory already on disk only when that file matches the digest of the installation record; a
+mismatch or a missing file makes it fetch the artefact again, from object storage first and the repository
+otherwise, so a same-version reinstall with other bytes reaches every replica. A directory without the marker is marked and kept when its manifest is the installed one.</p>
+<p>The stored artefact of a list is always the layer. The same-version code-change anomaly compares the
+layer digest for a list (it covers every build) and the entry hash for a flat manifest, against the
+version directory being replaced when the installation record is at that version; adding or
+dropping a build between versions is not an anomaly. The signature revalidation sweep checks each build's
+signature over the bytes on disk, so a build replaced after install records <code>VerificationFailed</code>.</p>
+<p>The GitHub and GitLab channels download one assembly and cannot carry a list: a manifest from them that
+declares <code>builds</code> is skipped at sync and refused at install as <code>invalid_build</code>.</p>
+<p>Which build loads is decided at load time on every boot, registration, reload and start, not at install; see
+<a href="../plugins/#which-entry-file-loads">which entry file loads</a>. Registration inspection at install runs on the same
+selected build.</p>
+<p><code>reeve-plugindev pack</code> writes the list layout, with tar entries sorted and fixed timestamps, and refuses
+a layer at or above the <code>MaxAssetSizeBytes</code> extraction cap that the install path extracts under.</p>
+<h3 id="version-compatibility">Version compatibility</h3>
+<p>A manifest states which hosts it runs on in three places, and the host checks all of them.</p>
+<ul>
+<li><code>minBackendVersion</code> is the lowest host version the plugin accepts. It must be a valid semantic version. A host
+below it refuses the plugin with <code>incompatible_host_version</code> (pre-flight code <code>preflight_min_backend_version_fail</code>).
+A list manifest carries <code>minBackendVersion</code> per build, and the host picks the build for its runtime: among the
+builds whose target framework the runtime can run, it loads the one with the highest framework whose floor the
+host meets. If no build qualifies, the release is refused. In warn mode the highest runnable build loads anyway.</li>
+<li><code>compatibility</code> may add <code>minAppVersion</code> and <code>maxAppVersion</code> (the upper bound is exclusive). A host outside the
+range is blocked in the <code>Enforce</code> mode and loaded with an audited warning in the <code>Warn</code> mode. When <code>compatibility</code>
+is absent, <code>minBackendVersion</code> serves as the lower bound.</li>
+<li>A plugin must not reference a version of a shared SDK assembly newer than the host's. The host loads these
+assemblies once and shares them with every plugin: <code>Reeve.PluginAbstractions</code>, <code>ReeveWorkflow.Abstractions</code>,
+<code>Reeve.Contracts</code>, <code>Reeve.Adapters.Protocol</code> and <code>Microsoft.Extensions.Logging.Abstractions</code>. Pre-flight compares
+the assembly version each shared reference asks for with the version the host provides and refuses the plugin when
+any reference is newer (<code>preflight_assembly_missing</code>: &quot;The plugin references X 2.0.0.0; the host provides 1.0.0.0&quot;).
+A plugin built against a newer SDK package than the host therefore needs a host upgrade, even if it declares no
+<code>minBackendVersion</code>. Publishers should set <code>minBackendVersion</code> to the host release that ships the SDK version they
+compiled against.</li>
+</ul>
+<p><code>Repositories:CompatibilityEnforcement</code> selects <code>Enforce</code> (the default) or <code>Warn</code>. A plugin outside its range is not
+loaded in <code>Enforce</code> mode and the refusal is audited, naming the range. The check runs at install, at reload and at
+cold start. Auto-update never takes a version outside its range in either mode and parks the subscription instead.
+A native plugin whose entry assembly targets a .NET major newer than the host's runtime is refused with
+<code>target_framework_unsupported</code>, in both modes.</p>
+<h2 id="update">Update</h2>
+<p>Before any bytes are written, the candidate is compared with the previously installed version.
+Signature bytes differ in every version, so comparing them is worthless — the invariant between
+versions is the <strong>identity of the signer</strong>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Anomaly</th>
+<th>Condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>signing_key_changed</code></td>
+<td>Both versions verified, under different keys</td>
+</tr>
+<tr>
+<td><code>signature_dropped</code></td>
+<td>The previous version verified; the candidate does not</td>
+</tr>
+<tr>
+<td><code>signed_by_changed</code></td>
+<td>The publisher label changed</td>
+</tr>
+<tr>
+<td><code>dll_name_changed</code></td>
+<td>The entry assembly name changed</td>
+</tr>
+<tr>
+<td><code>plugin_type_id_changed</code></td>
+<td>The plugin type id changed — acknowledgeable, so a rebrand stays possible</td>
+</tr>
+<tr>
+<td><code>capability_broadened</code></td>
+<td>The candidate declares capabilities the installed version did not</td>
+</tr>
+<tr>
+<td><code>unsigned_install</code></td>
+<td>A first install, or a reinstall of the same version, with no verified signature</td>
+</tr>
+<tr>
+<td><code>code_changed_same_version</code></td>
+<td>The installed version is installed again with different bytes (the layer digest for a list)</td>
+</tr>
+<tr>
+<td><code>source_repository_changed</code></td>
+<td>Critical. The type is installed from another repository than the candidate's; the comparison above is made against the installed version whatever repository it came from</td>
+</tr>
+</tbody>
+</table></div>
+<p>The marketplace shows a type as installed, with its instances and an update, only on the card of the repository its
+installation record names. Another repository declaring the same type id offers <strong>Switch source</strong>, which names the
+repository the type is installed from: it updates the existing instance in place, keeps its configuration, creates no
+instance, and raises <code>source_repository_changed</code>. The repository page offers the same switch, and on the type's own
+repository it updates the installed instance. Once the switch commits, the type's auto-update subscription follows
+it to the new repository, and any park it held is cleared, because its anomalies were judged against the old
+repository's release, and the old repository's installation record and grant are deleted in the same save, so a late
+update commit for the old repository does not re-point the subscription. Switching back to that repository later is
+a new grant, so it asks for consent again. An install of a type that has instances has to name the instance it updates, or it is refused
+with <code>instance_not_named</code> (see <a href="../plugin-installs/">what an install request means</a>).</p>
+<p>Any anomaly makes the install return a conflict with <code>requires_confirmation</code> and the full list. The
+operator re-calls with acknowledgements bound to that exact release, and the server re-verifies hash
+and signature from scratch before writing.</p>
+<p>These are the signatures of a repository or publisher-account takeover. A routine update with the same key and the
+same names needs no extra confirmation.</p>
+<h3 id="consent-covers-what-a-workload-may-do-not-which-bytes-it-runs">Consent covers what a workload may do, not which bytes it runs</h3>
+<p>For a plugin that deploys sidecars, the consented profile records <strong>privilege posture</strong>: privileged
+flags, device passthrough, volumes, ports, network mode, parameters. A clean update whose candidate
+profile is a subset of the recorded one installs without a fresh acknowledgement, decided server-side
+and audited as <code>plugin.install.consent_covered</code>. The consent also records, for every workload on the
+<code>operatorNetwork</code> mode, the attachment names it was accepted on, whatever the workload provider. Such a
+workload is covered only when it deploys on exactly those names in the same order; an added, removed,
+replaced or reordered name, or a consent recorded without names, asks for the acknowledgement again.
+The names are the ones the update would deploy with: the instance's current parameters with the
+request's values on top, so an update approved without parameters, such as a parked auto-update, is
+judged on the networks the instance already runs on and keeps them recorded.</p>
+<p>The image digest is informational only and is not part of the consent. Consent does not describe what a workload
+runs, so a publisher, or whoever takes over the repository or registry, can change privileged code on the
+operator's node without a consent prompt. The change is visible afterwards in the informational note and the
+audit trail, and nothing withholds it.</p>
+<p>The update wizard reduces its steps from the backend's update preview, never from its own manifest
+diff, and is fail-closed: an uncomputable preview shows the full consent step, while an empty diff
+auto-acknowledges because the privilege set is identical to what was already consented.</p>
+<h3 id="auto-update-parks-rather-than-installing-an-anomaly">Auto-update parks rather than installing an anomaly</h3>
+<p>A subscription follows the latest patch or the latest minor, one per instance, and accepts only
+strict three-part semantic versions. A pre-release ranks strictly below its release core, and a stable
+install is never auto-upgraded onto a pre-release, not even one of a higher core (1.2.3 does not move to
+1.2.4-rc.1); an install on a pre-release moves to a higher pre-release or to a release. Equal versions do
+nothing. The marketplace shows a plugin's newest stable release as its latest version, and a pre-release
+only when the repository has no stable release.</p>
+<p>A candidate that raises any anomaly moves the subscription to <code>PendingApproval</code> and installs
+nothing, because unattended installation is exactly where a takeover would land. That includes an anomaly only the
+install itself can see, such as a signature that is present but does not verify: the install's verdict parks the
+subscription with the anomalies it reported. A candidate parked on an anomaly other than a grant question (missing
+required permissions, changed hosts, device types to choose) is not downloaded or tried again until the operator
+decides. The operator either
+approves, which re-runs the full verified install against the parked candidate, or rejects,
+which advances the version baseline without installing so the same version is never re-proposed.</p>
+<p>An unnoticed <code>PendingApproval</code> freezes the plugin at its old version
+indefinitely. An auto-update install failure never marks the running instance broken: it is audited,
+the old version keeps running, and the loop continues.</p>
+<p>An unattended install runs as the system principal, the account platform jobs act as: an active administrator,
+the one with the lowest id when there are several, or the administrator with the lowest id when none is active. It
+does not run as whoever added the repository or the index, so deleting or demoting that person does not stop
+auto-update. The install's audit rows name the system principal and carry <code>autoUpdate: true</code> in their metadata, so
+they are not read as that administrator's own action; the sweep's own rows carry no actor.</p>
+<h2 id="sync-rate-limits-and-removal">Sync, rate limits and removal</h2>
+<p>The periodic sync is the <code>plugin-repository-sync</code> unit kind, which one replica owns: it walks every enabled repository,
+index-owned ones included, every <code>Plugins:SyncIntervalHours</code>, and runs the auto-update sweep after each walk. An OCI tag
+whose manifest digest is the one the owner's previous walk recorded is checked with one manifest <code>HEAD</code> and keeps its
+release row; only a new or re-pushed tag is fetched again. The memory of walked digests lives in that replica's
+process, so a new owner, a restart or a manual sync on another replica walks every tag once.
+Background sync takes a per-repository cluster mutex (<code>plugin-repo-sync:{id}</code>) and auto-update runs inside it, so replicas
+never double-sync or double-install one repository while different repositories proceed in parallel.
+A background trigger (the periodic job, a resource index fanning out) skips a repository whose mutex is held. An operator's
+manual sync never skips: it polls for the mutex until the holder finishes, runs its own pass, and answers only after that pass
+completes, bounded by the request's ten-minute timeout, so the releases read that follows is current. A replica that is
+draining or fenced refuses it at once (<code>503 replica_not_serving</code>), and a sync walk whose mutex is lost before it saves answers <code>409 install_in_progress</code>; a loss during the auto-update walk after the save
+leaves the rest to the next tick and the sync answers success.
+Every plugin operation lock (sync, install, update start, retention, the broadcaster's apply) is a cluster mutex, which a
+replica that is not serving, draining or fenced does not hold: a pass checks the mutex's <code>Lost</code> token between its steps and
+stops at the next one, and drops the changes it had tracked but not saved. A walk that stops before its single save leaves
+nothing and is redone by the next trigger; an install that stops before its record commits answers <code>409 install_in_progress</code>
+and is retried. An install never stops after its record committed, neither on a lost lock nor on a client that disconnects
+or a proxy that cuts the request: the tail (parameters, consent re-judge, hot load, audit,
+install count, the auto-update bookkeeping) runs to the end, also while the backend stops, where only the host's shutdown
+budget (<code>Hosting:ShutdownTimeoutSeconds</code>) and the orchestrator's kill deadline bound it, because nothing would redo it. A rolling deploy abandons the
+passes of the draining replica this way.
+A release that fails manifest validation is skipped and logged — one poisoned release must never
+abort a whole sync or a whole index materialization. An OCI tag whose manifest was rejected is remembered
+in process memory by its manifest digest; later syncs skip it, without a pull or a warning, until the tag is
+re-pushed or the backend restarts. This needs the registry to report <code>Docker-Content-Digest</code>; without it the tag
+is evaluated on every sync. An OCI tag whose manifest digest contradicts the one its owning index names is
+skipped and logged the same way (<code>index_digest_mismatch</code>), its recorded release is withdrawn, and the repository
+shows the contradiction as its sync error. It is not remembered, so it is accepted as soon as the index and the
+registry agree again. Manual sync is rate-limited to ten calls per hour partitioned by <strong>user</strong>,
+because the threat model is one operator burning a shared upstream API budget.</p>
+<p>Removing a repository deletes its cached release metadata but <strong>uninstalls nothing</strong> already
+installed from it. It retires the auto-update subscriptions that follow it, parked approvals included, and audits
+each as <code>plugin.autoupdate.unsubscribed</code> with <code>reason: repository_removed</code>; the same holds when an index stops
+listing a repository it owns or the index itself is removed. Choosing an auto-update mode for a plugin whose
+repository is gone answers 400 until the plugin is installed again from a repository. Browsing the marketplace needs <code>integrations.read</code>; installing, updating and
+subscribing need <code>integrations.manage</code>, checked in the service rather than the controller.</p>
+<h2 id="audit-trail">Audit trail</h2>
+<p>Every change, and every failure worth an operator's attention, emits an entry: <code>plugin.repository.added</code> /
+<code>removed</code> / <code>sync_failed</code>; <code>plugin.install.started</code> / <code>succeeded</code> / <code>failed</code> / <code>confirmed</code> / <code>consent_covered</code>;
+<code>plugin.load.identity_mismatch</code>; <code>plugin.update.anomaly_detected</code>; <code>plugin.autoupdate.blocked</code> /
+<code>approved</code> / <code>rejected</code> / <code>applied</code>; <code>plugin.reload.requested</code> / <code>completed</code> / <code>failed</code>;
+<code>plugin.compatibility.blocked</code> / <code>warned</code>; <code>plugin.signature.rejected</code>;
+<code>plugin.oauth.reauth_required</code> / <code>reauth_cleared</code>.</p>
+<p>Routine passes that find nothing leave no row. <code>plugin.repository.synced</code> is written only when a sync added a
+release, and names the added <code>slug@version</code> list; a sync that changed nothing, and one that only rewrote
+existing releases, is silent. <code>plugin.signature.verified</code> / <code>unsigned</code> / <code>rejected</code> is written at install, and at load only when the
+verification found a different status than the one stored, in either direction. A successful peer call and a routine OAuth token
+refresh are not audited; a refused, failed or cancelled peer call is. A token refresh writes a row only when
+it flags the instance for re-authorisation (<code>plugin.oauth.reauth_required</code>) or clears that flag
+(<code>plugin.oauth.reauth_cleared</code>); failures inside the retry budget write nothing. Browsing the marketplace is not audited either.</p>
+<h2 id="install-failure-reasons">Install failure reasons</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Reason</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>repository_not_found</code></td>
+<td>The targeted repository does not exist.</td>
+</tr>
+<tr>
+<td><code>release_not_found</code></td>
+<td>No cached release with that version.</td>
+</tr>
+<tr>
+<td><code>invalid_manifest</code></td>
+<td>Strict validation failed — a missing field, malformed JSON, or an unknown permission code.</td>
+</tr>
+<tr>
+<td><code>invalid_build</code></td>
+<td>A <code>builds</code> list is malformed or one of its builds fails verification. Malformed: declared beside a top-level <code>sha256</code>, <code>signature</code>, <code>minBackendVersion</code> or <code>compatibility</code>; empty; a framework that is not <code>netN.0</code> (N below 1000); two builds of one framework; some builds signed and others not; an unknown or malformed build field; on a WASM, GitHub or GitLab release. Failing: a missing build directory or entry, a non-managed entry, a framework attribute that differs from the declared framework, a SHA-256 that differs from the claim, builds that verify to different statuses or keys, or a <code>reeve-plugin.json</code> below the layer's top. The detail names the build; the whole install is refused and nothing reaches the version directory (422). A flat manifest's entry hash mismatch uses the same reason.</td>
+</tr>
+<tr>
+<td><code>target_framework_unsupported</code></td>
+<td>The native entry assembly targets a .NET major newer than the host's runtime, or, for a list, no build targets a major the runtime can run. The extracted file is deleted, <code>plugin.install.failed</code> is audited and the request answers 422; the compatibility warning mode does not admit it. A host upgrade is the remedy.</td>
+</tr>
+<tr>
+<td><code>incompatible_host_version</code></td>
+<td>The host version is below the minimum the release asks of it: the release's floor, or, for a list, the lowest floor among the builds this runtime can run. The compatibility warning mode installs anyway.</td>
+</tr>
+<tr>
+<td><code>padded_plugin_type_id</code></td>
+<td><code>pluginTypeId</code> was declared with leading or trailing whitespace. Storage trims it, so admitting it would file the plugin under a different identity. Readers still parse such a manifest — only the install refuses.</td>
+</tr>
+<tr>
+<td><code>reserved_storage_namespace</code></td>
+<td><code>pluginTypeId</code> contains <code>:</code> or is <code>.</code> or <code>..</code>. The type id is the plugin's object-storage namespace, and <code>:</code> belongs to the host's <code>core:</code> namespaces; WASM registration refuses such an id as well.</td>
+</tr>
+<tr>
+<td><code>invalid_asset_name</code></td>
+<td>The entry assembly name has path separators or fails the filename pattern.</td>
+</tr>
+<tr>
+<td><code>invalid_sha256</code></td>
+<td>The hash field is not 64 lowercase hex characters.</td>
+</tr>
+<tr>
+<td><code>missing_plugin_registration</code></td>
+<td>The assembly declares factories but no registration.</td>
+</tr>
+<tr>
+<td><code>untrusted_host</code></td>
+<td>The download host is outside the provider allowlist.</td>
+</tr>
+<tr>
+<td><code>sha256_mismatch</code></td>
+<td>The streamed artifact hash did not match the claim.</td>
+</tr>
+<tr>
+<td><code>invalid_assembly</code></td>
+<td>The file is not a real managed assembly.</td>
+</tr>
+<tr>
+<td><code>asset_too_large</code></td>
+<td>The artifact exceeds <code>Plugins:MaxAssetSizeBytes</code>.</td>
+</tr>
+<tr>
+<td><code>artifact_too_large</code></td>
+<td>The artifact exceeds the active object-storage backend's per-object cap — a <strong>different</strong> setting from the asset cap above. See <a href="../plugin-installs/#where-an-installed-artifact-lives">where an installed artifact lives</a>.</td>
+</tr>
+<tr>
+<td><code>artifact_digest_mismatch</code></td>
+<td>The downloaded bytes do not hash to the digest the release declared, so the cluster's copy could not be stored under it.</td>
+</tr>
+<tr>
+<td><code>artifact_not_stored</code></td>
+<td>The cluster's copy was written and did not read back. The install is refused rather than recorded.</td>
+</tr>
+<tr>
+<td><code>artifact_store_migrating</code></td>
+<td>An object-storage backend migration is blocking writes. The only transient reason in this table: it answers 503, and the same request succeeds once the migration finishes.</td>
+</tr>
+<tr>
+<td><code>manifest_too_large</code></td>
+<td>The manifest exceeds one megabyte.</td>
+</tr>
+<tr>
+<td><code>signature_required</code></td>
+<td>Signatures are required and the artifact is unsigned or failed verification.</td>
+</tr>
+<tr>
+<td><code>rate_limited</code></td>
+<td>The upstream provider returned a rate-limit response outside the retry budget.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The reason also sets the HTTP status of an install. <code>release_not_found</code> and <code>repository_not_found</code> answer 404. <code>install_in_progress</code>, <code>host_builds_mixed</code>, <code>fleet_size_unset</code> and <code>instance_deleted</code> answer 409. <code>instance_not_named</code> answers 400. <code>host_membership_unconfirmed</code> and <code>artifact_store_migrating</code> answer 503. Every other reason answers 422. A manual repository sync answers 404 for <code>repository_not_found</code>, 409 for <code>install_in_progress</code>, 503 for <code>replica_not_serving</code> and 422 otherwise.</p>
+<h2 id="what-an-operator-will-meet">What an operator will meet</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A plugin installs and never starts</td>
+<td>The loaded factory's type id differs from the manifest's, or the artifact is not a real managed assembly</td>
+<td>Read the instance error and the identity-mismatch audit; the publisher fixes the manifest or the build</td>
+</tr>
+<tr>
+<td>A plugin disappears after a restart, or works on one replica only</td>
+<td>Artifacts are per-replica storage, and reload and hot-registration are per-replica</td>
+<td>Boot self-heal restores it from the cluster's stored copy or, failing that, from the source, reading the installation record rather than the grant, so it works with zero instances; roll the deployment to converge plugin code globally. See <a href="../plugin-installs/#three-independent-states">three independent states</a> and <a href="../plugin-installs/#where-an-installed-artifact-lives">where an installed artifact lives</a></td>
+</tr>
+<tr>
+<td>A newly published plugin never appears</td>
+<td>An index refresh returned &quot;not modified&quot;, or one bad entry failed the whole materialization pass</td>
+<td>Re-pointing an index URL keeps the old validator and can produce a false &quot;unchanged&quot;</td>
+</tr>
+<tr>
+<td>Every release of a repository reports verification failed</td>
+<td>The wrong public key was pinned</td>
+<td>Verify a real release offline against the <strong>manifest's</strong> hash before pinning</td>
+</tr>
+<tr>
+<td>A previously verified plugin drops to unsigned after a key change</td>
+<td>Setting or clearing a key revalidates that repository immediately</td>
+<td>Deliberate — a stale verified status would raise a false critical on the next update</td>
+</tr>
+<tr>
+<td>An update stops with a conflict and a list of changes</td>
+<td>An anomaly between the installed version and the candidate</td>
+<td>Review each item, then re-call the install with acknowledgements</td>
+</tr>
+<tr>
+<td>An auto-updating plugin is stuck on an old version</td>
+<td>The subscription parked on an anomaly</td>
+<td>Approve or reject from the instance page or the marketplace</td>
+</tr>
+<tr>
+<td>A plugin refuses to load after a host upgrade</td>
+<td>Its declared compatibility range excludes the running host</td>
+<td>The audit names the range; the publisher ships a compatible release, or switch enforcement to warn temporarily</td>
+</tr>
+<tr>
+<td>A newly published plugin refuses to install, with a message that it references a newer SDK assembly or requires a higher backend</td>
+<td>It was built against a newer SDK package than the host provides, or declares a higher <code>minBackendVersion</code></td>
+<td>Upgrade the host, or ask the publisher for a release built against an older SDK</td>
+</tr>
+<tr>
+<td>A WASM module is skipped at install or boot</td>
+<td>Its declared ABI major version is not the host's (1)</td>
+<td>Rebuild against a supported SDK</td>
+</tr>
+<tr>
+<td>A repository sync fails with a rate-limit reason</td>
+<td>The anonymous upstream quota is exhausted</td>
+<td>Configure a token for that provider, or wait</td>
+</tr>
+<tr>
+<td>An &quot;update available&quot; badge that will not clear</td>
+<td>It compares the on-disk artifact hash against the loaded one</td>
+<td>It clears after a successful reload; for a sidecar-bearing update it also clears when the update reaches its terminal phase</td>
+</tr>
+<tr>
+<td>A plugin's sidecar is never created and the workload awaits consent</td>
+<td>The grant does not carry the deployment permission</td>
+<td>Re-grant it, or the publisher must declare it</td>
+</tr>
+<tr>
+<td>A plugin's outbound calls fail with a denial</td>
+<td>The target host is outside the granted allowlist</td>
+<td>Widen the grant within what the manifest requested; the denial is listed on the egress dashboard and raises the <code>egress.denied</code> alert</td>
+</tr>
+<tr>
+<td>A plugin cannot reach a service on the local network</td>
+<td>The host is not in its grant, the address is always closed (loopback, link-local, carrier-grade NAT, multicast), or <code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code> is on and the name is fixed in the manifest</td>
+<td>Grant the host; for an always-closed address list an exact <code>IpAddress</code> entry of the egress allowlist; under the tightening take the address from configuration or add the host as a <code>PrivateHost</code> entry of the egress allowlist</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backup and restore · Reeve docs</title>
+<meta name="description" content="Backup is the infrastructure&#x27;s job. Reeve has no backup button, no automatic backup and no recovery-point claim; it ships scripts, volume labels and this page. You own the frequency, the retention, th">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Backup and restore</a>
+<a href="../observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../architecture/device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../../architecture/device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../../architecture/data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../../architecture/automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../architecture/constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../../architecture/glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/security/authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../../architecture/security/authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Operations</p>
+<article class="doc">
+<h1 id="backup-and-restore">Backup and restore</h1>
+<p>Backup is the infrastructure's job. Reeve has no backup button, no automatic backup and no recovery-point
+claim; it ships scripts, volume labels and this page. You own the frequency, the retention, the storage
+and, above all, proving that a restore works. Nothing in the product warns you when no backup has been
+taken.</p>
+<h2 id="what-to-back-up">What to back up</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Thing</th>
+<th>Verdict</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PostgreSQL with the TimescaleDB extension</td>
+<td><strong>Required</strong></td>
+<td>Holds everything: devices, telemetry and history, automations, scenes, dashboards, accounts and roles, integration metadata, the Data Protection key ring and the audit trail. While object storage stays on the built-in <code>db</code> provider, a database backup is a complete backup</td>
+</tr>
+<tr>
+<td>Object storage on a filesystem or S3 provider</td>
+<td><strong>Required if the active provider is one</strong></td>
+<td>After a switch, plugin artifacts, plugin-owned objects, installed blueprints and widgets and debug blobs live under the provider's root path or in its bucket, and the database only names that provider as active. Back up the directory or bucket together with the database and restore both: a database restored alone points at objects that are gone. On Compose, a filesystem provider's root path is a volume you add and mount into every backend; the shipped file declares none</td>
+</tr>
+<tr>
+<td>Retained workload volumes</td>
+<td><strong>Required if you use them</strong></td>
+<td>Matter and Thread fabric material, Bluetooth bind keys, Z-Wave keys. They carry a criticality label so a backup selector can pick them up. Losing bind keys orphans every bonded device; losing a fabric means re-commissioning every ecosystem</td>
+</tr>
+<tr>
+<td>The Matter bridge fabric volume</td>
+<td><strong>Required if you run the bridge</strong></td>
+<td>See <a href="#fabric-and-credential-volumes">Fabric and credential volumes</a></td>
+</tr>
+<tr>
+<td>Broker retained messages</td>
+<td>Optional</td>
+<td>Advisory snapshots. Without them devices take longer to report after a broker restart; the system recovers on its own</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>No</td>
+<td>Cache, sessions and queues only. Losing it costs a restart and re-authentication</td>
+</tr>
+<tr>
+<td>Installed plugin artifacts</td>
+<td>No</td>
+<td>Pulled again at boot from the cluster's object-storage copy or their source; on a filesystem or S3 provider that copy comes back only with the provider's data</td>
+</tr>
+<tr>
+<td>Frontend assets</td>
+<td>No</td>
+<td>Stateless; they ship in an image</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="taking-a-backup">Taking a backup</h2>
+<p><code>deploy/scripts/</code> in the repository holds three scripts: back up, restore, verify.</p>
+<pre><code class="language-bash">./deploy/scripts/backup-db.sh [--env-file PATH] [--output PATH]
+</code></pre>
+<p>The backup script reads the database name and user from the deployment's environment file (<code>deploy/.env</code> by
+default) and the password from <code>deploy/secrets/postgres-password</code> (or the file <code>POSTGRES_PASSWORD_FILE</code> names, or
+<code>POSTGRES_PASSWORD</code> in the environment), runs a clean-and-create dump inside the database container, compresses it and writes a
+timestamped <code>.sql.gz</code> (or the path you give, <code>.sql</code> or <code>.sql.gz</code>). Its first line records the database's
+TimescaleDB extension version (<code>-- timescaledb_version: &lt;version&gt;</code>), which the restore and verification scripts
+read. It writes to a <code>.partial</code> file and renames it only when the dump finished, so a failed backup never leaves a
+file that looks complete. Expect tens to hundreds of megabytes compressed, dominated by telemetry history.</p>
+<p>The three scripts find the database container of the Compose project named by <code>COMPOSE_PROJECT_NAME</code> (from the
+environment or the environment file, <code>deploy</code> by default), so a stack started with <code>-p &lt;name&gt;</code> needs
+<code>COMPOSE_PROJECT_NAME=&lt;name&gt;</code> in its environment file. <code>TIMESCALEDB_CONTAINER</code> names the container directly.</p>
+<p>On Kubernetes, prefer a PostgreSQL operator with an object-store backend: automated backups, point-in-time
+recovery, atomic snapshots without locking live connections, fast parallel recovery. A general
+cluster-backup tool works too, at the cost of a filesystem copy rather than native streaming. On a single
+machine, a cron job around the backup script is enough. The three scripts ask for a missing value only on a
+terminal; run without one, as under cron, the backup and verification scripts stop with an error that names the
+missing value, so a scheduled backup never waits on a prompt (<code>%</code> is escaped in a crontab):</p>
+<pre><code>0 3 * * * cd /opt/reeve &amp;&amp; ./deploy/scripts/backup-db.sh --output deploy/backups/reeve-$(date +\%Y\%m\%d).sql.gz
+</code></pre>
+<p>Rotate the files on age. A dump taken with the standard dump tool alone lacks the version line, and one taken
+without its create option lacks the connection line the restore script needs; take backups with the script.</p>
+<p>A workable retention for a typical installation: seven daily backups, four weekly, three monthly. On
+Kubernetes, add hourly point-in-time recovery and a monthly copy to cold storage. <strong>Take a backup before
+every upgrade</strong>, and before any significant change to automations.</p>
+<h2 id="verifying-a-backup">Verifying a backup</h2>
+<p>Do not find out that a backup is corrupt when you need it.</p>
+<pre><code class="language-bash">./deploy/scripts/verify-backup.sh --input deploy/backups/&lt;file&gt;.sql.gz [--env-file PATH]
+</code></pre>
+<p>The verification script first reads the whole archive and fails on a corrupt or truncated file (a
+decompression error, or no completion line at the end of the dump). It then creates a temporary database from
+<code>template0</code>, restores the archive into it the way the restore script does (TimescaleDB extension at the
+recorded version, restoring mode around the load) with the connection preamble stripped so the restore cannot
+reconnect to the live database or change its settings, checks that <code>core.logical_devices</code> and
+<code>automation.automations</code> can be read and that <code>auth.users</code> and <code>auth.roles</code> have rows (devices and automations
+may legitimately be empty), then drops the temporary database. When a check fails, the script keeps the temporary database (<code>verify_&lt;time&gt;_&lt;pid&gt;</code>) for investigation and prints the command that drops it. A backup without the version line gets a warning,
+and its temporary database gets the server's default TimescaleDB version. Run it monthly.</p>
+<p><strong>The restore script's dry run reads the archive but loads nothing.</strong> <code>restore-db.sh --dry-run</code> reads the whole
+archive with the same checks as a real restore (corrupt, truncated, or not taken with the backup script) and runs a
+schema-only dump against the target to check the connection, then refuses, as a real restore would, a backup whose
+TimescaleDB version the target server does not provide. It does not prove that the archive restores; the
+verification script does. The dry run's exit codes are 0 (passed), 1 (the backup file is unreadable, truncated or
+not a backup-script archive, or the target lacks its TimescaleDB version) and 2 (the target database is
+unreachable, or a tool is missing). Without <code>POSTGRES_USER</code> and <code>POSTGRES_PASSWORD</code>, or without <code>docker</code>, the dry run stops with an error that names what is missing and exits 2, as it does for an unreachable database.</p>
+<p><strong>The restore and rollback scripts have opposite defaults.</strong> <code>rollback-helm.sh</code> is a dry run unless you
+pass its live flag; <code>restore-db.sh</code> performs a real restore unless you pass <code>--dry-run</code>. Read the help text
+before each run.</p>
+<h2 id="restoring">Restoring</h2>
+<pre><code class="language-bash">./deploy/scripts/restore-db.sh --input deploy/backups/&lt;file&gt;.sql.gz [--env-file PATH] [--dry-run]
+</code></pre>
+<p>The restore script creates the TimescaleDB extension in the new database at the version the backup records,
+calls <code>timescaledb_pre_restore()</code> before the archive's objects and data load and <code>timescaledb_post_restore()</code>
+after them. Without that restoring mode TimescaleDB refuses the hypertable chunks of a plain dump and the
+restore stops at the first one. Before it changes anything, the script reads the whole archive and refuses a
+corrupt or truncated one, and checks that the target server offers the recorded TimescaleDB version.</p>
+<p><strong>The target server needs the backup's TimescaleDB version.</strong> The Compose file pins the image, so a restore onto
+the same release works. When a release moves the pin to a newer TimescaleDB, the newer image usually still
+ships the older extension versions, and the restore goes through; then bring the restored database to the
+image's version with <code>ALTER EXTENSION timescaledb UPDATE;</code> as the first command of a fresh session
+(<code>docker exec -it &lt;container&gt; psql -X -U &lt;user&gt; -d &lt;database&gt; -c 'ALTER EXTENSION timescaledb UPDATE;'</code>). If the
+script refuses because the image does not offer that version, restore on the image tag the backup was taken
+on, switch to the newer image, and run the same update.</p>
+<p><strong>The restore replaces the database.</strong> The script connects to the <code>postgres</code> database; the archive then drops the
+database of the backup's name if it exists, creates it again, connects to it and loads into it; when that name
+is not the environment file's <code>POSTGRES_DB</code>, the script warns. Stop the backend first: a database with open
+connections cannot be dropped, and the restore stops there with the old database untouched. A restore that
+aborts after the drop leaves a partial database; running the restore again drops it and starts over.</p>
+<p>The backup is taken without owners and privileges, so every restored object belongs to whoever ran the
+restore. <strong>Restore as the application's own role</strong>, or reassign ownership afterwards; an object recreated
+as a superuser can break exactly one query path and leave the rest working.</p>
+<p>A backup older than the running binary's schema is brought forward by the boot migration. A backup newer
+than the binary does not restore into it: there are no downgrade shims.</p>
+<h3 id="total-loss">Total loss</h3>
+<ol>
+<li>Provision new infrastructure and generate <strong>new</strong> secrets: signing key and initial administrator
+password.</li>
+<li>Start the database, cache and broker only. Leave the backend down.</li>
+<li>Wait for the database to report ready.</li>
+<li>Restore the archive. If the active object-storage provider is a filesystem or S3 provider, restore its directory or
+bucket to the location the provider names too.</li>
+<li>Start the backend. It applies any pending migrations, then serves.</li>
+<li>Reconnect the clients and confirm that a device command round-trips.</li>
+</ol>
+<h3 id="moving-an-installation-to-new-hardware">Moving an installation to new hardware</h3>
+<p>There is no in-app transfer. Move an installation the way you recover from total loss: take a backup,
+provision the new host and restore it there, with the directory or bucket of a filesystem or S3 object-storage
+provider at the location the provider names. Restore the Data Protection key table and keep the application
+discriminator (see <a href="#encrypted-values-and-the-key-ring">Encrypted values and the key ring</a>), or every stored
+secret becomes unreadable. Carry retained workload volumes over as a snapshot or archive, or adopt them on
+the new host as in <a href="#workload-volumes-survived-the-database-did-not">Workload volumes survived, the database did not</a>.
+Passkeys keep working only when the new host serves the same relying-party identifier, the same domain.</p>
+<h3 id="workload-volumes-survived-the-database-did-not">Workload volumes survived, the database did not</h3>
+<p>A fresh installation writes a new installation identifier, so it never matches the labels on the retained
+volumes. Use the adopt-from-a-previous-installation path in the deploy wizard: it lists volumes carrying a
+foreign installation identifier, verifies the ownership evidence (labels, image reference, volume binding)
+before any forced write, relabels the claim into the current installation and binds it to the new instance.
+It refuses a volume that is not present, lets only one instance claim a given retained name, and needs
+<code>workloads.approve</code>.</p>
+<p>Where the orchestrator is unavailable, the manual provider is the fallback: install the plugin, select the
+manual provider, set the externally reachable gateway address, render the artifacts and run them by hand
+with the retained data mounted at the workload's mount path. The named-volume scheme stays the same, so the
+volume can be adopted back by label later.</p>
+<h3 id="a-restored-database-with-workloads-mid-update">A restored database with workloads mid-update</h3>
+<p>Boot resumes open update intents before drift reconciliation and tests each for resumability: is the
+previous image digest still pullable, can the old specification still be rendered from the restored
+manifest. Resumable ones converge on their own. Non-resumable ones park in a terminal rollback-failed state
+for a person: retry once the digest is available, or force forward and accept the newer running
+specification. Both need <code>workloads.approve</code>.</p>
+<h3 id="fabric-and-credential-volumes">Fabric and credential volumes</h3>
+<p>The Matter bridge's fabric storage lives on its own volume, keyed by a deployment-stable node identifier.
+There is no in-app export: recovery is a volume snapshot or a volume archive, and losing the volume means
+re-commissioning every ecosystem. Credential writes are flushed synchronously when commissioning completes,
+so a hard kill immediately afterwards still leaves the fabric intact. At start the bridge deletes controller
+entries left for a fabric that no longer exists and logs each one.</p>
+<h2 id="encrypted-values-and-the-key-ring">Encrypted values and the key ring</h2>
+<p>Every value encrypted with ASP.NET Data Protection is bound to the key ring in PostgreSQL's
+<code>integration.data_protection_keys</code> table and to the application's Data Protection discriminator, which
+defaults to the content root. That covers plugin configuration secrets, automation trigger secrets,
+repository credentials, plugin OAuth tokens, encrypted integration and runtime settings, and workload
+password parameters (stored as <code>enc:v1:</code> values). Back up the database and restore the key table with those
+rows. A table-level restore that omits the key table, or rows moved to an installation with another
+discriminator, makes the encrypted values unreadable: restore the matching key rows and the application
+identity together, or enter the affected credentials again. With a KEK configured, the key ring is wrapped
+and the KEK is needed too; see <a href="../secrets/#data-protection-kek">Secrets</a>.</p>
+<ul>
+<li>Saving an automation is refused while one of its trigger secrets cannot be decrypted. Enter that trigger's
+secret again, then save.</li>
+<li>A plugin instance whose secret cannot be decrypted does not start and raises the
+<code>plugin.secret_unreadable</code> alert, which names the field. Enter the secret again and save: in the instance
+settings for a schema field, or through the instance's options flow for a field only a flow recorded (the
+settings form shows schema fields only). Or restore the matching key ring.</li>
+</ul>
+<h2 id="sharing-workflows-and-automations">Sharing workflows and automations</h2>
+<p>To copy workflows to another installation, export a workflow, or several together as a bundle, and import
+it there; device and room references are remapped on import (see
+<a href="../../reference/automation-and-workflows/">Automation and workflows</a>). To share an automation pattern,
+publish it as a <a href="../../reference/blueprints/">blueprint</a>. Neither is a backup: no devices, telemetry,
+accounts or audit history travel with them.</p>
+<h2 id="schema-surgery">Schema surgery</h2>
+<p>The schema is created by a single initial migration, and its down operation drops everything, so <strong>a schema
+rollback is never a downgrade command</strong>: it is a restore from backup or a hand-written procedure that
+reverses one object.</p>
+<p>When a release converts a table, for example into a TimescaleDB hypertable, reversing it means, in dependency
+order: drop the foreign key, decompress every chunk, de-register the table from TimescaleDB, drop the composite
+key and restore the original one, reverse the index rename, reverse the table rename, restore the original
+foreign key. Before any of it: scale the backend to zero, take a fresh backup, confirm the extension is present,
+confirm nothing is in flight.</p>
+<p><strong>Leave the migration ledger alone during such surgery.</strong> It holds the rows that describe the schema;
+deleting them makes the next boot rebuild every table from scratch. The database stays knowingly out of step
+with the model until the object is converted back; that is the intended state, not a fault. If a step fails
+partway, do not run single steps again from a partial state: restore from the pre-flight backup.</p>
+<h2 id="erasing-one-subject">Erasing one subject</h2>
+<p>Audit entries have no erasure surface in the product: export the subject's rows, then delete by user
+identifier in the database. Retention is a bulk delete on a regular indexed table, so it shows up as write
+load and table bloat rather than an instant chunk drop: reindex and vacuum afterwards, and shorten retention
+to what you need (<a href="../configuration/#history-and-retention">History and retention</a>).</p>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

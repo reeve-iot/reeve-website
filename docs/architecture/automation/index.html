@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automation · Reeve docs</title>
+<meta name="description" content="This page describes the model and rules of Reeve&#x27;s automation: the workflow engine and how the backend hosts it, triggers, the path from a fire to a run, waits and recovery, helpers, scenes, utility m">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../../operations/secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../../operations/running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../../operations/upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../../operations/backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../../operations/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../operations/troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Automation</a>
+<a href="../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../security/authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../security/authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../../operations/matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../../operations/media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Architecture</p>
+<article class="doc">
+<h1 id="automation">Automation</h1>
+<p>This page describes the model and rules of Reeve's automation: the workflow engine and how the backend hosts it,
+triggers, the path from a fire to a run, waits and recovery, helpers, scenes, utility metering and blueprints. Block
+catalogue, trigger fields, endpoints and traps are in
+<a href="../../reference/automation-and-workflows/">automation and workflows</a>, <a href="../../reference/expressions/">expressions</a>,
+<a href="../../reference/helpers/">helpers</a>, <a href="../../reference/blueprints/">blueprints</a> and
+<a href="../../reference/utility-resources/">utility resources</a>.</p>
+<h2 id="building-blocks">Building blocks</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Workflow</td>
+<td>A versioned JSON graph of typed nodes. The engine, graph model and editor come from the workflow library (ReeveWorkflow on the backend, <code>@reeve-iot/workflow-*</code> on the frontend), and the backend hosts the engine.</td>
+</tr>
+<tr>
+<td>Automation</td>
+<td>Binds one workflow to one or more triggers, with run parameters (input bindings, debug mode) and a match mode, <code>Any</code> or <code>All</code>.</td>
+</tr>
+<tr>
+<td>Trigger</td>
+<td>A plugin registered under a string id: device state change, schedule, sun, device event, webhook, geofence, the camera triggers, and third-party or WASM types.</td>
+</tr>
+<tr>
+<td>Helper</td>
+<td>Named, persistent automation state (boolean, number, counter, expression-derived), standalone or attached to a logical device.</td>
+</tr>
+<tr>
+<td>Scene</td>
+<td>A stored set of device actions dispatched together.</td>
+</tr>
+<tr>
+<td>Blueprint</td>
+<td>A parameterised workflow template fetched from a checksummed repository.</td>
+</tr>
+<tr>
+<td>Utility meter and tariff</td>
+<td>Counters read from device telemetry, and the cost formulas applied to them.</td>
+</tr>
+<tr>
+<td>Expression</td>
+<td>A closed infix language opted into on block inputs and used by expression helpers.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A trigger fire is queued on the replica that saw it, re-checked by a worker, admitted by the workflow's coordinator
+against its run mode and the cluster-wide gates, and, when it waits, parked in PostgreSQL and resumed by exactly one
+replica.</p>
+<h2 id="the-engine-and-its-host">The engine and its host</h2>
+<h3 id="blocks">Blocks</h3>
+<p>The library owns the blocks that say nothing about the home: branches, loops, Try/Catch, conversions, <code>Expression</code>,
+<code>Filter</code>, <code>Math</code>, <code>ParseJson</code>, <code>WaitForDuration</code>, <code>HttpRequest</code> and <code>SubWorkflow</code>. The blocks in this repository each
+name a device, a room, a scene, a helper, a camera or the script host. Block type ids are stored in saved definitions
+and never change.</p>
+<p>A block id is registered once, and a plugin block cannot shadow a registered id. A refused built-in block fails startup
+and a refused plugin block is declined at plugin load. A plugin update replaces the plugin's whole set and never removes
+a block another owner holds. A block factory that cannot describe itself is dropped from the palette with an Error log.
+In safe mode no run starts.</p>
+<h3 id="every-start-passes-one-gate-for-switched-off-workflows">Every start passes one gate for switched-off workflows</h3>
+<p>Whether a workflow runs is stored in <code>automation.workflow_enabled_states</code>. One gate refuses the start of a switched-off
+workflow before the library's admission. It is asked where a start enters the engine: Reeve's start door (triggers,
+webhooks, scripts and debug runs), the sub-workflow block, and an endpoint filter in front of the library's execute
+endpoint. A missing row means enabled, and an unreadable row lets the start through with a warning, so a transient fault
+never silences the home. Resuming, replaying and recovering an admitted run are not starts and are not gated.</p>
+<p>A start that admission did not let run (safe mode, a <code>Single</code> run in flight, no room under a <code>Drop</code> or <code>Log</code> overflow)
+answers as a refusal, not as a run with empty outputs. Admission also refuses, across the workflows the version calls:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Code</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>scripting-switched-off</code></td>
+<td>The version holds the C# script block while scripting is switched off.</td>
+</tr>
+<tr>
+<td><code>plugin-uninstalled</code></td>
+<td>The version holds a block of a native plugin this replica is retiring after an uninstall (<code>Manual</code> and <code>Trigger</code> starts only; see <a href="../plugins/#an-uninstall-retires-a-native-plugins-blocks-once-no-live-run-uses-them">plugins</a>).</td>
+</tr>
+</tbody>
+</table></div>
+<p>The library's execute endpoint answers these with <code>403</code> and the code, a debug-session start with <code>409</code>. A trigger start
+is logged.</p>
+<h2 id="graph-and-data-flow">Graph and data flow</h2>
+<ul>
+<li>There is no implicit conversion and no transform or condition
+field on a connection.</li>
+<li>A definition is refused unless exactly one node has no incoming connection and it is the
+Workflow Input node, every node is reachable, and each input has at most one feed. The rules apply at save, import and
+before execution.</li>
+<li>An unopened <code>Catch</code> catches and ignores, and a declared output
+whose source key lives in an unopened branch returns null.</li>
+<li>A node id or block-type id over 100 characters is refused at compile (<code>node-id-too-long</code>,
+<code>block-type-id-too-long</code>), because the run's node log stores them in <code>character varying(100)</code> columns.</li>
+<li>New nodes get ids an expression can read (<code>n</code> plus 12 random hex digits), because the lexer reads no <code>-</code> inside
+<code>${…}</code>. An existing unreadable id is kept and listed disabled in the expression editor.</li>
+</ul>
+<p>A per-node error policy (fail the workflow, the default; continue with a default; emit a structured error on a virtual
+error port; skip the node and its downstream) applies after retries are exhausted. Try/catch/finally blocks wrap
+sub-canvases. Handlers and plugins see a normalised error object, never a raw exception or stack trace. A policy found in
+a node's configuration instead of on the node is refused by the compiler.</p>
+<p>Expressions are opted into with the <code>expr:</code> prefix on a block input. They support arithmetic, comparison, logic,
+ternary, concatenation, variable paths under <code>${…}</code> and a fixed function table, with no loops, closures, assignment,
+regex, reflection or I/O. Depth, syntax-tree size and length are capped. An expression is typed before it runs, so an
+unknown function or a type mismatch is refused at compile. A value missing at run time, an overflow or a division by
+zero fails the node.</p>
+<h2 id="saving-versions-and-import">Saving, versions and import</h2>
+<h3 id="saving-publishes-and-a-draft-is-the-explicit-exception">Saving publishes, and a draft is the explicit exception</h3>
+<p>The editor's primary save publishes a new version, and saving a draft is a separate action. Automations always run the
+published version. An existing draft raises a banner naming the version that runs, and inputs declared only in a draft
+do not reach the automation binding form until published.</p>
+<p>Every create, update and import answers one of seven outcomes with its diagnostics: <code>Published</code>, <code>Unchanged</code>,
+<code>DraftCompiles</code>, <code>DraftDoesNotCompile</code>, <code>DraftUnchanged</code>, <code>DraftNotJudged</code>, <code>PublishDeferred</code>. A write that does not
+compile is a success holding a draft: the published version keeps running and the diagnostics say why. A publish still
+owed answers 503 with the stored draft and a <code>Retry-After</code>, and the retry is the publish alone, because resending a
+create would make a second workflow.</p>
+<h3 id="a-run-is-pinned-to-the-version-tree-current-when-it-started">A run is pinned to the version tree current when it started</h3>
+<p>At root start the engine records the root's version and a manifest pinning every statically referenced sub-workflow to
+its then-published version. Suspend, resume, restart and recovery reload those versions. An unresolvable pin fails the
+run with an explicit reason and never falls back to the current version, and a pinned version that does not compile is
+recorded <code>Failed</code> with <code>did-not-compile</code> or <code>compilation-unanswered</code>. A sub-workflow's target must therefore be a
+literal id in node configuration: a wire or an expression is refused at save, import and publish.</p>
+<h3 id="a-publish-switches-off-only-the-automations-whose-inputs-it-breaks">A publish switches off only the automations whose inputs it breaks</h3>
+<p>A publish from the editor compares the input parameters of the new version with the ones it replaces, and switches off
+an enabled automation only when its stored inputs do not fit a parameter this publish changed. A typeless parameter is
+refused. Blueprint update and repair publish a re-rendered version without this check.</p>
+<h3 id="every-import-door-validates-the-same-way">Every import door validates the same way</h3>
+<p>All import doors and the validate endpoints share one order (read, rules, compile) that stores nothing, so validate and
+import cannot disagree. An import calling a workflow the host lacks is refused before anything is written, and callees
+are imported first. A graph whose device or room references cannot be resolved arrives switched off. A document that fails
+validation is refused with the diagnostics a publish would answer. Drafts of a host transaction are published after
+the commit, callee first, and a refused publish leaves a draft.</p>
+<p>A workflow's folder is the <code>folderId</code> key of its host metadata (the only key accepted), a GUID in <code>D</code> form. A workflow
+with a live execution refuses deletion with 409. Each replica's <code>workflow</code> reconciler cancels the runs it held for a
+deleted workflow and writes one <code>automation.run.cancelled_by_delete</code> audit entry per run.</p>
+<h2 id="automations-and-save-time-validation">Automations and save-time validation</h2>
+<h3 id="a-trigger-that-could-never-fire-is-refused-at-save">A trigger that could never fire is refused at save</h3>
+<p>A trigger that never fires would show a healthy card, so the save refuses a device-bound trigger whose device does not exist, a state-change key the device cannot resolve (channel membership comes
+from the active source's descriptor), an unknown comparison operator (or one paired with a <code>fromValue</code>), an unknown edge
+name or match mode, a watch list past the editor's bounds and a Cron expression that does not parse. An edit is one unit
+of work: triggers reconcile before the single save.</p>
+<h3 id="an-all-match-set-must-be-satisfiable-by-shape-alone">An all-match set must be satisfiable by shape alone</h3>
+<p>In <code>All</code> mode a fire starts the run only when every other enabled trigger is satisfied at that moment. Save judges
+whether a set can ever hold from configuration shape alone, with no I/O, so a device that has not reported yet cannot
+make a legitimate automation unsavable. A set with two events is refused, because two events never coincide. A sibling
+must be a type that answers &quot;satisfied at this moment&quot; (the state-condition registry) and its configuration must
+describe a state, not a transition. Time windows are not <code>All</code> siblings.</p>
+<h3 id="bindings-ownership-and-secrets">Bindings, ownership and secrets</h3>
+<ul>
+<li>Device and property bindings are checked from static facts, in one predicate, for node literals, bindings and
+start arguments. The device type fixes the subtype, and another concrete type is refused in every phase. An <code>Unknown</code>
+type is refused at save and publish but not at admission. A missing or retired device is never refused here, because
+existence is admission's job. A <code>Property&lt;T&gt;</code> value has one JSON form, <code>{deviceId, key}</code>.</li>
+<li>An automation runs only its owner's workflows, and a sub-workflow block checks the owner of the running workflow.
+Another user's workflow, versions and executions answer not found
+(<a href="../constraints/#access-is-filtered-in-sql-and-an-inaccessible-resource-is-not-found">access filtering</a>).</li>
+<li>A field a trigger type declares Sensitive is stored in an <code>enc:</code> envelope and shown
+as <code>***</code>. A mask on a new trigger is refused, and on an existing trigger the stored value is restored before
+validation. An edit preserving an envelope the active key ring cannot decrypt is refused, and a value that cannot be
+decrypted at run time becomes a random string, so a webhook check refuses every caller. See
+<a href="../security/secrets-and-audit/">secrets and audit</a>.</li>
+<li>Automation row writes take a transaction, lock the rows in ascending id order (after any device advisory lock),
+refresh the tracked copies, and only then decide and write. A writer that skips this can deadlock or overwrite.</li>
+</ul>
+<h2 id="triggers">Triggers</h2>
+<h3 id="feed-driven-triggers-run-on-every-replica-the-rest-run-on-one">Feed-driven triggers run on every replica; the rest run on one</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Family</th>
+<th>Types</th>
+<th>Where armed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Feed-driven</td>
+<td><code>StateChange</code>, <code>DeviceEvent</code>, geofence enter and leave, the camera triggers</td>
+<td>Every replica, because the replica that ingested an event is the only one that can fire on it</td>
+</tr>
+<tr>
+<td>Leader-owned</td>
+<td><code>Cron</code>, <code>Sun</code>, <code>Webhook</code>, every third-party and WASM type</td>
+<td>The replica holding the <code>trigger-host</code> unit kind</td>
+</tr>
+</tbody>
+</table></div>
+<p>Fire de-duplication collapses the feed-driven fan-out, so anything a feed-driven trigger remembers between fires must
+be cluster-wide state (<a href="../constraints/#no-correctness-critical-state-in-one-replicas-memory">no in-memory correctness state</a>).
+The two reconcile lanes each stop only their own partition, so a lease blip never tears down feed-driven triggers.</p>
+<h3 id="arming-and-rebuilding">Arming and rebuilding</h3>
+<p>A trigger plugin keeps state between events, so a sync rebuilds it only when its type or configuration changes (a
+rebuilt state-change trigger's first event only seeds its last value). Run parameters,
+match conditions and sibling sets are read from the rows when a worker takes the run up, never captured at arm time, and
+the fire-time gate refuses a run from a plugin whose type or configuration differs from the row.</p>
+<p>A sync cycle reads the enabled triggers and the device set from one generation pin
+(<a href="../constraints/#configuration-derived-state-is-read-through-a-generation">generations</a>). A write wakes the sync lanes
+only once the replica's generation holds it, because an earlier wake would read the old pin and arm nothing. Both lanes
+also sync every 30 s. A trigger plugin's <code>StartAsync</code> has 5 s: a start that has not finished is abandoned, recorded as
+failed to arm and never armed. <code>StopAsync</code> and <code>DisposeAsync</code> each have 30 s.</p>
+<p>A <code>Cron</code> schedule fires at the household's local wall-clock time, and an unset or unknown zone degrades to UTC. A <code>Sun</code>
+trigger has no firing time until the household coordinates are set, and it writes no execution record to say why.</p>
+<h3 id="state-change-triggers">State-change triggers</h3>
+<ul>
+<li>A missing canonical value is a clean non-fire, never a raw-payload comparison.</li>
+<li>Edge detection runs under a per-trigger lock against the last value the instance saw, and the trigger fires after
+releasing it, because a fire that writes the watched helper re-enters the trigger. The value carried by the change is
+preferred over a re-read, so two changes in one ingest batch keep the intermediate edge.</li>
+<li>An absent operator means equality, and an unrecognised one makes the trigger silent. An absent value satisfies
+nothing, not even <code>ne</code>.</li>
+<li>A change older than the configured maximum age has its side effect dropped, and the state is still stored.</li>
+<li>A trigger reacts to a device or a helper, never both.</li>
+</ul>
+<p>An instance with no reference (created, edited, enabled, restarted or failed over to), or one that missed writes, takes
+its previous value from the typed state of the row the sink's upsert replaced, so the first alarm of a CO, smoke or leak
+automation is not lost to seeding.</p>
+<h3 id="the-fire-payload">The fire payload</h3>
+<p>A trigger type declares the leaves it populates. Each fire carries them into the run as <code>${trigger.&lt;field&gt;}</code>, into a
+wait-for-trigger block's trigger data and into the stored suspension, and a declared field is always present (null when
+the device reported nothing).</p>
+<ul>
+<li><code>id</code> and <code>firedAt</code> are written last by the host, and a plugin value for either is dropped. <code>id</code> is the trigger's own
+id and does not tell two runs apart.</li>
+<li>A key breaking the payload bounds is dropped on its own and recorded in the run history by name and rule, never by
+value. The namespace is empty inside a sub-canvas and for a WASM trigger.</li>
+</ul>
+<h3 id="fire-de-duplication">Fire de-duplication</h3>
+<p>One fire is collapsed across replicas by a window claim. Its key uses only what every copy of one occurrence carries
+byte for byte (the source's observed-at, a producer event id, the raw vendor payload, canonical values, the trigger row
+id), never a machine name, process id or clock reading. An event with no derivable key is refused rather than fired
+unkeyed.</p>
+<p>A key with an observed-at names an occurrence and is claimed once per window. A key without one names only a payload,
+is marked <code>payload:</code> and is held by the first process that claims it, which admits and renews the window while every
+other process is refused. The cost is an under-fire when only a peer saw a repeat. A mixed fleet would claim two keys
+for one copy, which the <a href="../../operations/upgrading/#the-full-stop">full-stop rule</a> excludes.</p>
+<h3 id="camera-triggers">Camera triggers</h3>
+<p>Object detection and plate recognition have their own trigger types, bound to the canonical camera type and event tokens,
+so every camera plugin drives them. Their filters only narrow: an unrecognised plate match mode falls back to the
+narrowest one, and a zoneless detection never matches a zone filter.</p>
+<p>The minimum interval between camera-detection fires is a cluster-wide window claim under the <code>cooldown</code> use, keyed on
+the trigger row id plus camera, object class and zone. It is taken before the fire and never released, so a run the
+concurrency mode drops still spends the window. While Redis does not answer, the claim admits and logs a warning once
+per trigger.</p>
+<p>A watched plate list holds registration numbers only, with no names and no mapping to a person. A plate that fires a workflow is written raw into the trigger envelope, execution variables, debug snapshots, audit
+metadata, device-event history and the realtime push, bounded by retention (ninety days for event history and terminal
+execution state, a year for audit by default, seven days for debug snapshots). A plate is a claim by whatever published
+to the camera's broker, so a wrong firing on a gate automation can open the gate. See <a href="../camera-media/">camera media</a> and
+<a href="../constraints/#a-camera-events-source-does-not-matter">a camera event's source</a>.</p>
+<h3 id="a-webhook-is-a-fire-signal-not-a-data-channel">A webhook is a fire signal, not a data channel</h3>
+<p>The webhook endpoint is anonymous, rate-limited per webhook id across every replica, and optionally protected by a
+shared secret compared in constant time. The body is never mapped into workflow inputs, because that would be an
+untrusted path into blocks, scripting included.</p>
+<ul>
+<li>An accepted call stores the body, the headers minus the secret and the source address for replay. A call refused for
+its secret is only logged.</li>
+<li>An unknown id, an inactive trigger and a wrong secret answer identically, so ids cannot be enumerated. An
+unconfigured secret leaves the id open to anyone who can reach it.</li>
+<li>Every replica serves the endpoint. A non-leader resolves the webhook from PostgreSQL, answers 202 and queues the fire
+on its own run queue. Users see and replay only their own webhooks.</li>
+</ul>
+<h3 id="location-fixes-presence-and-geofence-crossings">Location fixes, presence and geofence crossings</h3>
+<p>Each location report is attributed to a reporter, a handset identified by source kind and label. The label is stored
+trimmed and lower-cased, and an empty label, a null one and <code>default</code> are one reporter. A report without a label that
+came with a personal access token takes the label <code>pat:</code> plus the token id (a sent label with that prefix is refused),
+so a new token is a new reporter.</p>
+<p>One presence row stands for each reporter. A report claims the row for the device that holds its source (restoring a
+row a merge removed, or taking it over from another device), never moving a row of another user. A new reporter counts against the limit of 10 per user (revoked or expired token reporters are not counted). Over
+the limit the answer is 409 with <code>errorCode</code> <code>location.reporter-limit</code>.</p>
+<p>A geofence crossing is computed per reporter from that reporter's previous fix. PostgreSQL decides which crossings are
+news (an upsert with zero affected rows means the direction was already announced). A reporter with no previous fix
+seeds the latch and never announces. Only the claim winner publishes a presence change.</p>
+<p>A report with <code>sentAtUtc</code>, as the phone's has, is dated by its age (now minus the gap between the client's send and
+capture stamps), so a clock offset neither reorders fixes nor moves them into the future. A report without it keeps the
+client time, clamped to now when it is more than five minutes ahead. A fix captured before the reporter's latest stored
+fix is history only: it moves neither presence nor a geofence latch and is not published, so a replayed backlog cannot
+announce a leave the phone is already past.</p>
+<p>Geofences are circles with no hysteresis margin. A geofence trigger defaults to the automation's owner and refuses
+another user unless explicitly authorised.</p>
+<h2 id="from-fire-to-run">From fire to run</h2>
+<h3 id="a-fire-queues-its-run-and-never-runs-it-on-the-thread-that-fired">A fire queues its run and never runs it on the thread that fired</h3>
+<p>The fire callback bounds the payload and queues the fire on a bounded per-replica queue with two lanes. Waiters are
+woken first on a small notification lane, so a run cannot be resumed by the fire that started it. The run then goes on
+a run lane drained by <code>MaxConcurrent</code> workers, because running it inline would stall every later state change behind a
+sleeping automation. A full lane drops the newest fire and counts it, and queued runs are lost with the pod. A sleeping
+run holds its worker, so the worker count must exceed the long sleepers expected at once.</p>
+<p>Each fire takes an ordering ticket in its automation's chain, and its run waits until the fire before it has been
+admitted, or goes ahead unordered after <code>AdmissionOrderWaitSeconds</code> (30 by default). The chain is per replica, so the
+order is best effort.</p>
+<p>When a worker takes a run up, it re-checks the automation. A disabled or deleted automation or trigger skips the run.
+An <code>All</code> automation evaluates its siblings, and a leaf that cannot be evaluated holds the run back. A failure to read
+the mode itself runs the automation, because holding back every <code>Any</code> automation on a transient fault would silence the
+home. Wakes still go out on a held-back fire.</p>
+<h3 id="run-modes-are-budgeted-per-workflow-with-three-cluster-gates">Run modes are budgeted per workflow, with three cluster gates</h3>
+<p>One coordinator per workflow applies its mode (<code>Single</code>, <code>Restart</code>, <code>Queued</code>, <code>Parallel</code>), and the budget is per
+workflow, not per trigger. Coordinators are per replica, so three cross-replica gates hold the budget: a run lock for
+<code>Single</code> and <code>Restart</code>, a held-slot gate for <code>Parallel</code> and <code>Queued</code>, and fire de-duplication. A host that leaves one
+unfilled does not start, and the error names the missing seams. Above one replica the newest <code>Restart</code> trigger is
+decided by a generation read from the database, not by a clock.</p>
+<p>The run lock is a cluster mutex. A held key and a replica that is not serving both answer <code>null</code>, never a throw,
+because a throw reads as &quot;degrade open&quot; and would run unlocked. The lock reads invalid from a fence's first step and
+from drain start, so a run ends at its next heartbeat, at most 10 s later. A readmitted replica does not resume a run it
+lost (<a href="../constraints/#the-tenure-contract">held tenures</a>). The run-slot gate holds one self-renewing PostgreSQL slot per
+run, and an acquire the database cannot answer admits the run on its in-process permit
+(<a href="../constraints/#postgres-arbitrates-ownership-windows-are-redis-claims">Postgres arbitrates held slots</a>).</p>
+<p>Restart supersession, debugger commands and breakpoint sets travel on Reeve's cluster bus with Reeve's channel names and
+message bodies. Changing one of these shapes is a wire change that would silence mid-rollout peers.</p>
+<h2 id="waits-suspension-and-recovery">Waits, suspension and recovery</h2>
+<h3 id="wait-blocks-suspend-to-the-database-and-exactly-one-wake-resumes-a-run">Wait blocks suspend to the database, and exactly one wake resumes a run</h3>
+<p><code>WaitForTrigger</code>, <code>WaitTemplate</code>, <code>WaitForProperty</code> and a long <code>WaitForDuration</code> store their state as a suspension row
+and survive a restart. Trigger fires and the typed canonical feed (active source only) publish wakes for the rows parked
+on them. A <code>WaitTemplate</code> is evaluated on the waker's pass every <code>Workflow:WaitPollIntervalSeconds</code>. One
+compare-and-swap decides which wake resumes the run. A wait answers at once if its predicate already holds, and a wait
+inside a container is refused, because nothing could resume it.</p>
+<p>A <code>WaitForDuration</code> of at least <code>Workflow:Engine:DurableSleepParkWhenAtLeastSeconds</code> (30 s by default; empty disables)
+parks as a <code>Sleep</code> suspension instead of holding the run, its slot and its outputs in memory. It parks only on the root
+canvas of a root run in <code>Single</code> or <code>Restart</code> mode with no debugger, recorded run log, execution timeout or
+multi-attempt retry. Otherwise it sleeps in process. Outputs before the sleep come back as JSON shapes after the wake.</p>
+<h3 id="execution-state-changes-only-by-compare-and-swap">Execution state changes only by compare-and-swap</h3>
+<p>Execution state is transient state in PostgreSQL, protected only by database backup. Every transition is one conditional
+<code>UPDATE</code> on the expected status. A lost race is an answer, and the caller re-reads. Optional fences narrow a swap:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Fence</th>
+<th>Prevents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Expected owner replica</td>
+<td>A recovered owner flipping back a row a peer legitimately reclaimed</td>
+</tr>
+<tr>
+<td>Expected block path</td>
+<td>A late resume of a wait the run has walked past re-entering it</td>
+</tr>
+<tr>
+<td>Expected wait key</td>
+<td>An old row put back after the run parked again re-running the segment between</td>
+</tr>
+<tr>
+<td>Expected version</td>
+<td>A retry landing on a row other than the one it read</td>
+</tr>
+</tbody>
+</table></div>
+<p>Ending a row works only while this replica owns it. Only failed runs get audit rows, and audit metadata never carries
+variables.</p>
+<h3 id="recovery">Recovery</h3>
+<p>The library's sweep finds the runs a dead replica left behind. A recovered run is replayed from the start only when
+every block in its pinned definition, including every block inside a container, is idempotent. Otherwise it ends
+<code>Failed</code>. A replay that admission refuses is retried only for <code>RefusedReplayGiveUpAfterSeconds</code> after the run started,
+then ends <code>Failed</code> with <code>not_admitted</code>. Recovery does not run in safe mode. Retention deletes a terminal row after ninety
+days, so the journal reconciler first closes the open journal entries that row names.</p>
+<p>Structured workflow values pass through the library's bounded redaction, which masks sensitive keys at every depth. The
+engine checkpoint is never logged. Container deadlines are unset by default, because a guessed deadline can cut a branch
+between opening and closing a valve.</p>
+<h3 id="the-workflow-debugger">The workflow debugger</h3>
+<p>The debugger's pause-and-resume rendezvous lives in one replica's memory, the one narrow exception to
+<a href="../constraints/#no-correctness-critical-state-in-one-replicas-memory">no in-memory correctness state</a>. The commands are
+step, step into, step over, resume and kill. Mutating variables is refused, because an injected value can land in the
+wrong type slot. A command sent to a replica that does not hold the session is not confirmed, and a lost command leaves
+the run paused until the orphan timeout (300 s by default) kills it.</p>
+<h2 id="blocks-the-host-provides">Blocks the host provides</h2>
+<h3 id="scripts-run-with-full-trust-behind-workflowsscripting">Scripts run with full trust behind <code>workflows.scripting</code></h3>
+<p>The scripting block compiles and runs C# in process with full host privileges. It is gated by <code>workflows.scripting</code>,
+which administrators hold and which is not part of <code>automations.manage</code>. The permission is checked when a workflow is
+created, updated, imported or installed from a blueprint, and again at execution against the workflow's owner. Scripts
+see a curated typed facade authorized as the owner and never supply a user id. See
+<a href="../constraints/#scripting-is-unsandboxed-and-the-permission-is-the-control">scripting is unsandboxed</a>.</p>
+<p><code>Managed:Capabilities:CSharpScripting</code>, read once at start, can switch the block off. It is then missing from the
+registry, the palette and the compile, and a plugin cannot register the id <code>CSharpScript</code>.</p>
+<ul>
+<li>Create, update, import, publish of a stored draft, rollback and blueprint install refuse a workflow holding the block
+with <code>409</code> and <code>capability_switched_off</code>.</li>
+<li>A start of a version that holds the block, including via a sub-workflow, is refused with <code>scripting-switched-off</code>. The
+refusal leaves no run-history row and raises the <code>workflow.scripting_switched_off</code> event alert once per workflow
+version and process.</li>
+<li><code>GET api/workflows/script-holders</code> (behind <code>automations.manage</code>) lists the caller's workflows that hold the block in
+the current version (<code>publishedHolderIds</code>) or in the draft (<code>draftHolderIds</code>). A workflow that only calls a holder is
+not listed, although its start is refused too.</li>
+</ul>
+<p><code>#r</code> is refused, a workflow chain that triggers itself (A triggers B triggers A) is refused, and script blocks are
+non-idempotent.</p>
+<h3 id="other-block-rules">Other block rules</h3>
+<ul>
+<li>Notification sinks receive text only, never device ids or media links (a link would need a credential in the URL).</li>
+<li>Each factory states its idempotence, because recovery replays only idempotent graphs and the default is <code>false</code>.
+Set-property commands an absolute value, never a flip. A raw vendor-property write is non-idempotent.</li>
+<li>A Room or DeviceType filter that is present but unresolvable throws instead
+of broadening the set. Raw vendor-property blocks are a labelled escape hatch: pass-through, no coercion, audited.</li>
+<li>Camera blocks apply the media route's own rules, so a workflow cannot address a camera its owner may not view.</li>
+<li>The HTTP block is SSRF-guarded at connect time and reports a boundary refusal separately from a network failure
+(<a href="../security/network-egress/">egress</a>, <a href="../constraints/#every-outbound-client-is-guarded">guarded clients</a>).</li>
+</ul>
+<h2 id="helpers">Helpers</h2>
+<h3 id="a-helper-is-its-own-entity-addressed-by-name">A helper is its own entity, addressed by name</h3>
+<p>A helper is named persistent state, standalone or attached to a logical device, never a device source. Its slug is
+immutable. <code>${helper.*}</code> resolves one segment as a standalone helper and two as a live device's helper. An expression
+can name a device only by a friendly name unique among live devices, so a device rename wakes every helper registered
+against the old name. Attached helpers cascade away with their device. Helper writes ride the device event sink as
+synthetic events, which is how ordinary state-change triggers fire on them.</p>
+<p>A write that changes a helper's expression is checked for cycles under a transaction-scoped advisory lock that reads the
+whole graph, so a helper another replica committed meanwhile is visible. A cycle is refused with 422 naming the path.
+Expressions are parsed and size-checked at write time.</p>
+<h3 id="evaluation">Evaluation</h3>
+<ul>
+<li>Evaluation is trailing-edge debounced: a request inside a helper's debounce window is kept and one evaluation runs
+when the window ends. A request during an evaluation marks the helper dirty and one more pass follows.</li>
+<li>Every pass takes a per-helper PostgreSQL advisory lock before it reads the helper, its inputs and its stored value,
+because every replica runs a dispatcher and a worker. The change event is emitted after the commit, and the value is
+written only when it changed.</li>
+<li>The dispatcher dispatches only when a helper in the current generation's graph depends on the device or the event
+comes from a helper, and never on a replica that is not serving. The freshness gate runs before dispatch, so a stale
+replay cannot chain into automations.</li>
+<li>Counter increments are debounced per replica (200 ms) and flushed under a per-helper cluster-wide advisory lock, so
+none is lost across replicas.</li>
+</ul>
+<p>Changing a helper's value type is refused, listing the blockers, while any of these names the helper: an unfinished
+run or parked suspension of a version that reads or writes it, a <code>SetHelperValue</code> or <code>IncrementHelper</code> node, a state-change trigger
+comparing a value, an expression helper that would not type-check against the new type, or a row that cannot be read.
+Stored values are never rewritten or converted, and scripts are graded at run time. The check is a snapshot: a run or
+version landing meanwhile is refused at its own admission, compile or resume.</p>
+<h2 id="model-errors-and-missing-references">Model errors and missing references</h2>
+<h3 id="an-automation-is-blocked-by-open-model-errors-and-only-scans-release-it">An automation is blocked by open model errors, and only scans release it</h3>
+<p>An automation is blocked when an open Error finding sits on it, on its workflow, or on any workflow it reaches through
+static sub-workflow nodes. A block disables the automation and records the cause, decided under the automation row locks
+in the caller's transaction, so two scans cannot both report one disable. A publish or delete only blocks or releases. A
+scan resumes an automation only when it was enabled when the model disabled it and is untouched since (every operator
+write clears the resume marker). See
+<a href="../../reference/automation-and-workflows/#automatic-resume">device model disable and re-enable</a>.</p>
+<p>Removing a device or helper deletes nothing that refers to it. A reference is missing when its device has no
+<code>logical_devices</code> row or its helper no <code>helpers</code> row (a retired device is still a row). One batched reader computes this
+on read for scene actions, automation triggers, bound inputs, the literal device and helper blocks of the bound
+workflow's current version, and dashboard widgets. Scene actions keep their device id with no foreign key.</p>
+<p>Every object with a missing reference shows it in its list and detail, and a one-minute pass reconciles one Condition
+alert per automation, scene and shared dashboard. Sub-workflows, wired or expression targets, raw vendor blocks and
+custom-widget bindings are not scanned and surface when a run fails. Device ids are never reused, so re-pairing or a
+merge leaves the old references missing until re-pointed. Activation skips a removed device's action with
+<code>DeviceNotFound</code>.</p>
+<h2 id="scenes">Scenes</h2>
+<h3 id="activation-is-access-checked-per-user-and-partial-by-design">Activation is access-checked per user and partial by design</h3>
+<p>Scene access is checked per user and per scene, with optional hidden overrides and time windows in the household time
+zone. A scene the user cannot see answers not found, and a visible scene outside its window is forbidden.</p>
+<p>An action that cannot be applied is reported in a skipped list instead of aborting the rest. The reasons are device
+removed, offline, access denied, typed commands unsupported, value unparseable, and command failed or unanswered.
+Dispatched plus skipped always equals the stored action count, and every activation surface must show the skips. New
+reasons are appended, so readers treat an unknown one as a generic skip.</p>
+<h3 id="a-command-the-plugin-did-not-carry-out-is-a-failure">A command the plugin did not carry out is a failure</h3>
+<p>A device command the plugin reports as failed is recorded <code>Failed</code>, and every command endpoint answers 502 with
+<code>errorCode</code> <code>device.command.failed</code>, the plugin's reason and the command log id. 200 means the plugin took the command.
+An unanswered command is <code>TimedOut</code> and 504, and a device with no active source is a 400 worded as offline. In a scene a
+failed action is skipped as <code>CommandFailed</code>, and a Set Property step fails. A device-side failure is alerted on from the
+per-plugin command failure counter, not the server-error alert.</p>
+<h3 id="dispatch-and-capture">Dispatch and capture</h3>
+<p>Activation dispatches different devices concurrently, at most 8 at a time, each in its own DI scope. A device's actions
+stay one batched command in saved order, and order across devices is not guaranteed. Typed refusals and timeouts are
+skips. Any other fault or a caller cancellation aborts the activation and cancels in-flight siblings, which can leave up
+to eight command-log rows <code>Pending</code>.</p>
+<p>&quot;Capture current state&quot; takes controllable capabilities whose catalogue role resolves to <code>Control</code> (no role also does),
+and only resting tokens of command capabilities, since replaying &quot;stop&quot; halts a cover part-way. A <code>Setting</code> or
+<code>Diagnostic</code> is left out, because replaying a calibration or schedule rewrites the device's configuration. A new action
+must name an existing device, and its value JSON is checked for shape only.</p>
+<h2 id="utility-metering-and-tariffs">Utility metering and tariffs</h2>
+<h3 id="counter-use-is-computed-from-time-ordered-readings">Counter use is computed from time-ordered readings</h3>
+<p>The last reading at or before a window's start is the baseline for its first step.</p>
+<ul>
+<li>A fall to under half the previous reading is a reset, and the new reading is the use since.</li>
+<li>A smaller fall counts no use and becomes the baseline. A negative reading is skipped.</li>
+<li>Buckets are <code>(start, end]</code> on a fixed UTC epoch grid, and a bucket with no step is absent.</li>
+</ul>
+<p>One read feeds the total, the tariff and the buckets.</p>
+<h3 id="tariffs">Tariffs</h3>
+<p>An advanced tariff stores a variable-cost expression, evaluated per time bucket while a scheduled coefficient is
+active, and a fixed-cost expression, evaluated once per billing period. A standing charge in the variable expression
+would be multiplied by the bucket count, and nothing validates that a term belongs in the fixed one. A hand-written
+parser reads both. The gas volume-to-energy factor is a user-configured constant with no default. Expressions are
+parsed at write time (blank is a legal no-op), and a stored one that reaches evaluation unvalidated is a 400.</p>
+<ul>
+<li>A period variable is evaluated once per period only if it is additive. Non-additive ones are seeded with the real
+value. Non-finite results are coerced to 0 with a data-quality warning.</li>
+<li>A <code>CumulativeCounter</code> bucket takes a baseline. <code>DeltaUsage</code> and <code>InstantaneousPower</code> do not.</li>
+</ul>
+<p>Utility enums are parsed strictly, because they are stored as ordinals. A missing meter reference is a 404, and an
+invalid date range or one too wide for its granularity is refused. The Utilities widget shows costs in its tariff's currency, or the home's without a tariff. A stored <code>USD</code> override is
+ignored when the tariff or home has another currency, because <code>USD</code> is the picker's stored default.</p>
+<h2 id="blueprints">Blueprints</h2>
+<h3 id="repository-entries-are-verified-against-a-declared-checksum">Repository entries are verified against a declared checksum</h3>
+<p>Administrators register repositories fetched over plain HTTP, and every entry is verified against its declared checksum.
+A mismatch marks the entry tampered: it is listed for diagnostics and is never installable, updatable or repairable. A
+community-trust blueprint carrying a script node needs explicit approval at every install, update, repair and rollback.</p>
+<h3 id="install-remaps-identifiers-first-then-substitutes-placeholders-once">Install remaps identifiers first, then substitutes placeholders once</h3>
+<p>Install first replaces every GUID-shaped string outside <code>inputs.*</code> with a fresh id. It then replaces every placeholder
+(<code>{{input.X}}</code>) in one pass by the bound value as its native JSON type, without recursing into a bound value and without
+the expression engine, so install-time placeholders and runtime expressions never mix. A declared default is not merged
+into the bindings, so an unbound input ships its literal placeholder text. A <code>time_range</code> input does not wrap midnight.</p>
+<h3 id="install-update-repair-and-rollback-go-through-one-apply-gate">Install, update, repair and rollback go through one apply gate</h3>
+<p>The gate refuses, with the same 403 on every door: tampered entries, missing or unreadable content, a script node
+without <code>workflows.scripting</code>, and a community-trust script node without approval. A script node is a <code>CSharpScript</code>
+node or a node of any block type the block registry marks privileged, plugin blocks included. The gate looks on every
+canvas, in the stored template and again after the input bindings are substituted, so an input that supplies a block
+type cannot bring a script past it.</p>
+<p>A re-render runs in one transaction. The workflow revision moves first, so a concurrent editor publish waits on the row
+lock, and the new version becomes current only if it compiles and the secret rules accept it. Install and rollback are
+imports. Update and repair are edits by the user who runs them, who needs <code>secrets.bind</code> for newly bound references.</p>
+<h3 id="repository-sync-is-fail-closed-and-crash-safe">Repository sync is fail-closed and crash-safe</h3>
+<p>The swap of the live catalogue depends solely on the sync cycle's explicit outcome, never on the staged row count. An
+empty upstream that changed still swaps, and an unresolvable commit counts as unchanged and leaves the catalogue
+untouched. The recorded commit advances only after the swap and blob promotion, so a failure before the swap leaves the
+catalogue as it was, and a failure during blob promotion is healed by the next sync.</p>
+<p>Background sync and the daily binding re-validation each run on the one replica owning that kind and write one audit
+row. A manual &quot;Sync now&quot; runs the same cycle on the replica that serves it. Every sync of a repository holds that
+repository's cluster mutex, and a sync whose lease is lost stops where it is.</p>
+<p>Re-validation resolves entities with the entity-level validator, because a schema-only check never notices that a
+device is gone. A stale installation flips to <code>BindingError</code>, and its workflow, when it was on, is switched off. A
+blueprint that left the catalogue flips none of its installations. Blueprint content is read as a workflow export, and
+any member outside the published schema is refused by name.</p>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

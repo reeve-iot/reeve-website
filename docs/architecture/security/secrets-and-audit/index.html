@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secrets at rest and the audit trail · Reeve docs</title>
+<meta name="description" content="How the platform keeps secrets it must store, how it keeps them out of responses and logs, and what the audit trail records. Operator procedures are in secrets.">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../../assets/docs.css">
+<script src="../../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../../" style="padding: 12px 0">Home</a>
+<a href="../../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../../../operations/secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../../../operations/running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../../../operations/upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../../../operations/backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../../../operations/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../../operations/troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../../device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../../data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../../automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../../glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Secrets and audit</a>
+<a href="../known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../../../operations/matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../../../operations/media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Security</p>
+<article class="doc">
+<h1 id="secrets-at-rest-and-the-audit-trail">Secrets at rest and the audit trail</h1>
+<p>How the platform keeps secrets it must store, how it keeps them out of responses and logs, and what
+the audit trail records. Operator procedures are in <a href="../../../operations/secrets/">secrets</a>.</p>
+<h2 id="purpose-isolated-protection">Purpose-isolated protection</h2>
+<p>Every secret category is encrypted through its <strong>own data-protection purpose</strong> over a database-backed
+key ring shared by every replica
+(<a href="../../constraints/#secrets-at-rest-use-purpose-isolated-protectors">constraint</a>):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Second-factor secrets</td>
+<td>TOTP shared secrets</td>
+</tr>
+<tr>
+<td>Integration settings</td>
+<td>Identity-provider client secrets, plugin configuration</td>
+</tr>
+<tr>
+<td>Repository credentials</td>
+<td>Plugin, blueprint and widget repository access</td>
+</tr>
+<tr>
+<td>Plugin OAuth tokens</td>
+<td>Tokens obtained on a plugin's behalf</td>
+</tr>
+<tr>
+<td>Per-plugin blobs</td>
+<td>Arbitrary plugin-owned encrypted storage</td>
+</tr>
+<tr>
+<td>Runtime settings</td>
+<td>Operator-set values that are secret</td>
+</tr>
+<tr>
+<td>Object-storage payloads</td>
+<td>Media and export payloads</td>
+</tr>
+<tr>
+<td>Workload command rows</td>
+<td>Request payloads and responses of commands routed between replicas (setup codes, Thread datasets); cleared once delivered or consumed</td>
+</tr>
+<tr>
+<td>Workflow secret headers</td>
+<td><code>HttpRequest</code> node headers, with the workflow id as sub-purpose (below)</td>
+</tr>
+<tr>
+<td>Matter bridge media tickets</td>
+<td>Short-lived tickets any replica reading the ring can verify; expiry is enforced by the protector</td>
+</tr>
+</tbody>
+</table></div>
+<p>Letting the framework own key derivation, initialisation vectors and tag verification means key
+material lives in exactly one place, survives restarts, and is readable by every replica. A
+per-process derived key silently produces ciphertext that another replica cannot read.</p>
+<p>The keys themselves live in <code>integration.data_protection_keys</code>, so a database backup carries the
+material that decrypts the secrets in it; losing that table loses every ciphertext it protected, and
+the table is therefore as sensitive as the secrets it protects. Alongside the key, each ciphertext is
+bound to the application discriminator, the content root path (<code>/app/</code> in the shipped image). That
+binding is part of the data format, not a security control: anyone holding the table can set the
+content root to <code>/app/</code>. Running against the same database from another content root (a changed
+<code>WORKDIR</code>, or <code>dotnet run</code> from source) makes every ciphertext unreadable. The database initializer
+creates the first key under a transaction-scoped advisory lock, before any replica loads its key
+ring. Serving replicas repeat the check when migrations are disabled, so an expired or revoked-only
+ring converges before requests are served.</p>
+<p>The data-protection layout has these consequences:</p>
+<ul>
+<li>A purpose string is part of the data format. Changing one invalidates every existing ciphertext
+under it. Calling <code>SetApplicationName</code> would replace the outer purpose and is ruled out for the same
+reason.</li>
+<li>An at-rest key is never derived from the token signing key. The two rotate on different cadences,
+and rotating the signing key would destroy every stored secret.</li>
+<li>The per-plugin protector purpose embeds the plugin type and instance id, so one instance cannot
+unwrap another's blob.</li>
+<li>Key generation stays automatic on every replica. Disabling it on the replicas that do not migrate
+would stop the rollover that keeps a key available across expiry.</li>
+</ul>
+<h3 id="wrapping-the-key-ring-with-an-external-kek">Wrapping the key ring with an external KEK</h3>
+<p>Set <code>DataProtection__Kek_FILE</code> to a file containing a base64-encoded 32-byte key, or set
+<code>DataProtection__Kek_REF</code> to a reference in a configured Vault KV v2 provider. The key ring remains
+in PostgreSQL; AES-GCM protects each data-protection master key and records the KEK source identity
+and provider version used. On startup Reeve takes the key-ring advisory lock, locks the stored rows and
+wraps plaintext keys in one transaction. It unwraps every new value and compares it with the source
+before commit. A KEK version change rewraps existing values in the same way; key ids and protected
+application data do not change. For a file rotation, provide the old key in
+<code>DataProtection__KekPrevious_FILE</code> during the restart that adopts the new <code>Kek_FILE</code> value. Keep it
+mounted until every pod using the old current file has been drained and restarted with the new one.</p>
+<p>Startup verifies that each persisted non-revoked key is readable before data protection can create a
+replacement. This refusal also applies when no KEK is configured; restore the readable key ring and any
+required KEK before restarting.</p>
+<p>Keep old Vault versions available until every replica has completed the rotation. A wrapped ring
+without its matching key version stops startup; Reeve does not create a replacement ring key or
+fall back to plaintext. Restore the matching KEK source and version, then restart. A database backup
+taken before the first wrap still pairs plaintext keys with that backup's ciphertexts, so delete
+those backups or rotate the secrets they contain. Wrapping the live ring does not protect old copies.</p>
+<h3 id="operator-supplied-secrets">Operator-supplied secrets</h3>
+<p>A secret the operator supplies through configuration has exactly one source: the plain value <code>X</code>, a file
+<code>X_FILE</code>, or a secret-provider reference <code>X_REF</code>. Several configuration layers setting the same secret in
+different forms is a conflict, not an override.</p>
+<h3 id="secrets-that-are-never-stored">Secrets that are never stored</h3>
+<p>A device-onboarding session does not persist its provider context. A Thread dataset in that context embeds
+the network key, so the context is not even a parameter of the session store: the commission asks the live
+provider again (<code>IDeviceOnboardingProvider.GetContextAsync</code>) and never reads it back from the row. A
+provider's <code>GetContextAsync</code> must therefore be idempotent and side-effect-free: read the current dataset,
+never mint or rotate one. The setup passcode is passed to providers transiently and is never logged or
+stored. The key is served to the phone by <code>GET /api/onboarding/offers</code>, which is what it is for; that
+route is session-only, requires <code>devices.onboard</code>, and is excluded from response compression.</p>
+<h2 id="secret-references">Secret references</h2>
+<p>A reference names a secret held by an external provider instead of storing it:
+<code>ref:&lt;provider&gt;:&lt;path&gt;#&lt;key&gt;[@&lt;version&gt;]</code>. Binding a reference, to a plugin field, a workload parameter or
+a workflow header, needs <code>secrets.bind</code> of the saving user, a configured provider and a path inside the
+provider's allowed prefixes. Removing a reference needs <code>secrets.bind</code> too, so the authority over secret
+attachments and their audit trail stay inside one permission boundary. A refusal is a bad request (400) that
+names the reason by kind and never echoes the reference, in the answer or the log, since a pasted secret can sit
+where a path should. A config flow's OAuth client secret reference that the provider refuses or cannot find is
+the same bad request; an unreachable provider is a server error, and the OAuth callback names only the kind.</p>
+<p>With <code>SecretReferences:RequireReferences</code> on and a provider configured, a value that would be stored
+protected is refused and only a reference passes.</p>
+<p><strong>Refresh and rotation.</strong> One replica per kind owns refreshing references. It runs passes on an interval and on
+request, and the first pass runs immediately, so a request lost in a hand-over waits for the new owner rather
+than an interval. A pass that loses ownership midway reports failure, and a failed pass is logged and retried by
+the next. When a rotation needs a restart, the cache already holds the new value, and the restart is claimed
+under a lock so concurrent passes do not restart the same rotation twice. A workload password is rebound only
+when its freshly resolved reference matches the stored literal. A replica that never completes its startup scan
+holds the cluster reference alert open until it restarts. A Vault token session retries a refused or dead
+token-file value after a 15-second cooldown.</p>
+<p>A reference that does not resolve fails the consumer and is audited once per episode as
+<code>secrets.resolve_failed</code>. Revealing a stored secret value to a user needs a step-up proof with the
+<code>reveal_secret</code> purpose (see <a href="../authentication/#step-up-tokens">authentication</a>), and the audit records
+the field location, never the value.</p>
+<h2 id="secret-headers-of-workflow-nodes">Secret headers of workflow nodes</h2>
+<p>An <code>HttpRequest</code> node's <code>Headers</code> can hold a credential. The workflow library classifies, protects, masks
+and reveals through Reeve's <code>WorkflowSecretCodec</code>, which keeps these forms:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Form</th>
+<th>Stored as</th>
+<th>Revealed by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Protected</td>
+<td><code>enc:</code> plus data-protection ciphertext under the purpose <code>Reeve.Automations.WorkflowSecrets.v1</code>, sub-purpose the workflow id</td>
+<td>the key ring, for that workflow only</td>
+</tr>
+<tr>
+<td>Reference</td>
+<td><code>ref:&lt;provider&gt;:&lt;path&gt;#&lt;key&gt;[@&lt;version&gt;]</code></td>
+<td>the cached secret resolver, at run time</td>
+</tr>
+<tr>
+<td>Plaintext</td>
+<td>as written</td>
+<td>nothing to reveal</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>The workflow id is part of the key.</strong> An <code>enc:</code> value copied into another workflow, by hand or by
+editing a stored version, does not open there: the node fails with <code>secret-unresolved</code> and sends nothing.
+The save refuses it before that (<code>secret-value-unmatched</code>): a protected value is accepted only when it
+equals the entry already stored at the same place. Asking the codec to protect an <code>enc:</code> value protects
+that text; it never passes it through.</li>
+<li><strong>A definition that crosses to another workflow carries no protected value.</strong> Every export (single,
+bundle, script or plugin read) shows <code>***</code> for a protected value and a reference as written. An import, a
+bundle import, a blueprint install and a marketplace rollback leave out a <code>***</code> and any protected value,
+and a reference the importing user may not bind or a credential-named value the policy will not protect,
+and name each in <code>droppedSecrets</code> (workflow, node, input, header name, reason; never a value). The one
+refusal that remains is a header name that is no HTTP field name, which may itself be a pasted secret
+(<code>secret-input-key-invalid</code>, answered as a definition that does not compile).</li>
+<li><strong>References follow the plugin-field rule</strong> above. Reeve writes <code>secrets.bind</code> and <code>secrets.unbind</code> rows
+against the workflow, holding the reference and never a value, after a create, an update, an import, a
+rollback or a blueprint update or repair has committed, and never for one that was refused. A blueprint
+update or repair is an edit by the user who runs it over the version it replaces: a template that brings a
+<code>ref:</code> the workflow did not hold needs that user's <code>secrets.bind</code>, otherwise the update is refused
+(<code>secret-refused</code>) and nothing changes. A blueprint that carries a credential-named header in clear is
+protected again with fresh ciphertext on every update. A re-render discards an unpublished draft without
+checking or auditing the references only that draft held. An auto-publish save, or a rollback, that commits
+and then fails leaves the references it bound without an audit row.</li>
+<li><strong><code>SecretReferences:RequireReferences</code> applies</strong> when a provider is configured: a header cannot be
+protected, so a save that would store <code>enc:</code> is refused (<code>secret-refused</code>) while a reference passes. An
+<code>enc:</code> value already stored keeps working; a header in clear under a credential name is protected on its
+next save, so with the policy on that save is refused until the header holds a reference. A refusal answers
+400 with the library's reason in the problem body's <code>detail</code> and its refusal code in <code>code</code>.</li>
+<li><strong>A reveal is registered under its place</strong>, <code>workflow:&lt;id&gt;:&lt;canvas path&gt;:&lt;node&gt;:&lt;header&gt;</code>, in the
+known-secret registry that masks logs and spans, so a rotated value replaces the old one instead of
+accumulating with every run. Neither a value nor a ciphertext reaches a log line, an audit row or an
+exception message; errors are reported by kind, never by exception text.</li>
+<li><strong>Who may edit a workflow may redirect its secrets.</strong> Keeping <code>***</code> while changing the node's <code>Url</code> sends
+the stored secret to the new address, and editing the workflow needs no <code>secrets.bind</code>. Repointing a node that holds a
+secret does not need <code>secrets.bind</code>. Grant workflow editing only to users you
+trust with every credential the workflow holds. The outbound request still passes the
+<a href="../network-egress/">egress guard</a>.</li>
+<li><strong>Stored text is not rewritten.</strong> A header saved in clear stays in clear until its next save, and older
+versions keep the text they were saved with; let version retention prune them, or delete and re-create the
+workflow.</li>
+</ul>
+<h2 id="marking-a-field-sensitive">Marking a field sensitive</h2>
+<p>Instance-recorded sensitive field names add to the current plugin schema's sensitive fields. This keeps
+schema-declared secrets encrypted and masked when an instance record omits them, including after import
+from an older plugin version. Blank or whitespace-only names are discarded. The record only grows: a config
+flow's Finish, whether it creates the instance or updates it as an options flow, adds the fields its own steps
+mark sensitive.</p>
+<p>Sensitive answers arriving over HTTP deserialise as JSON elements, not strings, so a <code>value is string</code>
+check silently skips encryption. Handle the string kind, the null kind, and everything else through a
+distinct marked envelope.</p>
+<h2 id="secrets-in-responses-are-never-compressed">Secrets in responses are never compressed</h2>
+<p>A compressed response that holds a secret next to input an attacker can influence leaks the secret through
+its length (BREACH): the attacker varies the input and watches the size drop when a guess matches. So the
+backend compresses JSON (Brotli, gzip) only where no secret can be in the body
+(<a href="../../constraints/#responses-and-headers">constraint</a>). A response is
+compressed when <strong>all</strong> of these hold:</p>
+<ol>
+<li>the method is GET or HEAD: every endpoint that mints or echoes a secret (sign-in, second-factor
+enrolment, step-up, token creation and rotation, pairing-window opening, plugin flows) is a write and is
+excluded without being marked;</li>
+<li>the endpoint is a host controller action: plugin-registered routes, the WASM plugin proxy, the workflow
+library's minimal APIs, SignalR hubs and unmatched requests are excluded;</li>
+<li>the path is not under <code>/api/auth</code>;</li>
+<li>neither the action nor its controller carries <code>[NoResponseCompression]</code>;</li>
+<li>the client accepts <code>br</code> or <code>gzip</code>, the content type is <code>application/json</code> or <code>application/problem+json</code>,
+and the body is not already encoded: streams, media, HTML and file downloads stay as they are.</li>
+</ol>
+<p>A GET that can return a secret carries <code>[NoResponseCompression]</code>, on the action, or on the
+controller when most of its reads do. A secret here is anything that grants access or pairs a device:
+tokens and token-bearing URLs, keys, pairing codes and QR payloads, network credentials, raw configuration
+documents, echoed request headers, log text and plugin-authored content the host does not redact. That
+covers the credential, step-up and token controllers, device onboarding offers (Thread network key), the
+Matter bridge status (pairing code), webhooks and automations (webhook ids), workload artifacts and logs,
+plugin views and diagnostics, and the development diagnostics and test controllers. When in doubt, mark it:
+an uncompressed response costs bytes, a compressed secret costs the secret.</p>
+<p><strong>Proxies must not add compression of their own.</strong> The Compose front end turns gzip off for <code>/api/</code> and
+<code>/hubs/</code>; ingress-nginx compresses nothing unless <code>use-gzip</code> or <code>enable-brotli</code> is set, and neither may be
+enabled for the API paths. A proxy never re-compresses a body that already carries <code>Content-Encoding</code>.</p>
+<h2 id="the-audit-trail">The audit trail</h2>
+<p>Privileged mutations write structured audit rows. The set covers user and role administration, plugin
+install, configuration and uninstall, workflow version rollback, binding and unbinding a secret reference
+(plugin field, workload parameter or workflow header), repository credentials, egress allowlist changes,
+password self-service change, token issue and revocation, workload token mint, rotation and revocation,
+every second-factor lifecycle event, stored-secret reveals, and identity-provider role syncs that actually
+changed the role set. <code>Audit:RetentionDays</code> sets the retention: 365 days by default, 1 to 3650.</p>
+<p><strong>The log records changes and failures, not activity.</strong> Reads and searches, routine sync or verification
+passes that found nothing, and the workflow engine's run lifecycle (started, completed, cancelled, skipped,
+queued, suspended, resumed) write no row; a failed run (<code>workflow.execution.failed</code>) does. A login attempt
+is recorded by the authentication service; a refusal because local sign-in is disabled is recorded by the
+login controller instead (in safe mode, in addition to the service's <code>auth.login.safe_mode_refused</code>). A
+failed attempt for an unknown name records the name that was tried, never the password. Workload-token
+entries are written only on an actual transition. The Audit Log page offers its filters from what the log
+contains (<code>GET /api/admin/audit/facets</code>) and shows the acting user's name.</p>
+<p><strong>Any operation that changes what an account can do, or how it signs in, must write its audit row in
+the same save as the change</strong>
+(<a href="../../constraints/#sign-in-rules">constraint</a>). Otherwise the
+trail can describe a demotion that rolled back, or miss one that committed. Where an audit write is
+best-effort, as on a workload handshake, its failure never blocks the response.</p>
+<h3 id="what-must-never-appear-in-an-audit-row-or-a-log-line">What must never appear in an audit row or a log line</h3>
+<ul>
+<li>Plaintext secrets of any kind. Credential events record the credential identifier only.</li>
+<li>Challenge tokens, raw credential ids, session ids, raw workload tokens and their hashes, setup passcodes,
+pairing codes and private keys, in any form. Use a short non-reversible fingerprint if a correlation handle
+is needed.</li>
+<li>The specific missing permission code on a denial. That goes to the server log; the client receives
+one stable generic message.</li>
+</ul>
+<h3 id="the-trail-is-detection-not-prevention">The trail is detection, not prevention</h3>
+<p>Audit rows carry <strong>no append-only constraint and no hash chain</strong>. Write access to the database can
+rewrite history undetectably. This is an accepted, documented limitation: the trail is evidence for an
+operator investigating an incident, not a tamper-proof ledger. See
+<a href="../known-limitations/">known limitations</a>.</p>
+<p>The audit export writes its attachment headers before the permission check, so a denied export arrives
+as a downloadable file containing the refusal rather than as a plain error, and a mid-stream failure
+leaves a truncated response that looks complete. Check the file, not just the download.</p>
+<h2 id="bootstrap-secrets">Bootstrap secrets</h2>
+<p>A signing key and an initial administrator password are required before first start. The backend checks
+the signing keys for presence and a minimum length of 32 characters, and the password for presence only;
+<strong>there is no weak-value blocklist</strong>. No example values ship, so choose strong ones (<code>deploy/scripts/bootstrap-secrets.sh</code> generates them). The bootstrap administrator's credential is flagged
+must-change; the first sign-in issues a short-lived, single-purpose change token instead of a session.</p>
+<h2 id="backup">Backup</h2>
+<p>There is no in-application backup action: it would need database credentials in the process and could not be
+atomic. Database backup is delegated to PostgreSQL-native tooling, described in <a href="../../../operations/backup-and-restore/">backup and restore</a>.
+A backup carries the key ring with the ciphertexts it protects, so protect it as you protect the secrets.
+Moving an installation to new hardware is the same database backup, restored on the new host.</p>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

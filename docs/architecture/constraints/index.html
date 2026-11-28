@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architectural constraints · Reeve docs</title>
+<meta name="description" content="These are the rules a change to Reeve must not break. Read the architecture overview first for the shape they protect. Some rules are checked by the build (an MSBuild target, a startup validation, a g">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../../operations/secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../../operations/running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../../operations/upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../../operations/backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../../operations/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../operations/troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Constraints</a>
+<a href="../glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../security/authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../security/authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../../operations/matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../../operations/media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Architecture</p>
+<article class="doc">
+<h1 id="architectural-constraints">Architectural constraints</h1>
+<p>These are the rules a change to Reeve must not break. Read the <a href="../">architecture overview</a> first for the
+shape they protect. Some rules are checked by the build (an MSBuild target, a startup validation, a
+generated-file comparison) and the text says so. The others are conventions held at review.</p>
+<h2 id="layering-and-dependencies">Layering and dependencies</h2>
+<h3 id="dependency-direction">Dependency direction</h3>
+<p><code>Reeve.Domain</code> references <code>Reeve.Contracts</code> and no other Reeve project. <code>Reeve.Application</code> references Domain,
+Contracts and the plugin abstractions, never Infrastructure. <code>Reeve.Infrastructure</code> and <code>Reeve.Api</code> sit outermost
+and may reference inward.</p>
+<p>MSBuild targets in <code>backend/Directory.Build.targets</code> fail the build on a forbidden edge. Each constrained layer
+declares the projects it may reference (<code>REEVE0001</code>) and the full <code>Reeve.*</code> assembly closure it may compile
+against (<code>REEVE0002</code>). The workload and workflow engines are consumed only as packages, so a project reference
+to a local copy of either is an error.</p>
+<h3 id="core-holds-no-plugin-knowledge">Core holds no plugin knowledge</h3>
+<p>No backend project references a plugin project or package (<code>REEVE0003</code>). Plugins live in separate repositories
+and reach the host only through the plugin loader. Workflow blocks and alert subscribers are discovered from
+loaded assemblies, and the workflow engine dispatches by block-type string and references no device, room or
+scene type.</p>
+<h3 id="the-plugin-reference-set">The plugin reference set</h3>
+<p>A plugin references only the plugin-abstractions package, the contracts package, the plugin-authoring helpers,
+the shared adapter wire-protocol contracts and NuGet packages, never the application, infrastructure or domain
+assemblies. Those are the only assemblies shared with a plugin's load context. Anything else a plugin ships
+loads isolated, and a shared type whose identity splits fails with a missing-method error at first use.</p>
+<h3 id="hardware-bound-integrations-run-beside-the-backend">Hardware-bound integrations run beside the backend</h3>
+<p>An integration that needs a radio pinned to a host or a heavy native runtime ships as its own container with a
+thin companion plugin in process. The backend never references adapter-side native libraries, and the sidecar
+never touches the database: its persistence flows through its plugin.  Do not add a sidecar for a protocol that is only a network socket.</p>
+<h3 id="runtime-and-language-floor">Runtime and language floor</h3>
+<p>The backend, mobile app, in-tree services and plugin SDK target .NET 11. Every project reads its target
+framework from the root <code>Directory.Build.props</code>:</p>
+<ul>
+<li><code>$(ReeveTargetFramework)</code> is the host runtime (backend, its tests and tools, <code>tools/Reeve.PluginDev</code>).</li>
+<li><code>$(ReeveSdkTargetFramework)</code> is the plugin SDK framework for every packable library and plugin fixture. It is
+never newer than the host's.</li>
+<li><code>$(ReeveMobileTargetFramework)</code> and <code>$(ReeveAndroidTargetFramework)</code> follow the MAUI workload.</li>
+</ul>
+<p>The web client is React with strict TypeScript under Vite, lint allows no warnings, and <code>frontend/src</code> holds no <code>.js</code> files.</p>
+<h3 id="the-data-stack-follows-the-runtimes-major">The data stack follows the runtime's major</h3>
+<p>EF Core, Npgsql EF and the EF Core data-protection store carry the runtime's major version (11.x), which the
+TimescaleDB provider is built for. The version is pinned once in <code>Directory.Packages.props</code> and moves only
+together with that provider. Migrations are scaffolded with the <code>dotnet-ef</code> that <code>dotnet tool restore</code> pins.</p>
+<p>TimescaleDB support is upstream's <code>CmdScale.EntityFrameworkCore.TimescaleDB</code> and <code>.Design</code>. Reeve keeps no fork.
+A query translation upstream lacks is written host-side against EF's public translator API, and a provider fix goes upstream.</p>
+<h3 id="the-backend-image-builds-from-the-repository-root">The backend image builds from the repository root</h3>
+<p><code>backend/Dockerfile</code> is built with the repository root as its context, because <code>Reeve.Infrastructure</code> references projects under <code>services/adapter-protocol/</code>. The image carries the host alone. Device plugins are installed at runtime as OCI
+plugins and never built in.</p>
+<h2 id="plugins">Plugins</h2>
+<h3 id="plugins-are-drivers-the-framework-never-translates">Plugins are drivers; the framework never translates</h3>
+<p>A plugin owns all vendor-to-canonical translation in both directions. It emits canonical state and accepts
+canonical commands. No framework, API or client code parses a vendor key, coerces a wire value or branches on
+vendor identity.</p>
+<h3 id="a-native-plugin-is-trusted-code-not-a-sandbox">A native plugin is trusted code, not a sandbox</h3>
+<p>For a native plugin the permission model is consent, least privilege and an audit trail, not containment. It can
+reach past its grants by reflection or its own socket. Only the WebAssembly lane is a capability sandbox, where
+an ungranted capability is a host import that returns a denial. A native plugin escaping its grants is not a vulnerability in itself, but the sandboxed lane leaking past a denial is.</p>
+<h3 id="a-facade-built-from-a-grant-is-re-checked-against-the-grant-row">A facade built from a grant is re-checked against the grant row</h3>
+<p>A facade resolves the plugin type's grant when it is built. A facade that outlives that moment, such as one held
+by a running instance, is re-checked against the grant row when the <code>plugin_grant</code> generation is applied and at
+every dispatch. A facade whose grant no longer matches is not dispatched to and is rebuilt. A capability already
+handed out through an open socket or handle cannot be recalled.</p>
+<h3 id="granted-is-clamped-to-requested-and-the-code-set-is-closed">Granted is clamped to requested, and the code set is closed</h3>
+<p>Enforcement reads the granted set only, and the factory clamps it to the requested set at build time. Permission
+codes match case-sensitively against a closed list, and an unknown code fails the manifest parse. A required code
+must be present when a grant is first created, and removing a granted required code is refused.</p>
+<h3 id="capabilities-are-present-or-absent-never-nullable">Capabilities are present or absent, never nullable</h3>
+<p>Every gated capability is a sub-interface fetched from a bag and absent when its code is not granted. The root
+facade exposes no service provider, scope factory, raw data-protection provider or raw HTTP client factory. A
+plugin probes for a capability and degrades, and never catches an exception to discover a denial.</p>
+<h3 id="a-running-plugin-is-dispatched-to-through-the-checked-accessors">A running plugin is dispatched to through the checked accessors</h3>
+<p>Code that passes a running plugin to a request or background work gets it from the instance manager's checked
+accessors (<code>GetPlugin</code>, <code>GetOutputPlugin(s)</code> and the peer-callable, discovery and HTTP-endpoint lookups). They
+refuse unless the pinned <code>plugin_instance</code> generation admits the instance. <code>GetLoadedPlugin</code> skips the check
+and is for diagnostics, management listings and the data-frame router only. A start registers its instance only
+through <code>IPluginGenerationGuard.TryRegister</code>. This is what makes an acknowledged disable, edit or grant change
+hold on every path that reaches a plugin.</p>
+<h3 id="a-component-is-built-from-the-generation-it-begins-against">A component is built from the generation it begins against</h3>
+<p>An instance start or reload, a WebAssembly trigger arm and an alert-subscriber build read the <code>plugin_instance</code>
+row, its configuration revision and the type's <code>plugin_grant</code> state from the generation recorded by
+<code>IPluginGenerationGuard.BeginBuild</code>, not from PostgreSQL. A request that writes one of those rows does not start,
+restart or re-arm a component itself. The generation that carries the write does, on every replica. A component
+is published only through <code>TryRegister</code> or <code>TryArm</code> with the generation it began on.</p>
+<h3 id="no-lock-is-held-across-a-plugins-startasync-or-stopasync">No lock is held across a plugin's <code>StartAsync</code> or <code>StopAsync</code></h3>
+<p>A plugin controls how long those calls take. Code that calls them holds no lock or semaphore across the call,
+and the instance gate is never held across an await, a plugin call or a database read. Instance lifecycle runs as operations on the instance's lane, and a caller that needs the outcome waits for it.</p>
+<h3 id="boot-never-waits-unbounded-for-one-plugins-start">Boot never waits unbounded for one plugin's start</h3>
+<p>The boot pass starts up to four instances at a time and waits at most 30 seconds for one start before its slot
+goes to the next. The start keeps running and the replica's status report lists the instance as faulted until it ends. A plugin's <code>StartAsync</code> has its own 30-second budget, after which the
+host abandons the call and faults the instance.</p>
+<h3 id="plugins-hold-no-device-state-and-lease-before-connecting">Plugins hold no device state and lease before connecting</h3>
+<p>Every in-process plugin loads on every replica, so a plugin keeps no device state in memory. It takes the
+connection-ownership lease before opening a long-lived connection, polls it, and self-fences when it is lost. A
+probe failure counts as lease loss. Do not build a leader election on the broker or the distributed cache.</p>
+<h3 id="what-the-host-keeps-from-a-load-context-keeps-the-context">What the host keeps from a load context keeps the context</h3>
+<p>Host code that creates a <code>PluginLoadContext</code> and keeps something built from it (a factory, a registration, a
+record naming a plugin type) without keeping the context itself passes that object through
+<code>PluginLoadContext.KeepAliveWith</code> before storing it. A collectible context nothing references is finalised, and
+every later assembly load through it throws &quot;AssemblyLoadContext is unloading&quot;. Key the host's own object, never
+a plugin <code>Type</code>, which would pin the context for the life of the process.</p>
+<h3 id="plugin-derived-state-keeps-the-plugin-id-never-the-plugin">Plugin-derived state keeps the plugin id, never the plugin</h3>
+<p>A long-lived host component that holds state derived from a plugin (an observation holder, session, checkpointer,
+timer, cache or subscription) keeps the plugin instance id and load number and resolves the live plugin on every call through <code>IPluginDataFrameRouter</code>. It never stores the plugin object or any object, delegate or <code>Type</code> from the plugin's load context, and a resolve that finds the instance stopped or reloaded ends its work. A stored reference keeps the context reachable after the instance stops; operators see that as <code>reeve_plugin_alc_retained_total</code> (see <a href="../plugins/">the plugin host</a>).</p>
+<h3 id="a-plugins-entry-hash-signature-and-floor-come-from-one-resolver">A plugin's entry, hash, signature and floor come from one resolver</h3>
+<p>Everything the host reads off a release manifest goes through <code>PluginEntryResolver</code>: the hash, signature and
+compatibility floor for every manifest kind, and the entry file for a native manifest. No other code reads <code>dllAssetName</code>, <code>signature</code> or <code>minBackendVersion</code>, so no two gates disagree. A release's build is chosen at load time by <code>PluginBuildSelector</code> from the declared builds, the running runtime and the host version.</p>
+<h3 id="the-install-order-is-fixed-and-non-bypassable">The install order is fixed and non-bypassable</h3>
+<p>Hash verification, then the signature check, then anomaly acknowledgement, in that order. An acknowledgement
+satisfies only the last step, is bound to one release and one anomaly set, and triggers a full re-verification.
+There are no blanket acknowledgements. An unattended update that resolves an anomalous candidate parks and
+installs nothing. Every transition writes an audit row.</p>
+<h3 id="only-the-vended-http-client-is-gated">Only the vended HTTP client is gated</h3>
+<p>The egress guard covers the vended HTTP facade alone. A raw socket or a self-constructed client is ungated.</p>
+<ul>
+<li>An empty host list denies all outbound HTTP. An empty device-type list means all device types.</li>
+<li>Every resolved address is checked at connect. Loopback, link-local, carrier-grade NAT, multicast and
+unspecified addresses are always closed to plugins, and only an exact address on the operator's allowlist
+opens one. RFC 1918 and unique-local addresses are open for any granted host unless
+<code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code> limits them to addresses the owner typed.</li>
+<li>The same address rule covers plugin broker connections under <code>mqtt.outbound</code>. Reeve runs no broker of its
+own, and a connection that names no broker is refused.</li>
+<li>Nothing recorded about a plugin call (call log, trace span, issue, blocked-egress row) carries text from the
+path or query, because webhook APIs put credentials there. Records name the host and either the template the
+plugin set or a keyed fingerprint.</li>
+<li>Every refusal of the vended HTTP client is written to the blocked-egress log. An MQTT broker refusal is
+logged but writes no blocked-egress row.</li>
+</ul>
+<h3 id="a-plugin-cannot-steer-its-own-allowlist">A plugin cannot steer its own allowlist</h3>
+<p>A config field that a plugin's <code>config:</code> host token reads is set only by the owner, because the token grants
+whatever host the field holds.</p>
+<ul>
+<li>The plugin's <code>settings</code> facade refuses, whole, a write that would add, change, empty or drop the field.</li>
+<li>A config or options flow's value counts only when it equals what the owner typed into a same-named Text (or
+default-less Password) step field.</li>
+<li>The host never fills the field from a declared default, and a token resolves only inside a running instance
+against that instance's own config.</li>
+</ul>
+<h3 id="a-plugin-contributes-no-frontend-code">A plugin contributes no frontend code</h3>
+<p>A plugin ships a configuration schema plus server-driven views rendered generically. Core handlers key on
+capability or kind, never on plugin identity. Author-supplied text is rendered quarantined and attributed to the
+author, never as product copy.</p>
+<h3 id="published-packages-open-their-internals-only-to-the-host">Published packages open their internals only to the host</h3>
+<p>A library package published for outside code grants <code>InternalsVisibleTo</code> only to the host assemblies declared in
+<code>ReevePackageInternalsVisibleTo</code> (<code>Reeve.PluginAbstractions</code> to <code>Reeve.Infrastructure</code>), never to a test
+assembly. <code>REEVE0006</code> fails <code>dotnet pack</code> for an undeclared name.</p>
+<h3 id="plugin-contracts-are-append-only-and-move-in-lockstep">Plugin contracts are append-only and move in lockstep</h3>
+<p>Never widen a compiled contract by appending to a positional record's primary constructor, which breaks every
+built plugin. Add init-only properties, and add a new facade query as a default-implemented member rather than a
+new sub-facade.</p>
+<p>Widening a manifest vocabulary updates the parser, the enum-to-wire mappings, the spec hasher and its fixtures, the published schema, the consent axis, the client mirror and both path enforcers, with existing hashes unchanged. Raising the manifest contract line moves three values together: the backend version property, the
+shipped-component floor and the chart's application version. The stamp committed in <code>Directory.Build.props</code> must be a release version, never a prerelease.</p>
+<h3 id="sidecars-talk-to-the-backend-never-to-the-broker">Sidecars talk to the backend, never to the broker</h3>
+<p>A managed workload's control plane is a backend-terminated WebSocket session at
+<code>wss://&lt;host&gt;/ws/workloads/{instanceId}</code>, authenticated by a per-instance bearer token in the header. Sidecars
+hold no broker credentials and need one egress, to the backend. The manifest extension validator refuses a
+broker key on any workload. Reeve never creates or deletes a network or volume it did not make. It lists,
+inspects and connects only.</p>
+<h3 id="wire-contracts-serialize-through-generated-metadata">Wire contracts serialize through generated metadata</h3>
+<p>Every SDK package a plugin or workload ships with (plugin SDK, contracts, discovery, BLE decoding and the
+adapter-protocol packages) is <code>IsAotCompatible</code> and adds <code>$(ReeveAotAnalyzerErrors)</code> to <code>WarningsAsErrors</code>, so
+NativeAOT adapters work.</p>
+<ul>
+<li>A contract bounds a string with <code>[StringLength]</code> and a collection with <code>[MaxItems]</code>, never <code>[MaxLength]</code> or
+<code>[MinLength]</code>.</li>
+<li>Every record on the wire is listed in the package's source-generated JSON context.</li>
+<li>A generic seam that binds by reflection carries <code>[RequiresUnreferencedCode]</code> and <code>[RequiresDynamicCode]</code> next
+to a <code>JsonTypeInfo&lt;T&gt;</code> overload.</li>
+</ul>
+<h3 id="reeve-owns-what-its-workloads-see-and-the-workload-library-composes-only-its-two-keys">Reeve owns what its workloads see, and the workload library composes only its two keys</h3>
+<p>The gateway URL, backend base URL, workload token, <code>REEVE_API_SCHEMA</code>, the <code>reeve</code> manifest extension and the
+<code>adapter-session</code> health mode belong to Reeve.</p>
+<ul>
+<li>
+<p>The bootstrap source never answers <code>instanceId</code> or <code>specHash</code>, which the workloads library composes, nor
+<code>workloadHost:&lt;id&gt;</code>.</p>
+</li>
+<li>
+<p>The workload token's credential id is <code>gateway-token</code> and the env name is <code>REEVE_WORKLOAD_TOKEN</code>. Neither
+changes, or every instance mints a new token.</p>
+</li>
+<li>
+<p>The <code>trustedCaCertificates</code> answer stays an <code>UnhashedLiteral</code>, so a CA list change does not roll every
+declaring workload.</p>
+</li>
+</ul>
+<h3 id="retained-workload-data-is-matched-by-label-never-by-name">Retained workload data is matched by label, never by name</h3>
+<p>Adoption, drift detection and teardown key on the workload-instance label, never on a reconstructed name.
+Critical retained data is never auto-deleted, and purge is a manual operator action. An adopted claim must exist
+or fail, so no path provisions a fresh empty volume in its place, and a retained name has at most one owner.</p>
+<h3 id="the-workload-settings-are-reeves-rows">The workload settings are Reeve's rows</h3>
+<p>The orchestrator settings are read from <code>integration.workload_settings</code> (one jsonb document per feature) and the
+pause from <code>core.runtime_settings</code>. Every write takes the advisory lock <code>WorkloadGatewaySettings_Writers</code>, writes
+the rows and the pause, and appends the <code>workload_settings</code> change entry in the same transaction.</p>
+<h2 id="devices-and-canonical-contracts">Devices and canonical contracts</h2>
+<h3 id="the-canonical-vocabulary-is-closed-and-core-owned">The canonical vocabulary is closed and core-owned</h3>
+<p>Device types, capabilities, value kinds, enum tokens and units are a closed set of typed records in the shared
+contracts package. A plugin maps its vendor vocabulary onto it and cannot invent a capability. Never hand-edit
+the generated backend catalogue or client mirror. Regenerate both with
+<code>dotnet run --project backend/contracts-codegen -- generate</code> and commit them. The <code>contracts-codegen</code> CI job
+runs <code>check</code> and fails when a committed file differs.</p>
+<h3 id="canonical-device-contracts-are-append-only">Canonical device contracts are append-only</h3>
+<p>Canonical records grow by addition only. The capability-kind enumeration is stored by numeric ordinal in
+descriptors and scene actions, so never insert, reorder or reuse a member. A retired ordinal stays reserved.
+Never add a write-only capability key with nowhere to route.</p>
+<p>The same holds for every enum stored by ordinal (<code>CapabilityKind</code>, <code>DeviceType</code> and others). Storage stays
+numeric even where the HTTP surface uses strings. Reads accept both forms and refuse an undefined value. An
+ordinal this build does not know is skipped and the rest of the device stays usable. Other persisted identity
+strings are frozen the same way, such as an alert fingerprint and the JSON naming policy of stored backup-code
+rows. Where no safe default exists the producer chooses explicitly: a cover position is required, and <code>null</code>
+means unknown, never <code>0</code> as closed.</p>
+<h3 id="capability-keys-are-contract-identifiers">Capability keys are contract identifiers</h3>
+<p>A capability key is a dotted path rooted at the lowercase device-type name, and a channel member is
+<code>&lt;type&gt;.channels[&lt;number&gt;].&lt;leaf&gt;</code>. The plugin assigns each channel an opaque integer number and a stable
+<code>SourceId</code>. Numbers are unique within a device, stable for the channel's lifetime, never reused for another
+<code>SourceId</code> and never derived from list position. Keys are persisted by scenes, automations and workflow blocks,
+so a rename is a contract-versioned change. Never make the bare channel-list key settable. A command against an
+index the descriptor does not declare is refused.</p>
+<h3 id="the-availability-descriptor-is-the-only-statement-of-what-an-instance-exposes">The availability descriptor is the only statement of what an instance exposes</h3>
+<p>Presence, controllability, render label and value domain come from the per-instance availability descriptor.
+Never infer support from a non-null typed member, since <code>null</code> can mean the device has not reported yet. A
+capability absent from the descriptor is neither rendered nor commandable. A re-declaration carries the whole
+descriptor, because the stored snapshot is replaced wholesale. The server validates commands against the
+declared domain, and clients render strictly from it.</p>
+<p>A control that must hide diagnostics asks the capability's catalogue role (<code>capabilityRole(key)</code>
+in the SPA, <code>CanonicalCapabilityRoles.Resolve</code> in C#), never vendor property names.</p>
+<h3 id="values-cross-the-driver-boundary-already-canonical">Values cross the driver boundary already canonical</h3>
+<p>Every numeric value is in its canonical unit and every enum value is a canonical token from a
+catalogue-validated map. Vendor scales (millivolts, centi-degrees, mireds) are converted inside the driver. A canonical value with no
+declared wire form throws rather than being guessed. A state parser that cannot type a message returns nothing so the raw path takes it. A plugin-declared range outside the canonical range is dropped.</p>
+<h3 id="unmapped-vendor-properties-are-an-escape-hatch-not-a-promotion-path">Unmapped vendor properties are an escape hatch, not a promotion path</h3>
+<p>A vendor field with no canonical capability surfaces as a structured unmapped property (vendor key, value type,
+value), readable and writable from raw-property paths and never consumed by typed features, scenes, triggers,
+dashboards or bridges. A reusable capability gets a proper contract change instead.</p>
+<h3 id="there-are-two-ways-to-write-to-a-device">There are two ways to write to a device</h3>
+<p><code>POST /api/devices/{id}/canonical-commands</code> carries a device type plus an ordered list of canonical capability
+assignments and is the primary path. <code>POST /api/devices/{id}/raw-properties</code> is the untranslated hatch for
+unmapped vendor properties. There is no free-form command endpoint. A plugin that has not opted in to typed
+commands makes the canonical path refuse the request.</p>
+<h3 id="logical-devices-are-the-addressing-layer">Logical devices are the addressing layer</h3>
+<p>Automations, scenes, widget bindings, helpers, per-user grants, favourites, telemetry, history, device events,
+bridge exposure and mobile all key on the logical device. A device source is one feed from one plugin instance,
+addressable for naming, health and diagnosis. A logical device owns one or more sources and a failover policy.
+Merging is allowed only between sources of the same device type, duplicate suggestions are advisory, and nothing
+merges on a heuristic, because a wrong merge breaks every scene, automation and grant that pointed at the
+device. Merge and detach are operator actions that name their blast radius first. A command sent to a source
+bypasses failover.</p>
+<h3 id="state-is-stored-per-source">State is stored per source</h3>
+<p>Each source's current-state row holds the canonical typed state (the only state non-plugin code reads), the raw
+vendor payload verbatim and that source's capability descriptor. Reading the raw payload above the source
+boundary is a layering violation.</p>
+<h3 id="a-camera-events-source-does-not-matter">A camera event's source does not matter</h3>
+<p>Host code that consumes camera events or motion never branches on which plugin, plugin type or instance produced
+them. Camera motion is decided only at the motion gate. <code>camera.motionStarted</code> and <code>camera.motionStopped</code> are
+published only by the gate, and only for a stretch recorded open in Redis, so every start has exactly one stop
+decision.</p>
+<h3 id="realtime-ordering-rules">Realtime ordering rules</h3>
+<ul>
+<li>Ingestion is serialised per source. A state report older than the stored one does not publish its value to the
+realtime notification or either state feed, though telemetry still appends. The guard is a source-time
+monotonic conditional upsert under a row lock, so it also rejects an older write from another replica. A
+consumer that orders one device's state across replicas uses the per-source state version, never a capture
+time.</li>
+<li>A plugin instance hands every realtime push for a device to the instance's realtime queue after the write
+commits. It never awaits a send or sends inline beside the queue. The queue is bounded, drops its oldest push when full and counts the drop, since a push is a hint the client can recover from and a reading is not.</li>
+</ul>
+<h3 id="a-bridged-cluster-is-declared-before-it-is-written">A bridged cluster is declared before it is written</h3>
+<p>A Matter mapper that writes a cluster must have declared it on the endpoint plan, because an endpoint rejects a payload block for an undeclared behaviour and rolls back the whole frame. The two mapping directions cover the same attribute set, and an observer for an attribute the other
+direction also writes needs an echo guard. <code>services/matter-bridge/test/mappingCoverage.test.ts</code> requires the mappers to cover the canonical catalogue.</p>
+<h2 id="data-and-persistence">Data and persistence</h2>
+<h3 id="one-database-holds-everything">One database holds everything</h3>
+<p>PostgreSQL with the TimescaleDB extension is the only persistent store: devices, accounts, permissions,
+workflows, scenes, dashboards, integration metadata, the audit trail and all time-series history. Redis holds
+ephemeral cache, sessions and queues only, and broker retained messages are advisory. Losing Redis costs a
+restart and no data. Any new high-write table is a hypertable, never a plain table.</p>
+<h3 id="telemetry-carries-no-foreign-key">Telemetry carries no foreign key</h3>
+<p>Telemetry hypertables hold the logical-device identifier as a plain indexed column with no foreign key, since a
+foreign key onto a hypertable is not viable at these volumes. Nothing cascades from a device to its telemetry,
+samples, state events or event logs. Removing a device aggregate means removing every key-less dependent first
+and then letting the real foreign keys cascade. A constraint violation is translated into a conflict response,
+not a server error.</p>
+<h3 id="a-hypertables-key-includes-its-time-column">A hypertable's key includes its time column</h3>
+<p>Every hypertable's primary key is the time column plus the surrogate id, because the extension rejects a unique
+index that omits the partitioning column. Hypertables, the continuous aggregate, its refresh policy and the
+compression and retention policies are declared on the model and emitted as typed operations, so any context
+that applies a migration registers the TimescaleDB provider. Realtime aggregation on the continuous aggregate stays off.</p>
+<h3 id="the-schema-is-one-migration-applied-at-boot-under-a-lock">The schema is one migration, applied at boot under a lock</h3>
+<p>The host's schema is one migration, <code>InitialSchema</code>, in <code>backend/src/Reeve.Infrastructure/Migrations</code> with one
+model snapshot. It holds the operations EF Core cannot express: <code>lower()</code> indexes, the retention policy,
+workflow foreign keys and indexes, and the <code>dashboards.view</code> grant. The cluster, workflow and workloads
+libraries own their tables and histories. A host migration neither creates nor alters a library table, though it
+may add a key or an index on one, so the library chain runs first. The boot order is the cluster runner, the
+workflow migrator, the host migration, then the workloads migrator.</p>
+<p>The API applies pending migrations at startup, then runs seeders. One replica takes the
+boot lock (<code>BootLock</code>, a session advisory lock) while the others wait and retry, so operators need no separate
+migration step. <code>ReeveDatabaseInitializer</code> refuses a database whose migration history holds an id this build
+does not know.</p>
+<p>Raw SQL inside a migration is line-sensitive. The idempotent script rewrites any line whose first token is <code>SELECT</code> into <code>PERFORM</code>, unless the body starts with <code>CREATE</code>, <code>ALTER</code> or
+<code>DROP</code>. A <code>SELECT</code> that belongs to a larger statement (<code>INSERT … SELECT</code>, a CTE, a subquery) must not begin its
+own line, and a standalone <code>SELECT some_function(…)</code> must not share a body with leading DDL.</p>
+<h3 id="hand-written-sql-needs-a-reason-linq-cannot-meet">Hand-written SQL needs a reason LINQ cannot meet</h3>
+<p>EF Core is the only query translator. A statement is written in LINQ unless EF cannot express it:</p>
+<ul>
+<li>advisory-lock statements and row locks (<code>FOR UPDATE</code>, <code>FOR NO KEY UPDATE</code>, <code>FOR SHARE</code>, <code>FOR KEY SHARE</code>,
+<code>SKIP LOCKED</code>);</li>
+<li><code>INSERT … ON CONFLICT</code> upserts, including the <code>unnest</code> batch insert, and <code>UPDATE … RETURNING</code> queue claims;</li>
+<li>recursive and data-modifying CTEs, window functions and ordered-set aggregates;</li>
+<li>a FROM-less read of the database clock and jsonb merges over <code>jsonb_object_agg</code>/<code>jsonb_each</code>;</li>
+<li>statements against tables outside the context's model, ADO.NET that runs before the service provider exists,
+and catalogue queries, DDL and DML on TimescaleDB internals.</li>
+</ul>
+<p>Such a statement stays SQL text, read through <code>FromSql</code> or <code>Database.SqlQuery&lt;T&gt;</code>. LINQ never moves work out of
+the database: no client evaluation and no load-modify-save of what one statement did, because a split
+compare-and-set is a race. An upsert never lowers to <code>MERGE</code>. Converting a statement to LINQ keeps its rows,
+lock mode and single-statement atomicity, and <code>tools/sql-plan-compare</code> compares both plans. A new sequential scan on a large table, more chunks touched, more round trips or a slower median means the statement stays.</p>
+<h3 id="advisory-locks">Advisory locks</h3>
+<p>The host takes an advisory lock through <code>Reeve.EntityFrameworkCore.AdvisoryLocks</code> (<code>AdvisoryXactLockAsync</code> on the
+context's transaction, <code>AdvisorySessionLock</code> in <code>BootLock</code>), never a hand-written <code>pg_advisory_*</code> statement. The
+package throws outside a transaction, so a call site that may run on the in-memory provider keeps its provider
+guard. <code>ObjectStorageGate</code> stays raw.</p>
+<p>The host passes its own keys explicitly: a SHA-256 name hash (<code>BootLock.KeyOf</code>, the <code>*AdvisoryLock.Key</code> classes)
+through <code>FromRaw</code>, and a prefixed text name through <code>FromHashedText</code>. A key already in use is never moved to a
+namespace. Namespace ids are part of the lock identity and are never reused or renumbered. A new namespaced key
+registers its namespace in the composition root.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Name</th>
+<th>Owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>reeve.host</code></td>
+<td>this repository</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>reeve.cluster</code></td>
+<td>the cluster library</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>reeve.workflow</code></td>
+<td>the workflow library</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>reeve.workloads</code></td>
+<td>the workloads library</td>
+</tr>
+<tr>
+<td>21061</td>
+<td><code>reeve.cluster.raw-keys</code></td>
+<td>the cluster library (its raw ASCII keys <code>REEVCLOG</code> and <code>REEVMIGR</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>No code takes a session advisory lock outside <code>BootLock</code> and the object-storage admission gate. A session lock
+outlives the work that took it and knows nothing of a fence or a drain, so a fenced replica would keep exclusive
+work while a peer takes it over. Owned work takes a cluster mutex (<code>IClusterMutexProvider</code>), and a short critical
+section takes the transaction-scoped form.</p>
+<h3 id="a-lost-race-is-told-apart-from-contention-only-by-databasecontention">A lost race is told apart from contention only by <code>DatabaseContention</code></h3>
+<p>Code that reads a failed save as &quot;another writer got there first&quot; decides it with <code>DatabaseContention</code>
+(<code>Reeve.Infrastructure.Persistence</code>): <code>IsLostOptimisticRace</code> for a concurrency-token loss and
+<code>IsSerializationFailureOrDeadlock</code> for SQLSTATE <code>40001</code> or <code>40P01</code> anywhere in the exception chain.  A serialization failure or deadlock is not a lost race: retry
+loops do not retry it and the API answers 500. A <code>catch</code> of <code>InvalidOperationException</code> around database work
+excludes <code>IsDatabaseFault</code>, so an outage does not read as a domain refusal.</p>
+<h3 id="device-names-change-only-through-change-tracking">Device names change only through change tracking</h3>
+<p>A logical device is renamed or deleted by loading it and calling <code>SaveChanges</code>. That rules out a bulk
+<code>ExecuteUpdate</code>/<code>ExecuteDelete</code> on the set and raw SQL that updates, deletes from or truncates <code>logical_devices</code>.
+A write that must bypass tracking appends <code>device:{id}</code> to the change log in the same transaction. Only a captured or appended change reaches every replica, and a rename wakes the dependents that reference <code>${device.&lt;oldName&gt;.*}</code>. A logical device is hard-deleted only through
+<code>LogicalDeviceRemoval</code>.</p>
+<h3 id="backup-is-the-infrastructures-job">Backup is the infrastructure's job</h3>
+<p>There is no in-application backup, restore or whole-installation transfer. The operator backs up the database
+with their own tooling, and moving an installation is a database restore on the new host. See
+<a href="../../operations/backup-and-restore/">backup and restore</a>.</p>
+<h3 id="retention-and-destructive-steps-fail-closed">Retention and destructive steps fail closed</h3>
+<p>Any retention window read from configuration is range-validated at startup, since a zero or negative value would
+erase the table at the next tick. A retention sweep repeats its expiry predicate in the final delete, so a row
+renewed after the candidate scan is kept. A destructive delete-and-swap is gated on an explicit changed signal,
+never on a row count, and an unresolvable upstream leaves the live data untouched.</p>
+<p>A gate in front of a user-visible or safety-relevant effect (viewer slots, trigger cooldowns, window claims,
+baby-monitor alert checks, state freshness) admits on any answer it cannot act on and logs once. A step that
+deletes or rewrites durable data (the blueprint catalogue swap, the object-storage migration, the media-plane
+sweep, device-model rewrites) refuses on anything unconfirmed. Duplicates are preferred to silence, and inaction
+to loss.</p>
+<h3 id="non-rollbackable-side-effects-happen-after-the-commit">Non-rollbackable side effects happen after the commit</h3>
+<p>An external side effect that cannot be rolled back, such as an object-storage write or a bulk statement that
+commits its own transaction, happens after the owning transaction commits. Where a bulk statement must be atomic
+with a later save, wrap both in one explicit transaction. A conflict pre-check is taken inside the transaction
+that acts on it.</p>
+<h3 id="security-sensitive-reads-stay-on-the-primary">Security-sensitive reads stay on the primary</h3>
+<p>The read-only context bound to a lagging replica is injected only into services classified replica-safe:
+analytics, device and location history, utility aggregation and high-volume browse listings. Authentication,
+authorization, security and rate-limiting reads, and every read-after-create, go to the primary. A revoked token
+or stale permission served from a lagging replica is a security defect.</p>
+<h3 id="secrets-at-rest-use-purpose-isolated-protectors">Secrets at rest use purpose-isolated protectors</h3>
+<p>Each subsystem encrypts through its own data-protection purpose over a database-backed key ring shared by every
+replica. A purpose string is part of the data format, so changing one invalidates every ciphertext under it. The
+per-plugin purpose embeds the plugin type and instance. Never derive an at-rest key from the token signing key
+or by protecting a fixed value.</p>
+<p>Only the key bootstrapper calls <code>CreateNewKey</code> with immediate activation, under its advisory lock, so two
+replicas never create keys neither can read. The application discriminator is the content root (<code>/app/</code> in the
+image) and is never set explicitly, because changing it makes every ciphertext unreadable.</p>
+<h3 id="every-commit-that-changes-a-device-ingest-view-reaches-the-cache">Every commit that changes a device ingest view reaches the cache</h3>
+<p>A device ingest view outlives a batch, so every commit that changes one is pushed to the ingest-view cache when
+the batch is flushed, not when the context is disposed, because the <code>--migrate-only</code> job has no Redis.
+Change-only telemetry is judged against the cluster's last values, never one replica's memory.</p>
+<h2 id="host-composition">Host composition</h2>
+<h3 id="boot-validates-options-before-it-migrates">Boot validates options before it migrates</h3>
+<p>Every <code>ValidateOnStart</code> registration and every other <code>IAsyncStartupValidator</code> runs before the first schema step,
+so a misconfigured host fails before it touches the database. A provider with no startup validator is refused,
+and so is one registered only under the synchronous <code>IStartupValidator</code>, which would make the host skip the
+asynchronous ones.</p>
+<p>The migration job, a replica that migrates at start and the sweep run the same schema path in one order: the
+<a href="#a-release-rolls-inside-its-window-and-a-full-stop-is-kept-for-the-rest">window check</a>, then the cluster
+library's schema, then its version floor where one is raised, then the remaining chains in the order given in
+<a href="#the-schema-is-one-migration-applied-at-boot-under-a-lock">the schema section</a>. The cluster schema comes first
+because the host's seeds are captured into its change log, and a seed written before those tables exist is lost
+to every peer.</p>
+<h3 id="one-clock">One clock</h3>
+<p>The host registers one <code>TimeProvider</code>, the workflow clock, and code that schedules or ages anything reads it. A concern that must follow real time, such as the camera motion gate or media tickets, names the wall clock explicitly.</p>
+<h3 id="hosted-services-stop-in-reverse-registration-order">Hosted services stop in reverse registration order</h3>
+<p>A plugin-roll turn in flight releases its row while the cluster bus is still up, and requests the replica took
+finish before the cluster library publishes its <code>draining</code> row for peers to adopt. A hosted service that must
+finish before peers adopt the replica's work registers after the library's (<code>ClusterHostRegistration</code>).</p>
+<h3 id="replica-local-singletons-are-deliberate">Replica-local singletons are deliberate</h3>
+<p>A singleton that outlives requests on one replica does so by design. The accepted cases are the camera codec memory, the media plane's hardware probe and decorator, the repairs orchestrator and the helper coalescer's pending state. Anything else kept in one replica's memory is a
+<a href="#no-correctness-critical-state-in-one-replicas-memory">multi-replica hazard</a>. A mutable per-process coordination
+dictionary in the infrastructure layer is either propagated through the cluster or marked
+<code>[SingleNodeState(&quot;&lt;justification&gt;&quot;)]</code> with the reason it is safe on one replica.</p>
+<h3 id="the-host-never-replaces-the-static-logger">The host never replaces the static logger</h3>
+<p>The host configures Serilog with <code>preserveStaticLogger: true</code>, so each host's pipeline is scoped to that host. A
+host that overwrites the static logger disconnects the sink of the host that started it.</p>
+<h2 id="concurrency-and-multi-replica-operation">Concurrency and multi-replica operation</h2>
+<h3 id="no-correctness-critical-state-in-one-replicas-memory">No correctness-critical state in one replica's memory</h3>
+<p>Persist correctness-critical state to shared infrastructure. A local cache is fine only if it can be rebuilt from the shared store and tolerates a cold start. Never derive a cross-replica idempotency key from a per-replica stamp such as a capture time or a new row id: use the device-reported timestamp, or a hash of the raw payload, so the same event looks the same on every replica. Fleet-wide settings written at runtime go to the shared settings table, never to a file, because each pod has its own volume.</p>
+<h3 id="access-data-is-read-from-the-access-state">Access data is read from the <code>access</code> state</h3>
+<p>What a user may see or do is decided from the <code>access</code> state of the generation the action reads, through <code>IConfigView&lt;AccessState&gt;</code>. Device access goes through <code>DeviceAccessContextProvider</code>, and a feature service keeps no copy. The cached context is keyed by the state's version, so a change is visible as soon as the replica applies it. Entries also expire after <code>Authorization:Cache:AccessContextTtl</code> (default 5 s, at most 5 min), which only bounds how long a superseded entry stays in memory. The household time zone is the one input read live, from the home feature. A replica that does not serve refuses an access check and skips a push.</p>
+<h3 id="exclusive-work-is-placed-by-the-cluster-library">Exclusive work is placed by the cluster library</h3>
+<p>Every replica, a single replica included, is a member of the cluster library. Reeve keeps no membership table, elects no coordinator and keeps no assignment map. Work that must run on one replica is a unit kind registered with the library, which places it on one serving replica. Every kind needs an eligibility filter: a kind that skips in safe mode or needs a running plugin forbids the <code>safe-mode</code> capability (<code>SafeModeCapability.NotInSafeMode</code>), and a database-only kind takes <code>SafeModeCapability.Anywhere</code>. A periodic driver that must run once per cluster is a unit kind. Placement churn may cause a brief gap or a repeated attempt, never double execution. A unit with an effect outside the cluster checks its tenure before the effect.</p>
+<p>Membership, liveness and each replica's build come only from the library's members. Anything that must tell one process of a replica from the next keys on <code>ReplicaProcessIdentity.Local.ProcessId</code>, never on the library's epoch, which also changes on an in-process fence and rejoin.</p>
+<h3 id="a-per-key-mutex-is-a-held-slot-that-its-holder-checks">A per-key mutex is a held slot that its holder checks</h3>
+<p><code>IClusterMutexProvider</code> is the per-key mutex. It lives for <code>ClusterMutex:TimeToLive</code> (default 30 s) and renews every <code>ClusterMutex:RenewInterval</code> (default 10 s). <code>TryAcquireAsync</code> answers <code>null</code> when the key is held or the replica is not serving, and a database error throws. Treat both as transient and retry. There is no re-entry.</p>
+<p><code>Lost</code> is final and never re-arms. It fires at fence step 0, at drain start, on a renewal answered <code>Ended</code> or <code>NotServing</code>, when the validity deadline passes, and on disposal. Code that holds a mutex checks <code>Lost</code> or <code>IsValidAsync</code> before each effect and releases when <code>Lost</code> fires. A mutex that read invalid stays invalid, so the holder acquires a new one. A crashed holder's key frees at its time to live.</p>
+<h3 id="the-tenure-contract">The tenure contract</h3>
+<p>A tenure is a unit kind's ownership with its fencing token, or a held mutex. A holder cannot learn from the database in time that it lost a tenure, so the work is bound to the tenure and not the other way round.</p>
+<ol>
+<li><code>Lost</code> is final and fires early: at fence step 0 and at drain start for a unit and a mutex alike. Every validity check includes it.</li>
+<li>Readmission takes a new tenure: a new placement and token for a unit, a new acquire for a mutex.</li>
+<li>A fenced member's tenures end at fence step 3. Nothing extends them.</li>
+<li>A draining member's slot stays held, and peers stay excluded, until its holder releases it or its renewal lapses.</li>
+<li>Database effects are fenced writes or compare-and-sets, so they never overlap. An external effect may overlap a peer's by at most its holder's bound, and every new holder states that bound where it acts.</li>
+</ol>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Tenure ends</th>
+<th>A peer may take it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fence step 0 (stalled renewal or fault)</td>
+<td>not yet, but <code>Lost</code> is already set</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Fence step 3</td>
+<td>yes, at most 3 s after step 0, or within 30 s if the lease release goes unanswered</td>
+<td>a unit at the next placement pass, a mutex at its next acquire</td>
+</tr>
+<tr>
+<td>Drain start</td>
+<td>a unit once its stop returned or after <code>StopBudget</code>, a mutex when its holder releases it</td>
+<td>after the release</td>
+</tr>
+<tr>
+<td>Crash</td>
+<td>a unit at lease expiry (failover within 41 s), a mutex at its time to live</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Pause, then resume</td>
+<td>the mutex reads invalid at once and the member fences</td>
+<td>as for a crash</td>
+</tr>
+</tbody>
+</table></div>
+<p>How each kind of holder learns of the loss:</p>
+<ul>
+<li>A unit with an external effect (the Matter bridge link, the OAuth refresh, alert delivery, the secret fetch) calls <code>EnsureOwner()</code> immediately before each effect. It can overlap a peer by one call in flight.</li>
+<li>The applied snapshot executor, the plugin grant restore, the trusted keys revalidation and the object-storage migration use fenced transactions or compare-and-sets, plus <code>EnsureOwner()</code> before each effect. At worst one effect, reconcile or revalidation repeats.</li>
+<li>Idempotent units and the trigger host rely on the stop token.</li>
+<li>Workflow run locks and run slots are checked by the workflow heartbeat every 10 s. A run can overlap by 10 s of non-dispatch steps, and dispatch is refused from step 4.</li>
+<li>Camera viewer and event-media slots renew every 10 s. A fenced replica is refused, and the fence aborts the socket at step 4.</li>
+<li>The OIDC refresh lease is held for one provider call, at most <code>IdpTimeout</code> (10 s).</li>
+<li>Plugin connections either observe <code>Lost</code> or poll <code>IsStillOwnedAsync</code>.</li>
+<li>Plugin flows are not a tenure. Every step write and end is conditioned on the recorded owner and refused with <code>FLOW_OWNER_BUSY</code> otherwise.</li>
+</ul>
+<h3 id="exclusive-work-stops-while-the-replica-is-fenced">Exclusive work stops while the replica is fenced</h3>
+<p>The cluster library stops every unit kind at fence step 0, and every held mutex fires <code>Lost</code> there. Everything else that acts for the fleet observes the singleton <code>ReplicaEligibility</code>, which is turned off at fence step 4. That covers plugin dispatch, the flow submit router and its relayed handlers, the device-model job worker and the trigger fire path. While it is off the replica runs no flow step, adopts no flow, claims no job or trigger fire, and hands no running plugin instance to a caller. Only <code>ReplicaReadmissionHostedService</code> turns it on again, after a <code>Serving</code> read of the cluster phase taken after the latest fence. Readiness is not an input.</p>
+<p>A new periodic job is a unit kind (<code>AddReeveJob</code>). A new per-key exclusion is a held mutex. Any other new loop reads the eligibility flag before it acquires and stops when <code>EligibleToken</code> is cancelled.</p>
+<p>A request from a peer over the member ask still reaches a fenced replica, and its handler decides: a flow step answers <code>FLOW_OWNER_BUSY</code>, a plugin holder call answers <code>not-holder</code>, and the recovery restart and the replica logs run. The Matter bridge's inbound-frame and live-state relays on the cluster bus have no fenced path.</p>
+<h3 id="a-request-that-stays-open-ends-when-the-host-stops">A request that stays open ends when the host stops</h3>
+<p>An endpoint that holds a request open until its client leaves (a WebSocket, a live stream) ends on <code>IHostApplicationLifetime.ApplicationStopping</code>, not on <code>RequestAborted</code> alone. Kestrel waits for open requests before any hosted service stops, so one that ignores the stop holds the whole shutdown timeout on every rollout. Send a WebSocket a going-away close first and cancel its loops afterwards. A bounded response such as a download is not ended early, and a body cut for any reason other than the client leaving aborts the connection. <code>ShutdownAwareRequest</code> in <code>Reeve.Api/Http</code> is the shared helper. It is internal to <code>Reeve.Api</code>, so an endpoint mapped from a plugin or library follows the rule only by being written to it.</p>
+<h3 id="postgres-arbitrates-ownership-windows-are-redis-claims">Postgres arbitrates ownership; windows are Redis claims</h3>
+<p>Every ownership and liveness decision goes through PostgreSQL, judged on the database's clock. A unit kind's owner is its row in <code>reeve_cluster.owned</code> with a fencing token, and a held mutex is its row in <code>reeve_cluster.slot</code>. A new at-most-once or concurrency-limit decision uses one of the cluster library's primitives, and each use states its store and what it does when the store does not answer.</p>
+<p>Held slots on PostgreSQL are the workflow run slots, the camera viewer and event-media slots (they admit when the database does not answer) and the OIDC refresh lease (it refuses then).</p>
+<p>Window claims (fire de-duplication, trigger cooldowns, the baby monitor's sound and test-alert claims) use the library's Redis claims with the <code>Grant</code> policy. They are taken per matching event, which does not justify a database write, and a silent automation during a Redis outage is worse than a repeated one. While Redis does not answer, every replica that sees an event runs it. A replica that is not serving wins no claim and takes no slot.</p>
+<p>Some short-lived state lives only in Redis and expires by itself. The baby monitor keeps its sessions, claims, command stream and episode state there (see <a href="../baby-monitor/">the baby monitor</a>), and a loss makes the phone alarm rather than treat the evaluator as alive. The camera motion gate keeps its motion stretches and pan-tilt-zoom quiet windows there and reports no motion while Redis is unreachable. A plugin flow's state, owner and end are Redis state: a step write and the end it causes commit in one transaction conditioned on the stored owner, and <code>SET … NX</code> claims on <code>configflow:tombstone:{flowId}</code> and <code>configflow:hookinvoked:{flowId}</code> decide which end wins and who calls the plugin.</p>
+<p><code>Coordination:Clustered</code> alone switches on coordination only a fleet needs (the Matter live-state relay, the plugin roll's census, the host-build comparison, the observation-replication default, the device-model job recovery scope and the replica-id conflict check). Unset means off, and no declared replica count implies it.</p>
+<p>Rate limits are not a cluster primitive. The named policies and the failed-login gate count in Redis on every replica count and fail closed. The workload handshake limiter is per replica. The workflow engine library is told it has peers at every replica count, so a host that leaves its run budget, fire de-duplication or run lock unfilled refuses to start.</p>
+<h3 id="a-request-to-another-replica-goes-through-the-relay-port-sealed">A request to another replica goes through the relay port, sealed</h3>
+<p>A request one replica sends another (a flow step or end, a redescribe, the replica logs, the recovery restart, a plugin's holder call) goes through <code>IReplicaRequestRelay</code>. No caller asks a member directly. A request for a unit kind's holder goes through the library's keyed ask.</p>
+<p>The library writes requests and answers to Redis in plain text, so they are sealed with ASP.NET Data Protection under the purpose <code>Reeve.ReplicaRequestRelay</code> before they reach Redis. A handler's failure reaches the library with no text.</p>
+<p><code>ReplicaRunning</code> alone decides whether a replica runs, because the library never deletes a member row. A target that is not running is not asked. A process-addressed send names its process, and the target answers <code>gone</code> if its own process differs. A flow is adopted only when its owner's process is gone, never on a roster fault or an unanswered ask, because a fenced replica is readmitted and its flows wait. Code that a unit or job handler can reach takes <code>IClusterAsk</code> lazily, because an eager one creates a dependency cycle that deadlocks host start without an exception.</p>
+<h3 id="every-process-has-one-replica-id-and-a-role-that-can-read-replication">Every process has one replica id and a role that can read replication</h3>
+<p>Every process, the migrate-only job included, resolves one replica id (<code>REPLICA_ID</code>, then <code>Workflow:Engine:ReplicaId</code>) and refuses to start without it. No component generates a fallback, since recovery, MQTT, the cluster library and the workflow store must name the same replica. The database is PostgreSQL 18 or newer, and the migration runner refuses an older server. The database role must be able to read replication state. Otherwise the library's replication check reports the view unreadable, <code>/health/ready</code> stays unhealthy and the probes restart the pod.</p>
+<h3 id="configuration-saves-are-captured-into-the-change-log">Configuration saves are captured into the change log</h3>
+<p>Configuration saves through the primary context are written to the cluster change log by the capture interceptor (<code>UseReeveClusterCapture</code>), which is registered after the other interceptors. <code>ClusterCaptureMapping</code> names every mapped entity with its aggregate type, key and counted columns. An entity or column not in it is not configuration. The host registers the capture through <code>AddReeveClusterHost</code>, and a hand-built test container adds <code>AddClusterCapture(configuration)</code> after <code>AddInfrastructure</code>.</p>
+<p>Three rules apply to writes the capture cannot see:</p>
+<ul>
+<li>A write that skips the change tracker (raw SQL, <code>ExecuteUpdate</code>, a setting stored as a blob row) appends its own entry through <code>ConfigWrite</code>, in the transaction that commits it, as the last statement before the commit. A write that joins an open transaction hands its entries to the committer. The append fails closed: its exception rolls the write back.</li>
+<li>An <code>ExecuteUpdate</code> on a mapped type carries <code>.AppendedToChangeLog()</code> and appends its entry when it writes a counted column, a key, or any column of an all-columns type. Every <code>ExecuteDelete</code> on a mapped type does too. An update of runtime columns only (health, timestamps, values) needs neither. A context with the capture refuses an unmarked call.</li>
+<li>A workflow write that creates, deletes or moves the current version of a workflow is a tracked save on <code>WorkflowDbContext</code> or runs in the editor's owned scope, which appends one keyless <code>workflow</code> entry before its commit.</li>
+</ul>
+<p>Every hard delete of a logical device goes through <code>LogicalDeviceRemoval.RemoveAsync</code>, so the capture names the attached helpers beside the device.</p>
+<h3 id="configuration-derived-state-is-read-through-a-generation">Configuration-derived state is read through a generation</h3>
+<p>A request reads configuration-derived state through <code>IConfigView&lt;TState&gt;</code>, or <code>IFeatureConfig&lt;TConfig&gt;</code> for feature configuration, which answers the request's pinned generation. A write service calls <code>EnsureWritable()</code> right after its permission check. The trusted signing keys are the exception: every verification reads them from the table, outside any generation.</p>
+<ul>
+<li>Background code that acts on that state runs one action per <code>IConfigActionRunner.TryRunAsync</code> call, which pins a generation and skips the action when the replica does not serve.</li>
+<li>Readers that cannot skip, such as the ingest sink or the egress guard, read a singleton installed through <code>TryActivate</code>. Inside <code>TryActivate</code> only a reference swap or a dictionary write runs, and a view read there throws.</li>
+<li>A view read outside every scope (workflow blocks, scripting, plugin facades) is an action of its own, so two such reads may answer different generations.</li>
+<li>A component built from several state types takes one pin, builds from it, installs through <code>DeferredActivation.ActivateAcrossTypes</code> and rebuilds on a new generation of any input type. A deferred walk covers every key of its type, never only the changed ones.</li>
+<li>Reconcilers read the database only through <code>ReconcileDbContextFactory</code>, which binds the pass's snapshot and refuses saves. A reconciler's constructor graph never reaches <code>IClusterGenerations</code>: it takes no <code>IConfigView&lt;&gt;</code>, <code>IFeatureConfig&lt;&gt;</code> or <code>IConfigActionRunner</code>, because the library builds its generation store from the reconcilers and a cycle deadlocks start.</li>
+<li><code>GetInputPlugin</code> and <code>GetOutputPlugin</code> answer the ambient scope's pin, so they do not tell whether an instance runs. Use <code>IsInstanceRunning</code>, or the start's own answer (<code>StartInstanceWithResultAsync</code>).</li>
+</ul>
+<h3 id="a-configuration-write-is-answered-once-every-serving-replica-has-applied-it">A configuration write is answered once every serving replica has applied it</h3>
+<p>A request that writes configuration is answered after every serving replica has applied the generation holding the write. Controllers get the acknowledgement filter from the library, and a minimal-API group that writes configuration carries <code>AcknowledgeWrites()</code>. Do not wait for a component a generation converges (an instance start, a trigger arm) inside a request or a reconciler, because a reconciler that waits for a slow component stalls the applier and fences the replica. The library refuses to start unless <code>ReadIndexTimeout</code> + <code>ActionTimeBudget</code> + <code>AckTimeout</code> &lt; <code>ProxyReadTimeout</code>.</p>
+<h3 id="plugin-type-registry-writes-happen-inside-the-swap-under-the-types-gate">Plugin type registry writes happen inside the swap, under the type's gate</h3>
+<p>A registry write made by a generation's deferred work happens only inside <code>TryActivate</code>, through the <code>RegistryCommit</code> it was given. Everything that can fail or wait (the pull, the manifest gate, the module build) is prepared before. Every activation of a type takes <code>PluginTypeActivationGate</code> first, then its replica-local database lock, then the shared install gate. Nothing under <code>WasmRegistrar</code>'s write lock or a lane gate calls the generation store. A native plugin's workflow block write goes through the activation's <code>RegistryCommit</code> after the instance starts, so new block code never runs against the old instance.</p>
+<p>A WebAssembly install is hot-registered on peers through the cluster bus, and an uninstall deletes the replica's copy on disk so the boot scan cannot bring it back.</p>
+<h3 id="the-plugin-roll">The plugin roll</h3>
+<p><code>stage.host.plugin-roll</code> keeps its id, its placement after the library's version commit with ordinal 0, its reversibility (irreversible once entered) and its failing <code>Down</code>. Change its <code>Up</code>, never these. The library journals an update by stage id and reads that journal on whichever build leads next, so a build that does not register the id an update stands at cannot continue it.</p>
+<p>Inside a plugin-roll turn, the reload guard and the WebAssembly installer ask <code>IPluginRollFenceCheck</code> before they raise a registration fence or replace the registry. The check refuses when the claim's renewal came too late (later than the lease minus one renewal interval), and a refusal ends the turn. The claim keeps two replicas from fencing at once.</p>
+<h3 id="redis-is-mandatory-on-every-deployment">Redis is mandatory on every deployment</h3>
+<p>Every host that serves requests needs a reachable Redis, whatever the replica count. Sessions, sign-in challenges, rate-limit counters, cluster coordination and the realtime backplane live there. <code>Redis:ConnectionString</code> has no production default. The process refuses to start when it is blank or when Redis does not answer a PING within <code>Redis:StartupWaitSeconds</code> (default 90). The minimum Redis version is 8.4, checked at start-up. No code path treats Redis as optional or keeps a per-process copy of Redis-backed state.</p>
+<p><code>--migrate-only</code> composes the host without Redis. Nothing it resolves may read the Redis options.</p>
+<p>Redis keys can hold bearer secrets such as session ids. Redis diagnostics expose no keys, but <code>Exception.Data[&quot;Redis-Message&quot;]</code> can contain one, so log sinks and enrichers must not capture <code>Exception.Data</code> unless they drop that entry.</p>
+<h3 id="redis-runs-no-server-side-code">Redis runs no server-side code</h3>
+<p>An operation that must be atomic in Redis uses one native command (<code>GETDEL</code>, <code>SET … NX</code>, <code>SET … IFEQ</code>, <code>DELEX … IFEQ</code>, <code>EXPIRE … NX</code>, <code>ZADD XX</code>) or a <code>MULTI</code>/<code>EXEC</code> transaction, with <code>WATCH</code> where a read value decides the write. Never use a Lua script or a Redis function, including through the raw-command escape hatch. A script is logic in a string the compiler and tests cannot see, it blocks the server while it runs, and it needs a script cache to recover.</p>
+<ul>
+<li>A conditional transaction reports a lost race as <code>false</code> and does not retry. Retry in a bounded loop.</li>
+<li>A condition check blocks a thread-pool thread, and a timed-out check reads as <code>false</code>. A path that admits on a Redis error, or runs per reading or per frame, must not decide with a condition. Use <code>SET … IFEQ</code> or <code>DELEX … IFEQ</code> for a compare-and-set on one key, and decide from what an unconditional transaction returns otherwise.</li>
+<li>A write a retry may repeat must be idempotent. Keep a budget a retry touches as a set of ids, not a counter (<code>ZADD NX</code> to take, <code>ZREM</code> to release).</li>
+<li>A native compare-and-set that replies &quot;not written&quot; means that only while no command retry (<code>WithRetry</code>) wraps the database.</li>
+<li>Observation replication appends with a single unconditioned <code>MULTI</code> and no <code>MINID</code> or age-based retention, because stream ids carry no time and age-based trimming would drop a live long session.</li>
+</ul>
+<h3 id="the-worker-thread-pool-has-a-floor-of-sixteen-threads">The worker thread pool has a floor of sixteen threads</h3>
+<p>At start-up the backend raises the .NET worker pool minimum to <code>ThreadPool:MinWorkerThreads</code> (default 16, valid 1 to 1024) and keeps a higher minimum the runtime already chose. An out-of-range value refuses the start. The runtime sizes the floor from the CPU limit, one thread on a one-CPU pod, and adds threads only slowly. A few blocking waits at once, such as Redis condition checks, would otherwise stall every awaited Redis reply while the CPU idles.</p>
+<h3 id="waiting-for-a-dependency-is-not-a-failed-boot">Waiting for a dependency is not a failed boot</h3>
+<p>A failed boot counts toward safe mode, which starts no plugin. A dependency that comes up late, such as Redis loading its data or Postgres restarting, is not the build's fault, so waiting for it must not count. The start-up watchdog (<code>Bootstrap:MaxStartupSeconds</code>) measures only the backend's own start. A boot step that waits for an external dependency either runs before the watchdog starts or runs in the <code>StartingAsync</code> of a hosted lifecycle service registered between <code>PauseStartupWatchdog</code> and <code>ResumeStartupWatchdog</code> in <code>ClusterHostRegistration</code>. Hosted services start one at a time.</p>
+<ul>
+<li>The cluster join is bounded only by <code>Hosting:StartupTimeoutSeconds</code> (default 300, range 30 to 3600). Start-up refuses a <code>Redis:StartupWaitSeconds</code> not at least 10 s below it.</li>
+<li>The Postgres wait (<code>Database:StartupWaitSeconds</code>) runs before the host is built. It retries only transient failures (a refused, reset or timed-out connection, SQLSTATE class <code>08</code>, <code>57P01</code>-<code>57P03</code>, <code>53300</code>). A wrong password or a TLS failure ends it at once. Its expiry exits 75 and is not counted. The operator commands do not wait.</li>
+<li>Expiry of the other waits is a counted failed boot.</li>
+<li>The chart's <code>startupProbe</code> covers the Postgres wait, the steps before the host starts and that timeout. The chart refuses a <code>backend.postgresStartupWaitSeconds</code> that does not fit.</li>
+</ul>
+<h3 id="only-a-boot-failure-the-database-records-counts">Only a boot failure the database records counts</h3>
+<p>A replica's boot-failure streak lives only in its <code>bootstrap.replica_boot_state</code> row. A failure counts toward safe mode only when that row records it, as an increment of the stored count. A failure the database cannot take (unreachable, or not yet migrated) is logged as not counted, and the process exits 75 all the same, because safe mode withholds only plugins and cannot cure a database problem. No file, volume or other store may hold the streak instead. Nothing decides whether to count from the exception type.</p>
+<p>A boot fails only before <code>ApplicationStarted</code> or by the watchdog. A fault after it records nothing and exits 0, because counting a crash of a replica that had served would engage safe mode for a fault a restart may cure. The streak is reset once every hosted service has started.</p>
+<h3 id="readiness-reflects-hard-dependencies-and-whether-the-replica-serves">Readiness reflects hard dependencies and whether the replica serves</h3>
+<p><code>/health/live</code> answers as long as the process runs. <code>/health/ready</code> is gated on the primary database, the <code>safe-mode</code> check and the cluster library's readiness check, which is healthy while the replica serves. Readiness reports <code>loading.failed</code> or <code>activation.failing</code> when a full load or an activation keeps failing. Cache, discovery and the read replica are degraded-tagged: they appear in <code>/health/details</code> but never pull the instance out of rotation. Alert on the details endpoint, not on readiness. Code that must react to the replica serving or not reads <code>IReplicaPhase</code>, never the readiness status.</p>
+<h3 id="transport-and-proxies">Transport and proxies</h3>
+<p>Nothing in a deployment may depend on which replica a client reaches.</p>
+<h4 id="transport-identity-is-per-replica-and-nothing-may-depend-on-affinity">Transport identity is per replica, and nothing may depend on affinity</h4>
+<p>Every hub client opens its WebSocket without a negotiate call, so any replica can take the connection and the Redis backplane carries messages to the one that holds it. Nothing requires session affinity at the load balancer. Route messages by deserialised type, not per channel. Every broker client id is replica-unique, because the broker disconnects the older of two connections sharing one. Anything that depends on a retained snapshot stays broadcast, and a correlated request/response stream is never sharded.</p>
+<h4 id="proxies-resend-only-a-503-and-read-for-at-least-proxyreadtimeout">Proxies resend only a 503 and read for at least <code>ProxyReadTimeout</code></h4>
+<p>A balancer or proxy in front of the backend resends a request only after a connection error or a <code>503</code>, only for an idempotent method, and never after a read timeout, because a request that timed out may have committed. Its read timeout on <code>/api</code> is at least <code>Cluster:ProxyReadTimeout</code> (120 s), otherwise a committed write is cut off with no <code>202 write_unconfirmed</code>. The termination grace period exceeds <code>StopBudget</code> + <code>ProxyReadTimeout</code> + 2 × <code>RenewTimeout</code> (131 s), and <code>Hosting:ShutdownTimeoutSeconds</code> (default 204, range 5 to 600) is at least that. The chart's render guards check these, and <code>deploy/scripts/balancer-retry-check.sh</code> checks the shipped <code>deploy/balancer/nginx.conf</code> when run by hand.</p>
+<h4 id="each-replica-owns-its-plugin-install-root">Each replica owns its plugin install root</h4>
+<p>The directory <code>Plugins:CustomPluginsDirectory</code> names belongs to one replica, and no other process reads or writes it. A deployment gives each replica its own volume (a per-pod PVC or an <code>emptyDir</code>). The host does not coordinate disk writes between replicas. Object storage is shared and keeps cluster locks.</p>
+<h2 id="rolling-upgrades">Rolling upgrades</h2>
+<h3 id="a-release-rolls-inside-its-window-and-a-full-stop-is-kept-for-the-rest">A release rolls inside its window, and a full stop is kept for the rest</h3>
+<p>A release is installed by a rolling update when every build in the fleet is inside its window. A full-stop release, and a jump from a build below the release's <code>ReeveRollFrom</code>, stop every replica of the previous release before any replica of the new one starts. A replica refuses to start while a member outside its window holds a lease.</p>
+<p>The window is the exact build unless the build stamps <code>ReeveRollFrom</code> in <code>backend/Directory.Build.props</code>. That widens it to every build at or above that version by SemVer precedence, build metadata ignored. <code>ReeveRollFrom</code> is a plain <code>X.Y.Z</code> without leading zeros and not above <code>&lt;Version&gt;</code>, or <code>Reeve.Api.csproj</code> fails the build. Rolling is supported only while the cluster library's mixed-version harness and the host roll harness are green for the window, and the rules in this section are followed.</p>
+<p>The check runs before the first migration, in the migration job too. A refusal exits with code 76 and records its reason in the replica's boot-state row behind the prefix <code>[window] </code> without counting a failure.</p>
+<p>The chart's <code>cluster.fullStopUpgrade</code> (default off) renders <code>RollingUpdate</code> on the StatefulSet and on a clustered Deployment. On, it renders <code>Recreate</code> on the Deployment and <code>OnDelete</code> on the StatefulSet. The migration Job is a hook that runs before the pods are replaced, so with the Job on the operator scales the backend to 0 first. Known gaps of the exact window are in <a href="../../operations/upgrading/">upgrading</a>. Compose or a custom manifest is the operator's procedure.</p>
+<h3 id="a-change-is-measured-against-every-build-in-the-window">A change is measured against every build in the window</h3>
+<p>Every build in a window shares the database, Redis and the cluster, so a change to the schema or to a cross-replica surface (the <a href="#a-frozen-name-is-renamed-only-by-a-full-stop-release">frozen names</a>, change-log types, status sections and REST responses; see <a href="../cluster/">the cluster</a>) is judged against all of them, not only the previous build.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Examples</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Additive</td>
+<td>a table, a nullable column, a column with a database default, an optional message or response field, a new unit kind or change-log type</td>
+<td>ships as is</td>
+</tr>
+<tr>
+<td>Gated</td>
+<td>a unique index, check constraint or foreign key an older writer does not satisfy, a new value in a column or enum older builds read, a new Ask kind, a replacement for an existing unit kind or claim formula</td>
+<td>reader and writer ship in release X, the writer turns on behind <code>RequireVersionAsync(X)</code></td>
+</tr>
+<tr>
+<td>Contract step</td>
+<td>a removal</td>
+<td><a href="#a-contract-step-waits-two-releases-and-carries-a-marker">two releases</a></td>
+</tr>
+<tr>
+<td>Full-stop release</td>
+<td>an index built on or a rewrite of a <a href="#a-hot-table-is-never-rebuilt-in-a-rolling-release">hot table</a>, a renamed frozen name, the cluster timings in <code>ClusterHostRegistration</code>, a library bump the library's notes do not say rolls</td>
+<td><code>ReeveRollFrom</code> set to the release's own core</td>
+</tr>
+</tbody>
+</table></div>
+<p>A rewrite of data older builds read, and boot-time work in <code>ReeveDatabaseInitializer</code> (it runs on every new replica while older ones serve), need review. The reasons are concrete: an older replica acknowledges a change-log type it has no reconciler for and serves stale state, a reconciler that reads a dropped column stalls and fences its replica, and a key formula or channel name that differs between builds lets two builds win one event or hear none.</p>
+<h3 id="a-contract-step-waits-two-releases-and-carries-a-marker">A contract step waits two releases and carries a marker</h3>
+<p>A contract step is a step of a host migration's <code>Up</code>, or of boot-time DDL, after which a build that predates it fails or reads or writes wrongly. These count:</p>
+<ul>
+<li>a drop or rename of a table, column, unique index, unique constraint, primary key, schema, sequence or continuous aggregate</li>
+<li>an <code>AlterColumn</code> that makes a column required, drops a required column's default, changes its type, narrows its length or changes its collation</li>
+<li>the same written in <code>migrationBuilder.Sql()</code> (<code>DROP</code>, <code>RENAME</code>, <code>ALTER COLUMN … TYPE</code>, <code>SET NOT NULL</code>, <code>SET SCHEMA</code>), and any <code>Sql()</code> call that is not a chain of string literals</li>
+</ul>
+<p>Additions, relaxations (<code>DROP NOT NULL</code>, a wider column), <code>Down</code>, and EF's own <code>DropForeignKey</code> and <code>DropCheckConstraint</code> do not count. A rename is an add, a copy and a later drop.</p>
+<p>A contract step expands first: a build stops using the object (the expand, shipped in the build whose core is E), and the removal ships in a release whose <code>ReeveRollFrom</code> is above E. The migration carries one line comment <code>// CONTRACT (expand X.Y.Z)</code> with E as a plain core. While <code>ReeveRollFrom</code> is unset every upgrade is a full stop and the marker is only required to be present. Once it is set, E must be strictly below <code>ReeveRollFrom</code>. A removal in the release that stops using the object would break the build one release back, which still reads and writes the old shape.</p>
+<h3 id="a-hot-table-is-never-rebuilt-in-a-rolling-release">A hot table is never rebuilt in a rolling release</h3>
+<p>A release that builds an index on, or rewrites, one of these tables is a full-stop release: the telemetry hypertables (<code>telemetry.device_telemetry</code>, <code>device_event_logs</code>, <code>device_state_events</code>, <code>integration_events</code>, <code>media_plane_viewer_negotiations</code>), <code>telemetry.device_telemetry_hourly</code>, <code>core.user_locations</code>, <code>automations.webhook_invocations</code>, the workflow journal tables and <code>reeve_cluster.change_log</code>. The build locks writes from every replica. A migration never builds an index <code>CONCURRENTLY</code>, because a concurrent build waits on every open transaction, a peer's wait for the migration lock included, and neither replica migrates.</p>
+<h3 id="a-frozen-name-is-renamed-only-by-a-full-stop-release">A frozen name is renamed only by a full-stop release</h3>
+<p>These are shared between builds by name and are never renamed or reshaped outside a full-stop release:</p>
+<ul>
+<li>change-log types and their key formats</li>
+<li>owned-unit kinds, capability names and eligibility filters</li>
+<li>Redis claim key formulas (<code>cooldown:</code>, <code>fire:</code>, <code>babymonitor-sound:</code>, <code>babymonitor-test:</code>) and held-slot keys</li>
+<li>Ask kinds (including <code>device.redescribe</code>, <code>recovery.restart</code>, <code>plugin.holder-call</code>) and sealing purposes</li>
+<li>the plugin connection lease key <code>plugin-conn:&lt;type&gt;:&lt;instance&gt;:&lt;resource&gt;</code></li>
+<li>the <code>plugin.holder-call</code> payload, including the typed <code>DeviceCommand</code> inside it. A holder refuses a field or enum value it does not know, so an addition reaches a holder only once its build knows it.</li>
+<li>bus channels, hub types and method names, MQTT <code>$share</code> group names</li>
+<li>the required fields of the <code>reeve</code> status section, the process-identity keys and the Data Protection purposes</li>
+</ul>
+<p>A replacement is a new name, gated, and the old one goes by a contract step. A renamed unit kind runs twice, a renamed slot key excludes nothing, and a renamed hub type splits the backplane. Nothing compares the names automatically. The host roll harness (see <a href="../../development/e2e-testing/">end-to-end testing</a>) covers a mixed fleet.</p>
+<h3 id="releases-and-libraries">Releases and libraries</h3>
+<p>The SemVer core of a host build is <code>&lt;Version&gt;</code> in <code>backend/Directory.Build.props</code>. A release build takes its version from the tag without the <code>v</code>, and the release commit raises the core. Builds that share a core must be able to roll among themselves, so a change that is not additive lands in a release commit and is tagged. A hotfix release is cut from <code>main</code>, never from an older tag. A deployment names one released chart version from OCI, which fixes the chart and every image.</p>
+<p>The cluster library keeps one release of overlap, so a window spans at most two adjacent releases of it. A library bump is measured against the library version of the build <code>ReeveRollFrom</code> names. When the library's notes do not say that jump rolls, the host release sets <code>ReeveRollFrom</code> to its own core. A bump of the workflow or workloads library inside a window needs the host roll harness green across that window, otherwise the release is a full stop.</p>
+<h2 id="testing-conventions">Testing conventions</h2>
+<ul>
+<li>Integration tests run against real PostgreSQL/TimescaleDB, Redis and MQTT in containers. Never use SQLite or an in-memory provider for persistence or sessions there. A change to entity shape, mapping or keys runs against the integration tier.</li>
+<li>A test asserts behaviour (a call returns, refuses, routes or converges), not a version pin, a naming convention or a constant's literal. A test that asserts a refusal pins the specific failure (error code or exception type), not just &quot;it failed&quot;.</li>
+<li>Unit tests use fake time (<code>FakeTimeProvider</code>, <code>vi.useFakeTimers</code>) or await a signal, never a fixed sleep.</li>
+<li>Tests do not hard-code <code>/tmp</code>. Use a per-test temporary directory.</li>
+<li>A latency or throughput bound carries <code>[PerformanceFact]</code> and runs only with <code>REEVE_RUN_PERFORMANCE_TESTS=1</code>.</li>
+<li>End-to-end specs run serially against a reset database and an injectable clock, serve a built bundle and run without retries. See <a href="../../development/e2e-testing/">end-to-end testing</a>.</li>
+</ul>
+<h2 id="security">Security</h2>
+<h3 id="permission-codes-are-a-closed-core-contract-enforced-in-the-service">Permission codes are a closed core contract enforced in the service</h3>
+<p>Authorization is checked against string codes in <code>backend/src/Reeve.Domain/Permissions/PermissionCodes.cs</code>. A new code means editing the catalogue and its <code>All</code> collection, seeding a row and, if a controller names it in a policy attribute, registering the policy (an unregistered policy name answers 500 instead of 403). A code describes a platform capability and is never named after one plugin's protocol. The authoritative check is an imperative permission assertion inside the service, so a background runner or a second controller cannot reach the operation ungated. Policy attributes are defence in depth, and anonymous endpoints are a closed, deliberate set. A denial names the missing code in the server log and never in the response body.</p>
+<h3 id="access-is-filtered-in-sql-and-an-inaccessible-resource-is-not-found">Access is filtered in SQL, and an inaccessible resource is not found</h3>
+<p>Every read path over device- or scene-scoped data applies the accessible filter as a SQL predicate before counting and paging, because filtering in memory gives wrong totals and empty pages. A resource the caller cannot reach answers not-found, not forbidden, so no endpoint is an existence oracle. Sources inherit access from their logical device. One evaluator is shared by the domain check, the database-side filter and the point check, so list, detail and command cannot disagree.</p>
+<h3 id="a-token-can-never-exceed-its-owner">A token can never exceed its owner</h3>
+<p>A personal access token's effective permissions are the intersection of a capability ceiling, the token's own scope and the owner's current permissions, computed once and never widened elsewhere. The ceiling (<code>PatCapabilityCeiling</code>) is a source constant in <code>Reeve.Domain</code> and must never read configuration. Interactive-only surfaces refuse any inbound bearer before the permission check.</p>
+<h3 id="sessions-are-server-side-records-behind-an-opaque-cookie">Sessions are server-side records behind an opaque cookie</h3>
+<p>Sign-in creates a server-side session record and an opaque <code>HttpOnly</code>, <code>SameSite</code> cookie, secure over HTTPS. There is no refresh endpoint and no client-held bearer token, so sign-out and password change revoke immediately by deleting the record. A token signing key and an initial administrator password must be supplied before first start. The backend checks the signing keys for presence and a length of 32 characters and the administrator password for presence only; no example values ship. The bootstrap credential is flagged must-change and issues a single-purpose change token instead of a session.</p>
+<p>Every new session, PAT or user-status revocation path publishes the hub-revocation cluster hint after its durable change. Each hub connection and live camera stream records its credential and user in a replica-local index, and periodic revalidation is the backstop for lost hints.</p>
+<h3 id="every-outbound-client-is-guarded">Every outbound client is guarded</h3>
+<p>Register every new outbound HTTP client with the shared guarded handler, or it opts out of every egress control. The guard rejects non-HTTP schemes and embedded credentials and refuses loopback, link-local, metadata, carrier-grade-NAT and private ranges at TCP connect time, after DNS resolution, which defeats DNS rebinding. The inner handler never follows redirects, and the safe wrapper follows GET redirects only and re-checks the allowlist at every hop. The handler keeps no cookie jar, so a <code>Set-Cookie</code> is never replayed. Every refusal is written to the operator-visible block log with host, port and reason. A plugin's OAuth code exchange uses the plugin's own egress chain and grant.</p>
+<h3 id="outbound-tls-clients-do-not-resume-sessions">Outbound TLS clients do not resume sessions</h3>
+<p>The backend sets <code>System.Net.Security.DisableTlsResume</code> (in <code>Reeve.Api.csproj</code>), so no TLS client in the process resumes a session. Every client the host builds that validates the peer's certificate also builds its <code>SslClientAuthenticationOptions</code> through <code>WithoutSessionResumption()</code>. A resumed session would hand the validation a cached certificate, and a server that reloads a short-lived leaf would be refused with <code>NotTimeValid</code> once the cached one expires.</p>
+<h3 id="scripting-is-unsandboxed-and-the-permission-is-the-control">Scripting is unsandboxed and the permission is the control</h3>
+<p>The workflow scripting block compiles and runs user code in process with full host privileges. It needs a dedicated permission held by administrators alone, checked at author time and again at execution against the workflow owner. In-process sandboxing is not achievable, so treat that permission as equivalent to deploy access to the host and never feed untrusted input into a script. <code>Managed:Capabilities:CSharpScripting</code> turns the block off. Any other user-authored expression surface (the tariff formula, for example) gets a hand-written parser, never a script host.</p>
+<h3 id="sign-in-rules">Sign-in rules</h3>
+<ul>
+<li>A passkey is never the only way in. The rule that every account keeps a way in counts passwords and live provider links only, because a passkey is bound to one handset. A sensitive ceremony needs a purpose-bound step-up token, plus the current password when the account has one.</li>
+<li>Failed password sign-ins are counted in the rate-limit storage by source address, never on the account, because an account lock lets anyone lock anyone out. Wrong authenticator codes are the one count kept on the account, and backup codes and passkeys are never refused by it. The address is <code>HttpContext.Connection.RemoteIpAddress</code> after the forwarded-headers middleware, never a header or body field. A forwarded-header trust-list entry that does not parse fails the boot.</li>
+<li>An operation that changes what an account can do or how it signs in writes its audit row in the same save. Audit metadata and logs never carry a plaintext secret: no challenge tokens, raw credential ids, session ids, setup passcodes, pairing codes or private keys. A line that must correlate a session across replicas carries a short non-reversible fingerprint.</li>
+<li>Write roles through <code>User.AssignRole</code> and <code>User.ReplaceRoles</code> and status through <code>User.SetStatus</code>. The entity refuses to take the built-in administrator out of Active or give it a role set without Administrator, and <code>BuiltInAdministratorGuardInterceptor</code> enforces this at save (409 with <code>built_in_administrator</code>, and 403 for deleting the Administrator role). Writes that skip the change tracker (<code>ExecuteUpdate</code>, <code>ExecuteDelete</code>, raw SQL) bypass it, so do not use them on user, role and user-role tables.</li>
+</ul>
+<h3 id="responses-and-headers">Responses and headers</h3>
+<ul>
+<li>Only GET and HEAD responses of host controller actions outside <code>/api/auth</code> are compressed. A GET whose body can hold a secret (a token, a key, a pairing code, a raw configuration document, echoed request data, log or plugin-authored text) carries <code>[NoResponseCompression]</code>, because compression leaks such a body through its length (BREACH). A reverse proxy in front of the API adds no compression.</li>
+<li>Every backend response carries content-type-options, frame-options, referrer-policy, permissions-policy and a strict content-security policy, plus transport security in production. The static front end repeats them on the files it serves and adds none to a response it proxies. In the front-end nginx configuration a header directive is not inherited into a location block that declares any header of its own, so repeat every header in each such block. CORS origins are enumerated per environment, and credentials are enabled only with explicit origins.</li>
+<li>API errors are RFC 7807 problem documents carrying the request path and a trace identifier. Destructive administration refuses with 409 and a machine-readable code (deleting yourself, deleting or demoting the last active administrator, deleting a role still in use). Cluster refusals (<code>replica_not_serving</code>, <code>replica_fenced</code>, <code>replica_behind</code>, <code>write_refused</code>, <code>write_unconfirmed</code>) use the same envelope with a top-level <code>errorCode</code>.</li>
+</ul>
+<h3 id="the-server-decides-whether-a-privileged-update-needs-fresh-consent">The server decides whether a privileged update needs fresh consent</h3>
+<p>Whether a workload update escalates anything is computed server-side by comparing the recorded consented profile with one derived from the release manifest and the resubmitted parameters. The check fails closed on a fresh install, a missing profile, an added workload or any derivation error. Approving a privileged deployment, changing provider settings, force-adoption, revealing or rotating a workload token, and any parameter edit that widens a resolved host or device path all require the dedicated approve permission, which is close to node-root authority and is not implied by ordinary integration management. Every escalating mutation and live-credential return fails closed on a missing context, an unresolved principal or a thrown check.</p>
+<h2 id="backend-api-and-clients">Backend API and clients</h2>
+<h3 id="openapi">OpenAPI</h3>
+<p>Every type reachable from a published route takes its OpenAPI schema id from its short name alone. Two published types with the same short name must not coexist: rename the one this repository owns. One collision aborts generation of the whole document, so <code>/swagger/reeve/swagger.json</code> answers 500 for every endpoint.</p>
+<p>Request contracts are positional records with their DataAnnotations bounds on the constructor parameter, which MVC reads and Swashbuckle does not. <code>RecordParameterValidationSchemaFilter</code> copies them onto the schemas. <code>SwaggerCliStartup</code> registers what <code>Program.cs</code> registers for the document and must not drift from it. An endpoint moved to a minimal-API route keeps its URL and gets its refusals reattached by the host, because minimal APIs run no DataAnnotations.</p>
+<h3 id="frontend-contract-mirrors-are-generated">Frontend contract mirrors are generated</h3>
+<p>Every frontend zod schema that mirrors a C# contract is generated by <code>backend/contracts-codegen</code> into <code>frontend/src/contracts/generated/</code>. A contract change regenerates the mirrors in the same commit, and no generated file is edited by hand. A tolerance (an optional or defaulted member, a loose enum) is a per-member override with its reason in the area file under <code>backend/contracts-codegen/Areas/</code>. A hand-written schema exists only where the frontend deliberately narrows a generated one, and it extends the generated schema. The <code>contracts-codegen</code> CI job fails when a committed generated file differs from a fresh run.</p>
+<p>The backend writes a nullable member as <code>null</code>, never omitted, unless it carries an ignore-when-null attribute. The client mirror accepts the literal <code>null</code>, and the generator derives this from the C# member.</p>
+<h3 id="web-and-mobile-client-rules">Web and mobile client rules</h3>
+<ul>
+<li>All web API traffic goes through the shared HTTP instance, and responses are parsed through schema validation. On mobile, every call and the realtime hub connection use one shared cookie-carrying client, because a second client has its own cookie jar and fails every call as unauthorized. Session material is held in memory or platform secure storage, never in plain text.</li>
+<li>One teardown function clears the query cache, the view-mode cache and store, the dashboard draft and the editor canvas. It runs on sign-out, on any session-ending 401, on a failed bootstrap and on an identity swap. Any new session-scoped singleton or client cache that can name a device or a person joins it. An endpoint answering 401 about a credential inside an authenticated session is flagged as a credential re-check, so it does not sign the user out mid-dialog.</li>
+<li>A value domain, unit spelling, failure message, availability verdict or capability ordering has exactly one implementation, imported by every consumer.</li>
+<li>View mode is UX only. No authorization decision keys off it, and no client gates an affordance on a role name, since roles are renameable data. Gate on permission codes.</li>
+<li>A live state push patches the existing collection item in place. On reconnect, invalidate the cached device-detail entries and refetch a device list at most once, at a random moment within a few seconds. Missed pushes are not replayed, and refetching per device or all at once is a thundering herd on a large inventory.</li>
+<li>The frontend image serves nothing outside <code>/assets/</code> as <code>immutable</code> or with a positive <code>max-age</code>. <code>Cache-Control</code> is written once, in <code>frontend/nginx.conf</code>. <code>frontend/public/sw.js</code> keeps the <code>__BUILD_ID__</code> placeholder in its cache name, which the build replaces with a hash of the emitted files.</li>
+<li>In <code>frontend/nginx.conf</code> and <code>deploy/balancer/nginx.conf</code>, every <code>proxy_pass</code> names an <code>upstream</code> (or an address literal), every named upstream server carries <code>resolve</code>, a lone server also carries <code>max_fails=0</code>, and the file declares a <code>resolver</code>. Otherwise nginx resolves a name once at start and a recreated backend answers 502 until nginx restarts.</li>
+<li>The production frontend build, not a bare no-emit type check, is what proves the tree compiles.</li>
+</ul>
+<h3 id="reachability-is-read-from-availability-not-from-the-freshness-label">Reachability is read from availability, not from the freshness label</h3>
+<p>A consumer decides whether a device is reachable from the <code>availability</code> field, plus the <code>silent</code> flag for a sensor or presence reporter. The freshness label is display only and is not an outage signal, and no client ages a reading itself. A device that reports on change is quiet when nothing happens.</p>
+<h3 id="mobile">Mobile</h3>
+<p>The mobile app is a read-oriented companion, split into a framework-free core and a thin platform head.</p>
+<h4 id="the-mobile-core-carries-no-ui-framework-and-the-head-is-proved-on-a-device">The mobile core carries no UI framework, and the head is proved on a device</h4>
+<p>The mobile core holds every view model, service and projection and references no UI framework assembly. The platform head holds markup and platform services only. Markup and platform defects compile clean and pass the machine suite, so run a mobile change on a device or emulator from a build that compiles its markup. Manifest attribute values and permission strings are verified on a real image.</p>
+<h4 id="mobile-is-read-oriented-and-critical-actuation-is-confirmed">Mobile is read-oriented, and critical actuation is confirmed</h4>
+<p>The phone monitors the house and sends simple commands. What it may change is a closed list: friendly name, favourites, room, scene activation, per-capability actuation and pairing. Complex authoring stays in the web client. Every actuation of a capability an administrator marked critical goes through the single confirm gate and shows a visible confirmation. The armed confirm stores the capability key and value, and the second tap dispatches the stored value. The critical flag is server-side data, never a name heuristic.</p>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Device drivers · Reeve docs</title>
+<meta name="description" content="A plugin is a driver. It is the only place vendor vocabulary is allowed: it emits fully normalised canonical state and accepts canonical commands, encoding them to the vendor wire itself. No framework">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../../operations/secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../../operations/running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../../operations/upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../../operations/backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../../operations/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../operations/troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Device drivers</a>
+<a href="../data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../security/authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../security/authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../../operations/matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../../operations/media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Architecture</p>
+<article class="doc">
+<h1 id="device-drivers">Device drivers</h1>
+<p>A plugin is a driver. It is the only place vendor vocabulary is allowed: it emits fully normalised
+canonical state and accepts canonical commands, encoding them to the vendor wire itself. No
+framework, API or frontend code parses a vendor key or coerces a wire value
+(<a href="../constraints/#plugins-are-drivers-the-framework-never-translates">constraints</a>). A driver that leaves
+a conversion to the framework does not work, because the framework has no code that would perform it.</p>
+<p>This page is the architecture view of the driver contract. The vocabulary a driver targets is in
+<a href="../device-model/">device-model.md</a>; the step-by-step guide is
+<a href="../../development/plugin-authoring/">development/plugin-authoring.md</a>.</p>
+<h2 id="three-responsibilities">Three responsibilities</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Direction</th>
+<th>What the driver supplies</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>State</td>
+<td>vendor payload to canonical state</td>
+<td>a parser that emits a canonical device record</td>
+</tr>
+<tr>
+<td>Command</td>
+<td>canonical command to vendor wire</td>
+<td>a translator behind the typed command overload</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td>what <em>this instance</em> exposes</td>
+<td>a capability availability descriptor</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="the-state-path">The state path</h2>
+<p>The device event sink exposes two state methods:</p>
+<pre><code class="language-csharp">// Raw path: the fallback for a message the driver cannot type.
+Task DeviceStateChangedAsync(string deviceSourceId, string stateJson, CancellationToken ct);
+
+// Driver path: a normalised canonical graph plus the opaque raw payload, retained verbatim.
+Task DeviceStateChangedAsync(string deviceSourceId, CanonicalDevice state, string? rawVendorPayload, CancellationToken ct);
+</code></pre>
+<p>The canonical overload is a default-interface method, so every existing sink keeps compiling. Pass
+the <strong>whole original vendor message</strong> as the raw payload: it feeds the unmapped-property hatch,
+telemetry and forensics, and it is never parsed above the source boundary. The host keeps it only
+when it is a JSON document (at most 24 levels deep, with no NUL or lone-surrogate escape); any other
+payload, such as a SOAP XML body, is discarded and the canonical state still applies. On the raw
+overload the state itself must be such a document, or the update is skipped.</p>
+<p><strong>A parser returns nothing for a message it cannot type, and the driver falls back to the raw
+overload.</strong> Never drop a message. Raw state lands with no canonical value, so nothing typed reads it.</p>
+<p>The sink also carries discovery (<code>DeviceDiscoveredAsync</code> with a typed discovery record), removal
+(<code>DeviceRemovedAsync</code>), availability, descriptor changes (<code>DeviceCapabilitiesChangedAsync</code>) and
+momentary events (<code>DeviceEventOccurredAsync</code>, with an optional raw payload and observed-at instant).
+A removal of a device's last source that a utility meter reads from does not delete the device: the host keeps it,
+marks the source offline and raises an alert for the user, and the call returns normally. Reporting the source again
+brings the kept device back online.</p>
+<h3 id="a-wasm-drivers-state-is-the-canonical-record-it-names">A WASM driver's state is the canonical record it names</h3>
+<p>A WASM driver has one state import, <code>device-emit-state</code>, and its document is the canonical record
+itself, in the canonical wire form and named by its <code>type</code>:</p>
+<pre><code class="language-json">{&quot;type&quot;:&quot;Switch&quot;,&quot;channels&quot;:[{&quot;index&quot;:1,&quot;isOn&quot;:true}]}
+</code></pre>
+<p>The host reads it with the reader that reads stored typed state and passes it to the sink's canonical
+overload. A document with no <code>type</code>, or whose <code>type</code> is not a canonical device type, stays raw state;
+one that names a canonical type but is not that type's record, or names <code>Unknown</code>, is refused with
+<code>invalid_request</code>. The host does not compare the record's type with the announced device kind. A WASM
+driver passes no vendor payload beside the record, so its source keeps no raw payload. A channel is
+addressed by its canonical key (<code>switch.channels[1].isOn</code>); a document keyed <code>switch.isOn</code> names a key
+no catalogue holds and lands as raw state.</p>
+<p>The WIT already says the document is canonical state with the host as its schema authority, so a WASM driver
+needs nothing beyond that one import. The host does not project raw state through the announced descriptor,
+because that would be the framework-side projector the <a href="../constraints/#plugins-are-drivers-the-framework-never-translates">driver rule</a>
+rules out.</p>
+<h3 id="the-four-parts-of-a-driver">The four parts of a driver</h3>
+<ol>
+<li><strong>A discovery registry</strong>: a concurrent map from whatever id the <em>state</em> event carries to the whole
+typed discovery record, populated at discovery and pruned on the vendor's device-removed event. The
+whole record is stored, because it carries the per-capability vendor keys the parser needs.</li>
+<li><strong>A state parser</strong>: discovery record plus payload to a canonical record, or nothing. It is
+<strong>key-agnostic</strong>: it reads each vendor key off the discovery record and never hardcodes a wire key,
+so discovery and state cannot drift apart.</li>
+<li><strong>A routing method</strong>: a registry hit and a non-null parse go to the typed sink with the raw payload
+retained; a registry miss or a null parse goes to the raw path.</li>
+<li><strong>A command encoder</strong>: canonical command to vendor wire.</li>
+</ol>
+<p>Factor any vendor-label matching into one helper shared by discovery <em>and</em> state, so the two paths
+cannot disagree. Prefer discriminating substrings for suffixed or parenthesised labels and exact
+whole-word matches for single-word labels, and order overlapping substrings longest-first: a
+particulate label of <code>PM1</code> is a prefix of <code>PM10</code>.</p>
+<p>Device state lives in the host, never in plugin memory, and a long-lived connection is opened only
+under a connection-ownership lease
+(<a href="../constraints/#plugins-hold-no-device-state-and-lease-before-connecting">constraints</a>).</p>
+<h2 id="the-command-path">The command path</h2>
+<p><code>IInputPlugin</code> carries two command methods and an opt-in flag:</p>
+<pre><code class="language-csharp">// Raw-property writes: the property map, untranslated.
+Task SendDeviceCommandAsync(string deviceSourceId, string commandName, string payloadJson, CancellationToken ct);
+
+// Canonical intent, translated to the vendor wire by the driver.
+Task SendDeviceCommandAsync(string deviceSourceId, DeviceCommand command, CancellationToken ct);
+bool SupportsTypedCommands =&gt; false;
+</code></pre>
+<p>The typed overload and the flag are default-interface members: the overload throws
+<code>NotSupportedException</code> and the flag is false, so a plugin that does not take canonical commands still
+loads. <strong>A driver opts in by overriding both.</strong> The framework dispatches canonical intent to the typed
+overload only when the flag is true; for a plugin that has not opted in, the canonical endpoint answers
+<code>422</code> rather than falling back.</p>
+<p>A <code>DeviceCommand</code> carries a device type plus an ordered list of capability assignments. Each
+assignment is flat and discriminated by capability kind, with nullable value members for the bool,
+token, number, text and colour cases. It carries canonical keys, tokens and units only; a vendor wire
+value never appears in it. Every <code>bool</code> to <code>&quot;ON&quot;</code>, canonical token to vendor token, unit conversion and
+key remapping happens inside the plugin.</p>
+<p>The string overload receives raw-property writes: the command name is the single property key, or
+<code>composite</code> for several, and the payload is the property map serialised as-is. The framework performs
+no coercion and no canonical mapping on it.</p>
+<h2 id="command-validation-idempotency-and-error-classes">Command validation, idempotency and error classes</h2>
+<p>What the host checks before a command reaches the driver, and how it answers.</p>
+<h3 id="validation">Validation</h3>
+<ul>
+<li>Against the commanded source. A command is validated against the descriptor of the source
+being commanded, never the active source's, and against the device type's catalog. A
+source-targeted command does no failover.</li>
+<li>Channel members are not catalog keys. Only the channel-list key is, so a member is validated
+against the base capability plus the device's channel set.</li>
+<li>Catalog numeric bounds are authoritative. Non-finite numbers are rejected early, because they
+slip past every comparison and later throw a raw serializer message. A numeric string from a widget
+is accepted.</li>
+<li>Text is guarded. Free-form <code>Text</code>, <code>OpenEnum</code> and every <code>TokenSet</code> token are refused when they
+hold NUL or control characters (jsonb cannot store NUL) and are capped in count and length, since
+each is persisted verbatim. An empty <code>TokenSet</code> array is valid and means &quot;the whole home&quot;.</li>
+<li>Raw properties are bounded. The raw-property hatch applies no coercion, caps the map and string
+sizes, rejects NUL recursively, and accepts only keys that are controllable capabilities of the
+target (the logical device's capability rows, or the source's own list for a source-targeted write) or
+unmapped properties the target's state declares writable (the active source's, or the targeted source's);
+an undeclared or read-only key is refused. The caller's device control, time windows and token scope apply,
+and the write is audited.</li>
+<li>Alias spellings of canonical tokens are rewritten to the canonical token before validation.</li>
+</ul>
+<h3 id="idempotency">Idempotency</h3>
+<p>With an <code>Idempotency-Key</code> header, the command-log id is a deterministic, UUIDv5-style derivation scoped
+by device, principal and (when named) target physical device. Two replicas handling a retry compute
+the same primary key and the database collapses the race; a read-before-insert fast path exists, and a
+collision surfaces the winner, so nothing is dispatched twice. Without a key every request inserts its
+own row. A replay answers what the original did, except that a replayed <code>Failed</code> row re-runs the live
+refusal checks, because it may have been a refusal.</p>
+<h3 id="error-classes">Error classes</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Answer</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>The plugin accepted the command</td>
+</tr>
+<tr>
+<td><code>400</code></td>
+<td>A refused command (the problem's <code>errorCode</code> names the failed target); no active source (a scene reports the device offline); the plugin is not running</td>
+</tr>
+<tr>
+<td><code>403</code> / <code>404</code></td>
+<td>Access denied; an unknown or invisible device</td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>The plugin has not opted in to typed commands</td>
+</tr>
+<tr>
+<td><code>502</code></td>
+<td>The plugin reported the command <code>Failed</code>; the problem carries <code>device.command.failed</code> and <code>commandLogId</code>, so a client tells it from a proxy's bare 502 and never reads it as success</td>
+</tr>
+<tr>
+<td><code>504</code></td>
+<td>The adapter deadline passed (a timeout, or an <code>HttpClient</code> cancellation while the caller's token is still live). The command log is marked <code>TimedOut</code> first, as outcome unknown, so it never shows as pending</td>
+</tr>
+<tr>
+<td><code>500</code></td>
+<td>Any other infrastructure fault propagates, so a real server problem is never masked</td>
+</tr>
+</tbody>
+</table></div>
+<p>A serialization failure or deadlock (SQLSTATE 40001/40P01) raised while recording a dispatched command
+is a dispatch failure, not an infrastructure fault: the row is completed <code>Failed</code> with the error text.
+The classification goes through <code>DatabaseContention.IsSerializationFailureOrDeadlock</code>
+(<a href="../constraints/#a-lost-race-is-told-apart-from-contention-only-by-databasecontention">constraints</a>), so
+it is the same whether the provider wraps the fault in <code>InvalidOperationException</code> or raises
+<code>DbUpdateConcurrencyException</code>; every other <code>DbUpdateException</code>, cancellation, timeout and
+out-of-memory still propagates. When the deadlock hits the write that marks the command <code>Accepted</code>, the
+plugin has already sent it, so history can show <code>Failed</code> for a command the device carried out; the
+next state report shows the real state, and a client that repeats a non-idempotent command such as a
+toggle can run it twice.</p>
+<p>For a PTZ command the quiet window is written before the plugin call, so the camera cannot move before
+the window exists; a failed window write does not stop the move.</p>
+<h2 id="the-authoring-helper">The authoring helper</h2>
+<p><code>Reeve.PluginAuthoring</code> is a published package of reusable coercions, so a driver stays thin in
+practice while the framework stays translation-free. It references only <code>Reeve.Contracts</code>, so it is
+legal for a plugin to reference. It is a convenience, <strong>not a trust or enforcement boundary</strong>: nothing
+forces its use, and referencing it grants no capability. A driver may re-implement the few coercions
+it needs instead.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Primitive</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>VendorPayload</code></td>
+<td>Read-only view over a parsed vendor message: pull a value by vendor key and run it through a map or converter.</td>
+</tr>
+<tr>
+<td><code>ToggleMap</code></td>
+<td>Vendor on/off to canonical <code>bool</code>. Recognises <code>ON/OFF</code>, <code>true/false</code>, <code>1/0</code>, <code>yes/no</code>, <code>open/close</code>, JSON booleans and numbers.</td>
+</tr>
+<tr>
+<td><code>ValueMap</code> / <code>EnumTokenMap</code></td>
+<td>Vendor token to canonical token. Construction <strong>rejects a non-canonical target</strong>, so a vendor string cannot escape as a canonical value.</td>
+</tr>
+<tr>
+<td><code>UnitConverters</code></td>
+<td>Pure converters into canonical units: mireds to kelvin, vendor brightness to percent, Fahrenheit to Celsius, energy and power scaling, range clamping.</td>
+</tr>
+<tr>
+<td><code>CanonicalDeviceBuilder</code></td>
+<td>Fluent construction of the typed records, always a real record and never a dictionary: <code>Light</code>, <code>Outlet</code>, <code>Climate</code>, <code>MediaPlayer</code> and <code>Sensor</code>.</td>
+</tr>
+<tr>
+<td><code>DeviceCommandReader</code></td>
+<td>Resolve a command value by canonical key, optionally translating it to the wire in one call.</td>
+</tr>
+<tr>
+<td><code>WireMap</code></td>
+<td>The outbound mirror: canonical value to vendor wire value. It validates the canonical <strong>input</strong> side at construction; vendor strings are the declared outputs.</td>
+</tr>
+<tr>
+<td><code>CanonicalAvailability</code></td>
+<td>Builds the availability descriptor against the generated catalog.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Numeric command translation reuses the inverse converters rather than re-deriving the maths.</p>
+<h2 id="what-only-the-driver-does">What only the driver does</h2>
+<p>Everything that turns vendor data into canonical data, or back, lives in the driver and nowhere else:</p>
+<ul>
+<li>truthiness and every other value coercion (<code>&quot;ON&quot;</code>, <code>1</code>, <code>&quot;open&quot;</code> to <code>true</code>);</li>
+<li>resolving which vendor key carries which capability, at discovery and at state time;</li>
+<li>mapping <code>bool</code> and canonical tokens to the vendor's command values;</li>
+<li>unit conversion in both directions;</li>
+<li>building the per-instance descriptor from what the vendor advertises.</li>
+</ul>
+<p>The host stores what the driver emits and validates what a caller sends against the canonical
+catalog and the descriptor. It holds no projector from vendor payloads to typed devices and no
+per-vendor branch; adding a vendor requires no change outside the plugin.</p>
+<h2 id="rules-the-helper-enforces-and-the-ones-it-cannot">Rules the helper enforces, and the ones it cannot</h2>
+<p>The value rules are in <a href="../constraints/#values-cross-the-driver-boundary-already-canonical">constraints</a>.
+In addition:</p>
+<ul>
+<li>A canonical value with no declared wire form throws, rather than being guessed or passed
+through; silent fallbacks hide real gaps. Tokens a device cannot accept are left unmapped.</li>
+<li>Vendor payloads are not in canonical units. Voltage arrives in millivolts, temperature in
+centi-degrees, energy in the vendor's own scale. The driver converts, the descriptor declares the
+unit, and no client converts.</li>
+<li>Never derive a declared capability from a field's presence in the response schema. A vendor's
+protocol response often carries fields the specific unit does not implement, returning empty or
+false rather than an error. A source that cannot observe a capability reports it as unknown, never
+as false: <code>false</code> for a privacy shutter asserts the camera lacks the hardware.</li>
+<li>An unrecognised token from the wire is dropped, not passed through. The canonical enum is closed,
+and an invented token pollutes the time series.</li>
+<li>Never fabricate a capability. A device or entity the driver cannot classify yields the unknown
+discovery record. A default that maps any unrecognised binary class onto a plausible-looking
+capability is worse than no capability.</li>
+<li>Never force controllability true. It flows from the vendor's own access or configuration signal.</li>
+<li>Occupancy, presence and motion are three slots. A driver does not collapse them.</li>
+<li>An enum is converted whole or not at all. A vendor enum is convertible only when its entire
+emittable token set maps onto the canonical set. Handle one normalising value and the whole owning
+type as a unit.</li>
+<li>The payload reader treats a JSON string as absent for a numeric read. A transport that publishes
+stringly-typed numbers normalises them to JSON numbers before the parser runs.</li>
+<li>A driver never declares the critical flag or per-channel operator names; the host overlays them
+(<a href="../device-model/#per-instance-availability">device-model.md</a>).</li>
+</ul>
+<h2 id="declaring-availability">Declaring availability</h2>
+<p>The descriptor is built against the generated catalog, which supplies the kind, label and canonical
+unit. The plugin contributes only the per-instance facts: presence, controllability and instance
+narrowing. The builder <strong>fails loudly at declaration time</strong> on an unknown key, a kind mismatch, an enum
+token outside the catalog set or a duplicate key, so a driver cannot declare a non-canonical key or
+token.</p>
+<p>Produce the instance's allowed token set by mapping the device's advertised vendor set through the
+<strong>same</strong> vendor-to-canonical maps the state path uses: one tested coercion per enum, shared by both
+directions.</p>
+<p>For a static capability set the framework builds the descriptor itself, once at discovery, through one
+mapper over the typed discovery record: <strong>presence follows from the discovery slot being non-null, and
+controllability from that discovered feature's own controllable flag.</strong> There is no opt-in switch and
+no attribute; an accurate discovery record is the whole contract. Push an explicit descriptor only when
+availability changes at runtime, and push the whole descriptor, because the stored snapshot is
+replaced wholesale.</p>
+<p>A capability whose options are vendor-defined per device (a light's effect list, a fan's preset modes)
+is declared as an <code>OpenEnum</code> whose suggested options ride the instance's allowed-token list; a set of
+such tokens is a <code>TokenSet</code>.</p>
+<h3 id="adding-a-capability-to-the-canonical-model">Adding a capability to the canonical model</h3>
+<p>Adding one is a mechanical four-layer wiring, and a missing layer is a silent hole:</p>
+<ol>
+<li>the member on the canonical record, as an init-only property;</li>
+<li>the matching optional feature slot on the typed discovery record in the SDK;</li>
+<li>the descriptor-builder arm <strong>and</strong> the canonical-state snapshot arm in the framework's discovery
+mapper;</li>
+<li>the resolver arm that reads the value back out of canonical state.</li>
+</ol>
+<p>Then regenerate both artefacts
+(<a href="#canonical-model-code-generation">code generation</a>).</p>
+<h2 id="canonical-model-code-generation">Canonical model code generation</h2>
+<p>The typed records in <code>Reeve.Contracts</code> are the single source of truth for the device model. The
+backend capability catalog (<code>CanonicalCapabilityCatalog.g.cs</code>) and the frontend mirror
+(<code>frontend/src/contracts/generated/canonicalDevices.ts</code>) are generated from them by <code>backend/contracts-codegen</code>
+and committed.</p>
+<ul>
+<li>Reflection over the built contracts assembly, not Roslyn, so attribute values and allowed-token
+sets are type-safe. Output is deterministic: device types in enum order, members in constructor order.</li>
+<li>Init-only properties are capabilities. Widening a primary constructor breaks the ABI of
+already-built plugins, so a new canonical member is an init-only property, and the generator treats
+it as a capability.</li>
+<li>Loud failure. The generator fails on an unmappable member (a plain string would ship as opaque
+text through catalog, storage ordinal and both TypeScript twins), on a resting token the member does
+not allow, on a missing sibling, on a non-numeric power leaf, and on a command rule on a nested
+member.</li>
+<li>The TypeScript emitter mirrors the real JSON form: a type-level string-enum converter yields a
+string enum; otherwise the numeric ordinal is emitted.</li>
+<li>Never hand-edit either generated file. Regenerate with
+<code>dotnet run --project backend/contracts-codegen -- generate</code> and commit both.</li>
+</ul>
+<p>The <code>contracts-codegen</code> CI job runs <code>dotnet run --project backend/contracts-codegen -- check</code> and fails when the
+committed catalog or the frontend mirror drifts from the model.</p>
+<h2 id="unmapped-properties">Unmapped properties</h2>
+<p>Vendor-specific fields go on the record's unmapped-property list, the one place in the canonical
+contract that carries a vendor key and a raw value. Writes arrive through the raw-property endpoint:</p>
+<pre><code class="language-http">POST /api/devices/{id}/raw-properties
+Content-Type: application/json
+
+{ &quot;properties&quot;: { &quot;&lt;vendorKey&gt;&quot;: &lt;jsonValue&gt; } }
+</code></pre>
+<p>The framework forwards the keys and values to the plugin's string command overload untranslated; the
+driver receives exactly what the caller sent. If a property is a real, reusable device capability, add
+it to the canonical model instead
+(<a href="../constraints/#unmapped-vendor-properties-are-an-escape-hatch-not-a-promotion-path">constraints</a>).</p>
+<h2 id="re-description-and-channel-identity">Re-description and channel identity</h2>
+<p>A plugin may re-read a source's current model through <code>RedescribeDeviceAsync</code>, and opts in by
+overriding <code>SupportsRedescribe</code> to <code>true</code>. It is a replica-level call: a replica that does not hold the
+source's connection lease returns <code>NotOwner</code>, so the host can ask the owner. A plugin never returns
+<code>Unreachable</code> for a peer-owned connection; a plugin without a per-source lease never returns
+<code>NotOwner</code>, and a non-clustered host reads <code>NotOwner</code> as <code>Unreachable</code>. Returned descriptors follow
+the ordinary discovery validation and application path, and the result runs through the model change
+pipeline (<a href="../device-model/#device-model-changes">device-model.md</a>).</p>
+<p>Channel declarations carry a stable opaque <code>SourceId</code> assigned by the plugin and a host-facing channel
+number. The number is the canonical channel address; <code>SourceId</code> lets the host match the same physical
+channel when declarations reorder or change. <code>SourceChannelReplacement</code> maps a prior source and
+channel identity to its replacement during re-description, so references survive without treating
+channel numbers as identities. The numbering rules are in
+<a href="../constraints/#capability-keys-are-contract-identifiers">constraints</a>.</p>
+<h2 id="source-removal-notices">Source removal notices</h2>
+<p>A plugin whose sources stand for something outside Reeve (a node on a Matter fabric) implements the
+optional <code>IDeviceSourceRemovalHandler</code>:</p>
+<ul>
+<li><code>OnSourcesRemovedAsync(DeviceSourcesRemovedNotice, ct)</code> is called after an operator's removal
+commits, with the removed source ids, the ids the instance still has (read after the commit) and the
+acting user. The host groups removed sources by plugin instance and calls once per instance, off the
+request, on the replica that served the <code>DELETE</code>, bounded to 30 seconds and logged. The call never
+fails or delays the <code>DELETE</code> and is never retried.</li>
+<li><code>DescribeSourceRemoval(sourceId)</code> is the text the removal dialog shows. Both dialogs fetch it when
+they open (<code>GET /api/logical-devices/{id}/removal-notices</code>,
+<code>GET /api/devices/sources/{sourceId}/removal-notices</code>), asking each source once, concurrently,
+with a 2-second bound each, and show one notice per plugin. It may run concurrently on pool threads,
+so it reads local state only, never blocks and never throws. It is not part of any device DTO,
+because the realtime broadcast and merge paths produce the same DTO and every detail read would pay
+a plugin call per source.</li>
+<li>A removal the plugin itself reported through <code>IDeviceEventSink.DeviceRemovedAsync</code> is not announced.
+A replica that crashes between the commit and the call, an unreachable adapter or a timeout leave the
+plugin untold; the source is already gone in Reeve, and the plugin decides what a retry means. Treat
+the notice as idempotent. WASM plugins never receive it.</li>
+</ul>
+<h2 id="reporting-problems-to-the-operator">Reporting problems to the operator</h2>
+<p>A plugin raises an <strong>issue</strong> through <code>IPluginIssueRegistry</code> with a stable code and a severity,
+optionally with a rendered fix hint, a guided repair flow and a subject, and clears it when the
+condition resolves. The host surfaces issues as alerts. Health checks and audit records answer &quot;is the
+system up&quot; and &quot;who did what&quot;; neither is where an operator looks to find &quot;this bridge needs
+re-authorising&quot;.</p>
+<ul>
+<li>Raising is idempotent per plugin instance, code and optional subject: a second raise updates the
+open alert in place.</li>
+<li>Clearing a code that has no open issue is a no-op, so a plugin never needs to check first. An
+operator's snooze or silence outlives the clear, so a later raise of the same code is suppressed as
+before.</li>
+<li>Metadata is capped at 32 KB and the fix-hint Markdown is sanitised by the host. Metadata is visible
+to any administrator and to the database; never put secrets in it.</li>
+<li>A subject on a code the core maps is refused with <code>ArgumentException</code>.</li>
+</ul>
+<h2 id="reaching-another-plugins-devices">Reaching another plugin's devices</h2>
+<p>A plugin always has full access to the devices it owns. Access to any <em>other</em> plugin's devices
+requires <strong>both</strong> a permission (read or control) and a device-type scope. An in-memory ownership index
+maps a source's external id to its owning plugin instance; it is seeded from the database at start and
+maintained on discover and remove.</p>
+<p>An <strong>absent or empty</strong> device-type list means all types. An operator narrowing a specific requested set
+down to nothing means deny every other plugin's devices. The two are never conflated, and the
+empty-narrowing case fails closed.</p>
+<h2 id="host-services-a-driver-may-need">Host services a driver may need</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Facility</th>
+<th>Contract</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Connection ownership</td>
+<td>A plugin holding a long-lived per-device connection takes a connection-ownership lease before connecting, or every replica opens its own socket to the same device. The lease goes through the cluster at every replica count, so a single node's acquire answers <code>null</code> whenever the replica is not serving. A <code>null</code> lease means &quot;not now&quot;, never &quot;never&quot;: a peer owns the resource, or this replica is not serving (starting, fenced or draining). An exception from <code>TryAcquireAsync</code> is transient as well, because the mutex lets a database error propagate. Retry on a bounded interval, and again after <code>Lost</code> fires or the connection is evicted. Observe the lease's <code>Lost</code> token (or poll <code>IsStillOwnedAsync</code>) and close the connection when it ends; a drain also fires <code>Lost</code>, and the lease stays held until the plugin disposes it.</td>
+</tr>
+<tr>
+<td>Guarded HTTP client</td>
+<td>Egress passes a request-forgery guard (<a href="../security/network-egress/">network egress</a>). Per-host certificate pinning by thumbprint is available for LAN devices that serve HTTPS under a private root; a pinned host accepts only the pinned leaf, and an un-pinned host keeps system validation.</td>
+</tr>
+<tr>
+<td>Object storage</td>
+<td>A namespaced blob store scoped per plugin <strong>type</strong>, so deleting and re-adding an instance keeps its data (<a href="../data/">data.md</a>).</td>
+</tr>
+<tr>
+<td>Discovery helpers</td>
+<td>A dependency-free SSDP search helper and a UPnP event-notification parser. mDNS is not bundled, because it would push a third-party dependency onto every plugin transitively; a plugin that needs mDNS references a library itself.</td>
+</tr>
+<tr>
+<td>Integration transport</td>
+<td>Strictly opt-in on the host-services surface, like the guarded HTTP client. Every plugin must be able to run without one.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Locality-aware plugin APIs are added as <strong>default-implemented members on an existing facade</strong>, never as
+a new positional record parameter (binary-incompatible with every plugin built against the old
+constructor) and never as a new sub-facade interface, because each facade binds one permission code
+and a pure query would then force a manifest change and fresh operator consent.</p>
+<h2 id="packaging">Packaging</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Gives the author</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Reeve.Contracts</code></td>
+<td>The canonical device model: the typed records, the capability-kind enum, the token classes, the unit tokens, the metadata attributes, the canonical command, the availability descriptor and the generated capability catalog.</td>
+</tr>
+<tr>
+<td><code>Reeve.PluginAbstractions</code></td>
+<td>The plugin SDK: the plugin, registration and factory interfaces, the typed state and command overloads, host services and the discovery records. It references only <code>Reeve.Contracts</code> and carries no third-party dependencies.</td>
+</tr>
+<tr>
+<td><code>Reeve.PluginAuthoring</code></td>
+<td>The optional <a href="#the-authoring-helper">authoring helper</a>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>All three are published NuGet packages; a plugin compiles against a released version
+(<a href="../plugins/">plugins.md</a>).</p>
+<h2 id="checklist-for-a-new-driver">Checklist for a new driver</h2>
+<ul>
+<li>Every supported vendor message is parsed to a canonical record and pushed through the typed sink with
+the whole original message as the raw payload; untypeable messages fall back to the raw overload.</li>
+<li><code>SupportsTypedCommands</code> is true and the typed overload translates canonical intent to the vendor
+wire. No framework coercion is relied upon.</li>
+<li>Every device exposes an accurate availability descriptor: presence, controllability,
+instance-narrowed tokens, numeric bounds and unit.</li>
+<li>Every number is in its declared canonical unit, and every enum value is a canonical token from a
+catalog-validated map.</li>
+<li>Vendor-specific fields go to unmapped properties, not faked as canonical capabilities.</li>
+<li>The plugin reports a device's real name or none, never a placeholder it later replaces
+(<a href="../device-model/#the-logical-name-follows-the-primary-source-until-a-user-renames-it">naming</a>).</li>
+<li>A session plugin reports every device it knows in its snapshot on connect
+(<a href="../device-model/#a-down-plugin-instance-holds-its-sources-offline">device-model.md</a>).</li>
+<li>Vendor wire-translation tests drive the <strong>real</strong> mapper end to end. Hand-baked payload fixtures that
+bypass it turn a green suite into cover for a shipped protocol break.</li>
+</ul>
+<h2 id="see-also">See also</h2>
+<ul>
+<li><a href="../device-model/">device-model.md</a>: the vocabulary and its invariants.</li>
+<li><a href="../plugins/">plugins.md</a>: plugin lanes, loading and distribution.</li>
+<li><a href="../integrations/">integrations.md</a>: sidecars, the session plane and protocol-level traps.</li>
+<li><a href="../../development/plugin-authoring/">development/plugin-authoring.md</a>: the authoring guide, lifecycle,
+configuration and discovery matchers.</li>
+<li><a href="../../development/plugin-testkit/">development/plugin-testkit.md</a>: testing a driver.</li>
+</ul>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,1845 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automation and workflows · Reeve docs</title>
+<meta name="description" content="A workflow is a JSON graph of typed nodes executed by topological sort. An automation binds a workflow to one or more triggers. This page covers the graph model, blocks, triggers, execution, waits, we">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../../operations/secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../../operations/running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../../operations/upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../../operations/backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../../operations/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../operations/troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../architecture/device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../../architecture/device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../../architecture/data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../../architecture/automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../architecture/constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../../architecture/glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/security/authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../../architecture/security/authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Automation and workflows</a>
+<a href="../expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../../operations/matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../../operations/media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Reference</p>
+<article class="doc">
+<h1 id="automation-and-workflows">Automation and workflows</h1>
+<p>A workflow is a JSON graph of typed nodes executed by topological sort. An automation binds a workflow to one or more
+triggers. This page covers the graph model, blocks, triggers, execution, waits, webhooks and the debugger.</p>
+<p>Related: <a href="../expressions/">expressions</a> · <a href="../helpers/">helpers</a> · <a href="../blueprints/">blueprints</a>.</p>
+<h2 id="the-editor-is-a-library">The editor is a library</h2>
+<p>The graph editor and the workflow engine are separate libraries. The editor is published on npm as
+<code>@reeve-iot/workflow-core</code> (headless model, editor store, port-type registry, validation), <code>@reeve-iot/workflow-mui</code>
+(canvas, palette, dialogs, configuration panel) and <code>@reeve-iot/workflow-adapters</code> (reads the server's port-type
+vocabulary). The engine is the <code>ReeveWorkflow.*</code> NuGet packages. Sources:
+<a href="https://github.com/reeve-iot/reeve-workflow">github.com/reeve-iot/reeve-workflow</a>.</p>
+<p>The libraries know nothing about devices, rooms, scenes or C#. Reeve adds these parts:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Port types</td>
+<td>Read once per sign-in from <code>GET /api/workflows/port-types</code>, the vocabulary the server's compiler enforces: the library's built-ins plus <code>Device</code>, its subtypes, the channel atoms, <code>Room</code>, <code>Scene</code> and <code>Property&lt;T&gt;</code>. Collection types (<code>Collection&lt;Device&gt;</code>) are derived. Until the read succeeds the editor shows as unavailable, with the reason and a retry.</td>
+</tr>
+<tr>
+<td>Pickers</td>
+<td>The device select lists only devices of a subtype input's type. Other pickers: sub-workflow, command, raw property, <code>Property&lt;T&gt;</code> target (on the three Property blocks and on each <code>Property&lt;X&gt;</code> argument of a <code>SubWorkflow</code> node), and the wait-block hints.</td>
+</tr>
+<tr>
+<td>Live analysis</td>
+<td><code>POST /api/workflows/analysis</code> (needs <code>automations.manage</code> and the same scripting gate as a save) compiles the draft as a save would, writes nothing, and returns the diagnostics and every node's ports. The editor posts each edit, debounced, and lists the diagnostics in one collapsible panel. A click or Enter on a row selects its block. A save's or publish's compile result shows only while there is no live answer.</td>
+</tr>
+<tr>
+<td>Projection controls</td>
+<td>On a direct wire from a <code>Json</code> output they set the wire's <code>projection</code>: a path, a <em>Read as JSON text</em> toggle and, where the target type is unknown, a type picker. In Expression mode the same fields write <code>jsonPath(${previous.&lt;node&gt;.&lt;output&gt;}, &quot;&lt;path&gt;&quot;, &quot;&lt;type&gt;&quot;)</code>, or <code>jsonPathText</code> in JSON text mode. <em>Suggest from a sample</em> proposes paths and types from pasted JSON.</td>
+</tr>
+<tr>
+<td>Node ids</td>
+<td><code>n</code> plus 12 random hex digits (<code>n3f9a2b7c41d0</code>). A UUID would not work because its <code>-</code> cannot appear in <code>${previous.&lt;id&gt;.Value}</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>In a node's panel the expression editor knows the blocks wired before that node: <em>Insert value</em> lists each one's
+outputs (&quot;Get Property → Value&quot;) and inserts <code>${previous.&lt;id&gt;.&lt;output&gt;}</code> at the caret, and the autocomplete offers them
+under <code>previous</code>. A node whose id an expression cannot read (a UUID, a blueprint's <code>light-on</code>) is listed disabled with
+&quot;add the block again&quot;.</p>
+<h2 id="graph-rules-that-hard-block-a-save">Graph rules that hard-block a save</h2>
+<p>The rules are enforced on import and again before execution, not only in the editor.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Exactly one node has no incoming connection, and it is the <strong>Workflow Input</strong> node</td>
+<td>Orphan roots are never auto-connected.</td>
+</tr>
+<tr>
+<td>Every node is reachable</td>
+<td>A disconnected subgraph would be silently dead.</td>
+</tr>
+<tr>
+<td>A node input has <strong>at most one</strong> incoming connection</td>
+<td>Two edges into one input would be ambiguous.</td>
+</tr>
+<tr>
+<td>A sub-workflow's target is a <strong>literal id in node configuration</strong>, never a wire or an expression</td>
+<td>The version manifest must be known before the run starts.</td>
+</tr>
+<tr>
+<td>The graph reads only the root inputs the version declares and writes only the root outputs it declares</td>
+<td>The declarations are the version's signature. A node output a branch forwards must be declared too.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The Workflow Input node is present even with zero declared parameters. To carry a value past a node's direct children
+use passthrough, not a second root.</p>
+<p><strong>A workflow can be switched off.</strong> Reeve stores the flag in <code>automation.workflow_enabled_states</code>. One check decides
+every start: trigger and schedule fires, webhooks, a script's <code>Host.TriggerWorkflowAsync</code>, debug runs, the
+sub-workflow block (before its child starts) and <code>POST /api/workflows/{id}/execute</code>. The execute endpoint checks
+ownership first, so a refusal does not reveal another user's workflow. A refused start is a 400 on the execute
+endpoint, <code>NotRunnable</code> for a script and a logged verdict for a trigger. A workflow with no state row runs. If the
+state cannot be read, the start goes through with a warning. The workflow list and detail endpoints show the stored
+value, and <code>PUT /api/workflows/{id}/enabled</code> is the only write.</p>
+<p>Switching off stops new runs, not admitted ones. A workflow switched off during a two-hour delay still finishes that
+run, because a run killed mid-sequence can leave devices half-set. To stop a run, cancel it (see
+<a href="#concurrency">Cancelling a run</a>). A blueprint update or repair turns a workflow back on only when a binding error had
+turned it off.</p>
+<p>A connection carries no transform or condition. Such a field in a stored graph is dropped on load and never
+executed. Every coercion is an explicit conversion block.</p>
+<h2 id="publishing-and-versioning">Publishing and versioning</h2>
+<p><strong>Save publishes.</strong> The editor's primary Save creates a new published version. Saving a draft is a separate secondary
+action, and automations always run the published version. A draft raises a persistent banner naming the version
+automations actually run. Parameters declared in a draft do not reach the automation binding form until published.</p>
+<p>A workflow with a draft opens on that draft. Until it has been read the editor shows no canvas and offers no Save,
+Save as draft or banner Publish. A failed read says so and offers Retry. The editor asks before closing when the canvas
+or any workflow setting (name, description, folder, parameters, concurrency, timeout, retry and checkpoint policy)
+differs from what was last loaded or saved.</p>
+<p><strong>A save that does not compile is stored, and does not run.</strong> Every write answers with one of seven outcomes. The
+caller acts on the outcome, not on the status code:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Published</code></td>
+<td>The written version is current.</td>
+</tr>
+<tr>
+<td><code>Unchanged</code></td>
+<td>No text was written: Save on an unchanged canvas, a rename, a folder move, or the current text sent back.</td>
+</tr>
+<tr>
+<td><code>DraftCompiles</code>, <code>DraftDoesNotCompile</code>, <code>DraftUnchanged</code>, <code>DraftNotJudged</code></td>
+<td>A draft was written but is not current.</td>
+</tr>
+<tr>
+<td><code>PublishDeferred</code></td>
+<td>A publish is still owed and nothing is known to be wrong.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A create or import that does not compile is therefore <strong>201 with a draft</strong>, not a refusal. The workflow exists, the
+diagnostics say why it cannot run, and automations keep running the version already published. The editor clears its
+&quot;not published&quot; markers only on <code>Published</code> and <code>DraftCompiles</code>, and never offers Publish on <code>Unchanged</code>.</p>
+<p><code>PublishDeferred</code> is a <strong>503</strong> carrying the stored draft and a <code>Retry-After</code>. Resubmitting would create a second
+workflow, so the retry is the publish alone. The simple automation wizard waits out the <code>Retry-After</code> and then
+publishes. Closing it during the wait publishes nothing and removes the stored draft.</p>
+<p>Rollback creates a <em>new</em> version based on the target, so history is kept, and needs its own permission on top of
+ownership. Diff lists added, removed and modified nodes, added and removed edges, and parameter changes. A background
+service prunes versions past a maximum count and an age threshold, but never the active version, the latest draft or
+versions referenced by recent executions.</p>
+<p><strong>A publish disables only the automations it breaks.</strong> Save, Publish of a draft and Rollback compare the input
+parameters the new version declares with those of the version it replaces. Editing inside the graph (configuration,
+expressions, nodes, edges) leaves the declared inputs alone, so no bound automation is touched. A blueprint update or
+repair publishes a re-rendered version without this check and disables nothing.</p>
+<p>When the declarations did change, an enabled automation is switched off only if its stored inputs no longer fit a
+parameter this publish changed:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Change to a parameter</th>
+<th>Disables an automation that</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Added as required, or made required</td>
+<td>has no value for it (by the automation form's own test: a boolean is never missing, a device capability needs both halves)</td>
+</tr>
+<tr>
+<td>Removed or renamed</td>
+<td>sets a value for the old name</td>
+</tr>
+<tr>
+<td>Type changed</td>
+<td>sets a value for it</td>
+</tr>
+</tbody>
+</table></div>
+<p>Adding an optional parameter, making one optional, a relabel or a reorder disables nothing. A mismatch on a parameter
+the publish did not touch is not blamed on it. Save returns the automations it disabled with the parameters that broke
+them, and the editor stays open to show them. Publish and Rollback apply the same rule but return no list. A draft
+save publishes nothing and disables nothing.</p>
+<p>Access to another user's workflow (versions, diffs, executions, publish, rollback) returns <strong>not found</strong>, never
+forbidden, so existence is not leaked. The cross-user execution history is gated on audit viewing.</p>
+<p><code>GET api/workflows/executions</code> lists runs across users. It filters by workflow, start date, any number of <code>status</code>
+values (anything but a single status name, such as a number or a comma list, is <code>400</code>) and <code>pluginTypeId</code>, which
+selects the live runs that use that plugin's workflow blocks. The plugin filter can miss runs whose blocks only a peer
+replica holds, until that peer has reported its block ids. The answer carries <code>Reeve-Applied-Filters</code> naming the
+filters it applied. A replica that cannot filter sends no such header, and the page then shows that instead of a list
+with Cancel.</p>
+<h2 id="a-run-is-pinned-to-the-version-tree-it-started-with">A run is pinned to the version tree it started with</h2>
+<p>At root start the engine records the root's version and builds a <strong>manifest</strong> pinning every statically referenced
+sub-workflow to its then-published version. Suspend and resume, restart and crash recovery reload the pinned versions,
+never the live current version.</p>
+<p>There is no fallback. An unresolvable pin fails the run with an explicit reason. Edits reach only new runs, and a
+resumed run behaving &quot;as though it were the old graph&quot; is behaving correctly. A sub-workflow target must be a literal
+id because the manifest is built statically. A wire or an expression on that input is rejected at save, import and
+publish.</p>
+<p><strong>A start compiles what it runs, and a refusal is recorded.</strong> Admission re-compiles the pinned version, so a workflow
+whose stored version no longer compiles (its plugin uninstalled, a script refused) does not start. The run is recorded
+as <strong>Failed</strong> with a <code>failureReason</code> and appears under &quot;has errors&quot; in the automation's history:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th><code>failureReason</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>did-not-compile</code></td>
+<td>The version does not compile. The diagnostics are the version's.</td>
+</tr>
+<tr>
+<td><code>compilation-unanswered</code></td>
+<td>Whether it compiles could not be answered.</td>
+</tr>
+<tr>
+<td><code>start-arguments-invalid</code></td>
+<td>The start arguments do not fit the workflow's parameters.</td>
+</tr>
+<tr>
+<td><code>node-validation-refused</code></td>
+<td>A node the host's validator refuses.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A run already under way is never re-judged. A refusal is reported by door:</p>
+<ul>
+<li>The trigger runner (every webhook fire goes through it) logs it once per verdict at Warning.</li>
+<li>A script's <code>Host.TriggerWorkflowAsync</code> throws <code>WorkflowStartRefusedException</code> with the reason and the problems. The
+reason is <code>NotAdmitted</code> when the concurrency mode or safe mode did not let the run start.</li>
+<li>A debug execute answers the refusal and ends the session <code>Cancelled</code>. For the two findings reasons the answer is a
+400 with the findings under <code>diagnostics</code>.</li>
+</ul>
+<p>A script-started run that parks on a wait before reaching an ending (<code>WaitForTrigger</code>, <code>WaitForProperty</code>,
+<code>WaitTemplate</code>, or a <code>SubWorkflow</code> whose child parks) is not refused. <code>Host.TriggerWorkflowAsync</code> throws
+<code>WorkflowParkedException</code> with the <code>WorkflowId</code> and the parked run's <code>ExecutionId</code>, and the run resumes on its own. A
+<code>WaitForDuration</code> never parks such a run: it sleeps in place and the script waits.</p>
+<h2 id="triggers">Triggers</h2>
+<p>Each trigger type is a plugin registered under a string id. Triggers run off the request thread.</p>
+<p><strong>Where they run.</strong> <code>Cron</code>, <code>Sun</code>, <code>Webhook</code> and every third-party or WASM trigger type run on <strong>one</strong> replica, the
+one that holds the <code>trigger-host</code> role. When that replica drains or loses the role, its triggers stop firing. The other
+types (<code>StateChange</code>, <code>DeviceEvent</code>, the geofence and camera types) are armed on <strong>every</strong> replica, so the replica that
+received a broadcast can fire on it, and fire de-duplication collapses the fan-out to one run. State such a trigger
+keeps between fires must be cluster-wide, never a field on the plugin.</p>
+<p>The de-duplication key includes the trigger row, so it collapses only copies of one fire made by sibling replicas. One
+event that matches two triggers is two fires and runs twice, as on a single replica.</p>
+<p><strong>A device the workflow's owner may not view.</strong> A trigger bound to one device (<code>StateChange</code> on a device, <code>DeviceEvent</code>,
+<code>CameraMotion</code>, <code>CameraObjectDetected</code>, <code>CameraPlateRecognized</code> or <code>CameraSoundDetected</code>) asks, when it fires, whether the owner of the automation's workflow
+may view that device. The check is the one the device read blocks use, including time windows. It comes before the
+fire is claimed. If the owner may not view the device, the fire is dropped: it starts no run and wakes no parked run.
+The drop is logged once per automation and device until the owner may view the device again. A failed lookup drops its
+fires with a warning.</p>
+<h3 id="fire-de-duplication-keys">Fire de-duplication keys</h3>
+<p>A replica's trigger sees only what that replica ingested, so the key is built only from what every copy of one
+occurrence carries identically, never from a replica's clock. Sources with an observed-at (Zigbee2MQTT <code>last_seen</code>,
+plugins setting <code>LastUpdateUtc</code>, helper change times, location fixes, geofence crossings, events with an observed-at)
+get a key that names the occurrence. Sources without one (Zigbee2MQTT without <code>last_seen</code>, Home Assistant discovery,
+virtual devices, a WASM driver's <code>device_emit_state</code>) get a key from a hash of the payload, which names only the
+payload.</p>
+<p>A state snapshot with no observed-at, no raw payload and no canonical values has no key. The trigger refuses it with a
+logged warning instead of firing on every replica. A producer event id (Frigate's names a tracked object that several
+events share) does not name an occurrence, so two ids are two keys.</p>
+<p>A payload-named key (it starts with <code>payload:</code>) is held by the first replica process that claims it, for the
+de-duplication window. Each later claim by the same process renews the window, and any other process is refused. A
+motion sensor reporting <code>true</code>, <code>false</code>, <code>true</code> with identical payloads runs twice, and one broadcast still runs once.
+While Redis answers, no occurrence runs on two replicas. An occurrence can be under-fired: a repeat that only a
+non-holder sees is not run, a restarted replica or a camera trigger whose cooldown claim another replica won is
+refused while the holder keeps the key, and a draining or fenced holder refuses its own fires and every peer's, so a
+repeat inside its window runs nowhere. The key lapses one window after the holder's last claim. A redelivery of one
+message to the holder (an MQTT QoS 1 duplicate) runs again when the key is payload-named, although a state trigger
+still sees no edge in it.</p>
+<h3 id="re-arming-and-bounded-starts">Re-arming and bounded starts</h3>
+<p>A trigger's plugin is built from its identity (type and configuration). The automation's run parameters (workflow,
+inputs, debug mode) are read when a run is taken up. Every automation, trigger and workflow write reaches all replicas
+and wakes their trigger lanes, with a 30 s sync as the backstop. A cycle rebuilds only a trigger whose identity differs
+from its row. Until a replica has rebuilt it, a run from the old plugin is refused and its fire wakes no parked run,
+so a stale plugin never answers an event the new configuration ignores. Editing the workflow, inputs or debug mode
+rebuilds nothing, and the next run on any replica uses the new values, including one already queued. A changed plugin
+grant re-arms an armed WASM trigger.</p>
+<p>Each trigger's <code>StartAsync</code> gets 5 s. A start that throws or times out writes an in-memory failed-to-arm record
+(reason <code>TimedOut</code>, or <code>Faulted</code> with the exception message, and the UTC time), cleared when the trigger arms. An
+abandoned start is never armed and cannot fire an automation. A start that never finishes leaves the trigger unarmed
+until the process restarts, and System status shows <code>automation.trigger_unarmed</code> (see <a href="#traps">Traps</a>).</p>
+<h3 id="trigger-types">Trigger types</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Trigger</th>
+<th>Fires on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>StateChange</code></td>
+<td>A device capability transition (<code>Any → Y</code> or <code>X → Y</code>), or a helper change. <code>Any → Y</code> compares with an <strong>operator</strong>: <code>eq</code> (default), <code>ne</code>, <code>gt</code>, <code>gte</code>, <code>lt</code>, <code>lte</code>.</td>
+</tr>
+<tr>
+<td><code>Cron</code></td>
+<td>A schedule, evaluated in the <strong>household time zone</strong> (an unset or unknown zone degrades to UTC). A non-string expression is validated at save.</td>
+</tr>
+<tr>
+<td><code>Sun</code></td>
+<td>Sunrise or sunset with an optional <code>offsetMinutes</code> (a whole number, negative for before), from <strong>household coordinates</strong>.</td>
+</tr>
+<tr>
+<td><code>DeviceEvent</code></td>
+<td>A momentary device event such as a button press.</td>
+</tr>
+<tr>
+<td><code>Webhook</code></td>
+<td>An inbound HTTP request (see <a href="#webhook-triggers">Webhook triggers</a>).</td>
+</tr>
+<tr>
+<td><code>GeofenceEnter</code> / <code>GeofenceLeave</code></td>
+<td>A monitored geofence crossing.</td>
+</tr>
+<tr>
+<td><code>CameraObjectDetected</code></td>
+<td>A camera recognised an object (<code>camera.objectDetected</code>). Optional filters: object class, zone, confidence floor, and a cluster-wide minimum interval between fires.</td>
+</tr>
+<tr>
+<td><code>CameraPlateRecognized</code></td>
+<td>A camera read a plate (<code>camera.plateRecognized</code>), matched against the trigger's own list in one of three modes: one of the list, not in the list, any plate.</td>
+</tr>
+<tr>
+<td><code>CameraSoundDetected</code></td>
+<td>A camera named a sound (<code>camera.soundDetected</code>). Optional comma-separated list of sound classes (matched ignoring case) and a cluster-wide minimum interval per sound class.</td>
+</tr>
+<tr>
+<td><code>CameraMotion</code></td>
+<td>A camera's motion started or stopped (<code>camera.motionStarted</code> / <code>camera.motionStopped</code>), from whichever source saw it. Bound to one camera with an <code>edge</code> of <code>started</code> (default) or <code>stopped</code>. Fires once per edge per stretch of motion. Optional cluster-wide minimum interval.</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Coordinates gate sun triggers</td>
+<td>A sun trigger has no firing time while the home has no location (<code>latitude</code> and <code>longitude</code> are <code>null</code>; <code>0, 0</code> is a real place). Each trigger logs one warning when it starts waiting and one line when it resumes. The one-minute maintenance pass raises <code>home.location_missing</code> with the count of enabled automations whose sun triggers wait.</td>
+</tr>
+<tr>
+<td>One subject per state-change trigger</td>
+<td>Exactly one of a device id or a helper id. A device form must supply the <strong>canonical</strong> capability key; a vendor-only key is rejected. Switching the subject in the automation form clears the other one.</td>
+</tr>
+<tr>
+<td>A state-change trigger needs a target value</td>
+<td><code>toValue</code> is required and a blank string counts as missing. The form marks the field required and refuses the save while it, or the device, capability or helper, is empty.</td>
+</tr>
+<tr>
+<td>A comparison fires on the crossing</td>
+<td><code>Any → Y</code> fires when the comparison starts holding and stays quiet while it keeps holding. <code>lt 20</code> fires at 19.9 and not again at 19.8. It fires a second time only after the value leaves the predicate and re-enters.</td>
+</tr>
+<tr>
+<td>Equality compares meaning</td>
+<td><code>eq</code>, <code>ne</code> and <code>fromValue</code> match two numbers that are the same number however written (<code>1E+16</code> and <code>10000000000000000</code>) on a Number capability and on a helper holding a JSON number. On a helper they also match two JSON strings that decode to the same text (<code>&quot;R\u0026B&quot;</code> and <code>&quot;R&amp;B&quot;</code>). Everything else, including every Text, OpenEnum and Enum capability, compares as exact text, so <code>1.1</code> and <code>1.10</code> differ.</td>
+</tr>
+<tr>
+<td>A comparison needs numbers on both sides</td>
+<td><code>gt</code>/<code>gte</code>/<code>lt</code>/<code>lte</code> parse both sides invariantly. A side that does not parse makes the predicate false, so a text capability compared numerically never fires. An absent observed value satisfies nothing, <code>ne</code> included, so a device that stopped reporting does not read as &quot;not equal to 22&quot;.</td>
+</tr>
+<tr>
+<td>An operator and a <code>fromValue</code> are mutually exclusive</td>
+<td><code>X → Y</code> is an equality on both ends, so pairing it with an operator is refused at admission. A configuration key holding JSON <code>null</code> counts as absent. An unrecognised operator name is refused too. A hand-edited row carrying one arms a trigger that satisfies nothing.</td>
+</tr>
+<tr>
+<td>Helper changes</td>
+<td>Helper writes emit synthetic events, so ordinary state-change triggers fire on them. The trigger compares the change's own previous and new value.</td>
+</tr>
+<tr>
+<td>Geofence consent</td>
+<td>A geofence trigger defaults to the automation owner and refuses another user unless explicitly authorised.</td>
+</tr>
+<tr>
+<td>No expressions in trigger config</td>
+<td>Expressions apply to action-block input ports only.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>First edge after arming.</strong> A device <code>StateChange</code> trigger keeps the last value it saw per instance. A fresh instance
+(created, edited, enabled, restarted or failed over to) has none, and the first real edge must still fire. So the
+trigger takes its reference from the row the incoming report replaced:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Event reaching the trigger</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The replaced row reads the key, the instance has no reference</td>
+<td>The replaced row's value is the previous value. It fires if that is the configured transition.</td>
+</tr>
+<tr>
+<td>First report ever, or the replaced row cannot read the key or held no typed state (raw-only)</td>
+<td>The report seeds the instance. No edge.</td>
+</tr>
+<tr>
+<td>The instance has a reference</td>
+<td>Its own value is the previous value, unless it missed writes on the same source (a version gap). Then the replaced row's value is used.</td>
+</tr>
+<tr>
+<td>A report the freshness gate drops, another source's report, a raw-only report, the location service, a helper</td>
+<td>No edge from the replaced row. The instance's own value is used, or the first sighting seeds.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A replaced row of a source that is not the active one is never used. A source that mixes raw-only and canonical
+reports leaves the first canonical report after a raw-only one without a reference, so a fresh instance seeds on it
+and the first edge does not fire.</p>
+<p><strong>Trigger secrets are encrypted at rest.</strong> A field the trigger type declares Sensitive (the <code>Webhook</code> secret) is stored
+as <code>enc:</code> plus data-protection ciphertext, and the owner-facing API shows it as <code>***</code>. A value that cannot be
+decrypted (a lost key) becomes a random string, so the webhook refuses every caller.</p>
+<p><strong>Secret headers.</strong> <code>HttpRequest</code> <code>Headers</code> are secret-capable: values are stored as <code>enc:</code> under a per-workflow
+purpose, or as a <code>ref:</code> through the binding policy. Imports (bundle import, blueprint install, marketplace rollback)
+drop what an edit would refuse and list it as <code>droppedSecrets</code>. Exports mask protected values. See <a href="../../architecture/security/secrets-and-audit/#secret-headers-of-workflow-nodes">secrets and audit</a>.</p>
+<p><strong>The workflow schema at boot.</strong> The workflow library migrates its own tables before the host's migration. A replica
+with <code>Database:Startup:RunMigrationsOnStartup=false</code> only verifies the schema and fails its boot with exit code 75
+while it is not migrated.</p>
+<h3 id="camera-triggers">Camera triggers</h3>
+<p>The camera triggers bind to the canonical <code>Camera</code> type, not to a vendor. Any camera plugin can drive them, and one
+that cannot detect never fires.</p>
+<ul>
+<li>The zone filter matches the <strong>first</strong> zone the plugin reported. An object in both <code>porch</code> and <code>driveway</code> may not
+match <code>zone=driveway</code>.</li>
+<li>The object, sound and motion triggers have a minimum interval. The plate trigger has none.</li>
+<li>A plate is a claim made by whatever published to the camera's broker, which listens anonymously on the workload
+network. A wrong firing can open a gate.</li>
+<li>React to a sound with <code>CameraSoundDetected</code>, not <code>DeviceEvent</code>: the generic trigger carries no sound class. A sound
+reported without a class never matches a sound filter.</li>
+</ul>
+<p><code>CameraMotion</code> fires on the published edges of a stretch of motion. Each edge carries the stretch id
+(<code>${trigger.stretchId}</code>) so a workflow can pair a start with its stop. An edge the host publishes twice fires once.</p>
+<p><code>CameraMotion</code> differs from a <code>StateChange</code> on <code>camera.motion</code>. <code>StateChange</code> watches only the owning plugin's own
+motion sensor and is not PTZ-masked. <code>CameraMotion</code> counts every source. Motion that starts during or just after a
+camera move is held back until it pauses for about 6 s, while motion already visible before the move keeps counting. A
+camera whose plugin reports no motion at all (an RTSP-only camera) can only use <code>CameraMotion</code>.</p>
+<p>A <code>DeviceEvent</code> trigger with no event type on a camera whose plugin reports motion also fires on each motion edge. Set
+its event type, or use <code>CameraMotion</code>.</p>
+<p><strong>WASM plugins cannot supply a fire payload.</strong> A sandboxed trigger fires with an envelope holding just <code>id</code> and
+<code>firedAt</code>, so <code>${trigger.&lt;field&gt;}</code> is empty for it.</p>
+<h3 id="how-a-fire-becomes-a-run">How a fire becomes a run</h3>
+<p><strong>What a fire payload may carry.</strong> The host drops, with a warning naming the key and the rule (never the value), in the
+server log and in the history of the run the fire starts and of each parked run it wakes: an empty key, a top-level
+date (it would read as text after a wait; send an ISO string or a number), a value that does not serialise to JSON, a
+value over 1024 bytes with its key, and every key past the 32nd. An object or array is kept as a read-only JSON copy
+taken at the fire, and <code>${trigger.&lt;field&gt;}</code> reads it whole as <code>Json</code>.</p>
+<p>A fire does not run the workflow. The host puts a work item on the replica's <strong>trigger run queue</strong> and returns, so
+the plugin that fired is never held up by a run. Otherwise a long <code>WaitForDuration</code> in one automation would stall the
+loop that hands each device state change to every subscriber, and other automations would miss state changes.</p>
+<p>The queue has two lanes. A fire passes through them in this order:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Lane</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Waiters</td>
+<td>Notification (two workers)</td>
+<td>A wake is published for every run parked on that trigger. These are short lookups on a lane of their own, so a <code>WaitForTrigger</code> hears its trigger even while every run slot is held by a sleeping run. Only then is the fire's run queued, so a run that suspends on its own trigger is not woken by the fire that started it.</td>
+</tr>
+<tr>
+<td>Match gate</td>
+<td>Run (<code>MaxConcurrent</code> workers)</td>
+<td>Checked when a worker takes the run up, which can be minutes after the fire. The run is skipped when the automation or the firing trigger has since been disabled or deleted, so switching off a misbehaving automation also stops its queued runs. It is also skipped, and the automation stopped, when a named device was removed (see <a href="#removed-device-stop">Removed device stop</a>); a failed check lets the run start. An <code>All</code> automation checks its other triggers now.</td>
+</tr>
+<tr>
+<td>Run</td>
+<td>Run</td>
+<td>The workflow starts with the fire, the automation's inputs and its debug flag. The concurrency mode decides what happens if a run is already going (see <a href="#concurrency">Concurrency</a>).</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The run's token is the queue's</td>
+<td>Runs are cancelled when the queue stops, not when their trigger is stopped or re-armed. A configuration edit does not cancel a run its old trigger already started. Deleting the workflow does.</td>
+</tr>
+<tr>
+<td>A full lane drops the newest fire</td>
+<td>Each lane holds <code>QueueCapacity</code> items (default 1000). A full notification lane drops the whole fire, counted as <code>reason=&quot;notification_queue_full&quot;</code>. If the run lane refuses after a successful de-duplication claim, the fire is dropped with a throttled warning and <code>reason=&quot;queue_full&quot;</code>. It never runs inline.</td>
+</tr>
+<tr>
+<td>A run holds its worker for its whole length</td>
+<td>A sleeping run occupies a slot until it wakes. <code>Automations:TriggerRuns:MaxConcurrent</code> defaults to 32 and must exceed the number of sleeping automations expected at once, or every other automation's fire waits. A sleep of <code>DurableSleepParkWhenAtLeastSeconds</code> or longer parks instead (see <a href="#a-long-sleep-parks-its-run">A long sleep parks its run</a>).</td>
+</tr>
+<tr>
+<td>Shutdown</td>
+<td>Fires are accepted and runs keep going until every trigger host has stopped. Then the queue stops accepting, cancels running runs, discards queued ones and waits for the workers up to the host's shutdown timeout. A discarded run, or a fire refused after that point, counts as <code>reason=&quot;shutting_down&quot;</code>. Resumable state is in Postgres.</td>
+</tr>
+<tr>
+<td>Order and trace</td>
+<td>Fires of one automation are admitted in the order they were queued (see <a href="#concurrency">Concurrency</a>). The run opens a <code>trigger.run</code> span (tagged <code>automation.id</code>, <code>trigger.id</code>) under the fire's trace.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="combining-triggers">Combining triggers</h2>
+<p>An automation's triggers combine one of two ways, set by <code>TriggerMatchMode</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Any</code></td>
+<td>Default. Whichever trigger fires, the run starts.</td>
+</tr>
+<tr>
+<td><code>All</code></td>
+<td>A trigger firing starts the run only when <strong>every other enabled trigger is satisfied at that moment</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The mode is in the Advanced automation editor under the trigger list, from the first trigger on.</p>
+<p>In <code>All</code> mode every trigger keeps its own edge, and a change to any of them wakes the check. &quot;Inside below 20 <strong>and</strong>
+outside below 10&quot; fires whichever threshold crosses last: inside crossing while outside is still 11 starts nothing, and
+outside crossing later finds inside satisfied and runs. One physical situation starts exactly one run.</p>
+<p>Only <code>StateChange</code> (a device canonical capability or a helper value) can answer &quot;satisfied now?&quot;. <code>DeviceEvent</code>,
+<code>Webhook</code>, <code>Cron</code>, <code>Sun</code>, <code>Camera*</code>, <code>Geofence*</code> and every third-party or WASM type cannot, because an event has no
+value outside its own instant. A sibling bound to a device the workflow's owner may not view counts as not satisfied,
+and its state is not read, so the run cannot leak the device state one bit per fire. A failed lookup counts those
+siblings as not satisfied.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>At most one event in an <code>All</code> set</td>
+<td>Two events never happen at the same moment. Refused at admission, on the automation endpoints and on the single-trigger ones.</td>
+</tr>
+<tr>
+<td>An <code>X → Y</code> state change counts as an event</td>
+<td>It can be the one edge but never answers as a sibling.</td>
+</tr>
+<tr>
+<td>A leaf that cannot be evaluated holds the run back</td>
+<td>Device deleted, value never reported, an evaluator that threw. The skip is logged, no audit row is written.</td>
+</tr>
+<tr>
+<td>A disabled trigger is not a leaf</td>
+<td>It is neither counted at admission nor consulted at fire time. Wakes still go out on a held-back fire.</td>
+</tr>
+<tr>
+<td>The firing trigger's identity is checked at fire time</td>
+<td>Its type and configuration must equal what its plugin was built from, or the run is refused. The run then uses the workflow, inputs and debug mode the automation holds at that moment.</td>
+</tr>
+<tr>
+<td>Siblings are read at fire time</td>
+<td>A trigger is re-armed only when its own type or configuration changes, so a sibling edit takes effect at once.</td>
+</tr>
+<tr>
+<td>A failure to read the mode runs the automation</td>
+<td>Almost every automation is <code>Any</code>, and holding them back on a transient read failure would silence the home. Every uncertainty after the mode is known to be <code>All</code> fails closed.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Time-of-day and sun windows are not available as <code>All</code> leaves: a window that opens needs a scheduled wake at its
+boundary, or &quot;inside below 20 and after sunset&quot; would go silent when sunset arrives after the temperature crossed.</p>
+<p><strong>Host-reserved configuration key.</strong> Every trigger plugin, including a sandboxed one that never declared it, receives
+<code>__triggerId</code> in its configuration: the trigger row's id as a GUID string, and the only stable identity a trigger has
+(<code>TriggerContext.OwnerId</code> is the automation author's user id). A stored value for that key is overwritten.</p>
+<h2 id="blocks">Blocks</h2>
+<p>Block factories declare their input ports, output ports, sub-canvas names and configuration schema. The config panel,
+sub-canvas navigation and the palette are generated from those declarations. Plugins register further block types
+through the block-plugin interface. <code>*</code> marks a required input. Any input port also accepts an <code>expr:</code> expression.</p>
+<p><strong>A block the host cannot describe is not registered.</strong> A plugin block that throws while the host reads its
+description (for example one built against an incompatible SDK) is refused at registration and logged at Error with
+its block type id. It is then absent from the palette and from every run, as an uninstalled one is. Rebuild the plugin
+against a compatible SDK.</p>
+<p>The engine merges node configuration into any input a wire did not fill. So an input port is authorable only when the
+factory also declares a config field of the same name, and that field must be <code>Required: false</code>. Ports with no
+literal form (pickers) have no such field.</p>
+<p><strong>Where they come from.</strong> The generic blocks (<code>IfElse</code>, the loops, <code>TryCatch</code>, <code>Rethrow</code>, <code>Expression</code>, <code>Filter</code>,
+<code>Math</code>, <code>ParseJson</code>, <code>WaitForDuration</code>, the six conversions, <code>HttpRequest</code> and <code>SubWorkflow</code>) ship in the
+<code>ReeveWorkflow.Blocks</code> package and know nothing about devices. Reeve replaces two of them with its own rule:
+<code>HttpRequest</code> uses the request-forgery-guarded client (and validates its URL), and <code>SubWorkflow</code> checks that the target
+belongs to the running workflow's owner.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Block</th>
+<th>Ports and sub-canvases</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>IfElse</code></td>
+<td>in <code>Condition*: Boolean</code>; sub-canvases <code>Then</code>, <code>Else</code></td>
+</tr>
+<tr>
+<td><code>Expression</code></td>
+<td>in <code>Expression*: $T</code> → out <code>Result: $T</code>. Puts an expression result on a wireable port, for example into <code>IfElse.Condition</code>. The config defaults to <code>expr: </code> so the panel opens in expression mode.</td>
+</tr>
+<tr>
+<td><code>WhileLoop</code></td>
+<td>out <code>Iterations: Int</code>; sub-canvas <code>Body</code> (provides <code>Continue: Boolean</code>); config <code>MaxIterations</code></td>
+</tr>
+<tr>
+<td><code>ForLoop</code></td>
+<td>in <code>From</code>/<code>To</code>/<code>Step: Number</code>; out <code>Results</code>, <code>Iterations</code>; sub-canvas <code>Body</code> (exposes <code>Index</code>, <code>Current</code>); config <code>MaxIterations</code></td>
+</tr>
+<tr>
+<td><code>IterateOver</code></td>
+<td>in <code>Collection*</code>; out <code>Results</code>; sub-canvas <code>Body</code> (exposes <code>Index</code>, <code>Item</code>); config <code>MaxItems</code></td>
+</tr>
+<tr>
+<td><code>TryCatch</code></td>
+<td>out <code>CaughtError: Boolean</code>, <code>ErrorMessage: String</code>; sub-canvases <code>Try</code>, <code>Catch</code> (exposes <code>Error</code>, <code>Message</code>, <code>ExceptionType</code>, <code>FailedBlockTypeId</code>), <code>Finally</code></td>
+</tr>
+<tr>
+<td><code>Rethrow</code></td>
+<td>config <code>Message</code>; re-throws inside a <code>Catch</code> canvas</td>
+</tr>
+<tr>
+<td><code>StringToInt</code>, <code>IntToString</code>, <code>StringToBool</code>, <code>BoolToString</code>, <code>NumberToString</code>, <code>StringToNumber</code></td>
+<td>in <code>Value*</code> → out <code>Result</code></td>
+</tr>
+<tr>
+<td><code>GetProperty</code></td>
+<td>in <code>Target*: Property&lt;$T&gt;</code> → out <code>Value: $T</code>. Reads the active source's canonical state. See <a href="#property-blocks">Property blocks</a>.</td>
+</tr>
+<tr>
+<td><code>GetRawDeviceProperty</code></td>
+<td>in <code>Device*</code> → out <code>Value: String</code>; config <code>PropertyKey</code> (unmapped vendor property). A device the workflow owner may not view fails with <code>device.not-found</code>, as a missing one does.</td>
+</tr>
+<tr>
+<td><code>GetDevices</code></td>
+<td>in <code>Room: Room</code>, <code>DeviceType: String</code> → out <code>Devices: Collection&lt;Device&gt;</code>, the matching devices the workflow owner may view. Each item is <code>{ Id, FriendlyName, DeviceType, RoomId }</code>. Every <code>Device</code> port accepts one such item or a device id.</td>
+</tr>
+<tr>
+<td><code>GetRooms</code></td>
+<td>out <code>Rooms: Collection&lt;Room&gt;</code>, each <code>{ Id, Name }</code></td>
+</tr>
+<tr>
+<td><code>GetCameraMediaUrl</code></td>
+<td>in <code>Device*: Device</code>, <code>EventId: String</code> → out <code>SnapshotUrl</code>, <code>ClipUrl: String</code>. Links to the snapshot and clip the camera kept for one detection. A link comes back <strong>empty</strong> when the camera keeps no such recording, the workload is down or the plugin declared a bad template, so empty is not proof there was nothing to see. The links open only in a signed-in client (a browser session or the app), not from a bearer-only client. They stop working when the plugin's retention expires. See <a href="../../architecture/camera-media/">camera-media.md</a>.</td>
+</tr>
+<tr>
+<td><code>SetProperty</code></td>
+<td>in <code>Target*: Property&lt;$T&gt;</code>, <code>Value*: $T</code> → out <code>Status</code>, <code>CommandLogId</code>. Sends the canonical command of the key's kind. A value off the CLR type of <code>T</code> fails the node, naming the port.</td>
+</tr>
+<tr>
+<td><code>WaitForProperty</code></td>
+<td>in <code>Target*: Property&lt;$T&gt;</code>, <code>Predicate*: Expression&lt;Boolean&gt;</code>, <code>TimeoutSeconds</code> → out <code>Outcome</code>, <code>Value: $T?</code>. See <a href="#property-blocks">Property blocks</a> and <a href="#wait-blocks">wait blocks</a>.</td>
+</tr>
+<tr>
+<td><code>SetRawDeviceProperty</code></td>
+<td>in <code>DeviceId*</code>, <code>Value</code> → out <code>Status</code>, <code>CommandLogId</code>; config <code>PropertyKey</code>. Sends <code>{ PropertyKey: Value }</code> with the run owner's device access. A hidden device fails with <code>device.not-found</code>. A device the owner may view but not control (or only outside a time window) is refused with the access error. The key must be a writable unmapped property the device's active source declares, or one of its controllable capabilities. The write is audited.</td>
+</tr>
+<tr>
+<td><code>SetHelperValue</code> / <code>IncrementHelper</code></td>
+<td>in <code>HelperId*</code> plus <code>Value*</code> or <code>Delta</code> → out <code>HelperId</code>, <code>ValueJson</code></td>
+</tr>
+<tr>
+<td><code>Math</code></td>
+<td>in <code>A*</code>, <code>B*: Number</code>, <code>Op</code> → out <code>Result</code>, <code>Error</code>. <code>Filter</code>: in <code>Collection*</code>, <code>Property</code>, <code>Value</code> → out <code>Filtered</code>. <code>ParseJson</code>: in <code>Json*</code>, <code>Path*</code> → out <code>Value</code>, <code>Success</code>.</td>
+</tr>
+<tr>
+<td><code>HttpRequest</code></td>
+<td>in <code>Url*</code>, <code>Method</code>, <code>Headers: Map&lt;String,String&gt;</code> (secret-capable values), <code>Body</code>, <code>TimeoutSeconds</code>, <code>ThrowOnFailure</code> → out <code>StatusCode</code>, <code>Body</code>, <code>Success</code></td>
+</tr>
+<tr>
+<td><code>SendNotification</code></td>
+<td>in <code>Title*</code>, <code>Message*</code>, <code>Level</code> (blank means <code>info</code>). See below.</td>
+</tr>
+<tr>
+<td><code>SendCameraNotification</code></td>
+<td>in <code>Title*</code>, <code>Message*</code>, <code>Level</code>, <code>Device*: Device</code>, <code>EventId: String</code>, <code>Media: String</code>. See below.</td>
+</tr>
+<tr>
+<td><code>ActivateScene</code></td>
+<td>in <code>Scene*</code>. Runs the scene as the workflow owner. An owner who may not access the scene fails the node. Each action uses the owner's device access, or none when the scene bypasses executor permissions. If the scene had actions and none reached a device (all skipped: offline, timed out, refused, removed, unparseable), the node fails with <code>scene.nothing-delivered</code> naming the skip reasons. Under the default <code>FailWorkflow</code> policy later steps do not run. A partial delivery succeeds with a warning. A disabled or empty scene succeeds.</td>
+</tr>
+<tr>
+<td><code>SubWorkflow</code></td>
+<td>in <code>WorkflowId*</code> (literal only) plus the referenced workflow's parameters as dynamic ports</td>
+</tr>
+<tr>
+<td><code>WaitForDuration</code>, <code>WaitForTrigger</code>, <code>WaitTemplate</code></td>
+<td>See <a href="#wait-blocks">wait blocks</a></td>
+</tr>
+<tr>
+<td><code>CSharpScript</code></td>
+<td>Author-declared dynamic ports; config <code>Code</code>, <code>InputPorts</code>, <code>OutputPorts</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong><code>SendNotification</code></strong> reaches a connected client only: a toast in the browser, and an operating-system notification
+in the Android app only while it is open. A phone whose owner declined the notification permission is told nothing.
+Neither silence raises an error. The same title, message and level also go to every notification-sink output plugin,
+which is the only path that reaches someone with no client open. The clients and every sink on the replica running
+the workflow are tried independently. If one fails, the block fails with that target's error after the others were
+tried, or with an <code>AggregateException</code> naming several. The workflow's retry policy reruns the block, so a target that
+took the first attempt can receive the notification twice.</p>
+<p><strong><code>SendCameraNotification</code></strong> is the same notification plus the detection as fields (<code>deviceId</code>, <code>eventId</code>, <code>kind</code>). The
+web app renders them. The Android app shows the text only. <code>Media</code> is <code>snapshot</code> (default, and what a blank field
+means) or <code>clip</code>, and anything else fails the node. The node also fails on a blank <code>Title</code>, <code>Message</code> or <code>Device</code>, on a
+missing or malformed event id, and when the device is not a camera with an active source. The fields are attached
+whenever the camera's plugin can serve that media kind, which is not proof the file still exists. See
+<a href="../../architecture/camera-media/">camera-media.md</a>.</p>
+<h3 id="property-blocks">Property blocks</h3>
+<p><code>Property&lt;T&gt;</code> is one canonical property of one device. Its only JSON form, which is also its literal form, is
+<code>{ &quot;deviceId&quot;: &quot;&lt;uuid&gt;&quot;, &quot;key&quot;: &quot;&lt;string&gt;&quot; }</code>. The reader is strict: a missing, extra or duplicate member, a <code>deviceId</code>
+that is not a <code>D</code>-format UUID string, or a <code>key</code> that is not a string is refused, and <code>{}</code> never reads.</p>
+<p>The allowed <code>T</code> are <code>Boolean</code>, <code>Number</code>, <code>String</code> and <code>Collection&lt;String&gt;</code>, and the key alone gives it. A catalogue key
+of kind <code>Toggle</code> gives <code>Boolean</code>, <code>Number</code> gives <code>Number</code>, <code>Enum</code>, <code>Text</code> and <code>OpenEnum</code> give <code>String</code>, and <code>TokenSet</code>
+gives <code>Collection&lt;String&gt;</code>. A channel member key (<code>switch.channels[N].isOn</code>) gives <code>Boolean</code> when the catalogue lists
+the type's <code>&lt;path&gt;.channels</code>. A <code>Color</code> key, a <code>Channel</code> list, a scene controller's member key and any other key give
+no <code>T</code>.</p>
+<p><code>SetProperty</code>, <code>GetProperty</code> and <code>WaitForProperty</code> (category <code>Devices</code>) take <code>Target: Property&lt;$T&gt;</code>. <code>Target</code> and
+<code>Value</code> have no configuration field, since an object has no field type. A literal is a mapping on an incoming edge
+keyed by the input name, and a root node gets it on the edge from <code>__workflow_input__</code>. The node carries
+<code>typeArguments: { &quot;T&quot;: &quot;&lt;X&gt;&quot; }</code>. A wired <code>Target</code> binds <code>T</code> from the wire. The editor's target picker offers the
+device's keys that give a <code>T</code> and writes the literal and <code>T</code> together. On a <code>SubWorkflow</code> node it offers the same
+picker for each <code>Property&lt;X&gt;</code> input of the child and writes only the literal. An automation's <code>Property&lt;T&gt;</code> input is
+stored as the same object. The automation form binds it with the same picker, refuses to save a required input
+without a whole object, and shows a saved key the picker no longer offers as stored.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Block</th>
+<th>Run time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SetProperty</code></td>
+<td>Builds the canonical command of the key's kind from <code>Value</code> and sends it as a direct command is sent. A device the owner may view but not control keeps the access refusal. A failed command fails the node. Idempotent.</td>
+</tr>
+<tr>
+<td><code>GetProperty</code></td>
+<td>Reads the active source's canonical state as the CLR type of <code>T</code>. Fails with <code>device.capability.missing</code> or <code>device.channel.missing</code> when no source declares the key, and with a failure without a code when the state holds no value for it (a <code>Number</code> that is not finite is no value). Idempotent.</td>
+</tr>
+<tr>
+<td><code>WaitForProperty</code></td>
+<td>Reads as <code>GetProperty</code> does. If the state holds a value, it evaluates <code>Predicate</code> over <code>value</code>. <code>true</code> ends the node <code>satisfied</code> with that value and no park. Otherwise it parks (below). Not idempotent.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A target that names no device, a device hidden from the run's owner, or a device with no source at all fails the
+property blocks with <code>device.not-found</code>. The code leads the node's error message and lands in <code>_error.code</code>. A device
+none of whose sources is online fails the read blocks (including both raw device-property blocks) with
+<code>device.offline</code>, even though its last readings are stored: a run does not act on stale state. A triggered run that
+fails on an offline device, or on an <code>ActivateScene</code> whose every action was skipped as offline or timed out, is logged
+as a warning naming the node, without a stack trace.</p>
+<p><strong>The predicate wait.</strong> <code>WaitForProperty</code> parks with kind <code>Predicate</code>. <code>TimeoutSeconds</code> defaults to 300 and must be
+above zero. Each report on the device's <strong>active source</strong>, after the batch committed, wakes the runs parked on that
+device and property, once per report. The library evaluates the predicate: a satisfied one resumes the run, a false
+one leaves it parked, and the library's own pass times a row out. <code>Outcome</code> is <code>satisfied</code> or <code>timed_out</code>, and <code>Value</code>
+is the value for which the predicate held, null on a timeout. A parked run whose workflow owner may not view the
+device is not woken, as if the device were silent for that owner. It stays parked until its timeout, or until a report
+after the owner may view the device again.</p>
+<p>A report between the first read and the park, a snapshot dropped under pressure, a report of a source that is not
+active, and a report without a value for the key wake nothing. The timeout bounds the wait. A predicate that fails at
+run time fails the node. Like the other waits it must sit on the root canvas.</p>
+<p><strong>Checks.</strong> Checks for <code>Property&lt;T&gt;</code>, subtype and channel inputs read static facts only. Device existence,
+retirement, whether a source declares the key and whether it is controllable are device-model facts, judged by the
+device-model scan (see <a href="#device-model-disable-and-re-enable">Device model disable and re-enable</a>). A device that does
+not exist or is retired passes the checks below.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Raised when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>property.key-not-in-catalogue</code></td>
+<td>The key is not a catalogue key that gives a <code>T</code>, does not belong to the device's concrete type, or is not a member of a channel atom's list.</td>
+</tr>
+<tr>
+<td><code>property.type-mismatch</code></td>
+<td>The <code>T</code> the key gives differs from the site's <code>Property&lt;X&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>property.target-malformed</code></td>
+<td>The object does not read.</td>
+</tr>
+<tr>
+<td><code>device.type-unknown</code></td>
+<td>The device's type is <code>Unknown</code>. Raised at Save and Publish, passes at Admission.</td>
+</tr>
+<tr>
+<td><code>device.type-mismatch</code></td>
+<td>A device of another concrete type feeds a subtype input, in every phase.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The checks run at these sites:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Where</th>
+<th>Phase and answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A node literal of a <code>Property&lt;X&gt;</code>, subtype or <code>Collection&lt;XDevice&gt;</code> input (any nesting depth)</td>
+<td>Save, Publish and Admission: a finding on the node and port. A Publish finding stops the promotion. A malformed literal is also refused by the compile.</td>
+</tr>
+<tr>
+<td>An automation's binding of such a parameter</td>
+<td>Save phase of the automation create and update: a 400 carrying the first refusal's code. An unbound or null parameter follows the missing-value path. An id the JSON form cannot read is left to admission.</td>
+</tr>
+<tr>
+<td>A start argument</td>
+<td>Admission: a finding naming the parameter refuses the start.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The device-model scan treats a <code>Property&lt;T&gt;</code> literal, a <code>SubWorkflow</code> argument literal and an automation's binding as
+references to the property, or to the device alone for a blank or non-canonical key. A channel renumber moves the
+device and key of such a literal in a draft, and a binding on the old number gets a <code>device.channel.renumbered</code>
+finding. A collapse moves both.</p>
+<p>The simple automation wizard's action step emits a <code>SetProperty</code> node with a literal <code>Target</code> and <code>Value</code> and
+<code>typeArguments</code> taken from the picked key's catalogue kind.</p>
+<h3 id="device-subtypes">Device subtypes</h3>
+<p>Reeve registers one port type per device type except <code>Unknown</code> (<code>LightDevice</code>, <code>OutletDevice</code>,
+<code>SmokeCoDetectorDevice</code>, ...). Each has <code>Device</code>'s id-string JSON and literal form and widens to <code>Device</code>. A subtype
+feeds a <code>Device</code> input, and <code>Collection&lt;LightDevice&gt;</code> feeds <code>Collection&lt;Device&gt;</code>. A plain <code>Device</code> or another subtype
+never feeds a subtype input, and the compile says <code>port-type-mismatch</code>. The device type fixes the subtype and no block
+derives one. A channel is not part of the type: a channel member goes through <code>Property&lt;T&gt;</code>.</p>
+<p>The device pickers for a <code>Device</code> or a subtype list only devices of that type and show an unknown stored id as
+<code>Unknown device &lt;id&gt;</code>. A <code>Collection&lt;XDevice&gt;</code> has no picker: the automation form takes its value as JSON, and the
+save refuses a member of another type at any depth.</p>
+<h3 id="channel-atoms">Channel atoms</h3>
+<p><code>OutletChannel</code> and <code>SwitchChannel</code> are port types whose JSON and literal form is the <code>Property</code> object. Each widens
+to <code>Property&lt;Boolean&gt;</code>, so a channel feeds a <code>Property&lt;Boolean&gt;</code> input and a <code>SetProperty</code> <code>Target</code>. Nothing feeds a
+channel input except another channel of its list.</p>
+<h3 id="rules-for-authoring-a-block">Rules for authoring a block</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Consequence of breaking it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A config field whose name matches an input port is declared <strong>non-required</strong></td>
+<td>The editor validates required config independently of wiring and blocks Save on a node whose value arrives over a wire.</td>
+</tr>
+<tr>
+<td>Match the dictionary-of-plain-objects shape, not JSON elements</td>
+<td>A block matching only the element-typed shape never matches a real value from config, mappings or input parameters.</td>
+</tr>
+<tr>
+<td>Looping blocks enforce a maximum-iteration cap and <strong>throw</strong> on reaching it</td>
+<td>Warn-and-continue is not offered. Under the default policy the throw fails the run. The outcome is configurable per node.</td>
+</tr>
+<tr>
+<td>A block computing a target set from an input <strong>fails closed</strong> when the input is present but unresolvable</td>
+<td>Silently dropping an unrecognised room or device-type filter returns, and can actuate, <strong>every device in the home</strong>.</td>
+</tr>
+<tr>
+<td>Guard for strings before iterating a collection</td>
+<td>A string is enumerable. Wiring one iterates its characters.</td>
+</tr>
+<tr>
+<td>Do not reflect case-sensitively over item properties</td>
+<td>The collection filter does this, so dictionary-shaped items (every JSON-derived collection) match nothing and return empty with no error.</td>
+</tr>
+<tr>
+<td>Parse operator-typed numbers with float-only styles</td>
+<td>Permissive styles read a decimal comma as a thousands separator, inflating the value a hundred-fold.</td>
+</tr>
+<tr>
+<td>Read blocks name the device port <code>Device</code>, write blocks <code>DeviceId</code></td>
+<td>Pick one for a new block and keep the other as an alias. Existing graphs persist their mappings.</td>
+</tr>
+<tr>
+<td>Accept both <code>connections</code> and <code>edges</code>, case-insensitively</td>
+<td>A definition's edge list may be spelled either way. Anything that diffs, scans, imports or migrates must handle both.</td>
+</tr>
+<tr>
+<td>Never let a double-underscore config key reach a block</td>
+<td>Those keys are editor-only. The same exclusion covers the retry and timeout resilience keys.</td>
+</tr>
+<tr>
+<td>Read plugin configuration from the block context's service provider at execution time</td>
+<td>Factories take no constructor arguments. Sensitive values arrive decrypted. The call returns an empty dictionary, never null.</td>
+</tr>
+<tr>
+<td>Declare <code>IsIdempotent</code> explicitly</td>
+<td>The default is <code>false</code>, so a factory that never mentions it is never retried.</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>IsIdempotent</code> matters when the engine retries only idempotent blocks: it gates a node that says nothing about retries
+itself. A read is idempotent. So is a write that sets an absolute target state: <code>SetProperty</code>, <code>SetHelperValue</code> and
+<code>ActivateScene</code> land in the same place however often they run. Anything that toggles, appends, sends or spends is not:
+<code>IncrementHelper</code>, both notification blocks, <code>HttpRequest</code> (the method is an input, so it may be a POST),
+<code>SetRawDeviceProperty</code> (the host does not know what the vendor key means), <code>CSharpScript</code> and <code>SubWorkflow</code>. Every
+container answers <code>false</code>, because a retry re-runs its whole body. A node's own retry setting beats the factory's
+answer.</p>
+<h3 id="input-resolution">Input resolution</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A wired input beats node configuration</td>
+<td>A configuration key a wire already set is not merged, so the panel must not offer an editable field the engine ignores.</td>
+</tr>
+<tr>
+<td>A dangling wire is <strong>skipped</strong>, not written as null</td>
+<td>The node's own configuration still applies, and a genuinely missing value surfaces as the block's clean error. Only &quot;present and null&quot; writes null.</td>
+</tr>
+<tr>
+<td>Expression inputs are pre-evaluated</td>
+<td>The exception is the wait-for-expression block. A custom block storing an expression for later re-evaluation <strong>must</strong> declare its raw-expression inputs.</td>
+</tr>
+<tr>
+<td>A sub-canvas is seeded only with its own input node</td>
+<td>Parameter references mean the branching node's resolved inputs. Outputs of top-level nodes are <strong>not</strong> in scope.</td>
+</tr>
+<tr>
+<td>A sub-workflow must belong to the running workflow's owner</td>
+<td>The block re-checks the target id against that owner. A workflow the owner cannot open is refused. Depth is capped at 10 (runaway-recursion error).</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="crossing-the-sub-canvas-boundary">Crossing the sub-canvas boundary</h3>
+<p>A sub-canvas has no ambient scope. Nothing from the outer graph is visible inside a branch unless the branching node
+carries it in, and nothing a branch computes leaves it unless the branching node declares a port for it. Both are
+authored on the <strong>parent</strong> node, never inside the branch.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Direction</th>
+<th>How</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Into a branch</td>
+<td>The branch's <code>Workflow Input</code> is seeded with the branching node's <strong>resolved inputs</strong>: every value a wire or the node's own configuration supplied, whether or not the block declares a port for it. Blocks add fixed extras (<code>ForLoop.Index</code>, <code>TryCatch.Error</code>).</td>
+<td>Node panel: wire it in, or give it a value</td>
+</tr>
+<tr>
+<td>Out of a branch</td>
+<td>A declared output port on the node, with a source key per branch. The branch's <code>Workflow Output</code> exposes that key as an input port, and the executor projects it onto the parent port name. A branch whose source key is empty produces nothing, which is how &quot;only <code>Then</code> returns this&quot; is expressed.</td>
+<td>Node panel: <em>Declared Outputs</em></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>A branch the node declares and the definition does not contain runs empty.</strong> Never opened, opened and left empty,
+and absent from the stored graph are the same thing to the run, the compiler and the diff. An unopened <code>Catch</code>
+catches and ignores, as an opened empty one does. A declared output that takes its source key from a branch never
+opened returns null, and the editor warns at save: &quot;Branch '&lt;name&gt;' of '&lt;block&gt;' does not set output '&lt;port&gt;' (returns
+null)&quot;.</p>
+<p><strong>Passthrough is a different mechanism.</strong> At runtime <code>node.passthrough</code> re-emits named inputs as the node's own
+<strong>outputs</strong>, so a node <em>after</em> the block can read a value that entered <em>before</em> it. It does not inject anything into a
+branch. Injection needs only that the value is among the node's inputs. The editor also derives the node's virtual
+<strong>input</strong> ports from the passthrough list, so ticking a passthrough name is also how a branch gets a port to read.</p>
+<p>The editor's <strong>Workflow Parameters</strong> dialog is the root workflow's own signature and is disabled inside a sub-canvas,
+because a parameter declared there would land on the main workflow, not on the branch.</p>
+<h2 id="error-handling">Error handling</h2>
+<p>Three layers: a per-node error policy, try/catch/finally blocks wrapping sub-canvases, and normalized error records
+with metrics and trace spans.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Node error policy</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FailWorkflow</code></td>
+<td>Default: the run fails.</td>
+</tr>
+<tr>
+<td><code>ContinueWithDefault</code></td>
+<td>The node emits its default output and execution continues.</td>
+</tr>
+<tr>
+<td><code>EmitError</code></td>
+<td>A structured error is emitted on a virtual error port.</td>
+</tr>
+<tr>
+<td><code>Skip</code></td>
+<td>The node and everything downstream of it are skipped.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The policy lives on the node</strong> as <code>errorPolicy</code>. A policy written into the node's configuration is never read, and
+the compiler refuses it on every canvas (<code>error-policy-in-configuration</code>, <code>error-policy-route-unread</code>), so such a
+definition cannot be published or started. The virtual error port is typed <code>Json</code> and exists exactly when the policy
+is <code>EmitError</code>. A downstream handler that declares no input for it does not get the wire.</p>
+<p><strong>Timeouts.</strong> A block with no <code>timeoutSeconds</code> of its own runs under thirty seconds. A container (a loop, an if/else,
+a try/catch, anything holding a sub-canvas) runs under <strong>no deadline</strong> unless the deployment sets
+<code>Workflow:Engine:ContainerTimeoutSeconds</code> (1 to 86400). The engine cannot size a container's body. A thirty-second
+guess would cut off a branch that opened a valve, waited ten minutes and closed it, leaving the valve open.</p>
+<p>If you set the ceiling, it applies to every container, nested ones included, so an outer one must cover everything its
+inner ones do. A container that exceeds it fails. The editor's <strong>Resiliency</strong> section has a Timeout field on every
+node. A number written there beats both the deployment's ceiling and the block default, so on a container leave it
+empty unless you mean it.</p>
+<p>The looping blocks take a maximum as configuration (<code>WhileLoop</code> defaults to 100 iterations, <code>ForLoop</code> to 10000,
+<code>IterateOver</code> to 10000 items), and reaching it throws. <code>IfElse</code> and <code>TryCatch</code> do not loop, so what is unbounded there
+is how long their branch takes.</p>
+<p><strong>No budget per run.</strong> Nothing limits a run's total nodes, iterations or CPU. The loop maximums are the only bound,
+the author sets each with no host ceiling, and nested loops multiply: a <code>ForLoop</code> at its default inside another runs
+its body up to a hundred million times.</p>
+<p><strong>Retry.</strong> A node's own word is <code>retryEnabled</code> (the editor's Resiliency section writes it as On or Off), and it wins
+over everything below. A <code>retryCount</code> or <code>retryBackoffSeconds</code> stored without it is ignored. With the node silent,
+<code>Workflow:Engine:RetryOnlyIdempotentBlocks</code> decides. It defaults to <strong>true</strong>: a block that declares itself idempotent
+is retried and any other runs once. The editor shows this as <strong>Default: the block decides</strong>. A plugin block forwards
+what its plugin declares, and a WASM descriptor that omits the field counts as <code>false</code>. With the key <code>false</code>, a silent
+node is retried whatever its block says.</p>
+<p>A retry covers a fixed list of exception types: a timeout, an <code>HttpRequestException</code>, and a <code>TaskCanceledException</code>
+the run itself did not cause. Anything else fails on the first attempt. <code>HttpRequest</code> with <code>ThrowOnFailure</code> raises an
+<code>HttpRequestException</code> for any non-success status, a refused egress and a malformed URL alike, so a POST answered 409
+is sent again wherever that node's retry is on. A retry repeats the block three times after the first attempt unless
+the node stores another count. The backoff starts from <code>retryBackoffSeconds</code> (one second when unset) and grows
+exponentially with jitter. A workflow's own <code>retryPolicy</code> is separate: it re-runs the whole graph on an ordinary
+failure, blocks that said <code>false</code> included.</p>
+<p>Retries are exhausted <strong>first</strong>. The node's error policy applies only afterwards. Three failures escape the policy and
+fail the run whatever it says: a definition the engine cannot read, a wait below the root canvas, and a state row a
+peer has reclaimed. The error object exposed downstream is normalized. Raw exceptions and stack traces never reach a
+downstream handler or a plugin:</p>
+<pre><code class="language-json">{ &quot;type&quot;: &quot;…&quot;, &quot;message&quot;: &quot;…&quot;, &quot;blockTypeId&quot;: &quot;HttpRequest&quot;, &quot;nodeId&quot;: &quot;…&quot;,
+  &quot;caughtBy&quot;: &quot;TryCatch | errorPolicy | null&quot;, &quot;policy&quot;: &quot;EmitError | FailWorkflow | …&quot;, &quot;timestampUtc&quot;: &quot;…&quot; }
+</code></pre>
+<p>Execution status is one of <code>Running</code>, <code>Succeeded</code>, <code>Failed</code>, <code>Cancelled</code>, <code>TimedOut</code>. &quot;Skipped&quot; is not an execution
+status (a single-mode skip is an audit event), but steps use <code>Succeeded</code>, <code>Failed</code> or <code>Skipped</code>. <code>Cancelled</code> covers
+host shutdown, restart supersession and operator cancel, and a cancelled row without an operator request carries a
+reason. <code>TimedOut</code> is the engine cancelling its own timeout.</p>
+<h2 id="c-scripting">C# scripting</h2>
+<p>The scripting block compiles and runs user C# <strong>in-process with full host privileges</strong>. It is gated by a dedicated
+scripting permission held by administrators only, checked on create, update, import and blueprint install. In-process
+sandboxing is not possible, so <strong>the control is the privilege level.</strong> Whoever can save a workflow containing a script
+effectively has code execution on the backend host. Treat that permission as deploy access, and never feed untrusted
+input (webhook bodies, device payloads) into a script without strict validation.</p>
+<p>A compiled script is cached by the hash of its source (at most 128 scripts, least recently used evicted) only to skip
+recompiling, so a full cache never fails a run. Each compilation's code lives in a collectible load context that is
+released once nothing references it, so a rarely run script costs compile time, not permanent memory.</p>
+<p><code>#r</code> is refused at compile time. A script can use only the assemblies in
+<a href="https://github.com/reeve-iot/reeve/blob/main/backend/src/Reeve.Infrastructure/Automations/Scripting/CSharpScriptEnvironment.cs"><code>CSharpScriptEnvironment</code></a>
+(the editor's cheatsheet lists them) and the host assemblies those depend on.</p>
+<h2 id="concurrency">Concurrency</h2>
+<p>One coordinator per workflow decides what happens when a trigger fires while a run is in progress. <strong>The budget is per
+workflow, not per trigger</strong>: several triggers on one workflow share it. Trigger fires reach it through the replica's
+trigger run queue (see <a href="#how-a-fire-becomes-a-run">How a fire becomes a run</a>), whose worker count is a ceiling on
+trigger-started runs executing at once on that replica across all workflows.</p>
+<p>The budget holds across replicas. <code>Single</code> and <code>Restart</code> use a cluster-wide run lock, <code>Parallel</code> and <code>Queued</code> a
+cluster-wide slot count, and fire de-duplication makes one physical event open one run rather than one per replica. A
+host that does not provide all three does not start. A replica that is starting up or fenced does not hold the run
+lock, so a <code>Single</code> or <code>Restart</code> run is skipped there as if a peer ran it, and a run ends at its first heartbeat
+(every 10 s) after its lock is lost.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Mode</code></td>
+<td><code>Single</code></td>
+<td>The policy, below</td>
+</tr>
+<tr>
+<td><code>MaxConcurrentRuns</code></td>
+<td><code>1</code></td>
+<td>Permits. Ignored in <code>Single</code> and <code>Restart</code> (always 1)</td>
+</tr>
+<tr>
+<td><code>MaxQueuedRuns</code></td>
+<td><code>10</code></td>
+<td>Wait-queue capacity, <code>Queued</code> only</td>
+</tr>
+<tr>
+<td><code>OverflowBehavior</code></td>
+<td><code>Drop</code></td>
+<td><code>Drop</code> silently, <code>Log</code> with a warning, or <code>Error</code> (throws, audited)</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Budget free</th>
+<th>Budget full</th>
+<th>Overflow consulted</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Single</code></td>
+<td>Run</td>
+<td>Skip</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>Restart</code></td>
+<td>Run</td>
+<td>Cancel the running run, start the new one</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>Queued</code></td>
+<td>Run</td>
+<td>Enqueue if the queue has room, else apply overflow</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>Parallel</code></td>
+<td>Run</td>
+<td>Apply overflow directly, no queue</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Order of fires.</strong> Fires of one automation reach admission in the order they were queued, so an &quot;on&quot; and an &quot;off&quot;
+trigger of the same <code>Restart</code> automation in one ingest batch leave the newer run standing. The order is best effort and
+per replica. After <code>Automations:TriggerRuns:AdmissionOrderWaitSeconds</code> (default 30, 1 to 300), or when the run queue is
+full, a waiting run is admitted out of order, counted in <code>reeve_trigger_runs_unordered_total</code> and named in a throttled
+warning.</p>
+<p><strong>Changing the budget.</strong> A reconfiguration applies to runs already queued. A lowered queue capacity keeps its waiters
+and refuses the next one. A <code>Restart</code> trigger waiting for the permit stands aside when a newer one queues behind it,
+and is answered <code>Skipped</code> with the reason <code>restart_mode_superseded_by_a_newer_trigger</code>. A resumed wait takes a place in
+the budget like a fresh run, and one with no room is put back as <code>Suspended</code> and taken again later. A decision that
+does not start a run immediately (skipped, restarted, queued, dropped) writes no audit row. Metrics and logs record it.</p>
+<p><code>POST /api/workflows/{id}/execute</code> surfaces the outcome as a status code:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>Status</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ran, or the trigger was absorbed without error</td>
+<td><code>200</code></td>
+<td>Resolved outputs, or an empty map</td>
+</tr>
+<tr>
+<td>Unknown workflow (<code>404</code>), or definition or inputs failed validation (<code>400</code>)</td>
+<td><code>404</code> / <code>400</code></td>
+<td>Problem details</td>
+</tr>
+<tr>
+<td>Overflow set to <code>Error</code> and the budget is exhausted</td>
+<td><code>409</code></td>
+<td><code>{ workflowId, mode, outcome, message }</code></td>
+</tr>
+<tr>
+<td>The version, or a sub-workflow it calls, holds the C# script block and the deployment turned scripting off</td>
+<td><code>403</code></td>
+<td>Problem details with <code>code: &quot;scripting-switched-off&quot;</code></td>
+</tr>
+<tr>
+<td>The version, or a sub-workflow it calls, holds a block of a native plugin whose uninstall this replica is retiring</td>
+<td><code>403</code></td>
+<td>Problem details with <code>code: &quot;plugin-uninstalled&quot;</code>, naming the plugin</td>
+</tr>
+<tr>
+<td>A newer restart-mode trigger claimed the single permit (host shutdown and client disconnect are not mapped to <code>499</code>)</td>
+<td><code>499</code></td>
+<td>Empty</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Deleting a workflow</strong> removes finished execution state and suspensions first, then the workflow, in one
+transaction. A workflow with a non-terminal execution refuses deletion, and so does a blueprint-installed workflow
+while its installation record exists. Every replica then cancels the runs it held for the workflow, and a run waiting
+for a retry ends <code>Cancelled</code> with no further attempt. Each replica writes one <code>automation.run.cancelled_by_delete</code>
+audit entry per run it cancelled. The DELETE response does not wait for the other replicas.</p>
+<p><strong>Cancelling a run.</strong> The workflow's owner lists its non-terminal runs (Pending, Running, Sleeping, Waiting,
+Suspended) with <code>GET /api/workflows/{id}/active-runs</code> (the 100 newest, and <code>moreRunning</code> when there are more) and
+cancels one with <code>POST /api/workflows/{id}/active-runs/{executionId}/cancel</code>. This needs <code>automations.manage</code> and
+ownership. Another user's workflow, or a run of another workflow, is a <code>404</code>. An operator with <code>audit.view</code> and
+<code>home.manage</code> cancels any run through <code>POST /api/workflows/executions/{id}/cancel</code>.</p>
+<p>A cancel moves the run to Cancelled (<code>409</code> when it already ended or moved meanwhile), ends every wait the run is
+parked on and closes its journal entry, so the workflow can then be deleted. A live run started through a sub-workflow
+block is cancelled down the whole chain. A wake that lands after the cancel writes nothing, so the remaining blocks
+never execute. The web app shows runs in progress with a Cancel button above a workflow's history and refreshes the
+list every 15 seconds and after each cancel.</p>
+<p><strong>Crash recovery.</strong> Every replica runs the library's recovery sweep, and a row two replicas see is taken by exactly
+one. The interval, batch size, abandonment cutoff and give-up bound come from the <code>Workflow:Engine</code> settings. Signals
+between replicas (a <code>Restart</code> superseding their runs, a debugger command) travel on the cluster bus. A missed signal
+is not a correctness failure, because the durable state is in Postgres. The cost is a takeover or a step, never a run
+that should not have started.</p>
+<h2 id="wait-blocks">Wait blocks</h2>
+<p>These blocks pause a run until a condition arrives or a timeout elapses. Suspended state is persisted and survives a
+restart. A resume comes from a trigger fire (published as a wake) or from the library's waker, and a single
+compare-and-swap decides which replica wakes the run.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Block</th>
+<th>Config</th>
+<th>Outputs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WaitForTrigger</code></td>
+<td><code>TriggerIds*</code> (comma-separated), <code>TimeoutSeconds*</code></td>
+<td><code>Outcome</code> = <code>satisfied</code>/<code>timed_out</code>, <code>TriggerData</code></td>
+</tr>
+<tr>
+<td><code>WaitTemplate</code></td>
+<td><code>Expression*</code> (must start with <code>expr:</code>), <code>TimeoutSeconds*</code>, <code>PollIntervalSecondsOverride</code></td>
+<td><code>Outcome</code>, <code>LastEvaluation</code></td>
+</tr>
+<tr>
+<td><code>WaitForProperty</code></td>
+<td><code>Predicate*</code>, <code>TimeoutSeconds</code> (default 300); <code>Target</code> is a port</td>
+<td><code>Outcome</code> = <code>satisfied</code>/<code>timed_out</code>, <code>Value</code></td>
+</tr>
+<tr>
+<td><code>WaitForDuration</code></td>
+<td><code>DurationMs*</code></td>
+<td><code>Completed</code>, <code>DurationMs</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>A wait must sit on the root canvas.</strong> A wait inside a loop, a try/catch or any other container is refused by name.
+Move it out of the container.</p>
+<p>Prefer <code>WaitForTrigger</code> when a purpose-built trigger exists. It is event-driven and costs nothing idle. Only a
+trigger fire resumes one, and the waker's pass can only time it out. A fire reads the parked rows at that moment, so a
+row parked a moment ago, or by a peer replica, is still woken. A <code>TriggerIds</code> entry that parses as a GUID is stored in
+lower-case hyphenated form, so a hand-typed upper-case or braced id still works. Every id must be a trigger on one of
+the workflow owner's own automations. Any other id, another user's trigger included, fails the node.</p>
+<p><strong><code>TriggerData</code> after a resume is JSON text, not a Json value.</strong> A downstream block wired to <code>TriggerData</code> receives the
+envelope's JSON as a <code>String</code>. Hand it to a <code>String</code> input, or read a field with <code>ParseJson</code>. (<code>${trigger.&lt;field&gt;}</code>
+is a <code>Json</code> value.) A fire whose payload the host clipped also adds one <strong>Warning</strong> entry to the woken run's history,
+naming the keys and the rule, never a value.</p>
+<p><code>WaitTemplate</code> is evaluated by the waker on its own pass, at <code>Workflow:WaitPollIntervalSeconds</code> (default 5), whatever
+the expression reads. That includes an expression over helpers only and a constant one: nothing publishes a helper
+change as a wake. <code>PollIntervalSecondsOverride</code> is not read. Every parked template is looked at on the one cadence,
+which can only make a wait resolve sooner than the override asked for.</p>
+<p>To control polling cadence system-wide, wrap the raw reference in a helper that carries the condition, give the
+helper a sensible cadence, and write the wait against the helper. A generic &quot;watch any expression&quot; trigger is not
+offered because it would bypass this.</p>
+<p>If a trigger fire misses a parked row, that run waits to its timeout and takes the timeout branch, and no counter
+shows it. An oversize suspend payload fails with a structured error.</p>
+<h3 id="a-long-sleep-parks-its-run">A long sleep parks its run</h3>
+<p><code>Workflow:Engine:DurableSleepParkWhenAtLeastSeconds</code> defaults to 30 seconds. A <code>WaitForDuration</code> shorter than that
+waits in the process, holding the run's concurrency slot. A sleep at least that long parks: the run becomes a <code>Sleep</code>
+suspension row whose timeout is its wake time, and the library's waker re-enters the run when it is due. A parked
+sleep still counts for <code>Single</code> and <code>Restart</code>: a <code>Single</code> fire is skipped while one is parked, and a <code>Restart</code> fire
+cancels it. That holds only on a replica with the threshold set.</p>
+<p>A sleep parks only when everything below holds. Otherwise it stays in the process, silently and correctly:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The automation is <code>Single</code> or <code>Restart</code></td>
+<td>A resumed sleep asks for a place without waiting, which under a steady <code>Queued</code> or <code>Parallel</code> queue it would never get.</td>
+</tr>
+<tr>
+<td>The sleep is on the root canvas of a root run with a state row</td>
+<td>A resume re-enters a container from its start, and a child's parent waits for its outputs in memory.</td>
+</tr>
+<tr>
+<td>No debugger, no recorded run log, no execution timeout, no multi-attempt retry</td>
+<td>All of these live in the process.</td>
+</tr>
+<tr>
+<td>No node has failed under a <code>Skip</code> error policy yet</td>
+<td>A resume would run it again.</td>
+</tr>
+<tr>
+<td>The payload is JSON and under the suspension cap</td>
+<td>The engine parks against the cap the store enforces.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>What differs from a sleep in the process.</strong> Outputs of the nodes before the sleep are stored as JSON and read back,
+so a node after the wake sees JSON shapes: a <code>DateTimeOffset</code> or <code>Guid</code> as a string, an <code>int</code> as a <code>long</code>, a record as
+a dictionary. The wake time is fixed from the parking replica's clock and compared against the database's, so clock
+skew moves the wake by that much, and the wake is up to one waker pass (5 s) late. While parked the execution state
+reads <code>Suspended</code>, not <code>Sleeping</code>, and the suspension metrics show <code>kind=&quot;sleep&quot;</code>.</p>
+<p><strong>Suspension metrics.</strong> <code>reeve_workflow_active_suspensions</code> is read from the database at each collection and reports
+every kind, 0 included. It is the same cluster-wide number on every replica, so take one replica's value or the max,
+never the sum. It counts rows, not runs, and goes stale instead of reporting zero when the database cannot be read.
+<code>reeve_workflow_suspensions_total</code> and <code>reeve_workflow_suspension_duration_seconds</code> count a suspension when the segment
+it resumed ends, labelled with that segment's status (<code>succeeded</code>, <code>failed</code>, <code>cancelled</code>). The counter misses some
+cancellations (a sleep that recovery ends after its replica died). The gauge does not.</p>
+<p><strong>A stopping replica has room to save.</strong> Resumed runs on a stopping replica save <code>Cancelled</code>, or hand over, inside the
+host's shutdown timeout, so a pod stopped mid-run leaves its journal <code>Cancelled</code> or handed over, never <code>Running</code> for
+recovery to replay. <code>Hosting:ShutdownTimeoutSeconds</code> defaults to 204 s and the Helm chart's
+<code>backend.shutdown.gracePeriodSeconds</code> to 214 s. The chart refuses a render that leaves less than 10 s between them.
+Raise both together if a deployment's runs are slower than that.</p>
+<p><strong>Turning it off.</strong> An empty <code>Workflow:Engine:DurableSleepParkWhenAtLeastSeconds</code> disables new parking (in Helm,
+<code>automations.durableSleep.parkWhenAtLeastSeconds=null</code>). Drain first:</p>
+<ol>
+<li>Set the threshold to <code>86400</code> on every replica. Only a sleep of a day or longer still parks.</li>
+<li>Wait until no parked sleep is left. This query reads 0:
+<code>SELECT count(*) FROM automation.workflow_suspensions s JOIN automation.workflow_execution_logs l ON l.id = s.execution_log_id WHERE s.kind = 2 AND s.status IN ('Suspended','Resumed','TimedOut') AND l.completed_at_utc IS NULL</code>
+The waker wakes them at their due time meanwhile. A workflow with sleeps of 24 h or longer that keeps firing can
+hold the count above 0 until those sleeps end or are cancelled.</li>
+<li>Set the threshold empty (or chart value <code>null</code>) on every replica.</li>
+</ol>
+<p>A <code>Single</code> automation that keeps skipping with <code>single_mode_parked_sleep</code> while its execution shows <code>Running</code> and no
+sleep row is due is a run whose park was lost. Recovery picks it up once its replica has been silent for five minutes.
+If it outlasts that, cancel the execution, which cancels its sleep rows, and the workflow fires again.</p>
+<p><strong>Checkpoints and recovery.</strong> Before every root block the engine stores a checkpoint. Reeve does not re-enter a run
+from it: the resume runner replays from the start. A resumed segment that is handed over or reclaimed therefore starts
+the whole run again, and reaches the sleep, and waits it out, a second time. Config backups, workflow exports and
+bundle exports preserve the workflow's checkpoint policy alongside its timeout and retry policy.</p>
+<p>When recovery finds an abandoned run it first cancels any sleep the dead attempt left parked and ends that attempt's
+journal <code>Failed</code> (&quot;abandoned by a dead replica&quot;). It replays the run only if every block in its pinned definition is
+idempotent, including every block inside a container (a container that declares itself idempotent does not answer for
+its body). The claimed row ends one of these ways:</p>
+<ul>
+<li><code>Failed</code> / <code>block_not_idempotent_during_recovery</code>: some block is not idempotent.</li>
+<li><code>Completed</code> / <code>replayed_by_recovery</code>: the replay has a row of its own.</li>
+<li><code>Failed</code> / <code>resume_failed</code>: the replay failed.</li>
+<li><code>Failed</code> / <code>not_admitted</code>: admission refused the replay, and the run is older than
+<code>Workflow:Engine:RefusedReplayGiveUpAfterSeconds</code> (60 to 86400), counted from its start. A younger refused run stays
+claimed and is retried about every five minutes. A run already older than the bound when its replica died gets one
+attempt.</li>
+</ul>
+<p>Recovery does not run while the host is in safe mode, and the rows wait for a normal boot. Suspensions and execution
+state are runtime state, protected only by database backup.</p>
+<h2 id="webhook-triggers">Webhook triggers</h2>
+<pre><code>POST /api/automations/triggers/webhook/{webhookId}
+</code></pre>
+<p>The endpoint is anonymous and rate-limited. The path segment is the caller-chosen id from the trigger's configuration.</p>
+<p>The budget is <strong>5 requests per 10 seconds per webhook id, shared by every replica</strong>, so a caller that posts more often
+than about once every two seconds gets 429. The limiter runs before the id is looked up, so unknown ids are counted
+too. The count lives in Redis. With Redis unreachable the endpoint answers 503 with <code>Retry-After</code> instead of letting
+a fire through uncounted.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Config field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>webhookId</code></td>
+<td>Text</td>
+<td>yes</td>
+<td>Becomes the path segment. Re-registering an id in use overwrites the previous callback.</td>
+</tr>
+<tr>
+<td><code>secret</code></td>
+<td>Password</td>
+<td>no</td>
+<td>Compared in constant time against the <code>X-Webhook-Secret</code> header.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>A webhook is a fire signal, not a data channel.</strong> The body is <strong>not</strong> mapped into workflow input ports, and the
+workflow runs with its own defaults. For an accepted call, the body, headers (minus the secret) and source address are
+stored as an invocation record for inspection and replay only.</p>
+<p>There is no body-signature scheme. The header secret is the whole auth model, and <strong>an unconfigured secret leaves that
+id open to anyone who can reach the endpoint.</strong> An unknown id, an inactive trigger and a wrong secret all return the
+same not-found response so ids cannot be enumerated. A missing or wrong secret is written to the backend log with the
+id and source address, and nothing of the call is stored. Replay re-fires a stored invocation and does not re-check
+the secret.</p>
+<h2 id="debugger">Debugger</h2>
+<p>A step-through debugger pauses a run before each node carrying a breakpoint, captures a snapshot of inputs and
+variables in scope, and waits for a command. The commands are <strong>step, step-into, step-over, resume and kill</strong>. Variable
+mutation is rejected because an injected value can land in the wrong type slot.</p>
+<p>Session metadata and snapshots are persisted, but the <strong>pause/resume state lives in the memory of one replica</strong>. A hub
+command completes after local application or handoff to the transport, which does not confirm delivery. A lost command
+leaves the run paused until another command arrives or the orphan timeout kills it. The timeout is 300 seconds from the
+start of each pause (<code>Debug:OrphanedSessionTimeoutSeconds</code>), and a lost command does not extend it. A run nobody steps
+is killed rather than continued, because an unattended half-stepped workflow can leave devices and external services
+mid-state.</p>
+<p>The audit records Resume and Kill requests (which may not have landed) and a Step only when the run steps. Kill has no effect on a run that is Running but not paused, and deleting its debug session in that state does not stop the
+workflow. A session ends <code>Completed</code> when the run it watched succeeded, <code>Failed</code> when that run failed or timed out (a
+block threw, the network egress policy refused a request), and <code>Cancelled</code> otherwise. The panel shows <code>Failed</code> in the
+error colour.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>POST</td>
+<td><code>/api/workflows/{workflowId}/debug-sessions</code>: create idle, optional <code>breakpointNodeIds</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/workflows/debug-sessions/{sessionId}/execute</code>: optional body <code>{ inputParametersJson }</code>, a JSON object keyed by parameter name (anything else is 400)</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/workflows/debug-sessions/{sessionId}</code> and <code>…/snapshots</code></td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/api/workflows/debug-sessions/{sessionId}</code>: request kill, then delete the session</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>execute</code> starts the run and answers once admission has decided: 202, or a refusal that ends the session <code>Cancelled</code>.
+The refusals are the start refusals described under <a href="#a-run-is-pinned-to-the-version-tree-it-started-with">A run is pinned</a>,
+as 400 with <code>diagnostics</code>
+when the version does not compile or the start refuses the inputs (a missing required parameter included), 503 with
+<code>Retry-After</code> when that could not be answered, 400 for no published version or unresolved import references, 403 when
+the owner may not run the scripts the workflow holds, 404 when the workflow is gone, and 409 when the run mode or a full
+queue refuses it, scripting is switched off (<code>errorCode</code> <code>capability_switched_off</code>) or a retiring plugin's block is in
+the version (<code>code</code> <code>plugin-uninstalled</code>). A session no run binds after a 202 ends <code>Cancelled</code> too.</p>
+<p>The realtime hub is <code>/hubs/workflow-debug</code>, gated on automation management, with per-method checks requiring session
+ownership or household management. Server events: <code>Paused</code>, <code>Resumed</code>, <code>Completed</code>, <code>SnapshotCaptured</code>. Client
+methods: <code>JoinDebugSession</code>, <code>LeaveDebugSession</code>, <code>Step</code>, <code>StepInto</code>, <code>StepOver</code>, <code>Resume</code>, <code>Kill</code>, <code>SetBreakpoints</code>.</p>
+<h2 id="sharing-and-import">Sharing and import</h2>
+<p>Export produces a self-contained document. Import validates it, reports missing block types and references needing
+remapping, then creates the workflow and publishes a version immediately. Internal ids are regenerated and only
+natural keys survive. Device and room mappings are applied before the version is created. Import is <strong>rejected
+outright</strong> when a referenced block type is not installed. Device and room mismatches do not block it.</p>
+<p>A document is judged as sent: it is validated as received, the unmapped device, room and <code>Property&lt;T&gt;</code> ids are mapped,
+and it is validated again. Nothing is rewritten. This holds at every door (single import, plugin API, bundle,
+blueprint install, rollback, update and repair, and <code>import/validate</code>). A document that does not compile (for example
+a <code>SetDeviceState</code> node, an alias or <code>Any</code> type name, or a text literal on a <code>Boolean</code>, <code>Int</code> or <code>Number</code> site) is
+refused with a 400 and the diagnostics a publish would answer. A bundle holding one is refused whole, and its
+refusal names the workflow. Only a publish that could not be finished after the commit leaves a draft (see the
+<a href="#publishing-and-versioning">save outcomes</a>). A backup restore is not an import and keeps such a workflow as a draft.</p>
+<p>A bundle of workflows is imported as one unit. Callees are imported first and each sub-workflow call is pointed at its
+callee's copy. Workflows that call each other, or one that calls itself, stay drafts: publishing a caller whose callee
+has no published version is refused, and a cycle never gets one. A call to a workflow that is in neither the bundle
+nor this installation refuses the whole bundle with a 400. A bundle whose manifest does not name each workflow's
+<code>sourceId</code> has its calls refused unless the callee already exists here.</p>
+<p>A workflow document or bundle is not a backup: no devices, telemetry, accounts or audit history travel with it. Move
+an installation with the database backup (see <a href="../../operations/backup-and-restore/">backup and restore</a>).</p>
+<h2 id="scenes">Scenes</h2>
+<p>Scene access is checked per user and per scene, with optional hidden overrides and allowed time windows evaluated in
+the household time zone. A scene the user cannot see returns <strong>not found</strong>, so its existence is not disclosed. A
+visible scene outside its window is forbidden.</p>
+<p><strong>Scene activation is partial by design.</strong> An undispatchable action (device removed, access denied, typed commands
+unsupported, value unparseable, descriptor rejected) is reported in a <strong>skipped list</strong> and does not abort the rest.
+Dispatched plus skipped always equals the stored action count. Devices are dispatched in parallel, at most 8 at a
+time. A fault outside the per-device skips, or a caller cancellation, aborts the whole activation.</p>
+<p>A scene marked to bypass executor permissions actuates through a privileged dispatcher instead of the access-checked
+path. The mark is off for a new scene, and an update request that omits the field is refused with 400.</p>
+<p><strong>A scene action outlives its device.</strong> No device deletion removes scene actions. An action whose device is gone is
+reported as <code>DeviceMissing</code>, counted in <code>MissingDeviceActionCount</code>, and skipped at activation with <code>DeviceNotFound</code>, so
+no command reaches a plugin. An update keeps such an action when the scene already held it, and refuses a new one on a
+device that does not exist. See <a href="#missing-references">missing references</a>.</p>
+<h2 id="missing-references">Missing references</h2>
+<p>A stored device or helper id with no row behind it is a missing reference. It is computed on read, batched, so a list
+costs a fixed number of queries whatever its length. A retired device is still a row and is never missing. It raises
+<code>device.replaced</code> instead. The scan covers:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Where</th>
+<th>Reference label</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scene actions</td>
+<td><code>action:&lt;id&gt;</code></td>
+</tr>
+<tr>
+<td>Automation triggers (the trigger's device, and a <code>StateChange</code> trigger's <code>helperId</code>)</td>
+<td><code>trigger:&lt;id&gt;</code></td>
+</tr>
+<tr>
+<td>Bound inputs</td>
+<td><code>input:&lt;parameter&gt;</code></td>
+</tr>
+<tr>
+<td>Blocks of the bound workflow's current version: literal device targets, and the literal <code>HelperId</code> of <code>SetHelperValue</code> or <code>IncrementHelper</code></td>
+<td><code>workflow:&lt;node reference&gt;</code></td>
+</tr>
+<tr>
+<td>Dashboard widgets: device, camera, chart and statistics-table references, and the <code>helperId</code> of the three helper widgets</td>
+<td><code>widget:&lt;path&gt;</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>It does not follow sub-workflows, wired or expression targets, <code>Raw*Property</code> vendor blocks or custom-widget bindings.</p>
+<p>The automation summary reports <code>BrokenTriggerCount</code> (triggers), <code>MissingReferenceCount</code> (distinct places),
+<code>MissingInputCount</code> and <code>MissingBlockCount</code> (the inputs and workflow blocks among them). Every dashboard response
+carries <code>MissingReferences</code>, <code>AutomationResponse.MissingReferences</code> lists them, and each trigger sets
+<code>HasMissingDeviceReference</code>. A run that fails on a removed target (<code>device.not-found</code>, a missing device or a missing
+helper) is logged as one warning with the workflow, trigger, node and message and no stack.</p>
+<p>The one-minute maintenance pass reconciles one Condition alert per automation, scene and shared dashboard with a
+missing reference (see <a href="../alerts/#device-and-automation-alerts">alerts</a>). The demo seeder rebuilds demo scenes,
+dashboards and automations that have a missing reference, replacing the user's edits to them.</p>
+<h2 id="traps">Traps</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause and fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The automation runs, the log says success, nothing happened</td>
+<td>It was saved as a <strong>draft</strong>, and the automation ran the older published version. Publish, and read the banner.</td>
+</tr>
+<tr>
+<td>An automation switched itself off after a workflow was saved</td>
+<td>The publish changed a declared input its values no longer fit (see <a href="#publishing-and-versioning">publishing</a>). Fix its inputs, then re-enable it.</td>
+</tr>
+<tr>
+<td>A workflow input value silently becomes empty</td>
+<td>An edge maps a source output that no longer exists. The dangling wire is skipped. Fix or delete the mapping.</td>
+</tr>
+<tr>
+<td>An expression referencing device state previews correctly but is <strong>always null at run time</strong></td>
+<td>The device namespace is <strong>not populated during execution</strong>. Read state with a device-property block and reference that node's output (see <a href="../expressions/#device-state-in-a-workflow">expressions</a>).</td>
+</tr>
+<tr>
+<td>Inside a branch, a reference to an earlier top-level node resolves to nothing</td>
+<td>The sub-canvas is seeded only with the branching node's inputs. Carry the value in on the parent node: ticking its name in that node's <strong>passthrough</strong> list gives the parent the input port to wire it into. See <a href="#crossing-the-sub-canvas-boundary">crossing the sub-canvas boundary</a>.</td>
+</tr>
+<tr>
+<td>A suspended run never resumes and never times out</td>
+<td>For a trigger wait, the referenced trigger belongs to a disabled automation or a broken plugin. For a helper-only expression wait, the named helper does not exist, so the expression stays null.</td>
+</tr>
+<tr>
+<td>An automation never fires and System status shows <code>automation.trigger_unarmed</code></td>
+<td>The trigger host cannot arm a trigger: its type is not installed, or its start failed or timed out, for at least 30 seconds and two syncs. The message names the type and the reason.</td>
+</tr>
+<tr>
+<td>A sun-triggered automation never fires</td>
+<td>The home has no location. There is no execution record and the debugger shows nothing. System status carries <code>home.location_missing</code> and the backend logs one warning per trigger.</td>
+</tr>
+<tr>
+<td><code>${trigger.&lt;field&gt;}</code> is empty inside an <code>IfElse</code> branch, a <code>ForLoop</code>, <code>IterateOver</code> or <code>WhileLoop</code> body, or a <code>TryCatch</code> branch</td>
+<td>Sub-canvases start with no trigger and no envelope. Read the field in the outer graph and pass it into the sub-canvas as an input.</td>
+</tr>
+<tr>
+<td>A camera media link answers &quot;the camera workload answered unexpectedly&quot;</td>
+<td>The plugin's retention has expired the file, and the upstream 404 is restated as a gateway error. The same wording covers a genuinely broken workload, so the age of the link tells them apart.</td>
+</tr>
+<tr>
+<td>A camera plate trigger blocks every save of its automation, including a rename</td>
+<td>Its watched-plate list is longer than 100 entries. The cap is enforced in the editor only, so a list written through the API runs fine but cannot be saved from the editor, which re-validates every trigger on submit. Trim the list through the API.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="not-supported">Not supported</h2>
+<ul>
+<li>Connection-level transforms or conditionals. Use typed ports and explicit conversion blocks.</li>
+<li>A generic &quot;watch any expression&quot; trigger or a dedicated helper trigger type. Helpers carry the cadence lever, and
+helper writes ride the device event sink.</li>
+<li>Falling back to the current version when a pinned version is missing, auto-connecting orphan roots, and
+warn-and-continue for loop caps.</li>
+<li>A per-run execution budget, sandboxing the scripting block, and a separate execution status for skipped runs.</li>
+<li>Per-trigger concurrency budgets, adaptive concurrency, and a cooldown parameter on the workflow. A trigger type may
+expose its own minimum interval (the camera triggers do), which is not a budget over runs.</li>
+<li>Debugger rewind, conditional breakpoints, editing variables at a breakpoint, multi-user debugging, and breakpoints
+persisted across sessions.</li>
+<li>Cross-replica handoff of a suspension, pluggable execution-state backends, sub-second delays, cron-style waits and a
+&quot;wait until workflow X finishes&quot; block.</li>
+<li>An in-app backup button (see <a href="../../operations/backup-and-restore/">backup and restore</a>) and a built-in workflow
+marketplace (use file exchange and <a href="../blueprints/">checksummed blueprint repositories</a>).</li>
+</ul>
+<h2 id="device-model-disable-and-re-enable">Device model disable and re-enable</h2>
+<p>An open error finding from the device model on an automation's trigger, on its workflow, or on any workflow it
+reaches through statically configured sub-workflow nodes disables the automation. The disable records the message of
+the oldest blocking finding (the device and the missing capability or channel) and shows it in the alert and in the
+automation's disabled notice. Warning findings do not disable. The findings endpoints list both kinds.</p>
+<p>While an error finding remains, enabling the automation answers HTTP 409 with <code>errorCode</code>
+<code>automation.blocked.device-model</code>.</p>
+<p>When the last blocking error clears, the device-model reason is cleared. The automation then switches back on only
+under <a href="#automatic-resume">automatic resume</a>. Otherwise it stays off as an ordinary disabled automation until the
+operator enables it.</p>
+<h3 id="automatic-resume">Automatic resume</h3>
+<p>An automation resumes only if all of these hold:</p>
+<ul>
+<li>It was enabled when the model disabled it, and nobody has changed it since. A save, enabling or disabling,
+switching debug mode, and adding, editing, removing or replacing a trigger all count as a change. So does the
+inputs cascade of a workflow publish. Deleting its folder counts too.</li>
+<li>The scan that released the last error was a device-model scan (model event, passthrough or settle), not an object
+save, a workflow publish, a device removal or the startup check.</li>
+<li>The released error was on the scanned device.</li>
+</ul>
+<p>On resume the automation is enabled and an <code>automation.resumed</code> audit row (actor: the system) is written. The host
+raises the Info event <code>automation.resumed</code> and resolves the <code>automation.disabled</code> alert.</p>
+<p>Without a resume the reason is cleared, the automation stays off and the <code>automation.disabled</code> alert is resolved.
+The web app offers no inline Enable for it, so the operator enables it from the automation.</p>
+<p>If an operator change commits before the scan reaches the automation, there is no resume. If another device raises
+a new error, the automation does not resume, or is disabled again when the resume already committed. A failed alert
+write is logged, and the one-minute maintenance pass resolves <code>automation.disabled</code> for an automation that has no
+reason left.</p>
+<h2 id="automation-and-workflow-folders">Automation and workflow folders</h2>
+<p>Deleting a folder moves its automations and workflows to the root and clears their resume state. An automation or
+workflow moved out of the folder while the deletion waited keeps its new folder. Saving an automation, or
+writing a workflow, in a folder that is being deleted is refused: an automation save answers 404, and a workflow write
+answers 400 with <code>host-metadata-folder-not-found</code>.</p>
+<p>A workflow's folder is the <code>folderId</code> key of its host metadata. Reeve checks the metadata before the editor is asked to
+save, and refuses with HTTP 400 and the problem body's <code>code</code>: <code>host-metadata-key-refused</code> for any metadata key but
+<code>folderId</code>, <code>host-metadata-folder-malformed</code> for a value that is not a 36-character GUID in its <code>D</code> form, and
+<code>host-metadata-folder-not-found</code> for a folder that does not exist for this caller.</p>
+<p>Null and an empty map both mean no folder. The bundle import form field <code>folderId</code> follows the same rules, and a bundle
+archive itself carries no folder. A blueprint install's <code>folderId</code> and the device-model gate's draft rewrite keep a
+workflow where it is. A deletion removes the <code>folderId</code> key and nothing else.</p>
+<p>A failed write to the change log rolls the save back (an auto-published save reports the failure as the result's <code>Fault</code>
+and leaves the draft unpublished).</p>
+<p><strong>Saving over a newer revision.</strong> <code>WorkflowResponse.revision</code> counts the writes to a workflow. <code>PUT /api/workflows/{id}</code>
+takes <code>expectedRevision</code>, the revision the caller's copy was read at. While the row still holds it the save goes
+through. Otherwise nothing is written and the host answers <code>409</code> with the problem body's <code>code</code> <code>revision-mismatch</code>. A
+<code>409</code> without a code means the draft or the version history moved. Without <code>expectedRevision</code> the check is skipped.
+The bundled web editor does not send it, so its saves are not checked, and it offers Reload on a <code>409</code>. Deleting a
+folder moves the revision of every workflow it unfiles.</p>
+<h2 id="removed-device-stop">Removed device stop</h2>
+<p>An enabled automation is stopped when a device that no longer exists is named by a bound input, by a published
+workflow block, or by its enabled triggers so that it can no longer fire. In <code>All</code> mode any such trigger counts. In
+<code>Any</code> mode every enabled trigger must be affected, so an <code>Any</code> automation that loses one of several triggers keeps
+running with that trigger unarmed. The stop switches the automation off with the reason <code>device removed</code>.
+<code>DisabledDetail</code> names the device (&quot;Device 'Oven plug' was removed.&quot;, or &quot;Device '{name}' and {n} more were
+removed.&quot;; a device whose name is no longer known is given by its id). A device-model disable on the same automation
+becomes this reason. An automation the operator switched off, or one off for its workflow's inputs, keeps its state.
+Each stop raises one <code>automation.disabled</code> alert.</p>
+<p>The stop runs from three places:</p>
+<ul>
+<li><strong>Removal.</strong> After a device is deleted (device removal, plugin uninstall, instance removal, a plugin reporting a
+device gone, a merge or the retired-device purge), the host sweeps every running automation that names it.</li>
+<li><strong>Maintenance.</strong> The one-minute device model retention pass sweeps every running automation, which also covers
+references that exist at startup.</li>
+<li><strong>Run.</strong> Before admitting a run, the match gate checks whether the automation is stopped for a removed device and
+skips the run if so. A clean answer is reused for up to a minute, until this replica sees another removal. A failed
+check lets the run start.</li>
+</ul>
+<p>A sub-workflow's blocks and wired or expression targets are not checked ahead of time, so a run that reaches a removed
+device there still fails and is logged as one warning line.</p>
+<p>A merge re-points the merged device's references before it deletes the merged device (see
+<a href="../devices/#sources-merging-and-failover">devices</a>). Trigger configurations, stored inputs and workflow drafts get the
+target's id. Published versions are not rewritten, so an automation whose published workflow names the merged device is
+stopped after the merge commits until its rewritten draft is published.</p>
+<p>Enabling a stopped automation by hand clears the reason. If a removed device still stops it, the next maintenance pass
+or fire stops it again, and <code>Repairable</code> stays false meanwhile. Resuming is refused while a device-model block holds
+the automation. Demo automations the reseed rebuilt resume once no missing device is left, with an
+<code>automation.resumed</code> audit row.</p>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

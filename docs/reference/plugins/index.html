@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plugins · Reeve docs</title>
+<meta name="description" content="A plugin is a driver. It owns bidirectional translation between one vendor protocol and Reeve&#x27;s canonical device vocabulary, and it is the only place vendor vocabulary is allowed to live. No layer abo">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../../operations/secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../../operations/running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../../operations/upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../../operations/backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../../operations/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../operations/troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../architecture/device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../../architecture/device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../../architecture/data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../../architecture/automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../architecture/constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../../architecture/glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/security/authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../../architecture/security/authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Plugins</a>
+<a href="../plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../../operations/matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../../operations/media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Reference</p>
+<article class="doc">
+<h1 id="plugins">Plugins</h1>
+<p>A plugin is a <strong>driver</strong>. It owns bidirectional translation between one vendor protocol and Reeve's
+canonical device vocabulary, and it is the only place vendor vocabulary is allowed to live. No layer
+above a plugin parses vendor keys or coerces wire values.</p>
+<ul>
+<li>Write one: <a href="../../development/plugin-authoring/">plugin authoring guide</a></li>
+<li>Publish and install one: <a href="../plugin-distribution/">plugin distribution</a></li>
+<li>What ships today: <a href="../integrations/">integrations</a></li>
+</ul>
+<h2 id="two-lanes-two-trust-levels">Two lanes, two trust levels</h2>
+<p>A manifest declares one of two loaders. Both produce the same factory contract and share one
+manifest, permission, consent and install pipeline.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Loader</th>
+<th>Runtime</th>
+<th>Boundary</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>native</code></td>
+<td>A .NET assembly in a collectible assembly load context</td>
+<td>None — in-process, full trust</td>
+<td>Arbitrary .NET libraries, native SDKs, raw sockets, in-process speed</td>
+</tr>
+<tr>
+<td><code>wasm</code></td>
+<td>A WebAssembly module in an embedded runtime</td>
+<td>A real capability sandbox</td>
+<td>Community and less-trusted code</td>
+</tr>
+</tbody>
+</table></div>
+<p>Native plugins run with the full trust of the backend process, so the permission model there is defence in depth.
+In the WASM lane an ungranted capability is a host import that returns a wire-level denial, with no in-process
+reflection to escape through.</p>
+<h2 id="nothing-sandboxes-a-native-plugin">Nothing sandboxes a native plugin</h2>
+<p>For native plugins the permission model is consent, least privilege and an audit trail, not
+containment. A native plugin can reach past its grants by reflection, and bypasses the vended HTTP
+client entirely by constructing its own client or opening a raw socket.</p>
+<p>Install a native plugin only from a publisher you would trust to run any program on the host.
+Installation is not a security boundary, and the sidecar/companion split is not one either — that
+split is about hardware coupling and replication. Network-level controls (cluster network policy, an
+egress firewall) are the only real containment for a native plugin, and they need a network plugin
+that actually implements network policy.</p>
+<h2 id="what-a-plugin-may-reference">What a plugin may reference</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>May reference</th>
+<th>Must never reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The plugin abstractions package</td>
+<td>The application, infrastructure or domain assemblies</td>
+</tr>
+<tr>
+<td>The contracts package</td>
+<td>Another plugin</td>
+</tr>
+<tr>
+<td>The plugin-authoring helper package</td>
+<td>The product source tree (contracts come from the NuGet packages only)</td>
+</tr>
+<tr>
+<td>The shared sidecar wire-protocol contracts (client plugins only)</td>
+<td></td>
+</tr>
+<tr>
+<td>Any other NuGet package</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>No non-plugin project references a plugin. The authoring helper package is a convenience layer
+(vendor-to-canonical value maps, unit converters, typed device builders) and never a trust or
+enforcement boundary — referencing it grants no capability.</p>
+<p>Only the assemblies named in <code>backend/src/Reeve.PluginAbstractions/HostSharedAssemblies.txt</code> are shared
+with a plugin's load context: <code>Reeve.PluginAbstractions</code>, <code>ReeveWorkflow.Abstractions</code>, <code>Reeve.Contracts</code>,
+<code>Reeve.Adapters.Protocol</code> and <code>Microsoft.Extensions.Logging.Abstractions</code>. Anything else a plugin ships loads
+isolated in the plugin's own context, and if that type also appears on the shared host facade, the identity split
+throws a missing-method error the first time the plugin touches it.</p>
+<p>A plugin must not reference a newer version of a shared assembly than the host provides. Pre-flight refuses it
+(<code>preflight_assembly_missing</code>), so a plugin built against a newer SDK package needs a newer host. A manifest's
+<code>minBackendVersion</code> states the lowest host the plugin accepts, and the host refuses to install or load it on an
+older one; see <a href="../plugin-distribution/#version-compatibility">version compatibility</a>.</p>
+<h2 id="lifecycle">Lifecycle</h2>
+<p>Each configured instance is a row in the database. Several instances of one plugin type, backed by one artifact,
+run concurrently.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>What the host does</th>
+<th>What the plugin must do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Create</td>
+<td>Calls the factory with the instance id, the persisted configuration and the host facade</td>
+<td>Read configuration defensively; never throw for a missing optional value</td>
+</tr>
+<tr>
+<td>Start</td>
+<td>Calls <code>StartAsync</code> once, with a token that a restart, a stop or the host stopping cancels</td>
+<td>Open connections, take a connection-ownership lease, start background work, and observe that token</td>
+</tr>
+<tr>
+<td>Run</td>
+<td>Routes commands and health checks</td>
+<td>Serve; report health honestly</td>
+</tr>
+<tr>
+<td>Health</td>
+<td>Polls for a health report</td>
+<td>Return healthy, degraded, unhealthy, not-configured or unknown</td>
+</tr>
+<tr>
+<td>Stop</td>
+<td>Calls <code>StopAsync</code></td>
+<td>Close connections, cancel work, release leases</td>
+</tr>
+<tr>
+<td>Dispose</td>
+<td>Disposes after stop</td>
+<td>Release sockets and native handles</td>
+</tr>
+</tbody>
+</table></div>
+<p>After stop and dispose the host removes the instance's unclosed state-feed subscriptions, disposes its tracked MQTT
+connections and retires its workload ingestion sink. A later start builds fresh resources. A WASM instance returns its
+module reference when it stops; the runtime frees the module once the calls already in flight return.</p>
+<p>A plugin that throws during start is marked <strong>faulted</strong> and the rest of the application continues. Faulted is set by
+the host and tells a crash from &quot;not started yet&quot;, so a plugin never returns it from a health report. Dispose sockets
+and native handles in the load context's unloading handler: a static reference blocks unload, and an unload can
+otherwise orphan a connection.</p>
+<h3 id="native-load-contexts">Native load contexts</h3>
+<p>A native plugin loads into its own collectible assembly load context. A reload unloads the context explicitly, and a
+stop releases it so that it unloads once collected. The host logs whether a context unloaded after one, ten and sixty
+minutes, and reports one that is still alive at an hour as retained. A plugin whose own static field reaches its
+factory or registration (a singleton <code>Instance</code>, for example) keeps its old context until the process restarts, which
+costs one context per hot upgrade of such a plugin. See
+<a href="../../architecture/constraints/#what-the-host-keeps-from-a-load-context-keeps-the-context">the constraint</a>.</p>
+<p>An instance's HTTP routes reach the plugin through a lease the host owns. A stop, a reload or a delete empties the
+lease, so a request routed to the instance answers 503, or 404 once the instance is deleted.</p>
+<h3 id="instance-operations">Instance operations</h3>
+<p>Start, restart, stop, reload and forget run one at a time per instance, in request order. Different instances run in
+parallel, so a slow <code>StartAsync</code> delays only the next operation on its own instance.</p>
+<ul>
+<li>Each lifecycle call is bounded at 30 seconds. <code>StopAsync</code> and the <code>DisposeAsync</code> after it share one 30-second
+deadline. A call that does not return in time is abandoned: the host cancels its token and does not resume the
+operation when the call returns late. An overrun start faults the instance with the reason, and an overrun stop
+ends as <code>FailedToStop</code>. Until the abandoned call has returned, the instance is not started again, an explicit
+enable, restart or reload is refused as Faulted, and its health reads Faulted.</li>
+<li>A restart or a stop supersedes pending operations and cancels the token of a start under way. A superseded start
+never publishes its plugin: if <code>StartAsync</code> returns anyway, the host stops and disposes the plugin and the
+operation ends <code>Cancelled</code>.</li>
+<li>A start request joins a pending start or restart that can still start. A reload queues behind pending operations.</li>
+<li>When the host is stopping, start halves are cancelled and every operation ends <code>Refused(Stopping)</code> except a
+completed start or stop.</li>
+<li>An unexpected exception in an operation is logged, marks the instance faulted and ends the operation as <code>Failed</code>.</li>
+</ul>
+<p>Operations run outside the request that asked for them. The request's cluster scope, its identity and its logging
+scopes do not reach <code>StartAsync</code>, so plugin code there sees no caller principal and no personal-access-token scope. A
+request can answer <code>200</code> for a stop or reload before another replica has applied what the operation wrote.</p>
+<p>How an operation ended decides what the caller sees:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Ending</th>
+<th>Owner, throwing variant</th>
+<th>Owner, result variant</th>
+<th>Joiner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Superseded, caller's token live</td>
+<td>Returns</td>
+<td><code>Cancelled</code></td>
+<td><code>Cancelled</code></td>
+</tr>
+<tr>
+<td>Host stopping, caller's token live</td>
+<td>Returns</td>
+<td><code>Refused(Stopping)</code></td>
+<td><code>Refused(Stopping)</code></td>
+</tr>
+<tr>
+<td>Caller's own token fired before the end</td>
+<td>Throws <code>OperationCanceledException</code> (a stop and a forget return)</td>
+<td><code>Cancelled</code></td>
+<td><code>Cancelled</code></td>
+</tr>
+<tr>
+<td>Token already cancelled at the request</td>
+<td>Throws (a stop and a forget return); nothing is scheduled</td>
+<td><code>Cancelled</code></td>
+<td>as the owner</td>
+</tr>
+<tr>
+<td>Start or restart <code>Failed</code> with an exception</td>
+<td>Throws it</td>
+<td><code>Failed</code></td>
+<td>Throws it (throwing) or <code>Failed</code> (result)</td>
+</tr>
+<tr>
+<td>Joined operation abandoned, or ended before its start half</td>
+<td>none</td>
+<td>none</td>
+<td><code>Cancelled</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A joiner that cancels ends only its own wait. An owner that cancels after a joiner arrived abandons the start for the
+joiner too, and the instance stays down until the next recovery sweep or start request.</p>
+<h3 id="instances-and-grants-converge-through-generations">Instances and grants converge through generations</h3>
+<p>An operator's write reaches every replica as a generation of two aggregates, <code>plugin_instance</code> and <code>plugin_grant</code>. A
+request that creates, enables, disables or edits an instance, or changes its permissions, writes and returns. It does
+not start, restart or reload anything itself. The generation that carries the write converges the instance on every
+replica alike, the writer included. Installing a plugin type is the exception: it pulls and loads inline, because no
+generation carries the files.</p>
+<ul>
+<li>The response does not wait for the replica to apply its own generation. The Plugins page refetches its instance list
+every couple of seconds while an instance is enabled but neither running nor failed, for about 30 seconds.</li>
+<li>Enabling an instance that is already enabled still produces a generation, so a replica whose copy was stopped starts
+it again without waiting for the recovery sweep. A replica whose copy runs leaves it alone.</li>
+<li>Every start asks the adapter for a snapshot, because frames that reach an instance while it is stopped are dropped.
+The request is best-effort, and only the replica that holds the adapter's socket sends the close.</li>
+<li>A start registers its instance only if the row and the type's grant are still what the start read. Otherwise the
+start is cancelled without a retry, and the newer generation starts, restarts or forgets the instance against its
+own rows. A running instance whose configuration revision is behind its row, or whose grant disagrees with the
+current one, is reported as not running and receives no dispatch until the replica has reloaded it.</li>
+<li>Work that fails or is refused is retried at doubling intervals from <code>Plugins:TypeCatchUpRetryDelay</code> up to
+<code>Plugins:TypeCatchUpRetryMaxDelay</code>, until a pass finds everything agreeing or a newer generation supersedes it.
+The recovery sweep (<code>Plugins:InstanceSweepInterval</code>, 60 seconds by default) starts enabled instances that are not
+running, such as one whose restart failed after it stopped the copy.</li>
+</ul>
+<h2 id="the-host-facade">The host facade</h2>
+<p>The root facade exposes only baseline members plus the granted permission set, the granted device
+types, and a <code>TryGet&lt;T&gt;()</code> lookup. <strong>Every gated capability is a sub-interface fetched from a bag and
+simply absent when its code is not granted.</strong> A plugin checks for a capability and degrades; it never
+catches an exception to discover a denial.</p>
+<p>The root facade surfaces no service provider, no scope factory, no raw data-protection provider and
+no raw HTTP client factory. Each would give a plugin an ungated path or a way in by reflection.</p>
+<p>Baseline capabilities need no declaration and are each instance-bound:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Baseline capability</th>
+<th>Binding</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Logger</td>
+<td>Instance-scoped</td>
+</tr>
+<tr>
+<td>Audit sink</td>
+<td>Records each action as <code>plugin/&lt;typeId&gt;/&lt;action&gt;</code>, cut to 100 characters, with the plugin type, instance and the action as given in its metadata; drops a plugin-supplied actor id</td>
+</tr>
+<tr>
+<td>Own-device event sink</td>
+<td>A plugin always reads, reports and controls the devices it owns, regardless of any device-type grant</td>
+</tr>
+<tr>
+<td>In-memory cache</td>
+<td>A private instance, never the host singleton</td>
+</tr>
+<tr>
+<td>Issue registry</td>
+<td>Surfaces repairable problems to the operator</td>
+</tr>
+<tr>
+<td>Data protector</td>
+<td>Pre-derived under a purpose the plugin cannot rebase</td>
+</tr>
+<tr>
+<td>Replica id</td>
+<td></td>
+</tr>
+<tr>
+<td>Connection-ownership lease</td>
+<td>Needs no grant, so every plugin can avoid connecting from every replica</td>
+</tr>
+</tbody>
+</table></div>
+<p>The services a plugin sees are scoped to it:</p>
+<ul>
+<li>The distributed cache is a per-instance view with the key prefix <code>plugin:{instanceId}:</code>. Every entry expires within
+30 days, and an entry without a TTL gets 30 days. Deleting an instance deletes its keys with a bounded scan of up to
+100 000 keys; the rest expire. <code>cache_get_delete</code> is at-most-once: a call the guest abandons at its deadline can
+still delete the value, so a guest that must not lose a value reads it with <code>cache_get</code> and removes it afterwards.</li>
+<li>A plugin type id longer than 93 characters has no settings namespace. The <code>settings</code> facade refuses every read and
+write for it.</li>
+<li>The audit sink drops any actor the plugin sets and records every action as <code>plugin/&lt;typeId&gt;/&lt;action&gt;</code>, so a plugin
+cannot forge a first-party audit entry.</li>
+<li>A WASM instance's <code>audit-write</code>, <code>issue-raise</code> and <code>issue-clear</code> are limited to 60 calls a minute each and <code>log</code> to
+600 lines a minute. A call past the limit is dropped with one warning per minute. An instance raises at most 64
+distinct issue codes.</li>
+<li>The plugin diagnostics payload redacts sensitive config fields for every caller, and replaces string values that look
+like internal URLs. Plugin-contributed diagnostics run under a timeout and a 1 MB cap and return an error envelope
+when they exceed either.</li>
+<li>The seeded instance of the platform-owned <code>system</code> plugin is hidden from listings and answers 404 from every instance endpoint.</li>
+</ul>
+<h2 id="permissions">Permissions</h2>
+<p>A manifest declares permission <code>codes</code> (each optionally <code>required</code>), <code>deviceTypes</code> and <code>hosts</code>. The
+operator grants a subset. Enforcement reads <strong>granted</strong> only, and the
+factory re-clamps granted to the intersection with requested at build time, so a stale or tampered
+grant wires nothing extra.</p>
+<ul>
+<li>Codes match <strong>case-sensitively</strong> against a closed list. An unknown code fails the manifest parse, and a code from the
+human role namespace is unknown here.</li>
+<li><strong>A grant is keyed on (repository, plugin type), not on the instance.</strong> Consent is captured once
+per type at first setup; a second instance must not re-ask and must not clobber the grant. An
+in-place update reuses the existing instance row and preserves its enabled state.</li>
+<li>If the host cannot resolve a plugin's grant at start or when it arms a WASM trigger, the plugin runs with an empty
+grant, so every permission check refuses. The next grant generation resolves the grant and reloads or re-arms the
+plugin; a config or repair flow resolves it again on its next attempt.</li>
+<li>A grant change never applies mid-call. Once it commits, the <code>plugin_grant</code> generation carries it to every replica.
+Each replica reloads the instances it runs, re-arms its WASM triggers and rebuilds its plugin alert subscribers. An
+unchanged grant reloads nothing. Until a replica has reloaded, a running instance whose facade disagrees with the
+grant is not dispatched to. A subscriber rebuild loses the state the subscriber holds in fields, as a reload does.</li>
+<li>An existing installation does not gain a newly-requested permission on upgrade. The new code
+path stays denied until the operator re-grants, so a missing capability must degrade to an
+actionable unhealthy state rather than throw.</li>
+<li>A <code>hosts</code> entry <code>config:{key}:{mode}</code> is a config host token: granted per type like any host, resolved per
+running instance against that instance's config field <code>{key}</code> (<a href="#config-host-tokens">config host tokens</a>).</li>
+<li>An MQTT plugin requests <code>mqtt.outbound</code> and connects to the broker the owner types, admitted through a <code>config:</code>
+token.</li>
+<li>Empty <code>hosts</code> means deny-all outbound HTTP over the vended client. Empty <code>deviceTypes</code> means <strong>all</strong>
+device types.</li>
+</ul>
+<h3 id="outbound-http">Outbound HTTP</h3>
+<p>The egress guard covers only the vended HTTP facade. A raw socket or a self-constructed client is
+ungated no matter what the manifest declares — device I/O over a raw socket needs no permission, and
+the host allowlist governs HTTP alone.</p>
+<p>Every resolved address is checked at connect, for the vended HTTP client and for <code>mqtt.outbound</code> broker
+connections; raw sockets are not covered. A granted host may resolve to a
+private LAN address (RFC 1918, <code>fc00::/7</code>) with no opt-in, and the Reeve host's own pod, node and in-cluster
+Service addresses are LAN addresses.
+Loopback, link-local, carrier-grade NAT, multicast and the unspecified addresses are always refused; the
+operator's host lists do not open them, only an exact <code>IpAddress</code> entry of the operator allowlist does. With
+<code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code> on, a LAN address is reached only through a grant of <code>&quot;*&quot;</code>,
+an address the owner typed, a host on the operator's private-host list or a listed address
+(<a href="../../architecture/security/network-egress/#plugin-egress-to-the-lan">network egress</a>). The operator allowlist is the enabled database rows, editable at runtime with no restart, or the
+<code>Managed:Egress</code> section when the deployment declares it; every block is written to a blocked-egress log the operator can read.</p>
+<p>Each serving replica builds the allowlist snapshot from the applied <code>egress</code> generation and installs it when that
+generation's deferred work runs, which lags the acknowledgement by the deferred scheduling. Until the first install the
+provider answers config-only rules, which hold a subset of the allowed hosts, so a call in that boot window can be refused
+and never wrongly allowed. A later failed build is retried by the applier and does not replace the installed snapshot.</p>
+<p>The operator's <code>Host</code> and <code>PrivateHost</code> entries never widen a plugin's grant: a plugin reaches only the hosts
+its grant admits, and a new source is a manifest host and a new grant, not a row in the operator allowlist.</p>
+<p>Every call through the vended client is summarised into the plugin call log: method, host, path,
+status, duration. Bodies, headers and the query are never captured, and neither is the path's text,
+which may hold a credential: the log and the trace span's <code>url.full</code> carry the route template the
+plugin set for the request, or a per-process keyed fingerprint of the path. A denial lands on the egress
+dashboard, attributed to the plugin type and instance, and raises an <code>egress.denied</code> alert for that instance, host
+and port that the instance's next allowed call to them clears. It raises no plugin issue.</p>
+<p>Every WASM module the host loads runs under the same limits, whether it is loaded to read its <code>describe</code> at
+install or boot, to run a workflow block, or for a plugin instance or trigger: its memory cannot grow past 512
+pages (32 MiB), and a call that runs longer than 30 seconds is stopped as soon as guest code runs again. Each host
+function the guest calls runs under a deadline of its own, the same 30 seconds, and ends early when the guest's call is
+cancelled (an instance stopping, an event outstaying its timeout); a host function that does not finish in time fails
+with a <code>host_error</code>, so a call blocked in one is bounded too. Such a <code>host_error</code> says the outcome is unknown: the host
+work was abandoned, not undone, and may still have taken effect. An <code>http_fetch</code> <code>timeoutMs</code> above that deadline is lowered
+to it, and a fetch without one gets it. A guest
+denied the memory it asked for, or whose call is stopped, fails that call as the plugin's. A <code>describe</code> that fails
+this way refuses the module (<code>describe_failed</code>), and a block that fails this way fails its node.</p>
+<p>A WASM plugin's <code>http_fetch</code> hands the guest at most 4 MiB of response body. A larger body — declared
+or streamed — reaches the guest as a <code>host_error</code> naming the limit, and a fetch that outstays the
+guest's <code>timeoutMs</code> fails with a <code>host_error</code> saying so. A HEAD request and a 204/304 carry no body,
+so their status and headers reach the guest as they are, whatever Content-Length they declare. A host
+import whose reply does not fit in the guest's memory, or that returns after its call was cancelled,
+fails that call with a short <code>host_error</code> or with no reply, instead of stopping the host.</p>
+<p>A WASM export call whose caller cancels it ends as a cancellation, not as the plugin's failure. A start cancelled
+that way leaves the instance stopped, with no new fault in its health; an instance that was already faulted keeps
+the fault it had. A call that outlasts the module's own time limit, or the event pump's per-event limit, still fails
+as the plugin's.</p>
+<p>Replacing or uninstalling a WASM plugin releases the module it replaces once the calls running on it return. A workflow
+block resolved before an update runs on whatever version is live when it executes, and retries once if the module it
+picked was retired in between; if the new version no longer exports that block, the guest's own error is the outcome. After an uninstall a stale block
+fails, since no module is left to run it. The runtime caches one compiled module per installed WASM block plugin
+(<code>reeve_wasm_cached_modules</code>); the other kinds load a module per instance and keep none cached.</p>
+<h3 id="config-host-tokens">Config host tokens</h3>
+<p>A manifest <code>hosts</code> entry <code>config:{key}:{mode}</code> means &quot;the host the owner typed into the config field named <code>{key}</code>&quot;.
+The grant holds the token per plugin type, like any other host, and each running instance resolves it against its own
+config, so two instances of one type reach only their own addresses. The author's side is in the
+<a href="../../development/plugin-authoring/#hosts-the-owner-types-config-tokens">authoring guide</a>.</p>
+<p>The <code>config:</code> prefix and the mode are lowercase. <code>{key}</code> is one or more ASCII letters, digits, <code>_</code>, <code>-</code> or <code>.</code>. Any
+other entry that starts with <code>config:</code>, in any case, is refused as <code>invalid_manifest</code>. <code>&quot;*&quot;</code> may not be mixed with a
+token.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Accepted value</th>
+<th>Allowed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>url</code></td>
+<td>an absolute URL with a host: <code>http://192.0.2.20:8899/onvif</code>, <code>mqtts://broker.local</code>, <code>rtsp://[fd00::20]:554/</code></td>
+<td>that host, on the port the URL names; without one, the scheme's default (<code>http</code> and <code>ws</code> 80, <code>https</code> and <code>wss</code> 443, <code>mqtt</code> 1883, <code>mqtts</code> 8883). Any other scheme needs an explicit port</td>
+</tr>
+<tr>
+<td><code>host</code></td>
+<td>a host name or IP literal with an optional port: <code>camera.local</code>, <code>192.0.2.20:8899</code>, <code>fd00::20</code>, <code>[fd00::20]:8080</code></td>
+<td>that host; with a port only that port, otherwise any port</td>
+</tr>
+</tbody>
+</table></div>
+<p>The value is trimmed, and only the host and port of a URL are kept. A host name is lowercased and converted to ASCII.
+An IPv4 address is accepted only as four decimal numbers from 0 to 255 without leading zeros, an IPv6 address is kept
+in canonical form, and an IPv4-mapped one counts as the IPv4 address it carries. Refused values are a URL without a
+host, a URL of an unlisted scheme without a port, a port outside 1 to 65535, a wildcard, an IPv6 zone index, any other
+spelling of an IPv4 address (<code>127.1</code>, <code>0x7f.1</code>, <code>3221226004</code>) and, in <code>host</code> mode, a scheme, path or <code>@</code>.</p>
+<p><strong>Install check.</strong> The field must be exactly one field of type Text or Password in the plugin's instance config
+schema (a native factory's <code>ConfigurationSchema</code>, or the schema a WASM module describes). A field that appears only in
+a config-flow step does not count. Two tokens that differ only in case, or that read one field in both modes, are
+refused. The install loads the staged artifact to check this and refuses a token that names no declared field, more
+than one field or a field of another type as <code>invalid_manifest</code>. <code>reeve-plugindev pack</code> runs the same check before a
+release is published (<a href="../../development/plugin-dev-cli/#pack-publish-one-build-per-target-framework">CLI reference</a>).</p>
+<p><strong>Resolution.</strong> When an instance starts, each token the type's grant holds is resolved against that instance's stored
+config, with a Password field decrypted and a secret reference resolved. The resolved hosts join the instance's fixed
+hosts. A token the grant does not hold resolves to nothing, and an empty field adds no host. A secret reference is
+checked only at start, so rotating the secret takes effect at the instance's next start.</p>
+<p>A stored value that does not parse starts the instance without that host and raises the repair issue
+<code>config_host_invalid</code> (a Warning <code>plugin.issue</code> alert naming the fields by label). The next start with every such
+field valid or empty clears it. Saving an instance's config restarts it, and the restart resolves the new values.
+Editing the field is not a grant change and asks for no consent. <code>GET /api/plugins/instances/{id}</code> returns the
+resolved hosts as <code>configHosts</code>. A field holding a secret reference is not listed.</p>
+<p><strong>Validation on save.</strong> Every owner write of instance config refuses a value that does not parse in its token's mode
+with <code>plugin_config_field_invalid</code> and the field in <code>invalidFields</code> (HTTP 400). This covers creating or editing an
+instance through the API, the end of a config or options flow, and an install or update that carries config. A masked
+secret that is not being changed (<code>***</code>) and a secret reference are not checked on save.</p>
+<p><strong>Where tokens apply.</strong> The resolved hosts feed the HTTP allowlist of the instance's vended client, which re-checks
+every redirect hop, and the <code>mqtt.outbound</code> broker check of that instance. Workflow blocks, alert subscribers, config
+flows, repair flows and WASM trigger proxies run without instance config, so a token grants them no host. A resolved
+host passes the same connect-time address rule as any granted host (<a href="../../architecture/security/network-egress/#plugin-egress-to-the-lan">network
+egress</a>): loopback, link-local, cloud metadata,
+carrier-grade NAT, multicast and unspecified addresses are refused whatever the owner typed, and RFC 1918 and
+unique-local addresses are open. With <code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code> on, the owner-typed hosts of a
+token still reach the LAN.</p>
+<p><strong>Only the owner sets the value.</strong> A plugin cannot steer its own allowlist. The <code>settings</code> facade refuses an
+instance-config write that would change a field one of the plugin's tokens reads (<code>PluginPermissionDeniedException</code>,
+code <code>settings.config-host-field</code>). A config or options flow's result counts for such a field only if the owner typed
+the value into a Text field, or a Password field without a plugin-supplied default, of a form step with the same name.
+A Select answer, a masked prefill, a client-value answer or an answer in a differently named field does not count. A
+flow that returns another value creates or updates nothing, ends with an error that names the field, and audits
+<code>plugin.configflow.refused</code> with reason <code>unconfirmed-host-fields</code> (or <code>invalid-config-fields</code> for a value that does not
+parse). The host never fills a Required field's default into such a field.</p>
+<p><strong>Updates.</strong> An auto-update candidate that requests a host its installed release did not request, such as a token
+replacing <code>&quot;*&quot;</code> or another field or mode, is held as <code>hosts_changed</code> until the owner approves it. Approving adds only
+the new hosts to the grant. A plugin that finds its targets itself, such as a Matter controller, keeps <code>&quot;*&quot;</code>.</p>
+<p>The raw value is never logged, audited or put into a repair issue, because a URL can carry credentials.</p>
+<h2 id="sidecars">Sidecars</h2>
+<p>A plugin that needs code outside the backend process declares a <code>deployment</code> section: a closed,
+versioned schema of managed workloads, each pinning an exact image digest for that plugin version. A
+tag-only reference requires an explicit operator opt-in.</p>
+<p>Installing or updating the plugin deploys or updates its sidecar as one unit; nothing about the
+plugin needs to be known by the deployment chart or by the operator. The plugin requests
+<code>workloads.deploy</code> to declare workloads and <code>workloads.command</code> to command its own sidecars, and that
+facade binds to the calling instance, so a plugin can never command another plugin's workload.</p>
+<p>See <a href="../adapter-microservice-pattern/">sidecar workloads and the session plane</a>.</p>
+<h2 id="calls-between-plugins">Calls between plugins</h2>
+<p>A plugin invokes another by plugin type id with a <strong>string</strong> payload and gets a string back. The host
+neither defines nor inspects the payload. The producer opts in by exporting a handler; the consumer
+needs the <code>plugins.invoke</code> grant. There is no target allowlist and no extra permission code.</p>
+<p>Serialization and meaning are a contract between the two plugins. Calling a type with no running
+peer-callable instance is a distinct error from an empty reply; calling a type with several running
+instances without naming one is another. Call depth is capped so a cycle terminates. Peer invoke
+resolves through the replica-local plugin map, so it does not cross replicas. While the replica is fenced, an empty
+peer list or a not-available error means &quot;not now&quot;, not &quot;no such peer&quot;: the peer keeps running and answers again after
+readmission, so the plugin re-queries or retries. A WASM guest sees it as <code>not_supported</code> with code <code>peer_unavailable</code>,
+which is the same mapping a missing peer gets, so a guest must not treat that code as permanent.</p>
+<p>Where such a contract is a <strong>category</strong> rather than one pair's private arrangement, its wire shape
+ships in <code>Reeve.PluginAbstractions</code> so the two sides cannot drift and neither has to copy the other's
+file. <code>CameraEventSourceContract</code> is the first: how a plugin that detects motion, objects, sounds or
+speech reports them to the plugin that owns the camera device, which republishes them as its own. The
+host still neither defines nor inspects the payload — the type is there for the plugins, not for it,
+and the version field in the frame, not the package version, is what a receiver refuses on.</p>
+<h2 id="multiple-replicas">Multiple replicas</h2>
+<p>Every in-process plugin loads on <strong>every</strong> replica.</p>
+<h3 id="plugin-instance-health">Plugin instance health</h3>
+<p>Two answers travel on every <code>/api/plugins/instances</code> response, for two kinds of caller:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Means</th>
+<th>Read by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>healthStatus</code>, <code>healthMessage</code>, <code>healthReplicaId</code></td>
+<td>The fleet's verdict, the same from every replica at the same moment. <code>healthReplicaId</code> names the replica whose own plugin report decided it, null when a workload or the session did.</td>
+<td>SPA plugin card (chip, tooltip, message); System status Plugins box (the same view, server side); System status Devices box (its session-lost fact)</td>
+</tr>
+<tr>
+<td><code>replicaHealthStatus</code>, <code>replicaHealthMessage</code> (with <code>replicaId</code>)</td>
+<td>The serving replica's own live <code>GetHealth</code> report, to confirm an action taken on that replica.</td>
+<td>SPA reload modal (success, failure); SPA starting poll (with the fleet verdict: either <code>Unknown</code> keeps it polling)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The mobile app reads neither. The fleet verdict is composed from shared inputs only, so two replicas compute it from
+the same rows:</p>
+<ol>
+<li><strong>The plugin's own report, from the published sections.</strong> Each replica publishes the <code>GetHealth</code> report of every
+instance it runs, has faulted or holds for a secret in its <code>reeve</code> status section (<code>PluginHealth</code>, messages cut to
+300 characters). The getters are read on the status tick under one 2 s deadline; one that misses it reports
+Degraded (&quot;did not answer&quot;) for itself and is not asked again until it returns, so a hung plugin never silences the
+section. A hung getter is logged once per hang, and the host refuses a <code>Cluster:StatusReportInterval</code> under 3 s,
+which that deadline would not fit. In a cluster the view reads these sections only, this replica's own included,
+never its live getter. A Faulted report from any replica wins (a load failure is that replica's fact); otherwise
+the report of the replica holding the instance's adapter session; with no owner, the worst (Unhealthy, Degraded,
+NotConfigured, Healthy, then Unknown), a tie going to the lowest replica id. No report at all reads Unknown. A host
+with <code>Coordination:Clustered</code> unset reads its own live report (an instance it does not run is no report), and so
+does a clustered one whose roster read fails.</li>
+<li><strong>Workload state</strong>, folded across the instance's workloads, which leaves a suspended workload out: <code>Failed</code> makes it Unhealthy with the redeploy route in the message; <code>Degraded</code>, <code>VersionSkew</code> and
+<code>Unknown</code> Degraded; <code>PendingConfiguration</code> and <code>AdoptionPending</code> NotConfigured; every workload suspended Degraded.
+<code>Deploying</code> and <code>Switching</code> add their name to the message only.</li>
+<li><strong>The adapter session</strong>: a session the installed manifest owes and that reads absent
+makes it Unhealthy and marks it session-lost, unless a session workload is deploying, switching, waiting for its
+parameters or adoption, suspended or terminating, or no replica reports the instance at all within two minutes
+of its last change (a plugin start and a status interval). A plugin's own Unknown explains nothing. An
+unreadable session adds nothing.</li>
+</ol>
+<p>The status is the worst of the three, and the message puts the host's reasons before the plugin's own text
+(<code>… Plugin: &lt;report&gt;</code>). A disabled instance reads Unknown, &quot;The instance is disabled.&quot;, on every replica.
+<code>RequiresRestart</code>, <code>HostUpgradeReason</code>, <code>ArtifactRejectedReason</code>, <code>WaitingForSecret</code> and <code>ReplicaId</code> stay per replica.
+One request reads the workload rows once for all instances and the session presence in one batch.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Healthy</td>
+<td>The picked report is Healthy, no workload needs attention, and the owed session is connected.</td>
+</tr>
+<tr>
+<td>Degraded</td>
+<td>The picked report is Degraded, or a workload is Degraded, VersionSkew or Unknown, or every workload is suspended.</td>
+</tr>
+<tr>
+<td>NotConfigured</td>
+<td>The picked report says so, or a workload waits for its parameters or its adoption.</td>
+</tr>
+<tr>
+<td>Unhealthy</td>
+<td>A workload is Failed, or the owed adapter session is not connected on any replica: its devices cannot be reached.</td>
+</tr>
+<tr>
+<td>Faulted</td>
+<td>A replica could not load or start the plugin.</td>
+</tr>
+<tr>
+<td>Unknown</td>
+<td>No replica reports the instance running yet (with an owed session absent, for two minutes at most), or it is disabled.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The System status Plugins box needs attention for every enabled instance at NotConfigured or worse. During a rolling
+upgrade a replica on another build answers with its own report, and a section without <code>PluginHealth</code> is no report from that replica.</p>
+<h3 id="cross-replica-convergence">Cross-replica convergence</h3>
+<p>Installed plugin types converge through a third generation type, <code>plugin_type</code>. After a generation that changes a
+type's entry, each replica pulls the artifact for every installed type it does not hold at the recorded version and
+registers it, unless a newer generation has replaced the entry meanwhile. A walk that leaves an entry unfinished for a
+reason that can pass (a pull cut off by <code>Plugins:TypeCatchUpTimeout</code>, a replica not ready, a busy lock, a type held by
+an open update) waits <code>Plugins:TypeCatchUpRetryDelay</code> and walks again, doubling the wait up to
+<code>Plugins:TypeCatchUpRetryMaxDelay</code>. An artifact the install judged invalid is not retried. A replica in safe mode
+applies nothing, and a replica still booting waits for its boot first.</p>
+<p>Two versions of one type never prepare at once, and an uninstall waits for an activation in flight. An update reloads
+one replica at a time. After an uninstall, every replica deletes its copy of the artifact and evicts the registration;
+a reinstall that lands meanwhile wins.</p>
+<p>The plugin instance response includes <code>replicaId</code>, identifying the replica that supplied its
+in-memory assembly hashes, restart flags and other local plugin state. Diagnostics also names the
+serving replica. These values can differ between requests routed to different replicas.</p>
+<p>A plugin update uses <code>Workloads:PluginRoll:FleetSize</code> from the current leader's configuration; replicas that may
+lead should use the same value because the target is not stored in the roll row. An unclustered host uses one; a
+clustered host without the setting refuses to start an update (<code>fleet_size_unset</code>). Below the target, it waits for enough live members; a member stops counting
+when its cluster lease runs out, but there is no overall wait timeout. It processes every member in the current
+census.
+See <a href="../../operations/running-multiple-replicas/#a-plugin-update-reloads-one-replica-at-a-time">running multiple replicas</a>.</p>
+<ul>
+<li><strong>Never keep device state in plugin memory.</strong> Replicas are stateless and horizontally scaled; an
+in-process cache goes stale and produces wrong behaviour.</li>
+<li>Take a lease from the connection-ownership facade before opening a long-lived connection, observe
+its <code>Lost</code> token (or poll <code>IsStillOwnedAsync</code>), and self-fence when it is lost. <code>Lost</code> is final. It fires at a
+fence, at a drain start and at disposal. At a drain the lease stays held until the plugin disposes it, so close
+the connection first. A probe failure counts as lease loss. A follower is <strong>healthy with a follower annotation</strong>,
+not degraded.</li>
+<li>A <code>null</code> lease from <code>TryAcquireAsync</code> means &quot;not now&quot;, never &quot;never&quot;: a peer owns the resource, or this replica is
+not serving (starting, fenced or draining). That holds at every replica count. An exception from <code>TryAcquireAsync</code>
+is transient as well. A plugin retries on a bounded interval, and again after <code>Lost</code> fires or its connection is
+evicted, or it never connects. Instances start only after the replica first serves; a fence later on still refuses
+leases.</li>
+<li>Do not build a leader election on the broker or on the distributed cache. The cache does offer
+set-if-absent (<code>TrySetAsync</code>, one atomic round trip), but winning it is not a lease: it has no
+fencing and no renewal, and the winner may already be gone. Use it for a value that must be
+<strong>the same on every replica</strong> — a credential the plugin mints once and hands to its workload, say
+— and take the connection-ownership lease for anything that must be <strong>done by one replica</strong>.</li>
+<li><strong>Never mint a per-replica secret for something a single peer verifies.</strong> A <code>readonly</code> field
+initialised from a random generator is a different value in every replica's plugin object, so
+whichever replica configured the peer last is the only one that can then talk to it; every other
+replica is refused, deterministically and for as long as the process lives.</li>
+<li>Plugin object storage is shared across replicas but last-write-wins, with no version precondition.
+Pair it with a fixed-resource lease when mutual exclusion matters. Switching its backend to the
+filesystem makes it silently per-replica.</li>
+<li>An operator's edit restarts your instance on every replica. The PUT advances a revision on the
+instance row, and each replica rebuilds a copy still on an older one — so configuration read at
+start is applied when the plugin_instance generation reaches the replica, once the write is acknowledged. A newer edit
+supersedes a start still under way: the host cancels the token it gave <code>StartAsync</code> and discards the instance if
+it returns anyway. Writes
+your plugin makes to its own settings stay state: they advance nothing and restart nothing.</li>
+<li>A device command runs on the replica that received it: the plugin instance is resolved from a replica-local map.
+A plugin whose connection lives on another replica passes the command on with
+<code>IPluginConnectionOwnership.SendDeviceCommandToHolderAsync</code>, and a resync with <code>TriggerResyncOnHolderAsync</code>; the
+host carries the call to the replica that holds the lease on that resource and runs the same instance's own
+<code>IInputPlugin</code> method there. A forwarded call is refused if it reaches the facility again on the same async flow;
+the call fails fast when there is no holder, and says whether it never ran, may have run, or got a failure from the
+holder. See <a href="../../development/plugin-authoring/#connection-ownership">connection ownership</a>.</li>
+</ul>
+<h2 id="which-entry-file-loads">Which entry file loads</h2>
+<p>A release's <code>reeve-plugin.json</code> names its entry; the host never globs a filename for an installed type. One
+resolver reads the manifest for every kind: a native manifest yields the entry assembly under the version
+directory, a WebAssembly manifest yields only the release facts (hash, signature, floor) and is left to the
+WebAssembly lane.</p>
+<p>A release with several builds is selected at load time, every time. A flat manifest has one build, in the
+version directory itself. A <code>builds</code> list has one build per target framework, in <code>&lt;version&gt;/&lt;framework&gt;/</code>, and the
+host chooses among them on every boot, hot registration, reload and start, so a host whose runtime or version
+changes picks again without a re-pull. The choice is one pure function of the declared builds, the running runtime's
+major, the host version and the compatibility switch; nothing names a runtime major:</p>
+<ol>
+<li>Candidates are the builds whose framework major is at most the runtime's. None: <code>target_framework_unsupported</code>,
+naming the lowest framework the release offers. The compatibility <code>warn</code> switch does not reach this refusal.</li>
+<li>Of those, the builds whose <code>minBackendVersion</code> is at most the host version. None: <code>incompatible_host_version</code>,
+naming the lowest floor among the candidates; under <code>warn</code> the highest candidate loads and the load is audited as
+<code>plugin.compatibility.warned</code>. A build that meets its floor is preferred whenever one exists.</li>
+<li>The highest framework wins; frameworks compare as numbers (<code>net100.0</code> ranks above <code>net99.0</code>).</li>
+</ol>
+<p>A flat manifest passes step 1 (its framework is read from the DLL) and its floor and ceiling stay with the
+compatibility gates at install and start. For the selected entry the resolver also reads the assembly's target
+framework without loading it and refuses one newer than the running runtime. Boot, hot registration, reload and
+instance start apply any refusal before anything is loaded: boot skips the type, records a <code>plugin.load.rejected</code> audit
+and an occurrence, hot registration declines, a start marks the instance faulted and a reload fails while the running
+copy keeps running, and a framework or floor refusal offers the host upgrade as the remedy. A manifest the resolver
+cannot take an entry from is refused as <code>invalid_manifest</code>, without the upgrade remedy. Registration inspection at
+install runs on the same selected build.</p>
+<p>Signing information is per installation and per framework. The boot and hot-registration check takes the hash and
+signature of the selected build, keyed by that entry's full path (<code>&lt;version&gt;/&lt;framework&gt;/&lt;dll&gt;</code>), so a dual-build plugin
+keeps its recorded verdict across boots and a change to the build that was not selected is not judged. Under
+<code>Plugins:RequireSignature</code> a DLL the resolver selected for a type that has an installation record, and for which no
+signing information could be found, is refused (<code>plugin.signature.rejected</code>, <code>signing_info_missing</code>) and never allowed.
+A type with no installation record (a hand-placed development drop, with or without a manifest) still loads, and
+without <code>RequireSignature</code> a missing entry loads as unsigned. The signature and the signing keys come from the
+installation record itself: the manifest it stored at install (the release row only for a record that has none) and its
+repository's keys, so a removed repository does not unload what it installed; with the repository gone the key that
+verified the install is the candidate, unless it has since been revoked. A hot registration that cannot read the
+installation record declines with <code>signing_info_unavailable</code>.</p>
+<p>The install gate and the auto-update pre-check run the same selection on a <code>builds</code> list, before any download, so the
+refusal and the floor it names are the selected ones. A <code>targetFramework</code> is <code>netN.0</code> with N below 1000.</p>
+<p>Only an unowned DLL is found by naming convention. A <code>Reeve.Plugins.*.dll</code> that no manifest owns is found by the
+convention, as one function serves the boot glob and the reload fallback: it skips everything in or below a directory
+that holds a manifest (a build's own subdirectory is never a second plugin) and the <code>.staging</code> area. When
+<code>Plugins:CustomPluginsDirectory</code> separates the install root from the image directory, the install root holds installs
+only and is not walked for convention DLLs; a development drop belongs in the image directory, which is walked. A
+DLL in the install root with no manifest beside it is not loaded: no install writes one, and the host logs an error naming
+the file at boot.</p>
+<h2 id="reload">Reload</h2>
+<p>The assembly watcher checks each loaded artifact on disk on a configurable interval and flags a
+change; it re-hashes a file only when its length or timestamp moved, plus a full re-hash hourly for
+an in-place replacement that kept both. It never auto-reloads. Auto-reload is unsafe mid-copy of
+a multi-file update and surprising, so reload is always operator-approved.</p>
+<p>Pre-flight validation runs first and inspects metadata only — it never executes code from the
+candidate artifact. For an assembly the host shares with plugins (the list the plugin load context
+shares) it checks the host's copy, as the runtime binds it, and refuses a plugin that references a
+higher version than the host has. Other references resolve against the plugin's folder, then the host's
+own assemblies, so a plugin need not bundle the shared ones. It also compares the factory's <code>PluginTypeId</code>
+with the manifest's <code>pluginTypeId</code> (case-insensitively) when the getter is a plain string literal, and refuses a
+mismatch with <code>preflight_type_mismatch</code>; any other form is logged as not compared and left to the start-time
+check. On failure the running instance keeps
+running and the request returns a structured refusal. The hash is tracked per assembly path, not per
+instance, and is never persisted: one artifact backs many instances. Every device owned by the
+reloading instance is offline from stop until restart; the confirmation lists those devices and
+requires an explicit acknowledgement.</p>
+<p>A reload is an operation on the instance's lane. It queues behind the pending operations, so it runs against
+whatever those left. It ends <code>Gone</code> when the instance is not running, and <code>Cancelled</code> when a restart or a stop took
+the running copy first. Pre-flight runs before the copy leaves the running map; a refused pre-flight leaves it
+running. The reload takes the copy out of the map only when it is about to stop it, and from then on a restart or a
+stop cancels the new copy's start. A reload for a grant change compares the running grant with the current one when
+it runs, and ends <code>NotApplicable</code> when they agree.</p>
+<h2 id="plugins-with-the-system-flag">Plugins with the system flag</h2>
+<p>Only a first-party, always-present service sets the system-plugin flag. Such a plugin is auto-created,
+auto-enabled and auto-consented once by a leader-only idempotent hook, stays visible and
+disable-able, and is never re-enabled against an explicit operator disable. A marketplace-installed
+plugin that sets the flag makes the boot hook create a conflicting bundled grant alongside the
+operator's install grant.</p>
+<h2 id="frontend">Frontend</h2>
+<p><strong>A plugin contributes zero code to the frontend.</strong> It ships a configuration schema plus
+server-driven views the frontend fetches as a component kind and a payload and renders generically.
+Core handlers key on capability or kind, never on plugin identity, and author-supplied text is
+rendered quarantined and attributed to the plugin author, never as product copy.</p>
+<h2 id="secret-references">Secret references</h2>
+<p>The Secrets → Secret providers tab can request a cluster refresh with <code>secrets.bind</code>; it confirms when the request is accepted.</p>
+<p>After start-up, each replica checks stored plugin configuration references, workload password references and configured secret <code>_REF</code> settings once. Unresolved occurrences are logged with provider and path plus owner metadata, without logging secret values. Startup continues if a reference cannot resolve. <code>/health/details</code> reports that replica's last successful unresolved count and scan time, or a null count if the scan failed, to a <code>home.manage</code> caller only. Periodic and requested refresh passes read plugin and workload references only. The page reports refresh acceptance or an HTTP error.</p>
+<p>Plugin configuration keeps provider references in the stored field as <code>ref:&lt;provider-id&gt;:&lt;path&gt;#&lt;key&gt;[@&lt;version&gt;]</code>. The host resolves references for secret-bearing fields before it creates a plugin instance. A failed resolution puts that instance in a waiting state, and the recovery sweep retries with backoff. Management responses show the reference, while config-flow answers remain redacted. Binding and unbinding require <code>secrets.bind</code> and are audited. Workload deploy resolution, the start-up scan and refresh provider calls write <code>secrets.resolve_failed</code> with the reference and failure kind, never the resolved value, once per reference and replica until a provider call succeeds. Management updates retain the stored value when the submitted field is <code>***</code>.</p>
+<p>The default refresh interval is 15 minutes and is set with <code>SecretReferences:RefreshIntervalSeconds</code>. <code>POST /api/secrets/references/refresh</code> requests a pass by the owner of the <code>secret-reference-refresh</code> kind. A call that lands on the owner waits for the pass and answers <code>503</code> if the kind is lost first. On any other replica it answers <code>202</code> once the request is published. Changed-reference candidates go to peers, which refresh their own caches and restart their local instances without changing the shared config revision.</p>
+<h3 id="secret-references-in-plugin-configuration">Secret references in plugin configuration</h3>
+<p>A plugin configuration value may be stored as a <code>ref:</code> reference only for a Password or otherwise
+sensitive field, after the caller has <code>secrets.bind</code> and the provider path passes its configured prefix
+policy. Plugins receive the resolved literal through instance configuration reads; submitted references
+remain stored as references. The plugin facade does not allow a plugin to write the instance's raw
+<code>settings</code> row. Nor does it let a plugin change a field one of its <code>config:</code> host tokens reads; such a
+write is refused whole with code <code>settings.config-host-field</code>
+(<a href="#config-host-tokens">config host tokens</a>). Configuration flows redact a referenced sensitive field as set, and preserve the
+reference when an unchanged mask is submitted. A masked or unchanged value retains its stored raw form
+byte-for-byte, including unreadable ciphertext; only a genuinely new literal is encrypted on write.</p>
+<p>Management updates read the stored value, decide the binding, merge masks, validate, save and advance the revision
+under one lock, so permission checks use the value current at the write. A field the loaded schema marks as ordinary
+refuses a reference. Instance create, update and repository update encrypt Password and sensitive fields at rest. An
+OAuth2 step may carry a reference as its client secret only when it equals the answer to a secret-bearing flow field
+and the submitter holds <code>secrets.bind</code>.</p>
+<p>Authenticated operators can read the deployment-wide <code>requireReferences</code> setting at <code>GET /api/secrets/policy</code>.
+Operators with <code>secrets.bind</code> can list provider capabilities at <code>GET /api/secrets/providers</code>,
+browse allowed paths at <code>GET /api/secrets/providers/{id}/browse</code>, list pinned versions at
+<code>GET /api/secrets/providers/{id}/versions</code>, and test a reference with
+<code>POST /api/secrets/providers/{id}/test</code>. Test responses and audit records contain only resolution status,
+character length, and an error kind; they never contain the resolved value or provider error body. The
+provider list also returns the deployment-wide <code>requireReferences</code> policy with the provider collection.</p>
+<p>The host caches successfully resolved values. Normal reads use that cache; a lease leader refreshes the
+database-referenced set and sends candidate references to peers, which refresh only references already
+cached locally. A changed local value restarts local instances without changing the stored config revision.
+A rotation whose restart did not complete is restarted by the next pass; two passes running at once on
+one replica restart a rotation once. Peers drop cached references no
+instance uses. Failed refreshes retain the last good value for running instances. A fresh process with no cached value waits
+for the reference and retries with backoff rather than starting with an empty setting.</p>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

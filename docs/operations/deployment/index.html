@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deployment · Reeve docs</title>
+<meta name="description" content="Reeve runs on Docker Compose on a single machine, or on Kubernetes through its Helm chart. Both read the same settings; Configuration names every one of them, and Requirements lists what the host must">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Deployment</a>
+<a href="../configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../architecture/device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../../architecture/device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../../architecture/data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../../architecture/automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../architecture/constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../../architecture/glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/security/authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../../architecture/security/authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Operations</p>
+<article class="doc">
+<h1 id="deployment">Deployment</h1>
+<p>Reeve runs on Docker Compose on a single machine, or on Kubernetes through its Helm chart. Both read
+the same settings; <a href="../configuration/">Configuration</a> names every one of them, and
+<a href="../requirements/">Requirements</a> lists what the host must provide.</p>
+<p>Reeve is published as three container images and one Helm chart:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Artifact</th>
+<th>Location</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Backend image</td>
+<td><code>ghcr.io/reeve-iot/reeve-backend</code></td>
+</tr>
+<tr>
+<td>Frontend image</td>
+<td><code>ghcr.io/reeve-iot/reeve-frontend</code></td>
+</tr>
+<tr>
+<td>Matter bridge image</td>
+<td><code>ghcr.io/reeve-iot/reeve-matter-bridge</code></td>
+</tr>
+<tr>
+<td>Helm chart</td>
+<td><code>oci://ghcr.io/reeve-iot/charts/reeve</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A release is tagged with its full version, its minor and major (<code>1.0.0</code>, <code>1.0</code>, <code>1</code>) and <code>latest</code>. The chart
+version equals the application version, and the chart's default image tags are the images of that release, so
+pinning the chart version pins the images. Pin a full version in production, never <code>latest</code>.</p>
+<h2 id="what-a-minimal-working-install-needs">What a minimal working install needs</h2>
+<p>These must be set before the backend starts for the first time. The backend checks the signing key for presence
+and a length of at least 32 characters, and the initial password for presence only, so choose strong values.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Must be set</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Authentication:Jwt:SigningKey</code></td>
+<td>Signs the internal access-token envelope. At least 32 characters; <code>openssl rand -base64 64</code> gives a good one. Identical on every replica</td>
+</tr>
+<tr>
+<td><code>BootstrapAdmin:InitialPassword</code></td>
+<td>The first administrator. Flagged must-change, so the first sign-in issues a password-change token rather than a session</td>
+</tr>
+<tr>
+<td>The database connection and its password</td>
+<td>The only persistent store. PostgreSQL 18 or newer with TimescaleDB, with <code>transaction_timeout</code> and <code>statement_timeout</code> at 0 for the role, the database and the session (see below)</td>
+</tr>
+<tr>
+<td><code>REPLICA_ID</code> (or <code>Workflow:Engine:ReplicaId</code>)</td>
+<td>Names this process in the cluster library's membership, recovery and the workflow store. Required on every start, a single replica and <code>--migrate-only</code> included; a host without one exits before it is built. The chart sets it from the pod name and the migration Job uses <code>reeve-migrate</code>; Compose sets it already</td>
+</tr>
+<tr>
+<td>An MQTT broker, if an integration needs one</td>
+<td>Reeve ships none. Run your own (any MQTT 3.1.1 or 5 broker) and name it in each MQTT plugin instance's settings. Sidecar workloads need none and must not be given broker credentials</td>
+</tr>
+</tbody>
+</table></div>
+<p>The cluster library checks every database connection it opens and refuses a non-zero
+<code>transaction_timeout</code> or <code>statement_timeout</code> with <code>TransactionTimeoutNotZero</code> or
+<code>StatementTimeoutNotZero</code>. That fails the boot migration, and a replica that does not migrate never
+joins. A server-level value counts too, and the application role is held to <code>statement_timeout</code> as
+well: its fenced and claim transactions refuse at begin.</p>
+<p>Everything else has a working default, but Redis must be reachable on every deployment, one replica
+included: the backend opens the connection eagerly and every authenticated request reads its session
+from it. The chart holds the backend pod in an init container until Redis answers <code>PING</code>, and Compose
+starts the backend after Redis's healthcheck passes. After a host reboot the Docker daemon restarts
+containers in no particular order, so the backend also retries Redis for <code>Redis:StartupWaitSeconds</code>
+(90 s by default) before it counts a failed boot, and PostgreSQL for <code>Database:StartupWaitSeconds</code>
+(90 s by default) before it exits without counting one. Once the database has answered, an error during
+start, such as losing the connection while the migration advisory lock is held, ends the process; the
+container restart policy or the pod brings it back.</p>
+<p>Above one replica Redis is also the coordination transport; see
+<a href="../running-multiple-replicas/">Running multiple replicas</a>. Tracing is off until a collector endpoint is
+configured. The Kubernetes workload provider, the Matter bridge, the camera media plane, external
+secret providers and GitOps annotations are all off.</p>
+<p>Leave the frontend's API base address empty so the single-page application calls the API on its own origin.</p>
+<p>The frontend container's nginx proxies <code>/api/</code> and <code>/hubs/</code> to <code>REEVE_BACKEND_UPSTREAM</code> (<code>host:port</code>,
+<code>backend:8080</code> by default) and re-resolves that name every 5 seconds through the nameservers in the
+container's own <code>/etc/resolv.conf</code>, so a backend recreated on another address is reached again without
+restarting the frontend. The name is looked up through DNS only, never <code>/etc/hosts</code>: a backend known only
+from <code>extra_hosts</code>, <code>--add-host</code>, Kubernetes <code>hostAliases</code> or a <code>--link</code> on Docker's default bridge must
+be given as an address. nginx's resolver applies no search domains, so the name must be fully qualified
+unless the nameserver answers the short name, as Docker's embedded DNS and Podman's aardvark-dns do; the
+chart sets the backend Service's full name. To use your own nginx configuration, see
+<a href="../configuration/#the-frontend-container">the frontend container</a>.</p>
+<h2 id="docker-compose">Docker Compose</h2>
+<p>The Compose stack runs the application and its dependencies and nothing else: no identity provider, no
+TLS terminator, no metrics stack, no tracing backend. Federate to your own provider, terminate TLS at your
+own edge, and point the trace endpoint at any collector. Optional services sit behind profiles.</p>
+<h3 id="quick-start">Quick start</h3>
+<p>Compose builds the backend and frontend images from a checkout of the repository, so the first start takes a
+few minutes. From a fresh checkout:</p>
+<pre><code class="language-bash">git clone https://github.com/reeve-iot/reeve.git
+cd reeve/deploy
+cp .env.example .env
+./scripts/bootstrap-secrets.sh
+docker compose up -d
+</code></pre>
+<p><code>bootstrap-secrets.sh</code> creates the missing files under <code>deploy/secrets/</code>, in a directory only its owner can enter,
+and never replaces an existing file. The stack brings up TimescaleDB, Redis, the backend
+and the frontend on <a href="http://localhost:5173">http://localhost:5173</a>, which proxies the API to the backend. The Swagger UI is served
+only by a backend in the Development environment, not by this stack. The default services bind their ports to loopback. The optional <code>media-plane</code> profile publishes port 8189 on all interfaces, and the <code>matter-bridge</code> profile runs on the host network, so its ports (5540, 5541 and 8090) are on every interface. Set <code>FRONTEND_BIND</code> in <code>.env</code> to publish
+the frontend on another interface for your reverse proxy. Publish the frontend, never the backend:
+embedded pages need one shared origin. Behind that proxy set <code>FORWARDEDHEADERS__FORWARDLIMIT=2</code> in <code>.env</code>
+(<code>3</code> with the multi-replica overlay), or the per-address sign-in lock counts every client as the proxy, and
+narrow <code>TRUST_SUBNETS</code> to the frontend's network and your proxy; see
+<a href="../configuration/#forwarded-headers-and-the-counted-client-address">forwarded headers</a>. For passkeys on your
+host name, set <code>AUTHENTICATION__WEBAUTHN__RPID</code> and <code>AUTHENTICATION__WEBAUTHN__ORIGIN</code> in <code>.env</code> as well; see
+<a href="../configuration/#authentication">Authentication</a>. The loopback ports (<code>POSTGRES_PORT</code>, <code>REDIS_PORT</code>, <code>BACKEND_PORT</code>,
+<code>FRONTEND_PORT</code>) can be moved in <code>.env</code> when another stack holds them, and the containers take Compose's own
+names, so a second stack under another project name (<code>docker compose -p &lt;name&gt;</code>) runs beside this one.</p>
+<p>For a seeded demo installation (rooms, virtual devices, scenes and workflows on first start) copy
+<code>demo.env.example</code> to <code>.env</code> instead, and add <a href="#the-docker-socket">the Docker workloads overlay</a>: the
+demo's simulator runs as a Docker workload.</p>
+<p><code>./scripts/smoke-quickstart.sh</code> boots the default stack as its own Compose project, <code>reeve-smoke</code>, and checks
+the URLs an operator reaches after the first <code>docker compose up -d</code>, exiting non-zero if a service does not
+become healthy or any check fails. On exit it removes that project with <code>docker compose down -v</code>, deleting its
+volumes, unless <code>--keep</code> is passed. It never touches a stack started with a plain <code>docker compose up -d</code>, but
+that stack's ports must be free while it runs.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET http://localhost:5173</code></td>
+<td>200 with the Reeve page title</td>
+</tr>
+<tr>
+<td><code>GET http://localhost:5173/healthz</code></td>
+<td>200 (nginx liveness)</td>
+</tr>
+<tr>
+<td><code>GET http://localhost:5173/api/devices</code></td>
+<td>401: the proxy reaches the backend, which requires sign-in</td>
+</tr>
+<tr>
+<td><code>GET http://localhost:5173/settings/tokens</code></td>
+<td>200 with the application shell (deep links resolve)</td>
+</tr>
+</tbody>
+</table></div>
+<p>It uses <code>deploy/.env</code>, creating it from <code>demo.env.example</code> when missing; <code>--no-build</code> skips the image
+build and <code>--keep</code> leaves the stack running.</p>
+<h3 id="two-traps-on-compose">Two traps on Compose</h3>
+<ul>
+<li><strong>Point the database data directory at a subdirectory of the mount</strong>, not at the mount root. The
+PostgreSQL 18 image refuses to initialise at the root and exits non-zero, while a long-lived volume
+created under another layout keeps working, so the failure appears only on a from-nothing boot. The
+shipped file sets <code>PGDATA=/var/lib/postgresql/data/pgdata</code>.</li>
+<li><strong>Raise <code>max_connections</code> together with the pools.</strong> The shipped database runs with
+<code>max_connections=100</code>. <code>Database:Pool:MaxSize</code> and <code>Database:ObjectStoragePool:MaxSize</code> both draw on
+that one budget; raise all three together.</li>
+</ul>
+<h3 id="the-docker-socket">The Docker socket</h3>
+<p>The default file does not give the backend the Docker socket, and with the provider left on Automatic,
+workloads run on the Manual provider: Reeve renders their artifacts and you run them. To let the Docker
+workload provider run plugin sidecars on this machine, add the <code>docker-compose.docker-workloads.yml</code>
+overlay. It mounts <code>/var/run/docker.sock</code>, adds the socket's group to the backend and joins the backend to
+the <code>reeve-workloads</code> network. <strong>The socket gives the backend control of the host daemon, which is root on
+the host</strong>, and every native plugin and workflow script runs in that process; see
+<a href="../../architecture/security/plugin-trust/#the-docker-socket">the Docker socket</a> for what that means and the
+hardening options.</p>
+<pre><code class="language-bash">echo &quot;DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)&quot; &gt;&gt; .env
+echo &quot;COMPOSE_FILE=docker-compose.yml:docker-compose.docker-workloads.yml&quot; &gt;&gt; .env
+docker compose up -d
+</code></pre>
+<ul>
+<li><code>DOCKER_GID</code> is the group that owns the socket on the host. The image does not run as root, and the
+overlay refuses to start without the variable.</li>
+<li><code>COMPOSE_FILE</code> in <code>.env</code> makes every later <code>docker compose</code> command in <code>deploy/</code> include the overlay. A
+single <code>docker compose -f docker-compose.yml up -d</code> without it recreates the backend without the socket,
+and Docker workloads stop being managed until the overlay is back. Passing both files with <code>-f</code> on every
+command works too. With either, Compose no longer merges a <code>docker-compose.override.yml</code> on its own; list it
+too if you keep one.</li>
+<li>The backend reaches workloads by container name on the <code>reeve-workloads</code> bridge, and workloads reach the
+backend as <code>reeve-backend</code>, its alias on that bridge. If Compose reports that
+the network already exists with other properties, remove it once with <code>docker network rm reeve-workloads</code>
+and start the stack again.</li>
+<li>One stack per host can use the overlay. The <code>reeve-workloads</code> network has a fixed name, so a second stack
+with the overlay joins the same network and both backends answer to <code>reeve-backend</code> there.</li>
+<li>The Docker provider runs on a single backend instance only. Do not combine the overlay with the
+multi-replica overlay: a clustered backend refuses Docker; see <a href="#workload-providers">Workload providers</a>.</li>
+<li>The demo's simulator is itself a Docker workload, so a demo install needs the overlay as well.</li>
+</ul>
+<h3 id="supplying-secrets-from-files">Supplying secrets from files</h3>
+<p>Each secret setting accepts the setting itself or its <code>_FILE</code> counterpart. Compose mounts a Docker secret
+and passes only its path:</p>
+<pre><code class="language-yaml">services:
+  backend:
+    secrets: [jwt_signing_key, bootstrap_admin_password]
+    environment:
+      Authentication__Jwt__SigningKey_FILE: /run/secrets/jwt_signing_key
+      BootstrapAdmin__InitialPassword_FILE: /run/secrets/bootstrap_admin_password
+secrets:
+  jwt_signing_key: { file: ./secrets/jwt-signing-key }
+  bootstrap_admin_password: { file: ./secrets/bootstrap-admin-password }
+</code></pre>
+<ul>
+<li>The stack reads <code>deploy/secrets/postgres-password</code>, <code>jwt-signing-key</code>, <code>bootstrap-admin-password</code>
+and <code>oidc-state-signing-key</code>. The database password file is shared by PostgreSQL and the
+backend; the backend receives a non-secret connection string plus <code>Database__Password_FILE</code>.</li>
+<li><code>bootstrap-secrets.sh</code> keeps <code>deploy/secrets/</code> at mode 0700 and the files at 0644, so the non-root
+backend user can read the bind-mounted secrets while other host users cannot enter the directory. It
+corrects the modes of an existing directory without changing contents. <code>deploy/secrets/</code> is ignored by
+git.</li>
+<li>A file source drops one final line break. If a file is rendered after start, the host waits up to
+120 seconds for it (<code>REEVE_SECRET_FILE_TIMEOUT_SECONDS</code> changes the limit).</li>
+<li>Never set both a value and its <code>_FILE</code> source. <code>scripts/compose-config-check.sh</code> renders every supported
+file combination and refuses a service that has two sources for one secret.</li>
+<li>Keep the same files available to every backend in the multi-replica overlay.</li>
+</ul>
+<p>Key-ring wrapping with a key-encryption key (KEK) is opt-in. Add the secret to every backend service
+(including each one in <code>docker-compose.multi.yml</code>) and point the setting at it:</p>
+<pre><code class="language-yaml">services:
+  backend:
+    secrets: [dataprotection_kek]
+    environment:
+      DataProtection__Kek_FILE: /run/secrets/dataprotection_kek
+secrets:
+  dataprotection_kek:
+    file: ./secrets/dataprotection-kek
+</code></pre>
+<p>The file holds the base64 encoding of 32 random bytes. Wrapping is one-way for a binary that does not
+understand the recorded decryptor; read <a href="../secrets/#data-protection-kek">Secrets</a> and
+<a href="../configuration/#data-protection-key-encryption-key">Configuration</a> before turning it on.</p>
+<p>Vault or OpenBao references, the OpenBao Agent variant and the optional profile credential overlays are
+in <a href="../secrets/">Secrets</a>.</p>
+<h3 id="optional-profiles">Optional profiles</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Profile</th>
+<th>Service</th>
+<th>What else it needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>matter-bridge</code></td>
+<td>The Matter bridge sidecar</td>
+<td><code>docker-compose.matter-bridge-secrets.yml</code> for its workload token, and the client feature flag; see <a href="../matter-bridge/#running-it-on-compose">Matter bridge</a></td>
+</tr>
+<tr>
+<td><code>media-plane</code></td>
+<td>MediaMTX and the go2rtc remux</td>
+<td><code>docker-compose.media-plane-secrets.yml</code>, <code>CAMERAS_MEDIA_PLANE_PASSWORD</code>, and the backend flag; see <a href="../media-plane/">the camera media plane</a></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>--profile '*'</code> enables both.</p>
+<h3 id="stopping-the-stack">Stopping the stack</h3>
+<p>The backend's <code>stop_grace_period</code> is 214 s, 10 s past <code>Hosting:ShutdownTimeoutSeconds</code> (204 s, set beside
+it). Docker's default of 10 s is shorter than the host's stop window, so a stack without it is killed
+part-way through stopping. A backend you add or a compose file you write keeps the pair together: a walk
+that starts saving at the host's deadline has to land before the container is killed.</p>
+<h3 id="single-node-coordination-costs">Single-node coordination costs</h3>
+<p>A single-node installation leaves <code>Coordination:Clustered</code> unset or false, which keeps off the
+coordination only a fleet needs (the Matter bridge's live-state relay, the plugin roll's census). The
+cluster library's lease, its unit kinds and its held mutexes run at every replica count: a single node
+starts its unit kinds one placement pass after it serves, grants no mutex before it serves or while it is
+fenced, and a PostgreSQL outage long enough to fence it stops its unit kinds. A plugin connection lease is
+therefore refused while the replica is not serving, and plugins retry; the MQTT status topic reads
+<code>offline</code> for the takeover window after a leader ends. Read
+<a href="../running-multiple-replicas/">Running multiple replicas</a> before enabling coordination or scaling out.</p>
+<h2 id="kubernetes-and-helm">Kubernetes and Helm</h2>
+<h3 id="installing-the-chart">Installing the chart</h3>
+<pre><code class="language-bash">helm install reeve oci://ghcr.io/reeve-iot/charts/reeve --version 1.0.0 \
+  --namespace &lt;namespace&gt; --create-namespace \
+  -f values.yaml
+</code></pre>
+<p><code>helm show values oci://ghcr.io/reeve-iot/charts/reeve --version 1.0.0</code> prints every value with its default,
+and <code>deploy/helm/reeve/values.example.yaml</code> in the repository is a starting point for your own <code>values.yaml</code>.
+Every value is described in <a href="../configuration/#helm-chart-values">Helm chart values</a>. The chart bundles no
+PostgreSQL: it points at a database you run. To install from a checkout instead, pass <code>./deploy/helm/reeve</code>
+in place of the OCI reference.</p>
+<p>The chart fails the render when a production-critical secret is missing or still holds a shipped
+placeholder. Render the chart with the real values before every upgrade; the render catches that
+before anything changes. A database migration Job runs as a pre-install and pre-upgrade hook before the backend starts.</p>
+<pre><code class="language-bash">kubectl get pods -n &lt;namespace&gt;
+kubectl logs -n &lt;namespace&gt; deployment/reeve-backend
+</code></pre>
+<h3 id="secrets-in-the-chart">Secrets in the chart</h3>
+<p>For the JWT signing key, the bootstrap administrator password, the OIDC state signing key and the database
+password, set exactly one source under the setting: <code>value</code>, <code>existingSecret</code>, <code>externalSecret</code>, <code>file</code> or
+a provider <code>ref</code>.</p>
+<pre><code class="language-yaml">secrets:
+  jwtSigningKey:
+    externalSecret:
+      storeRef: { name: vault-backend, kind: ClusterSecretStore }
+      remoteRef: { key: reeve/jwt-signing-key, property: value }
+database:
+  password:
+    externalSecret:
+      storeRef: { name: vault-backend, kind: ClusterSecretStore }
+      remoteRef: { key: reeve/database, property: password }
+</code></pre>
+<p>The chart mounts the source and hands the backend the <code>_FILE</code> form. A <code>file</code> path must be available
+through <code>backend.extraVolumes</code> and <code>backend.extraVolumeMounts</code>, for example a Secrets Store CSI volume.
+Two configured sources fail <code>helm template</code> with the setting and the conflicting source names. OIDC
+provider credentials, client secrets included, are configured in the administration UI and stored in the
+database, or declared as <code>Managed:Oidc</code> managed configuration; the chart has no OIDC provider values.</p>
+<p>The Data Protection current and previous KEKs use the same source shapes under <code>dataProtection.kek</code> and
+<code>dataProtection.kekPrevious</code>, limited to an operator-created <code>existingSecret</code>, a mounted <code>file</code> or a
+provider <code>ref</code>. The chart supplies them to the backend and to the pre-upgrade migration Job; Helm refuses
+<code>value</code> and <code>externalSecret</code> there, because those resources are created during the normal sync, after the
+hook has to start.</p>
+<pre><code class="language-yaml">dataProtection:
+  kek:
+    ref: vault:reeve/dataprotection#kek
+  kekPrevious:
+    existingSecret: reeve-dataprotection-kek-previous
+</code></pre>
+<h3 id="enabling-the-workload-provider">Enabling the workload provider</h3>
+<p>The Kubernetes workload provider is off by default, because it is a real expansion of what the backend may
+do in the cluster. Enabling it (<code>workloads.kubernetes.enabled</code>) renders a Role and RoleBinding for the
+backend's ServiceAccount, in the release namespace unless <code>workloads.kubernetes.namespace</code> names another,
+and adds the backend's egress rule to the API server on ports 443 and 6443. Without that rule a
+default-deny cluster fails every provider call with &quot;cannot reach API server&quot;; a remote API server on
+another port needs the rule added by hand.</p>
+<p>The Role grants exactly what the provider uses:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Resource</th>
+<th>Verbs</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Deployments, DaemonSets</td>
+<td>create, patch, get, list, delete</td>
+<td>One controller per plugin workload, written by server-side apply</td>
+</tr>
+<tr>
+<td>Pods, pods/log</td>
+<td>get, list, watch</td>
+<td>Status, health, log tailing, event-driven reconcile on the workload-instance label</td>
+</tr>
+<tr>
+<td>Jobs</td>
+<td>create, patch, get, list, delete</td>
+<td>One per Ready node for per-node scans; leftovers are reaped</td>
+</tr>
+<tr>
+<td>Services</td>
+<td>create, patch, get, list, delete</td>
+<td>The metrics port and the gateway and adapter endpoints</td>
+</tr>
+<tr>
+<td>Secrets</td>
+<td>create, patch, get, list, delete</td>
+<td>The workload token and adapter configuration. Create, list and delete cannot be scoped by name, so this is read and delete over every Secret in the namespace</td>
+</tr>
+<tr>
+<td>PersistentVolumeClaims</td>
+<td>get, create, patch, delete</td>
+<td>Existence, hand-over, online resize (grow only) and ownership metadata</td>
+</tr>
+<tr>
+<td>Events</td>
+<td>list</td>
+<td>Shown in the workload detail pane</td>
+</tr>
+<tr>
+<td>ConfigMaps</td>
+<td>get</td>
+<td>Reading an operator-created ConfigMap for a curated mount</td>
+</tr>
+<tr>
+<td>ResourceQuotas</td>
+<td>list</td>
+<td>Deciding whether a workload must declare requests and limits</td>
+</tr>
+<tr>
+<td>NetworkAttachmentDefinitions</td>
+<td>get, list</td>
+<td>The network-attachment picker reads every one in the namespace</td>
+</tr>
+</tbody>
+</table></div>
+<p>A ClusterRole that grants <code>get</code> and <code>list</code> on nodes always renders with the provider, because per-node
+scans enumerate Ready nodes. The optional read-only ClusterRole behind
+<code>workloads.kubernetes.clusterRole.enabled</code> adds <code>get</code> on namespaces (the pod-security preflight reads their
+enforcement labels) and on PersistentVolumes (relocate reads a bound volume's node affinity); the
+connection test needs it. The backend ServiceAccount stays in the release namespace even when the Role
+lives in a dedicated workloads namespace.</p>
+<p>Name the workloads namespace in Integrations, Workloads before moving Reeve's own release to another
+namespace. Left empty, it follows the release, and Reeve then recreates every workload in the new namespace
+while the old objects keep running.</p>
+<p>For an out-of-cluster backend use the remote-connection mode with a self-contained kubeconfig: embedded
+certificate and token data, no file references, no exec or auth-provider plugins, and no skip-verify even
+alongside a certificate authority. Anything else is a named validation error at save time. Save first,
+then test the connection: the test builds from the stored settings. Apply the workloads Role and binding
+on the remote cluster, bound to the kubeconfig identity.</p>
+<h3 id="installed-plugin-artifacts">Installed plugin artifacts</h3>
+<p>Built-in plugins ship inside the image at <code>/app/plugins</code>. Marketplace installs need a writable directory
+(<code>persistence.plugins</code>), in one of two shapes:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Shape</th>
+<th>Trade</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Per-replica scratch directory (<code>mode: ephemeral</code>)</td>
+<td>Self-heals at boot from the recorded installed set, reading the cluster's copy in object storage before the plugin's source. It depends on a source being reachable at start only for artifacts that copy cannot supply, and a missing source never blocks boot</td>
+</tr>
+<tr>
+<td>Per-replica persistent volume (<code>mode: perReplica</code>)</td>
+<td>Needs a dynamic provisioner. Renders a StatefulSet, so switching an existing install to it swaps the workload kind with brief downtime</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="node-preparation">Node preparation</h3>
+<p>Label the nodes that carry hardware, then pin the workloads that need it: <code>reeve-iot.dev/ble</code>,
+<code>reeve-iot.dev/has-thread-radio</code>, <code>reeve-iot.dev/has-zwave-radio</code>, <code>reeve-iot.dev/lan-reachable</code>.</p>
+<ul>
+<li>A privileged adapter needs the namespace's pod-security level to permit privileged pods. Keep the
+stricter warn and audit levels.</li>
+<li>Host prerequisites are the node's job: the Bluetooth daemon running, the tun module loaded and
+persisted, a stable serial link for a USB radio, unfiltered multicast on the LAN. An adapter that comes
+up degraded names the requirement it is missing.</li>
+<li>A declared image platform is hard node affinity. An architecture mismatch is an install error rather
+than a crash loop.</li>
+<li>A topology-bound storage class pins a radio volume to the node it first landed on, and it can never
+move. Back critical volumes with a class that survives node loss, or expect to move that data yourself
+after a node dies: relocate warns about such a volume but never moves or deletes it.</li>
+<li>Device paths are discovered on demand: a per-node discovery workload on Kubernetes, a one-shot helper
+you approve under Docker. Manual entry is the fallback.</li>
+</ul>
+<h3 id="network-policy-and-ingress">Network policy and ingress</h3>
+<p>With <code>networkPolicy.enabled</code> the chart renders its own policies. Every pod it ships wears the same
+name and instance labels, and a label selector matches any superset of the labels it lists, so each
+policy selects by <code>app.kubernetes.io/component</code>. The backend policy covers the <code>backend</code> and
+<code>db-migration</code> components only; a component you add needs its own policy. The backend policy allows
+PostgreSQL and Redis on the ports the backend connects to, an MQTT broker on TCP 1883 and 8883 inside <code>networkPolicy.egressExternalServicesCidr</code>, DNS, error reporting to the DSN host, the media plane and its remux when
+enabled, and the API server when the workload provider is on. The migration hook needs only the
+PostgreSQL and DNS egress the policy already grants. With the built-in Redis, a <code>&lt;fullname&gt;-redis</code> policy admits
+ingress to the Redis pod from the backend pods only, on 6379, which keeps other pods of the namespace, plugin
+workloads included, away from the session store. A host-network pod on the Redis node is not covered by a pod
+selector; <code>redis.builtin.passwordSource</code> covers it. Anything else you point at the built-in Redis needs a policy of
+your own.</p>
+<p>Under a default-deny policy of your own, sidecar pods need exactly one application egress, the backend
+Service, plus name resolution. Select them by the installation or workload-instance label. Host-network
+adapters egress from the node's own namespace and pod-selector rules do not cover them, so the node itself
+must reach the backend. Never open broker egress for a sidecar: its control plane is a backend-terminated
+WebSocket session, not a broker topic.</p>
+<p>The chart renders two Ingress objects, because ingress-nginx reads timeouts per Ingress: one for the
+application and <code>/api</code>, one for <code>/hubs</code> and <code>/ws/workloads</code>, which stay open for hours. A path without a
+<code>service</code> sends the backend-owned prefixes (<code>/api</code>, <code>/hubs</code>, <code>/ws/workloads</code>) to the backend and
+everything else to the frontend. Your <code>ingress.annotations</code> win on both.</p>
+<ul>
+<li><strong>No session affinity is needed, but WebSocket upgrades are.</strong> Clients open the hub WebSocket without a
+negotiate call, so plain round-robin across replicas works and nothing falls back to long polling; see
+<a href="../running-multiple-replicas/#load-balancing-without-session-affinity">Running multiple replicas</a>.</li>
+<li><strong>Raise the reverse proxy's read and idle timeout above the heartbeat interval.</strong> The workload gateway
+pings about every 25 seconds, inside a stock 60-second default, but a shorter proxy timeout drops
+sessions at a fixed interval.</li>
+<li><strong>Retry a 503 on another replica, never a timeout, and read for <code>cluster.proxyReadTimeoutSeconds</code> on
+<code>/api</code>.</strong> A 503 of an idempotent method may be resent to another replica. The chart sets this on its
+ingress-nginx objects (<code>proxy-next-upstream: &quot;error http_503&quot;</code>, <code>proxy-next-upstream-tries: &quot;3&quot;</code>,
+<code>proxy-read-timeout</code> equal to <code>cluster.proxyReadTimeoutSeconds</code>, at most 120 seconds; the hub object
+gets 3600 seconds), and the Compose balancer and frontend proxy do the same. ingress-nginx's default,
+<code>error timeout</code>, retries on a timeout and must be replaced. A proxy you supply yourself needs the same
+rules, and its read timeout must not be shorter than <code>cluster.proxyReadTimeoutSeconds</code>.</li>
+<li><strong>Camera streams need the application's origin, response buffering off and long read timeouts</strong>: a
+motion-JPEG response never ends.</li>
+<li><strong>Do not enable compression on the API or hub paths</strong> (<code>use-gzip</code>, <code>enable-brotli</code>, or a proxy's own
+gzip). The backend compresses JSON itself and leaves secret-bearing responses uncompressed; see
+<a href="../../architecture/security/secrets-and-audit/">Secrets and audit</a>.</li>
+<li><strong>Count the proxies in front of the backend.</strong> Client addresses come from <code>X-Forwarded-For</code> only through
+trusted hops; with the wrong trust every client appears as one address and rate limits and the sign-in
+lock hit everyone. See <a href="../configuration/#forwarded-headers-and-the-counted-client-address">Forwarded headers</a>.</li>
+</ul>
+<h3 id="postgresql-with-a-standby-cloudnativepg">PostgreSQL with a standby (CloudNativePG)</h3>
+<p>The chart ships no <code>Cluster</code> manifest; point it at a database you run, such as a CloudNativePG cluster.
+With a standby, the cluster library waits for synchronous replication before it acknowledges a write, so
+the database has to offer it:</p>
+<pre><code class="language-yaml">spec:
+  instances: 2
+  postgresql:
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: required
+    parameters:
+      wal_receiver_status_interval: &quot;1s&quot;
+</code></pre>
+<ul>
+<li><strong><code>wal_receiver_status_interval: &quot;1s&quot;</code>.</strong> With PostgreSQL's default of 10 seconds a synchronous commit
+stalls for about that long, and every write waits behind it.</li>
+<li><strong>No extra role for the application.</strong> The library's synchronous-replication check reads only what every
+role may read; the application role needs no <code>pg_read_all_stats</code> and should not hold it.</li>
+<li><strong><code>cluster.checkSynchronousReplication</code> stays on.</strong> It only warns: with a standby and
+<code>synchronous_standby_names</code> empty or <code>synchronous_commit</code> <code>local</code> or <code>off</code>, every replica logs a warning
+and shows it in its <code>replication</code> status section. A single instance has no standby to check. Readiness
+never depends on it.</li>
+<li><strong>Two instances stall writes while the standby is down.</strong> With <code>dataDurability: required</code> and
+<code>instances: 2</code> every write blocks while the only standby is unavailable, including CloudNativePG's own
+restart of it during an operator upgrade or a node drain. Use <code>instances: 3</code> where that matters.</li>
+<li><strong>A failover is a short pause.</strong> The library detects the promotion within about the renewal interval
+plus its timeout, 6 s with the defaults, then fences and rejoins with a full load; the pause lasts until
+that load ends.</li>
+</ul>
+<p>A read replica for the read context is optional (<code>ConnectionStrings:ReplicaDatabase</code>, the <code>-ro</code> Service);
+see <a href="../configuration/#database">Database</a>.</p>
+<h3 id="mqtt-integrations">MQTT integrations</h3>
+<p>The chart deploys no MQTT broker. An MQTT integration
+connects to the broker named in its plugin instance's settings. The backend policy admits TCP 1883 and 8883 inside
+<code>networkPolicy.egressExternalServicesCidr</code>; a broker on another port, or one inside the cluster on a CNI whose
+<code>ipBlock</code> rules do not match pod traffic, needs a NetworkPolicy of your own that lets the backend pods reach it.</p>
+<h3 id="argo-cd">Argo CD</h3>
+<p>Argo CD installs the chart straight from the OCI registry. Save the following as an <code>Application</code>, replace
+the <code>&lt;...&gt;</code> placeholders and apply it to the cluster that runs Argo CD:</p>
+<pre><code class="language-yaml">apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: reeve
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/reeve-iot/charts
+    chart: reeve
+    targetRevision: 1.0.0
+    helm:
+      valuesObject:
+        argocd:
+          enabled: true
+        # Add your database, secrets, ingress and the rest of your values here.
+        # Every value is described under &quot;Helm chart values&quot; in the configuration reference.
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: &lt;namespace&gt;
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+</code></pre>
+<p>The repository URL has no <code>oci://</code> prefix in an Application. If the registry needs credentials, register
+<code>ghcr.io/reeve-iot/charts</code> in Argo CD as a repository of type Helm with <code>enableOCI</code> set; the public images and
+chart need none. To keep your values in a Git repository instead of inline, use a multi-source Application:
+the chart as one source, your repository as a second source with <code>ref: values</code>, and
+<code>valueFiles: [$values/&lt;path&gt;/values.yaml]</code> on the chart source.</p>
+<p>Set <code>argocd.enabled: true</code> in the values, as above. The chart then carries sync-wave and hook annotations:
+the migration Job runs as a PreSync hook ahead of the secrets, then the backend and frontend, then the
+ingress. Without it the migration Job still runs as a Helm hook, which Argo CD translates itself, but the
+ordering of the other objects is left to Argo CD's defaults.</p>
+<p>Four details matter for a Reeve Application:</p>
+<ul>
+<li><strong>Server-side apply and diff.</strong> The Application syncs with <code>ServerSideApply=true</code> and compares with
+<code>argocd.argoproj.io/compare-options: ServerSideDiff=true</code>. Where the API server's <code>MaxUnavailableStatefulSet</code>
+feature is off it drops a field the backend StatefulSet renders, and only a diff on the API server sees that
+as in sync. Argo CD 3.6 and later does this by itself with <code>ServerSideApply=true</code>.</li>
+<li><strong>Replica counts.</strong> Do not ignore differences on <code>/spec/replicas</code>: a sync then reverts a replica count
+changed by hand. Pause automated sync while you scale for a <a href="../upgrading/#the-full-stop">full stop</a>.</li>
+<li><strong>Workload objects.</strong> Every object the workload orchestrator creates carries prune-suppressing metadata, so
+a sync never deletes workload objects it does not know.</li>
+<li><strong>The Matter bridge token.</strong> Supply the bridge's workload token as a named Secret
+(<code>adapters.matterBridge.workloadTokenSecret</code>). A chart lookup is a no-op without a cluster, so a
+chart-generated token would be minted fresh on every sync, and the backend only knows the hash of the first one.</li>
+</ul>
+<p>To upgrade, change <code>targetRevision</code> to the next release and let the sync roll the backend; see
+<a href="../upgrading/#gitops-argo-cd">Upgrading</a>.</p>
+<h2 id="passkeys-on-the-android-app">Passkeys on the Android app</h2>
+<p>Passkeys in the Android app depend on <code>https://&lt;your-host&gt;/.well-known/assetlinks.json</code>, which the frontend
+serves. The statement shares the app's sign-in credentials with your host. The published app does not handle
+<code>https</code> links, so App Links do not apply to it; they matter only for a build that adds its own <code>https</code> intent
+filter. On Kubernetes the chart builds it from <code>assetlinks.releaseFingerprint</code> (always
+first) and <code>assetlinks.extraFingerprints</code> (appended), validates every fingerprint at render time (the
+default included, so a typo fails the render instead of on a phone), mounts it as a single file and rolls
+the frontend when it changes. On Compose the frontend binds the repository's copy;
+<code>ASSETLINKS_OVERRIDE_FILE</code> points it at your own.</p>
+<p>The file must be served as <code>application/json</code> with status 200 and no redirect. A path swallowed by the
+application's HTML fallback returns 200 with <code>text/html</code>, which every uptime check reads as healthy while
+passkeys fail their origin check with nothing logged. A one-line
+monitor check:</p>
+<pre><code class="language-bash">curl -sS -D- -o/dev/null -w '\n--&gt; http_code=%{http_code} content_type=%{content_type}\n' \
+  https://&lt;your-host&gt;/.well-known/assetlinks.json
+</code></pre>
+<p>A pass is 200, <code>application/json</code> and no <code>Location:</code> header.</p>
+<p><code>deploy/scripts/verify-assetlinks.sh https://&lt;your-host&gt; [--apk path/to.apk] [--no-google]</code> checks the file
+the way Android's verifier needs it: no path in the base URL, port 443, https, a TLS chain that validates
+without <code>-k</code>, 200 fetched without following redirects, the content type, the statement's package, relations
+and fingerprint form, cache ages that hide a stale answer, <code>robots.txt</code>, and Google's public Digital Asset
+Links verifier. That last check is the primary one, because it is the only observer that shares Android's
+vantage point; a same-origin request sits on the privileged side of what can block Android (an access
+gateway with an operator bypass, a VPN without a public route, split-horizon DNS, bot protection, a stale
+edge cache). <code>--no-google</code> is for offline runs only. All checks run whatever failed before, and any failure
+exits non-zero.</p>
+<p>With <code>--apk</code> the script also compares the APK's signing certificate with the fingerprints the statement
+trusts, and checks the host the APK's manifest declares in an <code>https</code> intent filter. That host is fixed at build time:
+Android fetches the statement from the host the installed build declares, so a build whose declared hosts
+do not cover the host under test is a failure no change to your server can fix, and a build declaring no
+<code>https</code> intent filter (the published app) is a warning. Fingerprints are 32 uppercase colon-separated hex pairs.
+<code>--selftest</code> runs offline known-answer tests.</p>
+<p>The server's WebAuthn allowed origins carry the Android signing certificate's SHA-256 as unpadded
+base64url (43 characters), never as hex. Derive it from the APK with <code>mobile/tools/apk-key-hash.sh</code>,
+which reads the certificate with <code>apksigner</code> and shape-checks each step; the host refuses to start on a
+hex value in <code>AllowedOrigins</code>. Passkeys survive a move to a new host only when it serves the same
+relying-party identifier, the same domain. The settings are in
+<a href="../configuration/#authentication">Authentication</a>.</p>
+<h2 id="workload-providers">Workload providers</h2>
+<p>A workload declared in a plugin's deployment manifest runs under one of three providers. One is active
+per installation, overridable per instance, and all three consume the same typed manifest.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>Scope</th>
+<th>Notes</th>
+<th>User namespace</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kubernetes</code></td>
+<td>In-cluster or a remote kubeconfig</td>
+<td>The only multi-node provider. Server-side apply, never forced outside evidence-verified adoption</td>
+<td>Yes (<code>hostUsers: false</code>, Kubernetes 1.33+)</td>
+</tr>
+<tr>
+<td><code>docker</code></td>
+<td>One local socket, a single backend instance</td>
+<td>Host-local volumes; a clustered backend refuses it</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>manual</code></td>
+<td>Reeve renders artifacts, you run them</td>
+<td>Needs an externally reachable gateway address, preflighted for a WebSocket upgrade</td>
+<td>No</td>
+</tr>
+</tbody>
+</table></div>
+<p>A manifest feature only one provider can honour fails closed at that provider's preflight with a named
+error rather than degrading. HTTP health probes, per-node workloads, raw pod patches and ConfigMap mounts
+are Kubernetes-only. Managed providers pull by immutable digest: a registry mirror that cannot serve the
+pinned digest fails the apply, and one that does not keep the previous release's digests makes rollback
+impossible.</p>
+<p>The Docker provider manages the one daemon its backend reaches and has no identity for that daemon, so a
+second backend, or a leader that moves machine, would talk to another daemon and fork the containers and
+their gateway sessions. A clustered backend (<code>Coordination:Clustered=true</code>) therefore refuses to start
+while the stored provider is Docker or a live workload is managed on it, and refuses a save that selects
+Docker; on a clustered backend Automatic resolves to Kubernetes in a cluster and to Manual elsewhere. A
+remote daemon over the network is not supported; Podman works best-effort through its Docker-compatible
+socket. Moving off Docker before clustering is in <a href="../troubleshooting/">Troubleshooting</a>.</p>
+<h3 id="what-the-workload-controls-do">What the workload controls do</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Observe-only</td>
+<td>Reeve stops correcting drift for the instance. The container keeps running. With it off, Reeve also recreates a Kubernetes Deployment or DaemonSet, or a Docker container, deleted outside Reeve on its next pass; with it on, the workload shows Failed and says that Reeve does not recreate it</td>
+</tr>
+<tr>
+<td>Pause</td>
+<td>Scales the workload to zero; the sidecar stops</td>
+</tr>
+<tr>
+<td>Re-apply</td>
+<td>Applies the held specification again without the restart nonce, so an unchanged workload converges in place. On Kubernetes it replaces only an unbound, not adopted claim whose storage class differs</td>
+</tr>
+<tr>
+<td>Relocate</td>
+<td>Kubernetes only (other providers answer 409 <code>RelocateIsKubernetesOnly</code>). Plans first, read-only, then executes. Deletes no volume; a node-bound volume the new selector excludes is warned about, and moving its data is yours</td>
+</tr>
+<tr>
+<td>Resize a volume</td>
+<td>Upward only. A shrink, an unparsable value, a milli-quantity or a class that cannot expand is a 400 with a reason; an equal size changes nothing</td>
+</tr>
+<tr>
+<td>Rotate token</td>
+<td>Mints a credential shown exactly once. A manual-provider artifact rendered before still embeds the old token: render and apply it again</td>
+</tr>
+<tr>
+<td>Render (manual)</td>
+<td>Never cached. Revealing the token in it needs <code>workloads.approve</code> and issues a new live token on every reveal; the ones issued before stay valid until you rotate the token. A 400 names the reason, usually an unset external gateway URL</td>
+</tr>
+<tr>
+<td>Device-path discovery (Docker)</td>
+<td>Runs a host helper only after you acknowledge the danger disclosure</td>
+</tr>
+</tbody>
+</table></div>
+<p>A workload only talks to Reeve, so on Docker it stays on the container network.</p>
+<h3 id="retained-data">Retained data</h3>
+<p>Critical retained data (Matter and Thread fabric material, Bluetooth bind keys, Z-Wave keys) is never
+deleted automatically. Volumes carry a criticality label so a backup selector can pick them up. Adoption,
+drift detection and teardown key on the workload-instance label, never on a reconstructed name. An adopted
+claim must exist or the operation fails (no path provisions a fresh empty volume in its place), and at most
+one instance may adopt a given retained name.</p>
+<p>Uninstalling a plugin keeps its retained volumes. For each retained volume:</p>
+<ul>
+<li><strong>Restore</strong> is offered per volume when the plugin is installed again.</li>
+<li><strong>Purge</strong> deletes the data. It is destructive and needs <code>workloads.approve</code>.</li>
+<li><strong>Dismiss</strong> leaves the data (the claim stays) but marks the row inactive, which removes it from the
+Restore step of a reinstall. A dismissed volume cannot be picked there afterwards.</li>
+</ul>
+<p>An old detached retained volume is flagged for attention (the <code>workload.volumes_awaiting_decision</code> alert).</p>
+<h3 id="orphans-and-switching-providers">Orphans and switching providers</h3>
+<p>Containers that outlived their rows are found by inspecting the Docker daemon, so only the Docker provider
+can be asked. The Orphans card is hidden when nothing is stranded but always shows an error, so &quot;could not
+look&quot; never reads as &quot;all clear&quot;; the server answers 503, never an empty list, when the runtime cannot be
+inspected, and the card does not retry on its own. Removing a group that belongs to another Reeve
+installation needs an extra confirmation that shows its installation id, and the server answers 409 until
+it is acknowledged: reclaiming your own stranded containers and leaving another installation's alone are
+opposite correct actions.</p>
+<p>There is no in-place provider migration. With live instances, uninstall with retention, switch the
+provider, reinstall and restore. Adoption detects resources across the cluster, not per instance, so it is
+a settings-level action, and force-adopt needs <code>workloads.approve</code>.</p>
+<h3 id="network-posture-for-a-workload">Network posture for a workload</h3>
+<p><code>network.mode</code> is <code>cluster</code>, <code>hostNetwork</code> or <code>operatorNetwork</code>, with optional attachments. These are
+reserved parameters rather than manifest fields, so any published plugin is attachable without a new
+release.</p>
+<p>Reeve never creates or deletes a network. Under an attachment the provider's own network stays beside it,
+never replaced, because replacing it would cut the workload off from a backend on the same host. Reeve
+checks that each named attachment exists and, on Kubernetes, that a workload which runs on every node has
+a node-eligibility selector. What the network contains (driver, IPAM, routes, IPv6, isolation) is yours,
+and changing it behind the same name parks nothing, refuses nothing and asks for no new consent. Any
+existing Docker network can be named, Reeve's own network and the shared workload network included; the
+consent dialog shows the names and the choice is yours. Reeve does not check a published host port
+against the network, macvlan or ipvlan on a non-Linux Docker host, or IPv6: a setup that cannot work
+fails when the container starts, and a connect the Docker daemon refuses fails the apply with the
+daemon's reason. Bind health listeners to all interfaces or to the primary interface, never to the
+attachment address, which the node cannot reach.</p>
+<p>The user-namespace setting is one value per deployment. Host-networked workloads skip it and produce a
+<code>user-namespaces</code> warning on the install wizard's Preflight step; sibling workloads still use it. Preflight
+also warns below Kubernetes 1.33 and names schedulable matching nodes whose runtime reports no support. It
+does not check kernel idmap mounts (tmpfs needs Linux 6.3+), volume filesystems or device permissions. A
+pod failing with <code>FailedCreatePodSandBox</code> may need the switch turned off for that workload.</p>
+<h2 id="the-camera-media-plane">The camera media plane</h2>
+<p>An optional shared media server (MediaMTX) that every camera publishes into and every viewer reads from,
+so a browser needs one reachable port instead of a route to each camera's workload. It is off by default
+in both the chart (<code>cameras.mediaPlane.enabled</code>) and Compose (the <code>media-plane</code> profile). Deploying it,
+reaching it from outside the home and every setting are in <a href="../media-plane/">Media plane</a>; how it works is in
+<a href="../../reference/media-plane/">the media plane reference</a>.</p>
+<h2 id="the-matter-bridge">The Matter bridge</h2>
+<p>The Matter bridge exposes Reeve's devices to Apple Home, Google Home, Amazon Alexa and Home Assistant.
+It ships with the application, its templates and fabric volume stay chart-managed, and it never goes
+through workload consent. Deploying it on Kubernetes or Compose, its network needs and its settings are
+in <a href="../matter-bridge/">Matter bridge</a>; how it works is in
+<a href="../../reference/matter-bridge/">the Matter bridge reference</a>.</p>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

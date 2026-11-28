@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mobile development · Reeve docs</title>
+<meta name="description" content="The Android companion lives in mobile/. This page covers its projects, how to build and test it, the platform pitfalls that pass the build silently, and the behaviour a change to the app has to keep. ">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../../operations/secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../../operations/running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../../operations/upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../../operations/backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../../operations/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../operations/troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../architecture/device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../../architecture/device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../../architecture/data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../../architecture/automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../architecture/constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../../architecture/glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../architecture/security/authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../../architecture/security/authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../../operations/matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../../operations/media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Mobile</a>
+<a href="../design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Development</p>
+<article class="doc">
+<h1 id="mobile-development">Mobile development</h1>
+<p>The Android companion lives in <code>mobile/</code>. This page covers its projects, how to build and test it, the platform pitfalls that pass the build silently, and the behaviour a change to the app has to keep. What the app does is described in the <a href="../../reference/mobile/">mobile reference</a>.</p>
+<h2 id="projects">Projects</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Project</th>
+<th>Contents</th>
+<th>Testable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Reeve.Mobile.Core</code></td>
+<td>Every view model, service and projection. References no MAUI assembly.</td>
+<td>Yes, it is the only unit-test subject</td>
+</tr>
+<tr>
+<td><code>Reeve.Mobile</code></td>
+<td>The Android head: XAML, platform services, OS surfaces, the manifest.</td>
+<td>Only by building it and running it on a device</td>
+</tr>
+<tr>
+<td><code>Reeve.Mobile.Tests</code></td>
+<td>Plain .NET tests of Core. They cannot construct a page, host, activity or container.</td>
+<td></td>
+</tr>
+<tr>
+<td><code>Reeve.Mobile.UiTests</code></td>
+<td>Device-driven automation against a built app.</td>
+<td></td>
+</tr>
+<tr>
+<td><code>Reeve.MatterAndroid.Bindings</code></td>
+<td>Bindings for the platform commissioner used during pairing.</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>Put every decision in Core. Whatever stays in the head can be checked only on a screen.</p>
+<h2 id="build-and-test">Build and test</h2>
+<pre><code class="language-bash">dotnet build mobile/Reeve.Mobile/Reeve.Mobile.csproj -f net11.0-android
+dotnet test mobile/Reeve.Mobile.Tests
+</code></pre>
+<p><code>Reeve.slnx</code> references the Core and test projects. The Android head is not in the solution, so build it explicitly as above. Mobile builds need JDK 21 in <code>JAVA_HOME</code>.</p>
+<p>Tests use xUnit, FluentAssertions and hand-written fakes (the shared ones are in <code>mobile/Reeve.Mobile.Tests/TestDoubles.cs</code>, plus <code>FakeTimeProvider</code> for time). There is no mocking library.</p>
+<p>CI does not build the Android head. The release workflow builds the signed Release APK on a version tag (<code>vX.Y.Z</code> or <code>vX.Y.Z-rc.N</code>) and attaches it to the GitHub Release. The tag sets the app version and the workflow run number is the Android <code>versionCode</code>. A local build has no release signature, because the release keystore is a repository secret. A green CI run says nothing about the head. Build it locally in Release configuration and run it on a device or emulator, uninstalling the previous build first.</p>
+<h3 id="on-device-ui-tests">On-device UI tests</h3>
+<p><code>mobile/Reeve.Mobile.UiTests</code> drives the app through Appium and UiAutomator2. Without a device, an Appium server and an APK, every test skips with a reason naming what is missing, so <code>dotnet test</code> on a machine with nothing attached passes. The project's README has the full runbook. The rules that matter:</p>
+<ul>
+<li>Test a Release APK, such as the one attached to a GitHub Release. A Debug build does not compile XAML, and Release trimming can remove XAML type converters, so only a trimmed build shows what ships.</li>
+<li>Sign in with a purpose-made account, not the bootstrap admin, whose forced password change on first use would invalidate the credential for the next run.</li>
+<li>A physical phone cannot reach the emulator's default host address. The harness runs <code>adb reverse</code> so the phone reaches the host over the channel it is driven by.</li>
+<li>A session against a locked phone is created and then fails every lookup with <code>NoSuchElementException</code>, so the fixture refuses to start.</li>
+<li>MAUI maps <code>AutomationId</code> to Android's <code>resource-id</code>, not to the content description. Locate elements with <code>MobileBy.Id</code>, not <code>AccessibilityId</code>.</li>
+<li>A tap test asserts the resulting selection, not only that the click landed. Measure touch targets from rendered bounds. A screenshot is authoritative for anything visual.</li>
+<li>Let the screen settle before reading the hierarchy. A stale dump looks like a broken feature.</li>
+</ul>
+<h2 id="platform-pitfalls">Platform pitfalls</h2>
+<p>Each of these builds cleanly and logs nothing, so check them by hand.</p>
+<h3 id="build-and-trimming">Build and trimming</h3>
+<ul>
+<li>Check markup in a Release build. A Debug build does not compile XAML, so invalid markup ships.</li>
+<li>Declare a typed resource for any typed XAML value (a path string bound to a geometry property). Release trimming removes the framework type converters, so a plain string renders empty in Release.</li>
+<li>No managed trim configuration is set. Do not rely on reflection over app type names without pinning the trim mode.</li>
+<li>Keep package versions in the central package-management file only.</li>
+<li>A required platform capability is a required constructor parameter. An optional trailing parameter with no DI registration binds null and drops the feature.</li>
+</ul>
+<h3 id="markup-and-resources">Markup and resources</h3>
+<ul>
+<li>Remove a property that no longer exists instead of leaving it in XAML. It compiles and throws when the page loads.</li>
+<li>Declare <code>x:DataType</code> on every <code>DataTemplate</code>. Without it bindings compile against the outer scope's type and the row renders blank.</li>
+<li>Root-anchor a resource-dictionary source path. It is resolved at runtime relative to the referencing file, so a page in a subfolder throws on load.</li>
+<li>Apply <code>AppThemeBinding</code> at the consumer. A keyed theme-binding colour resource fails to construct and the app cannot launch.</li>
+<li>Use tintable vector geometries in a resource dictionary for icons, tinted at the consumer. Do not use an icon font. Show state by tint only, never by swapping the glyph.</li>
+<li>Remove a collapsed collection-view header. It still reserves its height.</li>
+<li>Give a 48 dp tap area a transparent background (<code>BackgroundColor=&quot;Transparent&quot;</code>). A view with no background is not hit-testable.</li>
+<li>Keep the Devices tab <code>CollectionView</code> virtualised. Do not wrap it in a <code>ScrollView</code>.</li>
+<li>Draw an edge fade as a <code>Shape</code> with a gradient <code>Fill</code> and <code>InputTransparent=&quot;True&quot;</code>.</li>
+</ul>
+<h3 id="manifest-and-os-surfaces">Manifest and OS surfaces</h3>
+<ul>
+<li>Nothing validates permission strings or manifest attribute names. A typo compiles and silently disables the surface, and a bind permission the platform does not define makes the system list zero candidate services. Confirm a permission exists on a real image before adding it.</li>
+<li>Keep both sides equal for a component declared by an attribute and in the hand-written manifest. The manifest merger unions them and does not reconcile.</li>
+<li>To debug a dead OS surface, dump the built app's compiled resource XML, check the permission is real, then check what the system accepted and what the package manager sees. If the package manager finds the service and the system reports zero, the permission filter is the cause.</li>
+<li>The baby monitor needs <code>SCHEDULE_EXACT_ALARM</code> with <code>maxSdkVersion=&quot;32&quot;</code> next to <code>USE_EXACT_ALARM</code>, because <code>USE_EXACT_ALARM</code> exists only from API 33.</li>
+<li>Resolve the live host page explicitly. After an activity re-creation (a font-scale or locale change too), window index zero is the dying window for about a second.</li>
+<li>Keep the main activity single-top and give it an explicit class name. Without single-top a plain start discards the intent or pushes a second activity, and pinned shortcuts store the component name.</li>
+<li>Rehydrate the session before an external surface (widget, shortcut, controls panel, tile, notification receiver) decides the user is signed out. These start in a cold process with no activity. Latch a session probe only on an authoritative outcome (a real HTTP status or an explicit login or sign-out), never on a cancelled wait, an offline failure or a deadline.</li>
+<li>Do not export a widget's remote-views service. The system binds it while holding the bind permission, and exporting it gives a silently empty grid.</li>
+<li>Leave a widget's periodic-update attribute at zero and drive refresh from the scheduler. The attribute has a 30-minute floor.</li>
+<li>Verify the controls panel's confirmation dialog in the device command log, not on screen. Check that the dialog dispatches the chosen value and that declining dispatches nothing.</li>
+<li>The app's WebView handler repeats the stock MAUI WebView setup and adds the touch claim. After a MAUI upgrade, compare it with the framework's handler.</li>
+</ul>
+<h3 id="location-and-networking">Location and networking</h3>
+<ul>
+<li>Start a foreground service while the app is visible, never from the background. A <code>location</code>-typed service is checked against runtime permissions at start, so a revoked permission throws on the main thread. Drop the location job instead.</li>
+<li>Declare both coarse and fine location. The framework's permission wrapper throws when coarse is missing. Request fine location first, then background location as a separate request that opens a system settings page.</li>
+<li>Do not read a missing speed on a GPS fix as standing still. The fused provider omits speed on nearly every fix.</li>
+<li>The app refuses cleartext HTTP, including embedded web views. Use HTTPS.</li>
+<li>Seed the platform cookie manager explicitly for an embedded web view, which has its own cookie jar. Build embed URLs by appending to the configured base so a server under a path prefix is not rewritten to the root.</li>
+<li>The camera embed keeps its zoom in the embedded page and enables it only while the picture is full screen. The picture sits in the touch-claiming web view, or the scroll view above it cancels the pinch.</li>
+<li>Test a client response type against a real backend when it changes. A deserialised response fills missing members with defaults, so a drifted type yields blank labels or a login that succeeds and stays on the sign-in screen. Mock-based tests cannot catch it.</li>
+</ul>
+<h3 id="accessibility-and-verification">Accessibility and verification</h3>
+<ul>
+<li>Use <code>MinimumHeightRequest</code>, never <code>HeightRequest</code>, so rows grow with the system font scale up to 200 %. Do not switch off font auto-scaling app-wide.</li>
+<li>Make every interactive target at least 48 by 48 dp. The visual may be smaller.</li>
+<li>Give a rotary control explicit minus and plus buttons. Give chips and drag targets semantic descriptions and an activatable role.</li>
+<li>Uninstall the previous build before installing a new one. Installing over it causes intermittent rendering faults.</li>
+<li>Re-test on a device for each commit that changes the head.</li>
+<li>When something breaks only in Release, isolate it by changing one declaration at a time.</li>
+</ul>
+<h2 id="behaviour-to-keep">Behaviour to keep</h2>
+<p>A change to the app keeps the behaviour described here.</p>
+<h3 id="camera-pictures">Camera pictures</h3>
+<ul>
+<li>Camera tiles and baby-monitor rooms show a placeholder and request no picture until the user opens the device drawer, or taps the tile when the &quot;load pictures automatically&quot; setting is on (off by default). A snapshot dials the camera and wakes a battery or cloud camera.</li>
+<li>The only camera call on page load is the list of media transports.</li>
+<li>Never fetch a picture withheld for privacy. Drop remembered stills on a privacy change and on sign-out. The server does not gate snapshots on privacy, so the client does.</li>
+<li>The live preview is an embedded page in a WebView. Copy the session into the WebView cookie jar with <code>Secure</code> only for https, because on http the cookie manager silently drops a Secure cookie.</li>
+</ul>
+<h3 id="session-and-sign-out">Session and sign-out</h3>
+<p>Authentication is a cookie session. The app keeps no bearer token and does no refresh or expiry tracking.</p>
+<ul>
+<li>A cold start loads the persisted cookie and validates it with <code>GET /api/auth/me</code>. Only a 401 proves the cookie dead and purges it. Offline, a timeout, a captive portal or a 5xx fail closed to the login screen without clearing the cookie.</li>
+<li>Never save a malformed base URL.</li>
+<li>Sign-out also removes the cookie copy in the WebView jar.</li>
+</ul>
+<p>Several Android surfaces outlive the session on a shared phone, so sign-out scrubs them. The scrub runs only for a proven teardown (a logout, a background 401, or a cold-start probe with a real HTTP status), never for &quot;no session resolved right now&quot;. It clears pinned and dynamic shortcuts, home-screen widget plates, Device Controls placeholders and Quick Settings tiles, the system clipboard (only when the clip carries the app's own label), the in-memory two-factor and recovery-code carriers, the location reporter's retry queue, the favourites state and, last, the on-disk offline cache.</p>
+<p>Sign-in restores only what latched: shortcuts that resolve against devices the new user can see, a widget repaint and a Device Controls reload. Give anything that touches the network at sign-in its own time bound, because the <code>HttpClient</code> default timeout is 130 seconds.</p>
+<h3 id="second-factor-step-up-and-recovery-codes">Second factor, step-up and recovery codes</h3>
+<ul>
+<li>Create the second-factor challenge verifier with a cryptographic RNG, encode it as unpadded base64url like the web and backend, and do it before the login request. The server derives the SHA-256 commitment. Never accept a verifier from a URL, intent or deep link.</li>
+<li>Step-up tokens are single use and bound to a purpose. Write the purpose wire spellings explicitly, not with <code>ToString()</code>.</li>
+<li>Ask only for factors the server offers. Refuse before sending a blank code, a password for an account that holds a second factor, or a code for a password-only account.</li>
+<li>Pass passkey options and assertion JSON verbatim. Passkey outcomes are a closed vocabulary with copy written in Core. Never show server prose.</li>
+<li>Recovery and backup codes exist in plaintext in one response only. Keep them in memory, erase them after verification, and always offer &quot;Later&quot; on the low-backup-codes screen.</li>
+<li>Take a biometric prompt's outcome from the platform's error code. Only the two lockouts count as a denial. A prompt the system ended is an interruption that offers Unlock, because the failure path signs the user out.</li>
+</ul>
+<h3 id="device-controls-panel">Device Controls panel</h3>
+<p>Core decides everything and the head only maps descriptors.</p>
+<ul>
+<li>Controls are per channel with id <code>{deviceId}:ch{N}</code>, or a bare GUID for a device with no channels. The channel index is what the descriptor declares, never a list position. A channel whose number cannot be resolved gets no tile and no command.</li>
+<li>Lock-screen operation is an allowlist of canonical types. A cover qualifies only when it declares a safe class (blinds). An absent or unrecognised class (garage) requires authentication. A critical flag overrides the allowlist, and an unreadable flag counts as critical.</li>
+<li>A lock's ON position is the secured position, so a &quot;turn on&quot; never unlocks. An unknown lock state never reads as ON.</li>
+</ul>
+<h3 id="quick-settings-scene-tiles">Quick Settings scene tiles</h3>
+<p>There are three scene slots (one tile per manifest-declared component), numbered from 1 and mapped to scenes in a persisted mapping.</p>
+<ul>
+<li>The first tap arms the slot for a bounded window. The second tap runs the scene.</li>
+<li>A tile that cannot act (signed out, preference off, slot unmapped, scene missing from the server-filtered runnable list) sends the tap to Settings.</li>
+<li>Tile labels carry scene names and survive process death, so wipe the mapping when a different user signs in, not on sign-out. When the user cannot be read, wipe nothing and refuse to act.</li>
+</ul>
+<h3 id="launcher-shortcuts">Launcher shortcuts</h3>
+<ul>
+<li>A shortcut id is the control id (<code>{guid}:ch{N}</code>, or a bare GUID without a channel), so a shortcut, a system control and the device sheet name the same channel and republishing updates in place.</li>
+<li>Sign-out neutralises every pinned copy: rewrite both labels, strip the deep-link extras, then disable the shortcut. Guard each platform call separately so a refusal never skips the disable.</li>
+</ul>
+<h3 id="home-screen-widgets">Home-screen widgets</h3>
+<ul>
+<li>The periodic worker re-renders every 15 minutes, as a floor under push-driven updates. Coalesce pushes trailing-edge and take time from a monotonic clock.</li>
+<li>Widgets are display-only. A cached value keeps its fill and is desaturated. &quot;On&quot; never renders as empty. Timestamps read &quot;as of HH:mm&quot;, never &quot;since&quot;.</li>
+</ul>
+<h3 id="device-stream-background-delivery-and-location">Device stream, background delivery and location</h3>
+<ul>
+<li>The device hub reconnect schedule never gives up (the SignalR default stops after about 30 seconds). Rebuild a connection by state, because one whose negotiation threw stays non-null but disconnected.</li>
+<li>The server mutes the device stream while the app is hidden and unheld, and the client retries unmuting on a timer. Automation notifications arrive either way. After a mute, reconnect or restart, raise &quot;frames may have been missed&quot; so screens reload, but not for the process's first connection.</li>
+<li>&quot;Notify me when the app is closed&quot; is opt-in and off by default. The hub stays up in the background only when the preference reads true or a baby-monitor session is live. An unreadable preference hangs up.</li>
+<li>Location sharing consent defaults on, and the GPS loop and foreground service start and stop with it. Polling slows when the battery is low or the phone is not moving.</li>
+</ul>
+<h3 id="device-sheets">Device sheets</h3>
+<p>Device sheets mirror the web rules and share projections with the tiles, so the two cannot disagree.</p>
+<ul>
+<li>A capability that has not reported shows a dash, never off or zero.</li>
+<li>A number row uses the descriptor's domain. Without one it uses a unit-based fallback for known units only, and otherwise free numeric entry. Widen the range to include the current reading.</li>
+<li>A realtime frame with a null canonical projection or descriptor means &quot;this frame does not say&quot;, never &quot;cleared&quot;. When canonical state is present it replaces the old state wholesale. A read older than the cached capture changes nothing.</li>
+<li>A critical capability is actuated only by a discrete confirmed action. The first press arms &quot;Confirm?&quot; for 4 seconds on the capability and exact value, and the confirming press must match both. Drags never actuate until release.</li>
+<li>The camera PTZ pad sends pan and tilt as one canonical command, aims inside the descriptor's domain, and offers a centre only if both axes declare a domain. Rising tilt aims the lens up.</li>
+<li>Numeric entry is text, because MAUI formats with the current culture and parses invariant, so &quot;1,5&quot; would become 15.</li>
+</ul>
+<h3 id="shell-deep-links-and-async-void-safety">Shell, deep links and async-void safety</h3>
+<ul>
+<li>The tab host reparents each page's content, so a page's <code>OnAppearing</code> never fires. Load a tab through its view model's initialise command, which the host runs on each activation. A tab counts as initialised only when the load ran, and resets on sign-out.</li>
+<li>Code invoked from async-void handlers or discarded tasks must never throw, because an escape crashes the app. View models degrade to a status message and observe abandoned parallel tasks.</li>
+<li><code>OnAppearing</code> fires on every return from the app switcher. Latch initialisation, keep reads safe to repeat and keep on-screen state. Every load catches, because an uncaught non-2xx or JSON error ends the process.</li>
+<li>Complete the auth gate before any deep link reads authentication state and always release it in a <code>finally</code>. Admit an external open request (widget, shortcut, Device Controls, notification) once, for the intent that carried it. Drop it when stale and do not replay it on a restored or Recents delivery. Keep intent-extra keys in one place and keep the static <code>shortcuts.xml</code> in step with them.</li>
+<li>The app lock has one owner, the host page that shows the cover. It starts locked, and only an answered unlock or a session end opens it. Drive the AndroidX <code>BiometricPrompt</code> directly, because <code>Plugin.Fingerprint</code> folds nearly every error code into one failure. Start it after the window is activated and a dispatcher turn, because <code>authenticate</code> called before <code>onStart</code> is dropped without a callback.</li>
+</ul>
+<h3 id="view-model-rules">View-model rules</h3>
+<ol>
+<li>A capability a feature cannot work without is a required constructor parameter. An optional trailing one exists only where tests must build the type without it, and null then degrades to a documented no-op.</li>
+<li>CommunityToolkit <code>ExecuteAsync</code> ignores <code>CanExecute</code>. Give every async command that must not run twice (verify enrolment, disable 2FA, regenerate codes, begin enrolment) its own re-entrancy guard.</li>
+<li>Sort failures into three buckets: the server answered, the request never reached the server, and an <code>HttpClient</code> timeout. After a timeout the outcome is unknown, so the copy says only that the request did not get through. Contract drift and anything unforeseen get a fixed sentence.</li>
+<li>Never show an exception's own text in the UI. It can embed the <code>otpauth://</code> URI and secret, a database-shaped token or an internal host.</li>
+<li>Run fire-and-forget work through a wrapper that swallows and logs. A throwing background task ends the process.</li>
+</ol>
+<h3 id="permissions-and-newer-servers">Permissions and newer servers</h3>
+<ul>
+<li>Branch on the permission constants in Core, never on a role name, because roles are configurable. The server stays the gate; the client only chooses which request to attempt. Some permissions imply others on the server, so a branch on one must accept the other (<code>locations.view</code> and <code>home.manage</code>, scenes).</li>
+<li>An unknown permission set fails closed for the ecosystems entry.</li>
+<li>Read closed server vocabularies tolerantly so an installed app survives a server that adds values:
+<ul>
+<li>unknown scene skip reasons read as a generic &quot;skipped&quot;</li>
+<li>unknown onboarding states are terminal and not retryable, since the device may already have joined</li>
+<li>unknown commissioning window kinds get no countdown timer</li>
+<li>unknown baby-monitor alarm reasons alarm</li>
+<li>an unrecognised device type is hidden, and infrastructure types are hidden in both modes</li>
+<li>a capability or state entry of a kind the build does not know is left out of device list, detail and hub frames. An unknown basic-tile visibility reads as <code>auto</code></li>
+</ul>
+</li>
+</ul>
+<h3 id="matter-onboarding-on-the-phone">Matter onboarding on the phone</h3>
+<p>The phone's OS commissioner does the pairing. The server runs the provider and correlates the device sync.</p>
+<ul>
+<li>The wizard's step comes from real state: the session poll plus the handler's own phase reports. A stop is offered only while nothing is committed. Once the device has joined the fabric, no outcome may retry.</li>
+<li>The passcode is a secret. It lives only in secure storage and locals and is never logged (only its length). Never log or keep the Thread operational dataset.</li>
+<li>After the commissioner returns, one durable hold in secure storage records the commissioned device so a process death during the relay can be recovered. A storage fault degrades but never abandons the onboarding. A new onboarding waits for the previous hold and refuses to proceed if it could not be cleared.</li>
+<li>Release a hold only when the server answered with something that can never change (unrecoverable statuses, excluding 403). A hold is bounded by age and attempt count and belongs to the user who created it. Do not relay under another user.</li>
+</ul>
+<h3 id="ecosystems-wizard-matter-bridge">Ecosystems wizard (Matter bridge)</h3>
+<p>The phone only shows a pairing code. It reads the bridge status and explicitly opens a window.</p>
+<ul>
+<li>Opening revokes a live window and creates a new code, so make it reachable only from an explicit tap, never from navigation, appearance or resume. Code reissue and ecosystem removal stay in the web admin.</li>
+<li>An unreadable result is unknown, never &quot;no&quot;. After an unknown open the wizard must not say nothing changed, because a window may exist, and it offers only a read, never a second open.</li>
+</ul>
+<h3 id="baby-monitor-sessions">Baby monitor sessions</h3>
+<ul>
+<li>A lost link is a status, never a ring. A loss problem chimes once per problem episode, and a heard ring episode is persisted so a kill before the write repeats the ring on the next start.</li>
+<li>Arm the dead-man alarm ahead of time with an interval that exceeds the link-loss bound. A background 401 looks like a sign-out, so only an explicit sign-out ends sessions.</li>
+<li>The two alarm sounds, <code>baby_monitor_chime.wav</code> and <code>baby_monitor_pulse.wav</code>, are generated by <code>mobile/tools/generate-baby-monitor-sounds.py</code>.</li>
+</ul>
+<h3 id="favourites-view-mode-and-preferences">Favourites, view mode and preferences</h3>
+<ul>
+<li>The favourites PUT is a full replacement with no concurrency token, so writes go through a client-side single flight. Read the read-modify-write base only while the gate is held and adopt the server's reply as it is.</li>
+<li><code>AppliedAsRequested</code> is false when the server's accessibility filter dropped the change. Use that signal, never a 409 or 412.</li>
+<li>Edit favourite membership on the device's own card, never from the Home screen.</li>
+<li>Read the view mode from the server preferences, the only place it is stored, once per refresh. It is Basic until a read succeeds, and an offline or forbidden read keeps the last known mode.</li>
+</ul>
+<h3 id="native-sign-in-and-app-identity">Native sign-in and app identity</h3>
+<ul>
+<li>The native OIDC callback constant equals the backend default; a test asserts it.</li>
+<li>The official Android app identity (package name and release-certificate SHA-256) is written in the frontend <code>assetlinks.json</code>, and a test checks the backend copy for drift. Never derive it from a debug-signed APK.</li>
+<li>Check the sign-in pages in a Release build on a device: the provider row uses a reflective binding that trimming can break.</li>
+</ul>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

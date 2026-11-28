@@ -1,0 +1,1134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workloads · Reeve docs</title>
+<meta name="description" content="A workload is a container a plugin declares and Reeve deploys beside the backend: a protocol sidecar pinned to a radio, a camera restreamer, a per-node scanner. The plugin half stays in process; the w">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../../operations/secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../../operations/running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../../operations/upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../../operations/backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../../operations/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../operations/troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Workloads</a>
+<a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../security/authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../security/authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../../operations/matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../../operations/media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Architecture</p>
+<article class="doc">
+<h1 id="workloads">Workloads</h1>
+<p>A <strong>workload</strong> is a container a plugin declares and Reeve deploys beside the backend: a protocol
+sidecar pinned to a radio, a camera restreamer, a per-node scanner. The plugin half stays in process;
+the workload half runs where the hardware or the heavy runtime is. Which integrations take this shape,
+and why it is topology rather than a trust boundary, is in
+<a href="../constraints/#hardware-bound-integrations-run-beside-the-backend">constraints</a>.</p>
+<p>The workload library (<code>Reeve.Workloads</code>) owns the manifest grammar, the providers, the reconciler and
+the update pipeline. Reeve, as its host, owns the gateway, the workload token, the <code>reeve</code> manifest
+extension, the <code>adapter-session</code> health mode, consent, and the plugin swap at the end of an update
+(<a href="../constraints/#reeve-owns-what-its-workloads-see-and-the-workload-library-composes-only-its-two-keys">constraints</a>).</p>
+<h2 id="three-providers-one-manifest">Three providers, one manifest</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>Targets</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kubernetes</code></td>
+<td>in-cluster, or a remote cluster by saved kubeconfig</td>
+<td>the multi-node answer</td>
+</tr>
+<tr>
+<td><code>docker</code></td>
+<td>one local daemon socket</td>
+<td>a single backend instance; a clustered host refuses it</td>
+</tr>
+<tr>
+<td><code>manual</code></td>
+<td>nothing; Reeve renders artifacts, the operator runs them</td>
+<td>needs an externally reachable gateway URL</td>
+</tr>
+</tbody>
+</table></div>
+<p>One active provider per installation, overridable per instance. All three consume the same typed
+manifest. A manifest feature a provider cannot honour (HTTP health probes, per-node kind, raw pod
+patches and config-map mounts are Kubernetes-only) fails with a named error at that provider's preflight
+and never degrades silently. A settings write naming a provider that is not compiled in is refused.</p>
+<p>A saved remote kubeconfig must carry embedded certificate and token data. File references, exec or
+auth-provider credential plugins, and skip-TLS-verify are refused at save time.</p>
+<p>Inspecting a remote cluster degrades per read. A <code>403</code> means the identity is RBAC-limited but the cluster is reachable, so only that field is unavailable and the remaining reads still run. A <code>401</code> or a transport failure (a TLS or certificate-authority error is named separately) ends the inspection at once, instead of stacking every read's timeout against an unreachable API server.</p>
+<h3 id="the-docker-provider-runs-on-one-backend-and-a-clustered-host-refuses-it">The Docker provider runs on one backend, and a clustered host refuses it</h3>
+<p>The Docker provider drives the one daemon its backend reaches. A second backend, or a leader that moves
+machine, would fork containers and their gateway sessions onto another daemon. A clustered host
+(<code>Coordination:Clustered=true</code>) therefore:</p>
+<ul>
+<li>does not register Docker's auto-detect probe, so Automatic resolves to Kubernetes in a cluster and to
+Manual elsewhere;</li>
+<li>answers 400 to a settings save that selects Docker;</li>
+<li>refuses to boot, with exit code 75, when the active provider is Docker or a workload row bound to
+Docker is not frozen.</li>
+</ul>
+<p>The boot check reads the stored <code>workload-providers</code> and <code>workload-orchestrator</code> snapshots before the
+replica serves. Frozen rows (externally managed after a switch to Manual) do not count, a row mid-switch
+does. A single backend is unaffected.</p>
+<h2 id="the-manifest">The manifest</h2>
+<p>Workloads are declared under a <code>deployment</code> section of the plugin manifest. Its JSON schema is a closed
+contract: unknown keys are refused. The parser collects all errors, fails closed at install and is
+tolerant at load.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code>, <code>displayName</code>, <code>description</code></td>
+<td>identity, and the author's own prose, rendered quarantined at consent</td>
+</tr>
+<tr>
+<td><code>image.ref</code> + <code>image.digest</code></td>
+<td>pinned by the digest of the multi-architecture index</td>
+</tr>
+<tr>
+<td><code>image.component</code></td>
+<td>product-image reference, bundled workloads only; exclusive with ref and digest</td>
+</tr>
+<tr>
+<td><code>image.platforms</code></td>
+<td>hard node affinity</td>
+</tr>
+<tr>
+<td><code>kind</code></td>
+<td><code>service</code>, <code>single-node</code>, <code>per-node</code>, <code>scan-per-node</code></td>
+</tr>
+<tr>
+<td><code>resources</code>, <code>network</code>, <code>privileges</code>, <code>volumes[]</code></td>
+<td>author defaults and declared posture; <code>privileges</code> covers capabilities, privileged, root, host bus, tun, host and device paths, node-local state, backend-REST opt-in</td>
+</tr>
+<tr>
+<td><code>health</code></td>
+<td><code>container</code> or <code>http</code>, or <code>adapter-session</code> (observed over the gateway session)</td>
+</tr>
+<tr>
+<td><code>extensions.reeve</code></td>
+<td>required on every workload (<a href="#the-reeve-extension">below</a>)</td>
+</tr>
+<tr>
+<td><code>hostRequirements[]</code></td>
+<td>prerequisites: a bus service, a kernel module, a stable serial link</td>
+</tr>
+<tr>
+<td><code>observability.metrics</code></td>
+<td>a named service port plus scrape annotations</td>
+</tr>
+<tr>
+<td><code>env[]</code>, <code>parameters[]</code></td>
+<td>value sources and install-time parameters</td>
+</tr>
+</tbody>
+</table></div>
+<p>A new top-level manifest key must be added to the strict parser, the release manifest passthrough and
+every DTO allowlist. Miss one and the key is silently dropped.</p>
+<p>A <code>per-node</code> workload may not declare volumes, since a read-write-once claim cannot be shared across
+nodes. It uses node-local state.</p>
+<h3 id="the-reeve-extension">The reeve extension</h3>
+<p>Reeve claims the <code>reeve</code> namespace. No other key is allowed and the namespace is required, so a misspelt
+key is an error.</p>
+<ul>
+<li><code>protocol</code> (<code>version</code>, <code>minSupported</code>) is the plugin-to-sidecar compatibility range, checked in both
+directions. The integers have at most 9 digits. Absent means undeclared, and a blank token is refused.</li>
+<li><code>apiSchema</code> is the module-to-sidecar pair contract. When declared, Reeve forces <code>REEVE_API_SCHEMA</code> into
+the workload's env.</li>
+<li><code>health.mode</code> must be <code>container</code>, <code>http</code> or <code>adapter-session</code>.</li>
+<li>No workload takes broker material. An adapter speaks to the gateway
+(<a href="../constraints/#sidecars-talk-to-the-backend-never-to-the-broker">constraints</a>).</li>
+</ul>
+<p>A malformed stored part reads as undeclared. The update axes compare the extensions on both sides and
+fail closed on an unparseable token or an unreadable previous side. An added workload has no previous
+pair, so both axes pass. Module and sidecar ship as one release, so the pair-contract check is equality,
+not a floor.</p>
+<h3 id="parameters">Parameters</h3>
+<p>Install-time parameters are typed: text, integer, boolean, password, enum, device path, node selector,
+network interface, storage size, storage class. Reeve synthesizes reserved parameters instead of the
+author declaring them: network mode and attachments, a host bus path, per-port host ports on the container
+provider, resource overrides, and per-volume existing-claim and size. That makes an already-published
+plugin attachable or resizable without a release. Path-typed values are validated against allowlisted
+prefixes.</p>
+<p>Resource overrides are set with <code>PUT /api/workloads/{id}/resources</code>. The body is total: a null or blank
+axis clears that override. CPU is at most 64 cores, memory is between 6Mi and 1Ti, and a limit below its
+request is refused. A change recreates the workload on the next reconcile and is refused with 409 while an
+update is active. An update keeps every override except for workloads named in
+<code>adoptDeclaredResourceWorkloadIds</code> in the update request.</p>
+<p><code>security.userNamespace</code> (default false) runs a workload in its own user namespace. Only Kubernetes offers
+it.</p>
+<h4 id="the-resolved-parameter-map-is-the-accept-list">The resolved parameter map is the accept-list</h4>
+<p>On install and on the day-2 edit, the resolved map's keys are exactly the declared plus the reserved
+names. A submitted name absent from it is rejected. A name the server populates itself is protected by
+being absent from the map, so an edit path must not merge unknown keys.</p>
+<h4 id="the-parameter-mask-and-its-un-mask-are-one-policy">The parameter mask and its un-mask are one policy</h4>
+<ul>
+<li>On read, a value is returned verbatim only when the installed manifest proves it non-secret: a declared
+non-password parameter, or a reserved name Reeve synthesized for that workload. Everything else reads as
+the mask literal. An unreadable manifest masks everything.</li>
+<li>On write, a posted mask literal means &quot;keep the stored value&quot; for every parameter name.</li>
+</ul>
+<p>The halves must stay inverses, because the install wizard prefills from the read projection and posts it
+back. Otherwise the mask would be persisted as a literal. The cost is that no parameter can be set to the
+literal mask string.</p>
+<h4 id="sections-and-switches-are-presentation">Sections and switches are presentation</h4>
+<p>A parameter may name a <code>section</code>. The install wizard and the day-2 form group parameters per section. An
+<code>enum</code> parameter may also carry <code>widget</code> (<code>select</code> or <code>radio</code>), <code>enumLabels</code> (value to label) and
+<code>reveals</code> (value to section names). A section named in any <code>reveals</code> is gated, and that parameter is its
+switch. A gated section shows only while the switch's current value lists it.</p>
+<p>A switch hides fields and never withholds values. Hidden values are still submitted, stored and
+delivered, so the container must decide from the switch which fields to use. A container that infers the
+choice from which fields are filled acts on stale values.</p>
+<p>The parser rejects inconsistent use: the keys on a non-<code>enum</code> or reserved parameter, an unknown revealed
+section, a section revealed by two switches, and a <code>required</code> parameter or a switch in a gated section.</p>
+<h3 id="bootstrap-keys">Bootstrap keys</h3>
+<p>Bootstrap keys are a closed set. The library resolves <code>instanceId</code> and <code>specHash</code>. Reeve answers
+<code>gatewayUrl</code>, <code>backendBaseUrl</code>, <code>workloadToken</code> and <code>trustedCaCertificates</code>. A manifest may reference only
+those six and <code>workloadHost:&lt;id&gt;</code> of a sibling in the same deployment. A workload that talks to an MQTT
+broker takes its address and credentials from its own parameters.</p>
+<p>The gateway URL is composed per provider from the stored gateway URLs (<a href="#the-gateway-urls">below</a>) and
+<code>Workloads:GatewayEndpoint</code>. <code>backendBaseUrl</code> is the gateway base, and <code>gatewayUrl</code> adds the instance
+route. The workload token is provisioned as <code>REEVE_WORKLOAD_TOKEN</code> under the credential id
+<code>gateway-token</code>.</p>
+<p>Every answered value is hashed, except <code>trustedCaCertificates</code>, so a change to what a key composes moves
+the spec hash of every workload that references it.</p>
+<h3 id="trusted-certificate-authorities-are-one-host-tls-setting">Trusted certificate authorities are one host TLS setting</h3>
+<p>The operator lists extra trusted CAs once, in <code>Tls__TrustedCaCertificates</code> (chart
+<code>tls.trustedCaCertificates</code> or <code>tls.trustedCaCertificatesFrom</code>): a PEM bundle, validated at startup. A
+list that does not parse stops the start.</p>
+<p>The host trusts the list after the system roots for its own outbound TLS: its HTTP clients, secret
+providers and MQTT connections, and so the in-process plugins that use them. A plugin that opens its own
+TLS asks for <code>IHostTlsTrust</code>. Database, Redis, Kubernetes and Docker clients keep their own settings.</p>
+<p>A workload that declares <code>trustedCaCertificates</code> receives the PEM in an env. The value is not part of
+the spec hash, so a change needs a host restart and rolls out no workload: a workload sees it on its next
+apply, or when the operator redeploys it.</p>
+<h3 id="the-spec-hash">The spec hash</h3>
+<p>The spec hash is lowercase hex with no algorithm prefix, computed over a canonical sorted rendering. It
+excludes secret values (a secret reference is hashed by name), host requirements, resource names and
+labels, the workload token and the trusted-CA env.</p>
+<h2 id="consent-not-blocks">Consent, not blocks</h2>
+<p>Nothing in the workload surface is vetoed on the operator's behalf. Privileged containers, images from a
+registry outside the plugin's own, and the raw pod-patch escape hatch are all permitted, including from
+the official index. They are rendered verbatim at consent with dangerous fields highlighted and explained.
+A new risk gets a consent line item, never a block. Catalogue badges never gate an install.</p>
+<p>The highlighting is best-effort. The patch revalidator is the enforcement authority and fails closed on
+anything the annotator missed. Severity comes from one coded privilege catalogue that the install preview
+and the update diff both use. Labels are Reeve-authored, and plugin author prose is quarantined and never
+merged into a label.</p>
+<p>An <code>operatorNetwork</code> workload carries two Danger items: <code>networkMode.operatorNetwork</code>, which names the
+attachments it runs on, and <code>network.unfiltered</code>, because the platform's filtering does not see traffic
+on them. Nothing the network contains is disclosed, since no gate reads or judges it
+(<a href="#an-operator-network-is-judged-by-name-and-existence">operator networks</a>). The names are the whole
+disclosure, and the decision is the operator's.</p>
+<h3 id="the-consented-profile">The consented profile</h3>
+<p>The grant stores the consented profile verbatim: kind, network mode, privilege booleans, capability set,
+resolved device, bus and host paths, volumes, node-local state, and the digest of any normalized pod
+patch.</p>
+<p>Consent is judged where a spec can change, not at every apply. Each write that can change what a workload
+requires (install, update, day-2 parameter edit, an instance created with parameters, consenting again)
+compares the resolved requirements against the profile, and asks or refuses on any increase. The consent
+enforcer re-judges the stored workloads at replica boot, after a consent, grant or settings change, and
+once after each update intent ends.</p>
+<p>A repository sync never changes the release row of a version that is installed or being updated to: a
+tag republished with other content keeps the row as installed, with a warning.</p>
+<p>The profile is one per plugin type, so every instance of the type is judged against the same entry. A consent recorded for one instance is the join of that instance's
+requirements with those of each other instance the entry already covers. A path the operator never
+approved for any instance is not added on a sibling's behalf.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Axis</th>
+<th>Contents</th>
+<th>On increase</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Security</td>
+<td>kind, network mode, privileges, resolved paths, patch digest</td>
+<td>parks and asks</td>
+</tr>
+<tr>
+<td>Informational</td>
+<td>volumes</td>
+<td>flows through auto-update with a note</td>
+</tr>
+</tbody>
+</table></div>
+<p>Attachment network names are not a drift axis: the mode is the privilege, the names are operator
+inventory. Consent still records which names the operator accepted.</p>
+<p>A device slot (<code>privileges.devices</code>) lets the operator bind up to <code>maxCount</code> devices (1 to 8), filtered in
+the install wizard by <code>deviceKind</code> (<code>usb-serial</code>, <code>gpu-render</code> or <code>accelerator</code>). With <code>group: auto</code> the
+container also joins the device's owning group, read from the node hardware inventory and never from the
+manifest. Consent records that the workload joins the owning group, not the numeric id. On Kubernetes and
+Manual a bound device needs a privileged container, so consent for such a workload includes privileged
+mode.</p>
+<p><code>GET api/workloads/consent/{pluginTypeId}</code> lists the workloads of an installed type whose recorded consent
+does not cover what they require now, judged per instance on its effective provider. It returns the
+fingerprint of what consenting would record. <code>POST</code> to the same route (<code>workloads.approve</code>) echoes the
+fingerprint, is refused with 409 when the requirements changed since, and records consent for exactly
+that. A changed kind, network mode or unsupported pod patch is not renewed here: only a reinstall records
+that consent.</p>
+<h3 id="consent-covers-what-a-workload-may-do-not-which-bytes-it-runs">Consent covers what a workload may do, not which bytes it runs</h3>
+<p>A clean update whose candidate profile is a subset of the recorded one installs without a fresh
+acknowledgement, decided server-side and audited. The candidate is derived from the parameters the staged
+spec deploys with: the instance's resolved parameters overlaid by the request. An <code>operatorNetwork</code>
+workload is covered only when its attachment names equal the recorded ones, in order. The install, the
+staged update and the day-2 parameter edit record the names they deploy.</p>
+<p>The image digest is not a consent axis. No axis describes what a workload <em>runs</em>, so a publisher, or
+whoever takes over the repository or registry, can change privileged code on the operator's node without a
+prompt. The change shows afterwards in the informational note and the audit trail.</p>
+<p>The server decides whether an update needs fresh consent, by comparing the recorded profile with one
+derived from the release manifest and the resubmitted parameters
+(<a href="../constraints/#the-server-decides-whether-a-privileged-update-needs-fresh-consent">constraints</a>).</p>
+<h3 id="park-reasons-split-into-consent-axes-and-feasibility-axes">Park reasons split into consent axes and feasibility axes</h3>
+<p>The unattended-update gate is fail-closed. Every reason a deployment can park declares an axis.</p>
+<ul>
+<li>Consent axes are questions a human may answer: a security escalation, an added workload, new required
+parameters, an unparseable protocol declaration. An operator-initiated install skips them, because the
+consent panel already asked.</li>
+<li>Feasibility axes are facts computable from the two manifests: a raised protocol floor. They block on
+every path with no override, because a sidecar whose floor exceeds the backend's protocol version would
+stay mute. The refusal names both plugin versions and both protocol declarations.</li>
+</ul>
+<p>An unknown security change reads as an escalation. Volume-only changes never park, and a narrowing is
+only a note.</p>
+<h3 id="consent-enforcement-keeps-its-outcomes-apart">Consent enforcement keeps its outcomes apart</h3>
+<p>Nothing runs unless recorded consent is present and covers what the workload requires.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>consent recorded but not covering the requirements</td>
+<td>never applied beyond consent</td>
+</tr>
+<tr>
+<td>no consent, privileged by declaration, deployed</td>
+<td>torn down, volumes kept</td>
+</tr>
+<tr>
+<td>no consent, not privileged, deployed</td>
+<td>suspended, resumable</td>
+</tr>
+<tr>
+<td>no consent, never deployed</td>
+<td>waits; nothing torn down, not a revocation</td>
+</tr>
+</tbody>
+</table></div>
+<p>The privilege decision uses the manifest declarations, so a cleared device parameter cannot turn a
+teardown into a suspend. A pre-consent instance has no profile and is never read as a revocation.</p>
+<p>The library keeps one host hold per workload, for two reasons (instance disabled, consent withheld):
+enabling an instance lifts it only when consent also allows, and restoring consent never starts a disabled
+instance. At boot consent enforcement is settled before the reconciler starts, on every replica.</p>
+<p>A module whose enforcement throws during a pass over all modules is held and the pass continues. Each of
+its instances, except one an update owns, gets a <code>workload.consent_unchecked</code> diagnostic and is
+suspended. The grant restore job re-enforces them every 15 s, lifts the hold where consent allows and
+clears the diagnostic. A module that can be neither enforced nor held fails the pass, and at boot that
+stops the replica.</p>
+<h3 id="approval-is-its-own-permission">Approval is its own permission</h3>
+<p><code>workloads.approve</code> gates approving any privileged deployment, changing provider settings,
+force-adoption, switching a workload to the Manual provider, revealing or rotating a workload token, and
+the dangerous global toggles. Ordinary reads and workload commands run on <code>integrations.manage</code>. The
+plugin side requests <code>workloads.deploy</code> for a <code>deployment</code> section and <code>workloads.command</code> for the command
+facade bound to its own instance. &quot;Can manage integrations&quot; must not imply &quot;can cause root-equivalent code
+execution on a node&quot;.</p>
+<p>Granting <code>workloads.approve</code> is approximately granting node-root authority. Every escalating mutation and
+every live-credential return fails closed without it. A parameter edit needs it only when the edit
+changes a resolved host, device or D-Bus path or the network posture.</p>
+<h3 id="the-install-preview-is-side-effect-free-and-fails-closed">The install preview is side-effect-free and fails closed</h3>
+<p>The install wizard's consent projection and the provider preflight share one resolution of the
+prospective desired spec. They write nothing and mint no token. Any resolution fault blocks the whole
+preview instead of dropping a workload, and a provider throw in the preflight becomes a blocked 200
+result, never a 500. Network checks in the preview are advisory; the install gate is the authority.</p>
+<p>Before a provider is chosen, the consent preview resolves on the Docker grammar without the Docker-only
+reserved keys, which yields the provider-independent posture. The prospective spec is null on this leg,
+and the response says it was computed for no provider. The privilege items are always judged on the
+effective provider, because that is the provider the install records consent for.</p>
+<h2 id="tokens">Tokens</h2>
+<p>Each workload instance authenticates with a 256-bit random token prefixed <code>rwt_</code>, distinct from the
+personal-access-token prefix <code>pat_</code>. Only the SHA-256 digest is stored, and the raw value is returned once,
+at mint or rotate. A token carries zero permission codes, travels in the <code>Authorization</code> header only and
+is never logged.</p>
+<p>A token authenticates the gateway handshake and the self-scoped <code>/api/workloads/self</code> surface, nothing
+else. That surface authorizes only a workload whose manifest declares the backend-REST privilege and whose
+recorded consent carries <code>callsBackendRest</code>. No grant, no entry or no flag all answer 403.</p>
+<p>Mint, rotate, seed and revoke-all run in one transaction under a PostgreSQL advisory lock keyed by the
+instance id, so overlapping rotates never leave two live credentials.</p>
+<p>Rotate revokes every active token and adds the new one in a single save, so there is never a moment with
+zero active tokens. After the commit, the follow-up steps (force-close the live session, mark drift) are
+uncancellable, because cancelling would drop the only copy of the new token. Revoking closes the live
+session even when the token was already revoked. Audit entries never contain the raw token or its hash.</p>
+<p>A token is outside the spec hash, so rotation clears the applied-spec hash and the next permitted apply
+re-renders the workload. On Manual the operator re-renders.</p>
+<p>Resolution runs on every handshake and fails closed: a malformed input yields no principal, and a
+transient database error denies instead of answering 500.</p>
+<p>A deployment may hand the backend a raw token it also mounted into a sidecar, as the chart does for the
+Matter bridge. The backend seeds only its SHA-256 hash, idempotently, under the same lock. The raw token
+is never logged or persisted, and an empty value skips the seed. A malformed chart-provisioned token fails
+the boot.</p>
+<h2 id="the-gateway-session">The gateway session</h2>
+<p>A sidecar's control plane is a raw WebSocket session the backend terminates at
+<code>/ws/workloads/{instanceId}</code> on the same origin as the API. The frame vocabulary and a sidecar's standing
+obligations are on the <a href="../integrations/">integrations</a> page. This section is the host side.</p>
+<h3 id="the-handshake-is-verified-before-anything-is-registered">The handshake is verified before anything is registered</h3>
+<p>The bearer token comes from the <code>Authorization</code> header only. Authentication and route binding happen
+before the socket is accepted, so the client sees an HTTP status. The HELLO frame is then verified
+before a session is constructed:</p>
+<ol>
+<li>Shape.</li>
+<li>Three-way binding: the route's, the token's and HELLO's instance ids are the same non-empty GUID.</li>
+<li>Protocol overlap: <code>m.minSupported &lt;= s.version</code> and <code>s.minSupported &lt;= m.version</code>. A non-numeric or
+blank version fails closed.</li>
+</ol>
+<p>Registration supersedes any prior session of the instance. The durable command backlog is sent only
+after HELLO_ACK, because the client drops a COMMAND that arrives before it.</p>
+<p>Handshake attempts are rate-limited per connection source by a per-replica, in-memory fixed-window
+limiter, with IPv6 sources sharing a window per /64. A permit is refunded on success or when the refusal
+is the host's own (a reload fence, a drain), so a healthy reconnect is never charged.</p>
+<p>Inbound frames are de-duplicated and acked before dispatch, so a sink fault does not tear the session
+down. A tagged frame (<code>dataKind</code>) whose payload does not bind is logged and dropped.</p>
+<p>Token expiry closes the session. A sweep first sends a <code>reauth</code> frame so the sidecar reconnects with a
+freshly read token instead of the socket dropping.</p>
+<h3 id="a-plugin-reload-fences-new-sessions-on-this-replica">A plugin reload fences new sessions on this replica</h3>
+<p>During a plugin reload this replica declines new session registrations for the instance. The WebSocket is
+accepted and closed with 1001 (<code>EndpointUnavailable</code>), and the adapter reconnects on its own backoff.</p>
+<p>The fence is per process, not in Redis, so a replica that dies holding one wedges no install. It is
+raised before evacuation and lifted only after the swap, because a session registered in between would
+bind to the object about to be unloaded. A wedged socket does not stop the reload. After an instance
+starts, session resync closes the sockets this replica holds so each sidecar reconnects with a full
+snapshot. How the swap is placed across replicas is on <a href="../cluster/">cluster</a>.</p>
+<h3 id="presence-is-shared-the-socket-is-local">Presence is shared; the socket is local</h3>
+<p>A session terminates on exactly one replica, but presence lives in Redis. The health gate and the
+reconciler read presence as ground truth, never local socket state.</p>
+<ul>
+<li>A presence read fault is never mistaken for absence.</li>
+<li>An unreachable store is not a missed heartbeat. After a faulted read the sweep evicts nothing until the
+store has answered for one liveness window.</li>
+<li>Superseding is ordered: the previous owner is told to drop its socket before presence is overwritten,
+and heartbeat and removal are conditional on the stored session id, so a superseded session cannot
+clobber the new owner.</li>
+<li>A local socket whose presence is gone, or names another replica or session, is force-closed only after
+two consecutive known-good orphan observations.</li>
+<li>The server's own work is not peer silence. A sink call still running after three liveness windows (270 s
+at the default heartbeat) is stalled: the session closes with the cause <code>DispatchStalled</code>. Where
+observation replication runs, a reconnected session's frames wait for the stalled call, but only up to
+<code>HandoverDrainTimeout</code> (the grace plus 5 s by default).</li>
+<li>Locality is Unknown on a fault, never Remote. Callers of a locality query fail open.</li>
+</ul>
+<p>The session-outage pass marks a session plugin's devices offline once the session has been absent for the
+grace period.</p>
+<h3 id="commands-cross-replicas-through-durable-rows">Commands cross replicas through durable rows</h3>
+<p>A command to an adapter whose session another replica holds uses a durable row in
+<code>integration.workload_commands</code> plus hint-grade bus nudges. The caller writes a Pending row, nudges the
+owner and awaits the terminal row.</p>
+<ul>
+<li>Payloads and responses are encrypted with Data Protection under their own purpose, because they can
+carry secrets such as a Matter setup code
+(<a href="../constraints/#secrets-at-rest-use-purpose-isolated-protectors">secrets at rest</a>). An undecryptable
+value comes back Failed. A payload is never logged.</li>
+<li>Delivery is an atomic claim: one conditional Pending-to-Delivered UPDATE wins for exactly one caller.
+Delivered rows are never re-sent. The message id is the row id, so the sidecar's de-duplication stops a
+redelivered row from executing twice.</li>
+<li>The nudge is lossy and the poll is the backstop. Every row carries the caller's deadline (the command's
+own expiry when earlier), judged on the database's clock, and an owner neither claims nor keeps a
+Pending row past it. When the session a row was written to closes, the owner fails the row as session
+lost. A retention sweep deletes terminal and abandoned rows after <code>CompletedCommandRetentionHours</code>
+(default 24).</li>
+<li>A local socket is used only while presence names this replica and session. A half-dead socket that
+lingers after the sidecar reconnected to a peer fails the gate, and the command goes through the
+durable plane. Only a genuinely offline instance answers NoSession.</li>
+</ul>
+<p>Cluster messages use pinned wire names, because a mixed-version fleet drops a hint whose key moved.</p>
+<h3 id="adapter-frames-enter-the-device-pipeline">Adapter frames enter the device pipeline</h3>
+<p>Authenticated, de-duplicated frames from an adapter feed the same device pipeline the in-process plugin
+path feeds, attributed to the owning plugin instance. A frame for an unresolvable workload is dropped,
+never mis-attributed.</p>
+<ul>
+<li>Snapshots are resync, not replay. A device absent from a snapshot is never deleted, because the protocol
+has no removal message.</li>
+<li>A discovery candidate is never a device. It goes to the candidate pipeline and never back-pressures.</li>
+<li>Plugin-specific DATA frames go to the plugin's ingestor uninterpreted. An unclaimed kind is dropped,
+but observably.</li>
+<li>An undeliverable frame warns once per (session, reason), then logs at Debug. Logs never carry the
+device id or payload, because the adapter controls the device id.</li>
+</ul>
+<p>The Matter bridge opens a gateway session without being a workload instance. It owns no devices and its
+snapshot never enters the device pipeline (<a href="../../operations/matter-bridge/">matter-bridge</a>).</p>
+<h3 id="the-client-side-in-net-and-node">The client side, in .NET and Node</h3>
+<p>The shared session client (<code>Reeve.Adapters.Protocol</code> for .NET, <code>@reeve-iot/workload-client</code> for Node)
+carries the sidecar's obligations so a workload author does not re-derive them.</p>
+<ul>
+<li>Handshake: HELLO then HELLO_ACK within a deadline.</li>
+<li>Reconnect is resync. Buffered incremental frames are discarded just before the SNAPSHOT is sent. A
+snapshot above the gateway's 1 MiB frame cap goes out as several SNAPSHOT frames, and an entry too large
+for a frame of its own fails the session. The outbound queue is bounded and drops the newest frame when
+full, reporting the drop to the caller. Every SNAPSHOT is followed by the last health the adapter
+published. Backoff is bounded exponential with jitter.</li>
+<li>Private data kinds: <code>PublishAsync(payload, dataKind, typeInfo)</code> (<code>publishData(payload, dataKind)</code> in
+Node) sends a kind the gateway hands to the plugin's <code>IAdapterDataFrameIngestor</code> and replicates to the
+replicas listing it in <code>ObservedDataKinds</code>. A blank kind, a well-known one (<code>state</code>, <code>discovered</code>,
+<code>health</code>), <code>snapshot</code>, and a frame above the 1 MiB cap are refused with an argument error. A data frame
+is best-effort: no snapshot carries it, so a frame the queue dropped is not re-sent. A kind that holds
+current state is re-published from <code>OnSnapshotSent</code> (<code>onSnapshotSent</code>), which runs after every connect.</li>
+<li>Commands are acked, de-duplicated by <code>messageId</code> and handled off the receive loop. A handler fault
+becomes a <code>handler_error</code> response.</li>
+<li>Enums serialise as member-name strings parsed by name only (<code>ColorModel</code> is the one numeric exception).
+Optional members are omitted, while <code>null</code> means &quot;present, no value&quot;. The TypeScript constants match the
+C# ones byte for byte.</li>
+</ul>
+<h3 id="sidecar-self-config-and-self-discovery-are-self-scoped-and-default-deny">Sidecar self-config and self-discovery are self-scoped and default-deny</h3>
+<p>A sidecar can address only its own instance: the instance id comes from the authenticated principal's
+claim, never from a route or body. An unknown or terminating instance answers 404, and a profile without
+consented <code>callsBackendRest</code> answers 403. The self-config parameters use the
+<a href="#the-parameter-mask-and-its-un-mask-are-one-policy">default-deny mask</a>.</p>
+<p>Self-discovery (candidates and node hardware inventory) enqueues nothing for an unknown, terminating or
+non-consented instance. Batches are capped at 1000 items. A hardware-inventory record is accepted only when its device path lies inside a host
+path the operator consented the reporting workload to inspect (<code>privileges.hostPaths</code>, which under <code>/dev</code>
+can only be <code>/dev/serial</code> or <code>/dev/dri</code>). The node name is still the reporter's own claim: one credential
+serves every node of a per-node scan.</p>
+<h2 id="observation-replication">Observation replication</h2>
+<p>An adapter's session terminates on one replica, chosen by the session registry's presence. When replication
+is on, the owner appends the frames its plugin opts into to one Redis stream chain per workload instance,
+and every other replica reads that chain into its own copy of the plugin. Replication is opt-in per session
+and follows the resolved coordination setting unless <code>Workloads:ObservationReplication:Enabled</code> says
+otherwise. Which frames a plugin may opt in is on <a href="../integrations/">integrations</a>. Operating it is in
+<a href="../../operations/running-multiple-replicas/">running multiple replicas</a>.</p>
+<h3 id="replication-is-data-not-coordination">Replication is data, not coordination</h3>
+<p>The stream's cursor orders the sessions of an instance and owns nothing. Presence and the durable command
+rows decide which replica holds the socket and who executes a command. A write from a session the cursor
+does not name is refused. No ownership decision reads the stream (see <a href="../cluster/">cluster</a>).</p>
+<h3 id="entries-are-sequenced-and-gaps-are-reported">Entries are sequenced, and gaps are reported</h3>
+<p>The owner tags each entry with a sequence number. A follower reads the chain in order and records gaps
+(cold start, Redis restart, a non-replicating owner, queue overflow, undecodable entries). Only a plugin
+checkpoint, published by the owner on request, closes a gap. A plugin that cannot restore one keeps the
+gap and behaves as a non-owner without replication.</p>
+<h3 id="appends-are-fenced-by-stream-ids-and-a-write-permission">Appends are fenced by stream ids and a write permission</h3>
+<p>An append is one transaction: the entries as <code>XADD</code>, then <code>HSETEX … FXX</code> on the cursor, which succeeds only
+while the session's permission <code>w:&lt;session&gt;:&lt;nonce&gt;</code> exists. Both halves are needed. Id order alone lets a
+stale cursor write land on a successor's cursor, and the permission alone lets time-based ids land after the
+successor's marker. A writer whose write ended ambiguously swaps the nonce and fences the stream with
+<code>XSETID</code> before it writes again. No Lua is used
+(<a href="../constraints/#redis-runs-no-server-side-code">constraints</a>).</p>
+<p>Rules to keep:</p>
+<ul>
+<li>A session's entries all carry its open (or last re-arm) marker's millisecond, so a stream id says where
+an entry stands, not when it was written. No <code>MINID</code> or age-based retention may be added.</li>
+<li>The cursor and stream-id shape is not additive. A change to it is gated or re-keyed before builds roll
+(<a href="../constraints/#a-release-rolls-inside-its-window-and-a-full-stop-is-kept-for-the-rest">constraints</a>).</li>
+</ul>
+<p>The store uses a dedicated Redis connection, because a conditioned transaction holds the shared
+multiplexer's write lock for a round trip. Stream sizes are bounded by byte shares of a budget derived from
+Redis <code>maxmemory</code> (20 percent by default). A small share only shortens history, reported as gaps.</p>
+<h3 id="readers-default-to-adaptive">Readers default to Adaptive</h3>
+<p>A non-owning replica's reader runs in one of three modes. The owner publishes a lossy hint on the cluster
+bus after each committed append. Correctness never rests on the hint.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Polling</code></td>
+<td>reads on the fixed poll interval</td>
+</tr>
+<tr>
+<td><code>Interrupt</code></td>
+<td>reads a hinted instance at once; a full round at the long idle interval is the backstop</td>
+</tr>
+<tr>
+<td><code>Adaptive</code></td>
+<td>waits on hints while quiet, polls after deliveries, returns to hints after eight empty rounds</td>
+</tr>
+</tbody>
+</table></div>
+<p>An unset mode resolves to <code>Adaptive</code> when the idle interval is at least the poll interval, otherwise to
+<code>Polling</code>.</p>
+<h2 id="updates">Updates</h2>
+<pre><code class="language-text">stage.params -&gt; stage.sidecar -&gt; stage.health-gate -&gt; stage.operator-redeploy
+             -&gt; stage.commit-version -&gt; stage.host.plugin-roll -&gt; stage.commit-params
+</code></pre>
+<p>An update is a walk over these stages, with a journal on the update row. A failure or an abandon before the
+first stage that cannot be undone walks back through the stages entered. Past it, nothing is undone and an
+abandon is refused while the walk goes on.</p>
+<p>A walk past that point that cannot be planned, or whose stage keeps throwing, records <code>walkFault</code> and
+<code>walkFaultSinceUtc</code> on the update detail. An abandon after a minute of failing is accepted (200) and ends
+the update <code>RollbackFailed</code> with nothing undone, so the deployment is reconciled by hand. A younger fault
+answers 409 with the time from which an abandon is taken.</p>
+<p>The sidecar goes first, while the plugin still matches last-known-good, because its rollout is the
+fragile step.</p>
+<h3 id="the-health-gate-is-certified-by-the-new-rollouts-own-evidence">The health gate is certified by the new rollout's own evidence</h3>
+<p>Health requires provider-ready plus a live gateway session established after the apply whose handshake
+echoes the applied spec hash. Protocol compatibility is checked against the running and the incoming
+module. A workload that never opens a session is certified by its declared health contract (provider-ready,
+or the apply itself for scan-style workloads).</p>
+<p>The rollout certifier reads the presence store and is required for <code>adapter-session</code>. It is asked under
+every mode, so a session with the wrong identity fails the gate under provider-ready too. It reports the
+first failing reason of <code>SpecHashMismatch</code>, <code>AppVersionMismatch</code>, <code>ApiSchemaMismatch</code>,
+<code>ProtocolIncompatible</code>.</p>
+<p>A session that echoes the outgoing spec hash is the replaced workload still answering. It is neither a
+failure nor a pass: under <code>adapter-session</code> the gate keeps waiting, under a provider-ready mode it passes
+on provider Ready. A presence store fault pauses the gate's clock.</p>
+<h3 id="parameters-and-the-profile-commit-last">Parameters and the profile commit last</h3>
+<p>Parameter values are committed only at completion, so a rollback never renders the old manifest against new
+parameters. The consented profile is the exception: the candidate's requirements are recorded at the start,
+because rolling workloads already run the candidate's spec. If the update ends without completing, the
+earlier profile is put back, unless consent changed again meanwhile.</p>
+<h3 id="the-plugin-roll-is-a-one-way-door">The plugin roll is a one-way door</h3>
+<p>The roll records the new version on the grant and the installation, then reloads the fleet one replica at a
+time, peers first and the leader last. Once entered it cannot be rolled back. A native plugin's workflow
+blocks and triggers load at boot, so a replica reports &quot;loaded at V, needs a restart&quot; and the roll counts
+it as done.</p>
+<p>Replica placement is on <a href="../cluster/">cluster</a>, the operator's actions on a halted roll in
+<a href="../../operations/upgrading/">upgrading</a>. Until the roll finishes, every workload of the group carries the
+<code>plugin.roll_incomplete</code> alert.</p>
+<h3 id="edits-during-an-update-and-write-conflicts">Edits during an update, and write conflicts</h3>
+<p>Parameter edits, token rotation and workload commands are rejected while an update is in flight on that
+instance. A parameter edit that loses a write race on the instance row is retried up to three times while
+the resolved parameters and network pin are still the ones the edit was judged against.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Another operator changed the parameters or the network pin</td>
+<td><code>412 Precondition Failed</code>, nothing written</td>
+</tr>
+<tr>
+<td>Every attempt lost to other writers</td>
+<td><code>409 Conflict</code> with a problem body, nothing written</td>
+</tr>
+</tbody>
+</table></div>
+<p>The same exception from any other workload endpoint maps to <code>409</code>, never <code>500</code>.</p>
+<h3 id="a-host-refusal-is-a-422-except-in-the-artifact-render">A host refusal is a 422, except in the artifact render</h3>
+<p>When Reeve's bootstrap source refuses a workload, commands, volume resize, resource limits, parameter edits
+and relocate answer 422 with the reason. The artifact render keeps its 400s. A new refusal must not refuse
+a value that stored specs were composed with.</p>
+<h2 id="reconciliation">Reconciliation</h2>
+<p>The reconciler runs on one replica, under a leader the library elects, driven by cluster nudges, a periodic
+resync and gateway presence events.</p>
+<h3 id="the-periodic-pass-is-never-removed">The periodic pass is never removed</h3>
+<p>Watch-based reconciliation is only a trigger optimisation. One loop runs the full pass (status and drift)
+every <code>Workloads:Reconciler:StatusResyncSeconds</code>. A watch fault or a delete event is never read as &quot;tear
+the instance down&quot;.</p>
+<h3 id="apply-rules">Apply rules</h3>
+<ul>
+<li>Apply with server-side apply and no forcing. A conflict marks the workload failed and names the
+conflicting field manager. Forcing is allowed only during adoption, once, after ownership evidence
+(labels, image reference, volume binding) is verified, never on a name match alone.</li>
+<li>Managed providers pull by immutable digest. A mirror that cannot serve the pinned digest fails the apply,
+so mirrors must retain the previous release's digests or rollback is impossible.</li>
+<li>Every managed object carries prune-suppressing metadata, so a declarative sync does not delete it.</li>
+<li>Volume claims are create-only except an upward size change.</li>
+<li>Desired state comes from the plugin's installed grant version. When that version's directory is absent,
+hold. Never fall back to a newer parked or rolled-back manifest on disk.</li>
+<li>A failure inside an authorization or gating path resolves to deny or hold. Secret masking fails closed.</li>
+<li>A bundled workload takes the application's own image from the running backend's configuration.
+Third-party images require an authored digest.</li>
+</ul>
+<h2 id="workload-logs">Workload logs</h2>
+<h3 id="the-live-tail-follows-a-position-not-a-text-diff">The live tail follows a position, not a text diff</h3>
+<p>The log stream hub (<code>/hubs/workload-logs</code>) compares each read with the last line it sent, by the runtime's
+timestamps, so a repeating line does not freeze the tail. When the read no longer holds that line, the
+result starts with a gap marker, sent as <code>isGapMarker</code>.</p>
+<h2 id="image-pull-credentials">Image pull credentials</h2>
+<p>Operator-configured registry credentials are matched by host pattern and attached only to TLS registries.
+A pull against a plain-HTTP host is refused rather than sending them in the clear. Enabled OCI plugin
+repositories that carry a credential also supply one, only for the exact host and port they pull from. The
+token is never logged.</p>
+<h2 id="networking">Networking</h2>
+<p><code>network.mode</code> is <code>cluster</code>, <code>hostNetwork</code> or <code>operatorNetwork</code>, with an attachment list under the last.
+Both are synthesized reserved parameters, not manifest fields. A Kubernetes workload on <code>hostNetwork</code>
+runs without a user namespace even when the switch is on, and the preflight warns.</p>
+<h3 id="reeve-never-owns-the-operators-network">Reeve never owns the operator's network</h3>
+<p>Reeve never creates or deletes a network it did not make. Operator attachment networks are connected to,
+never changed or removed, on teardown and uninstall alike. The provider's own network stays beside an
+attachment, because replacing it would cut the workload off from a backend on the same host.</p>
+<h3 id="health-listeners-bind-to-all-interfaces">Health listeners bind to all interfaces</h3>
+<p>Workload authors bind health listeners to all interfaces or the primary one, never to the attachment
+address, which the node cannot reach. Otherwise a working workload reads as permanently unhealthy. Under an
+attachment, readiness means container-running plus service-endpoint membership, not a probe pass.</p>
+<h3 id="an-operator-network-is-judged-by-name-and-existence">An operator network is judged by name and existence</h3>
+<p>Reeve judges an attachment by its name and whether an object of that name exists: a Multus
+NetworkAttachmentDefinition in the workloads namespace on Kubernetes, a network on the Docker daemon. What
+the object contains is the operator's, and no gate reads it. A new name asks for consent again, because
+consent records the names
+(<a href="#consent-covers-what-a-workload-may-do-not-which-bytes-it-runs">consent covers names</a>).</p>
+<p>The install gate, and the day-2 edit gate when the network posture changes, refuse an <code>operatorNetwork</code>
+workload that names no attachment, a named attachment that is not listed, and a listing that could not be
+read (all <code>network-attachment-exists</code>). On Kubernetes they also refuse a fan-out workload without a
+node-eligibility selector (<code>network-attachment-node-eligibility</code>), a warning for any other kind. No check
+reads a driver, a published port or IPv6, so a setup that cannot work fails at container start.</p>
+<h3 id="a-pin-holds-the-consented-names">A pin holds the consented names</h3>
+<p>A workload that resolves to an operator network holds a pin: the mode and the ordered attachment names
+taken from consent. The library apply compares the pin with the spec and asks the provider whether each
+pinned attachment exists.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The pin cannot be read, names other attachments, or a named attachment is missing</td>
+<td>apply parks as <code>AttachmentConfigDrifted</code></td>
+</tr>
+<tr>
+<td>The listing faults, is refused or times out</td>
+<td>apply parks as <code>AttachmentExistenceUnverifiable</code> and is retried; never counted as missing</td>
+</tr>
+</tbody>
+</table></div>
+<p>A missing attachment refuses a redeploy or a parameter save with the name, and resumes by itself once the
+attachment exists again. An unreadable listing is not drift and blocks no unrelated edit.</p>
+<h2 id="the-gateway-urls">The gateway URLs</h2>
+<p>A sidecar dials the backend over a base address, the gateway URL, onto which Reeve appends
+<code>/ws/workloads/{instanceId}</code>. There is one per provider:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>Property</th>
+<th>Fallback when blank</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kubernetes</td>
+<td><code>gatewayUrl</code> (an override)</td>
+<td>derived from <code>Workloads:GatewayEndpoint</code></td>
+</tr>
+<tr>
+<td>Docker</td>
+<td><code>gatewayUrl</code></td>
+<td>Manual's external URL, then <code>ws://&lt;BackendServiceName&gt;:&lt;BackendPort&gt;</code> inside the Docker network</td>
+</tr>
+<tr>
+<td>Manual</td>
+<td><code>externalGatewayUrl</code></td>
+<td>none</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="reeve-stores-them-in-the-provider-entries">Reeve stores them in the provider entries</h3>
+<p>They are keys inside the provider entries of the workload settings (<code>providers.docker.gatewayUrl</code>,
+<code>providers.kubernetes.gatewayUrl</code>, <code>providers.manual.externalGatewayUrl</code>), written with the entry by
+<code>PUT /api/integrations/workload-orchestrator/providers/{provider}</code> and read back by
+<code>GET /api/integrations/workload-orchestrator/gateway</code> (<a href="../../operations/configuration/">configuration</a>). A
+URL left out of the body is kept, a null clears it, and the value is stored verbatim. The library never
+sees them: the host removes the three keys from the document it serves. With no settings saved there is no
+URL (<a href="../constraints/#the-workload-settings-are-reeves-rows">constraints</a>).</p>
+<h3 id="the-workload-settings-are-two-rows-and-a-pause">The workload settings are two rows and a pause</h3>
+<p><code>integration.workload_settings</code> holds one jsonb document per feature key: <code>providers</code> (the provider
+entries) and <code>selection</code> (the selected provider, <code>allowUnpinnedImages</code> and the registry mirrors). Every
+secret is protected per field (<code>enc:</code> plus a data-protection payload), and a stored secret without the
+prefix is refused. The global reconciliation pause lives in <code>core.runtime_settings</code>. A write appends a
+<code>workload_settings</code> change entry in its transaction, and every replica then refreshes its snapshot.</p>
+<p>The two records are the feature configs <code>workload-providers</code> and <code>workload-orchestrator</code>. The database is
+their source unless the deployment declares the feature
+(<a href="#managed-workload-settings-are-applied-snapshots">managed workload settings</a>). There is no
+single-document write:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Route under <code>/api/integrations/workload-orchestrator</code></th>
+<th>Writes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PUT providers/{provider}</code></td>
+<td>one provider entry</td>
+</tr>
+<tr>
+<td><code>PUT selection</code></td>
+<td>the selection</td>
+</tr>
+<tr>
+<td><code>PUT reconciliation-paused</code></td>
+<td>the pause</td>
+</tr>
+</tbody>
+</table></div>
+<p>A provider or selection write builds the proposed document from the stored one (a masked or omitted secret
+keeps the stored value), validates (400 naming the field), and asks the library's judge before anything is
+written (<a href="#the-settings-are-judged-on-write">the settings are judged on write</a>). Consent enforcement runs
+after a provider or selection write, never after the pause.</p>
+<p>Every write runs one transaction under the advisory lock <code>WorkloadGatewaySettings_Writers</code>. Helm <code>workloads.defaultStorageClassName</code> seeds the Kubernetes provider's default StorageClass only while
+the settings have never been saved. From the first save onward the settings page owns it.</p>
+<h3 id="managed-workload-settings-are-applied-snapshots">Managed workload settings are applied snapshots</h3>
+<p><code>Managed:WorkloadProviders</code> and <code>Managed:WorkloadOrchestrator</code> are two applied-snapshot features
+(<a href="../applied-snapshots/">applied snapshots</a>). Per feature the host serves the active snapshot's projection
+when the feature is managed and a version is active, and the database rows otherwise. When this replica
+cannot serve the active version, the pass fails naming the feature and the library retries. The pause is
+always read from the database.</p>
+<p>Each feature has a judge that checks the candidate beside the other feature's served part. Its verdict maps
+to a pending code, or to <code>declaration_invalid</code> when the content check of a resolved secret fails. With
+several broken rules, the code is the first of <code>target_not_configured</code>, <code>provider_switch_blocked</code> and
+<code>provider_in_use</code>. A reason names instances and volumes, never a secret. The selection answers 400
+<code>provider_not_declared</code> for a provider the declared list lacks.</p>
+<p>A declaration is the operator's consent to the orchestrator settings and to nothing about a workload: an
+activation that widens a workload's spec suspends it until consent is given in the panel.</p>
+<p>While the managed selection names a provider other than the one in force, the host holds a pending switch.
+Installs and updates of plugins that declare workloads, restores from a retained volume and adoption answer
+409 <code>provider_switch_pending</code>, and consent materialisation waits. Purge, retained volumes, orphans,
+relocation, per-instance commands and the pause are never held.</p>
+<h3 id="the-settings-are-judged-on-write">The settings are judged on write</h3>
+<p>The library's settings judge decides and the host acts on its verdict. The host hands it the proposed
+settings and the providers that cannot be a target: Docker is one while the backend runs clustered. A
+refusal writes nothing.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Judge rule</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A provider switch while non-terminating instances run on the current provider (<code>provider_switch_blocked</code>)</td>
+<td>409, with the blocking instances</td>
+</tr>
+<tr>
+<td>An entry dropped or relocated while instances or retained volumes are bound to it, or the active provider's entry dropped (<code>provider_in_use</code>)</td>
+<td>409, each entry with its reason, instances and retained volumes</td>
+</tr>
+<tr>
+<td>A target that is unavailable (<code>target_not_configured</code>), such as Docker while clustered</td>
+<td>400</td>
+</tr>
+</tbody>
+</table></div>
+<p>The 409 body is <code>WorkloadSettingsRefusalResponse</code>, whose <code>code</code> names the rule. A save that keeps the
+provider and moves nothing is never refused, and instances bound to a third provider do not block. The
+pause is not judged.</p>
+<h3 id="the-install-preflight-checks-the-gateway-url-and-dials-nothing">The install preflight checks the gateway URL and dials nothing</h3>
+<p>The preflight reports Manual's <code>external-gateway-url</code> and <code>external-gateway-url-tls</code>, and Docker's
+<code>docker-gateway-url</code>, <code>docker-gateway-url-loopback</code> and <code>docker-gateway-reachable</code>. A loopback or wildcard
+host cannot be reached by a container on a shared bridge, and a cluster-internal <code>.svc</code> host cannot be
+resolved by a sidecar outside the cluster. A well-formed URL the Docker network cannot route to shows up
+only after the apply, as a session that never opens.</p>
+<h3 id="the-manual-probe-reads-the-handshakes-status-and-speaks-only-for-the-base-url">The Manual probe reads the handshake's status and speaks only for the base URL</h3>
+<p>The token-less probe dials the configured gateway URL with a short timeout and classifies the handshake's
+HTTP status:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Response</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>101</td>
+<td>upgrade</td>
+</tr>
+<tr>
+<td>101 whose handshake still fails</td>
+<td>broken handshake</td>
+</tr>
+<tr>
+<td>401 / 403</td>
+<td>reachable, authentication required</td>
+</tr>
+<tr>
+<td>any other status</td>
+<td>reachable base URL, upgrade unknown</td>
+</tr>
+<tr>
+<td>none</td>
+<td>unreachable</td>
+</tr>
+</tbody>
+</table></div>
+<p>The probe dials the base URL while sidecars dial <code>/ws/workloads/{id}</code>, so only an upgrade says anything
+about the workload's route. The live session count comes from presence, not from the diagnostics rows.</p>
+<h2 id="volumes-and-adoption">Volumes and adoption</h2>
+<p>Critical retained data (Thread and Matter fabrics, Bluetooth bind keys, Z-Wave keys) is never
+auto-deleted. Purge is a manual operator action and restore is offered at reinstall.</p>
+<p>Adoption, drift and teardown key on the workload-instance label, never on a reconstructed name
+(<a href="../constraints/#retained-workload-data-is-matched-by-label-never-by-name">constraints</a>). Rules to keep:</p>
+<ul>
+<li>Every site that derives a retained physical name goes through one resolver.</li>
+<li>An adopted claim is must-exist-else-fail. No path may provision a fresh empty volume in its place.</li>
+<li>A retained name is single-owner: at most one instance may adopt it.</li>
+<li>Restore is install-time only.</li>
+<li>After a database rebuild the volumes carry the old installation identity, so adoption verifies ownership
+evidence and relabels rather than matching a name.</li>
+</ul>
+<p>The installation label is co-tenancy hygiene, not a security boundary: anything with API access can forge
+it.</p>
+<h2 id="the-chart-and-plugin-artifact-storage">The chart and plugin artifact storage</h2>
+<p>The chart is restricted by default (non-root, read-only root filesystem, default seccomp, no capabilities).
+Built-in plugins ship inside the image. Marketplace installs need a writable directory, offered two ways:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Shape</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>per-replica scratch directory (<code>ephemeral</code>)</td>
+<td>self-healed at boot by re-pulling the recorded installed set</td>
+</tr>
+<tr>
+<td>per-replica persistent volume (<code>perReplica</code>)</td>
+<td>through a stateful workload kind</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="the-container-provider">The container provider</h2>
+<p>Only the leader, the holder of the <code>workloads-engine</code> mutex, applies container workloads. There is no
+failover: a leader on another machine would talk to a different daemon and could not adopt the previous
+host's containers or volumes, so a clustered host refuses this provider
+(<a href="#the-docker-provider-runs-on-one-backend-and-a-clustered-host-refuses-it">above</a>). A remote TCP daemon is
+not supported. Capabilities start from a full drop and add back exactly the consented set. With root not
+consented, the image default decides the user.</p>
+<h3 id="updates-are-a-journaled-rename-first-recreate">Updates are a journaled rename-first recreate</h3>
+<p>The sequence is pull, stop old, rename old, create new, start new, health-check, remove previous. The
+journal is the daemon's own container state: each entry resumes from the containers the daemon reports for
+the instance label. On a failed start or health check the candidate is removed and the previous container
+is restarted and kept. A removal never removes volumes or the shared network.</p>
+<p>Rules a change to this sequence must keep:</p>
+<ul>
+<li>The old container is stopped before it is renamed, so a restart policy cannot resurrect it into a name,
+port or device clash with the new one.</li>
+<li>The resume leg re-runs attachment reconcile before starting an already-created container, because a crash
+between create and connect leaves the right label and no attachment.</li>
+<li>A live container at the target spec hash but with a stale restart nonce counts as old, so an
+operator-triggered restart causes exactly one recreate.</li>
+</ul>
+<h2 id="failure-modes">Failure modes</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A clustered backend exits with code 75 at boot</td>
+<td>The stored provider is Docker, or a non-frozen workload row is bound to Docker. Switch to Kubernetes or Manual.</td>
+</tr>
+<tr>
+<td>Adapter pods run but never reach healthy in a default-deny cluster</td>
+<td>Sidecar pod labels match no existing policy, so egress to the backend is denied. Host-network adapters are not covered by pod-selector rules.</td>
+</tr>
+<tr>
+<td>A workload waits for its adapter session forever</td>
+<td>Read the last connection outcome: no attempt, a TLS failure, a bad token, an instance-id mismatch, or connected without handshake.</td>
+</tr>
+<tr>
+<td>A Docker workload's session never opens though the preflight passed</td>
+<td>The gateway URL is well-formed but the Docker workload network cannot route to it.</td>
+</tr>
+<tr>
+<td>An update is refused with two protocol versions in the message</td>
+<td>The candidate sidecar's protocol floor exceeds this backend's version. Upgrade the backend first.</td>
+</tr>
+<tr>
+<td>An attachment stops working after a node rebuild</td>
+<td>Hand-installed network plugin binaries are lost, and the attachment definition must live in the workload's namespace. A deleted network keeps working for a running pod and fails at the next apply.</td>
+</tr>
+<tr>
+<td>Workloads run after a database rebuild but the product does not know them</td>
+<td>The fresh install has a new installation id while the volumes carry the old one. Use the previous-installation adoption path.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="see-also">See also</h2>
+<ul>
+<li><a href="../integrations/">integrations.md</a>: the session plane a sidecar speaks.</li>
+<li><a href="../cluster/">cluster.md</a>: ownership across replicas and the plugin roll.</li>
+<li><a href="../security/authorization/">security/authorization.md</a>: permission codes, including <code>workloads.approve</code>.</li>
+<li><a href="../security/network-egress/">security/network-egress.md</a>: outbound guarding.</li>
+<li><a href="../camera-media/">camera-media.md</a>: how a camera workload is reached.</li>
+</ul>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

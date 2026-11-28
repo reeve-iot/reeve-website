@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authorization · Reeve docs</title>
+<meta name="description" content="What an authenticated principal may do. For how it proved identity, see authentication. The rules this page relies on are catalogued in constraints.">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../../assets/docs.css">
+<script src="../../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../../" style="padding: 12px 0">Home</a>
+<a href="../../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../../../operations/secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../../../operations/running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../../../operations/upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../../../operations/backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../../../operations/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../../operations/troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../../device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../../data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../../automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../../glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Authorization</a>
+<a href="../network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
+<a href="../plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../../../operations/matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../../../operations/media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Security</p>
+<article class="doc">
+<h1 id="authorization">Authorization</h1>
+<p>What an authenticated principal may do. For how it proved identity, see
+<a href="../authentication/">authentication</a>. The rules this page relies on are catalogued in
+<a href="../../constraints/#security">constraints</a>.</p>
+<h2 id="the-permission-catalogue">The permission catalogue</h2>
+<p>Authorization is checked against string permission codes held in a closed domain catalogue
+(<a href="../../constraints/#permission-codes-are-a-closed-core-contract-enforced-in-the-service">constraint</a>).
+Adding a code means four things in one change: editing the catalogue, adding it to the catalogue's
+complete collection, seeding a database row, and, if any controller names it in a policy attribute,
+registering a matching authorization policy by hand.</p>
+<p>The seeded permission rows must stay a superset of the catalogue. Otherwise a code exists that no
+administrator can ever be granted.</p>
+<p><strong>A permission code describes a capability of the platform, never one plugin's protocol.</strong> A plugin's
+endpoints reuse the generic codes: plugin settings and a plugin's own HTTP endpoints are governed by
+<code>integrations.manage</code>, raw protocol writes by <code>devices.manage</code>. A per-plugin code would put a vendor's
+vocabulary into core access control, where it outlives the plugin and cannot be granted coherently once the
+plugin is external.</p>
+<h3 id="paired-codes-and-administrator-only-codes">Paired codes and Administrator-only codes</h3>
+<p>Some codes are seeded as read and write pairs and gate a controller at class level with the read code, so
+a holder of the write code who lacks the read code reaches nothing (<code>geofences.*</code>, <code>cameras.media.*</code>).
+Seed and grant both halves together. <code>dashboards.view</code> reads the shared dashboards and pins them;
+<code>dashboards.manage</code> changes them, so a manager also needs the read code to list them, and a user without it
+gets only personal dashboards in the tab list, never an auto-pinned default. Every seeded role except Guest
+holds <code>dashboards.view</code>.</p>
+<p>Some codes are held by Administrator only, by design, and no other seeded role lists them:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Why it is Administrator-only</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>workloads.approve</code></td>
+<td>Approving privileged sidecar installs and workload-provider settings is close to node-root authority; it is distinct from the plugin-permission <code>workloads.deploy</code></td>
+</tr>
+<tr>
+<td><code>workflows.scripting</code></td>
+<td>Authoring or running any workflow with an arbitrary-code block; not part of <code>automations.manage</code> (see <a href="../../constraints/#scripting-is-unsandboxed-and-the-permission-is-the-control">scripting</a>)</td>
+</tr>
+<tr>
+<td><code>devices.onboard</code></td>
+<td>The device-onboarding endpoints, which commission hardware onto the household's fabrics</td>
+</tr>
+<tr>
+<td><code>egress.manage</code></td>
+<td>Changing the egress allowlist, which opens private addresses to outbound calls</td>
+</tr>
+<tr>
+<td><code>cameras.media.manage</code></td>
+<td>Turns the media plane's WebRTC, fMP4 and transcoding rungs off for the whole household</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>egress.view</code> goes to Administrator and Power User. <code>integrations.read</code> browses the marketplace but never
+installs; installing still requires <code>integrations.manage</code>.</p>
+<h2 id="boot-time-seeding-and-default-grants">Boot-time seeding and default grants</h2>
+<p>Seeds are idempotent and run on every start. <code>ReeveDatabaseInitializer</code> inserts any permission code
+missing from the database and grants it to the roles whose defaults list it, on the boot that inserts it,
+so a code introduced after a database exists reaches every deployment without a per-code migration.</p>
+<p><strong>Default grants are given once.</strong> A built-in role's default grant is applied only when the role is
+created on this boot, or when its permission code is inserted into the catalogue on this boot. &quot;Created
+this boot&quot; is read off the database: on a database whose users table is empty, which is every fresh
+database, nobody could have changed a grant yet, so every built-in role and code count as new and the
+defaults apply in full, including removing a migration-seeded grant that is not a default. Administrator
+is the exception and always holds the whole catalogue. A grant an administrator removed is never added
+back; an upgrade grants a new code only to the default roles that list it and revokes nothing already
+held. The seeder prunes surplus grants solely for roles it created in the same run. A new code and its
+grants are saved together, so a boot cut short cannot catalogue a code that grant-once then never offers.
+Deleting a built-in role recreates it with its defaults on the next boot.</p>
+<p>Consequences:</p>
+<ul>
+<li>Editing the role seed table reaches a fresh database and a new code, and reaches no deployed household
+for an existing code; that needs a migration.</li>
+<li>A code that a migration (not the initializer) inserts must grant itself to the roles that need it,
+because the initializer then sees it as already present.</li>
+<li>The seeder changes the database and purges no session; a live session picks the new grant up on its
+next slide (see <a href="../authentication/#the-session-is-read-on-every-request-only-the-slide-is-throttled">authentication</a>).</li>
+<li>Missing defaults are not re-added on every boot, so a removal made in the role editor stays removed after a
+restart.</li>
+</ul>
+<p>The initializer also keeps the built-in administrator usable (see
+<a href="../authentication/#local-sign-in-and-safe-mode">authentication</a>) and owns a permanent &quot;System&quot; plugin
+instance to which platform-originated sources, such as manual location reports, are attributed; it ships
+no runnable code and is never started.</p>
+<h2 id="effective-permissions-and-privilege-tiers">Effective permissions and privilege tiers</h2>
+<p>One chokepoint computes the effective permission set. For a PAT request it is the already-intersected
+claim set, and only for the token's own user; reading the database set there would hand a token the
+rights its scope withholds. Otherwise it is the full database set. A PAT principal is identified by the
+token-id claim, which a cookie principal never carries. Role-derived codes come from one query shared by
+the single-user and bulk paths.</p>
+<p>The set an actor may grant is its own effective set plus the baseline role: conferring the floor is never
+escalation, and Administrator-only codes are excluded. Through the actor's own token the effective set is the
+token's, and neither the owner's system role nor the built-in administrator flag lifts the grant limit or
+the tier guard, so a token narrowed to <code>users.manage</code> or <code>roles.manage</code> cannot mint an Administrator. A <code>roles.manage</code> holder may not confer a code it
+lacks (403), nor edit, rename or strip a role that already holds a code outside its grantable set (403),
+since that reaches every holder of the role. Tier guards use the target's effective privilege: a user who is not a system administrator
+never administers a system administrator, and manages only targets no more privileged than one it could
+have created. A <code>users.manage</code> or <code>roles.manage</code> holder in that position cannot create, modify, reset or
+inspect the access of a more privileged user, and grants are clamped to the actor's own set.
+No admin route changes the caller's own credentials or access: clearing or resetting one's own second
+factor, setting one's own password, linking an identity to oneself and changing one's own device or scene
+access there are refused (403), because none of them asks for the current password or a step-up. The
+self-service routes under <code>/api/users/me/*</code>, which do, are the way to change one's own sign-in methods.
+With the tier guard, only the built-in administrator changes another administrator's access, and nobody
+changes the built-in administrator's own access through the API.</p>
+<h2 id="where-enforcement-lives">Where enforcement lives</h2>
+<p>The dominant pattern is an <strong>imperative check inside the service</strong> that performs the operation,
+raising an unauthorized exception the controller maps to 403. Policy attributes exist for a subset of
+codes and are defence in depth.</p>
+<p>Service-level checks travel with the business operation, so a second caller (a background runner,
+another controller) cannot reach the operation ungated. A policy attribute needs its policy registered: an
+unregistered policy name throws at request time and answers 500 to everyone instead of 403 to the
+unauthorised.</p>
+<h3 id="the-api-never-leaks-internals-or-existence">The API never leaks internals or existence</h3>
+<ul>
+<li>A permission denial is one generic 403, identical whether it comes from a controller or the exception
+handler; the exact missing code goes to the server log only. A security exception never degrades to a 500
+when a controller forgets the catch.</li>
+<li>Anything the caller may not see answers 404, never 403, so no endpoint can probe existence: another
+principal's onboarding session, a physical device's sources, a scene the caller cannot administer, a device
+the caller may not view or one outside the token's scope (its detail, history, model findings and area names).
+Write paths on cross-user resources answer 404 rather than 403. A device command is the exception: a caller
+that may not control the device gets 403 whether or not it may view it, because scene and automation runs read
+a not-found answer as a removed device.</li>
+<li>Authorization runs before any kind inference or short-circuit, including the self-merge check, so an
+unauthorized caller gets 403 and never a 400 or 409 that tells whether a key is a canonical capability or
+a device exists.</li>
+<li>Raw PostgreSQL and EF text, server paths and parameter names are never returned. PostgreSQL class-22 data
+exceptions caused by client input answer 400 on write paths (an allow-list of input-shaped codes on reads);
+an optimistic-concurrency race answers 409 and is matched first, because it is a subtype; a unique
+violation answers 409 without the constraint name; a deadlock stays a 500.</li>
+<li>Error text that reaches a phone during device onboarding is generic, because provider exceptions can
+carry provider internals. A workflow cancel or author-time gate denial is equally generic.</li>
+<li>A workflow compile refusal's detail is the workflow library's and Reeve's own words, never a fault's.</li>
+</ul>
+<h2 id="device-and-scene-access">Device and scene access</h2>
+<p>Effective device access combines role permissions with an optional per-user override (hidden or
+view-only) and optional per-user time windows. <strong>The time-window verdict takes precedence over the
+override.</strong> With the base permission a user reaches everything except an explicit hide or a device outside
+its window; without it, only an explicit view-only grant inside its window. Time windows restrict device
+control and device history only: analytics series and utility metering data follow the per-device override
+and base view permission and stay visible outside a window, because aggregates and metered consumption are
+records of what already happened, not live access to a device.</p>
+<p>Access belongs to the logical device; a physical device inherits its parent's grant, and there are no
+per-source grants. Device management writes on both layers (rename, room, metadata, merge, detach,
+removal and the rest of <code>devices.manage</code>) also pass the per-device visibility gate and refuse with 404, so a
+hide holds against a manager and a hidden device cannot be merged into a visible one.</p>
+<p>Time windows are evaluated against the IANA time zone of the household's home row, so daylight-saving
+changes are followed. A window grants from its start, inclusive, to its end, exclusive, in home-local time,
+and a window whose start equals its end is refused on write. A window whose start is after its end crosses
+midnight: it grants from the start to midnight on its own day and from midnight to the end on the next day,
+so a Monday 22:00–06:00 window grants Monday night and Tuesday morning, not Monday morning, and a Sunday
+window continues into Monday. The admin editor accepts such windows and marks their end as the next day. A
+household time zone the host cannot resolve, or no home row, puts every time-windowed device and scene
+outside its windows; access without windows is unaffected. The access check and the reconciler log an
+error naming the zone, at most once per zone every 15 minutes on each replica; the realtime and command
+paths decide from the <code>access</code> state the reconciler built, so its log covers them.</p>
+<p>One evaluator is shared by the domain check, the database-side accessible-devices filter and the point
+check, so the list, the detail read and the command path can never disagree about who may act.
+<strong>Every new read path over device- or scene-scoped data must materialise the accessible filter as a SQL
+predicate applied before counting and paging</strong>
+(<a href="../../constraints/#access-is-filtered-in-sql-and-an-inaccessible-resource-is-not-found">constraint</a>), or it
+becomes a direct-object-reference hole; filtering in memory afterwards yields wrong totals and empty pages.
+Accessible ids are materialised on the primary context before a query against the read replica, since a
+cross-context subquery throws. Result ordering uses the device id as a tie-breaker, so paging neither
+duplicates nor skips equal names. The device-event history log and the merge-suggestion list apply the
+accessible filter and the token's device filter. A replacement device is named only to a caller who can view it within their token scope.</p>
+<p>Persisted user-curated device lists, such as favourites, must resolve through the <em>permanent</em> half of the
+access filter only. A window is a statement about the clock, not about access: projecting a stored list
+through the time-window filter on read, then storing the client's echo back, deletes every entry that
+merely happened to be outside its window at that moment.</p>
+<h3 id="scenes">Scenes</h3>
+<p>Scene access is binary: one flag governs both seeing a scene in the list and activating it. It is granted
+by default to anyone holding <code>scenes.control</code> or <code>scenes.manage</code> (which implies it), revoked by a per-scene
+hidden override, and restricted by the same time windows, resolved in the home's local time. Device
+permissions give no scene access, and <code>scenes.manage</code> is the only code that edits a scene.
+An edit, enable or delete also needs access to that scene, so a hidden scene answers its writes with 404 before
+anything is written. An editor cannot make a scene do more to a device than they could do themselves: a new
+action, a changed value or turning bypass on refuses with 400 when it touches a device the editor cannot control
+now, or that the editor's token scope does not cover, and the refusal reads the same as for a device that does not
+exist. An action left as it was needs no control of its device. It counts as unchanged when its device, capability
+and canonical value match the stored action after both values are normalised. A stored value in another spelling,
+such as the same JSON with its fields in another order or other whitespace from a bundle import or demo content,
+therefore still counts as unchanged and does not refuse the edit. A workflow bundle import that carries scenes
+creates them under the same rules: it needs <code>scenes.manage</code> on top of <code>automations.manage</code>, and control of every
+device the scenes' actions name after the device mapping, or nothing is imported.
+A scene's details leave out its actions on devices the reader may not view, and the scene list counts only the
+actions the reader may see, so a scene names and counts no hidden device.
+An edit keeps those actions where they were, since the editor never saw them to send back, and turning bypass on
+refuses while the scene holds one.</p>
+<p>Activation runs with the executor's permissions, so it is a grant of device control and sits behind a code
+of its own. Family Member, Household Member and Power User hold <code>scenes.control</code>; Read-only Viewer and
+Guest hold neither code. The web application hides every scene control the role lacks. A custom role that
+should run scenes needs <code>scenes.control</code>, and so does a personal access token's scope.</p>
+<p>A plugin is an executor with no user behind it. A plugin instance granted the plugin permission
+<code>scenes.control</code> lists every enabled scene and can activate any of them. The per-scene hidden override and
+the time windows are not applied to it, and the audit entry of the activation names no user. The scene's
+actions run with the device access of the user who created the scene, so an action on a device that user
+cannot control now is skipped. A scene that bypasses its executor's permissions runs every action, for a
+plugin as for a user. The operator's grant of that permission to the plugin is the whole authorization, so
+grant it only to a plugin that may run every scene.</p>
+<p>Exactly one dispatch path bypasses per-user device access: scene activation for a scene that runs
+with its executor's permissions. It lives on a separate first-party interface, deliberately absent
+from the plugin-facing device service, so plugin, scripting and workflow code cannot call the bypass and
+reaches it only by activating such a scene; the plugin-facing send always enforces the per-user check.
+The workflow blocks that write to a device (<code>SetProperty</code>, <code>SetRawDeviceProperty</code>) send through that
+service as the run's owner, so the owner's device access and time windows hold for them. A device
+hidden from the owner fails the write with <code>device.not-found</code>, as a missing one does; a device the owner
+may view but not control, or only outside a time window, keeps the access refusal.
+The blocks that read devices (<code>GetProperty</code>, <code>WaitForProperty</code>, <code>GetRawDeviceProperty</code>, <code>GetDevices</code>) see
+only what the run's owner may view: a hidden device fails the read with <code>device.not-found</code>, as a missing one does, and
+is left out of <code>GetDevices</code>.
+Triggers and parked waits answer the same question. A fire of a trigger bound to a device (<code>StateChange</code> on a
+device, <code>DeviceEvent</code>, <code>CameraMotion</code>, <code>CameraObjectDetected</code>, <code>CameraPlateRecognized</code>, <code>CameraSoundDetected</code>) whose
+workflow's owner may not view that device is dropped before it starts a run or wakes a run parked on the trigger. In
+an <code>All</code> automation such a trigger, as a sibling of the one that fired, counts as not satisfied without its state being
+read. A device report does not wake a <code>WaitForProperty</code> run whose owner may not view the device: the wait behaves as if the
+device were silent for that owner, and stays parked until its timeout or a report after the owner may view it again.
+The read, the fire, the sibling check and the wake use one resolution, <code>IAuthorizationService.GetEffectiveDeviceAccessAsync(...).CanView</code>
+and its batched form <code>FilterViewersAsync</code>, which share one code path: the hidden and view-only overrides, the role
+permissions, another member's presence device and the owner's time windows at the home's local time of the check.
+The automation lookups run without the caller's ambient identity, so a fire raised inside a personal-access-token
+request is answered from the owner's roles, not from that token's scopes.
+The raw-property write (<code>POST /api/devices/{id}/raw-properties</code> and <code>SetRawDeviceProperty</code>) takes only the
+target's controllable capabilities and the unmapped properties its source declares writable, never an arbitrary
+vendor key, under the same device control, time windows and token scope, and it is audited.</p>
+<h3 id="locations-and-geofences">Locations and geofences</h3>
+<p>Location access is two-sided. Reporting and reading one's own fixes (<code>/api/locations/me/*</code>) need only a
+signed-in session, or a token that stands in for its owner (see <a href="#personal-access-tokens">personal access tokens</a>). Reading another member's latest position or history (<code>/api/locations/users/latest</code>,
+<code>/api/locations/user/{id}/...</code>) needs <code>locations.view</code> or <code>home.manage</code>, enforced by one policy that accepts
+either; Family Member, Household Member and Power User hold <code>locations.view</code> by default, Guest and Read-only
+Viewer hold neither. The web map pages, the dashboard map widget, the presence device page and the phone's
+map gate other members on the same pair. The home's own coordinates follow the same pair: <code>GET /api/home</code>
+answers everyone signed in, but with <code>latitude</code> and <code>longitude</code> null for a caller who holds neither, and a
+script reads them through its workflow owner's permissions. <code>hasLocation</code> tells every caller whether the home has
+coordinates, so the sun-trigger form warns only when it truly has none.</p>
+<p>The presence device a member's reports create (a logical device holding their home or away state) is gated
+on the same pair. A user who holds neither sees no other member's presence device in any device read,
+history or push, as if it carried a <code>Hidden</code> override; their own presence device stays visible, and an
+explicit override on a presence device still decides for that user. The access state applies the rule to the
+access context and the device audience, and the authorization service's device filter and point check apply the
+same predicate, so device lists, history, alerts and room subscriptions follow it as well. The access state
+rebuilds asynchronously from change capture, so until that rebuild lands a new presence device has the default
+audience: reads through the access context and the push of a second report reach every active holder of <code>devices.view</code> or <code>devices.control</code>.
+Only the push of the report that creates the device is suppressed; the authorization service reads the
+database and applies the rule at once.</p>
+<p>Geofences are household data with no per-creator filter: <code>geofences.view</code> lists every geofence and
+<code>geofences.manage</code> changes or deletes any of them. Whoever may view geofences sees each one's centre and
+radius, which often reveals where the home is even when the home's own coordinates are hidden from callers
+without <code>locations.view</code> or <code>home.manage</code>; an operator who does not want that removes <code>geofences.view</code> from the
+role in the role editor (see <a href="../known-limitations/#viewing-geofences-shows-their-centres">known limitations</a>).
+The geofence keeps its creator. A member's reported
+location is evaluated against every geofence, and the enter or leave latch is kept per member and zone, so
+one crossing is announced once for the member who made it. A geofence trigger with no zone fires for its
+owner's crossing of any household zone. Deleting a user deletes the geofences they created, with their
+latches; an automation that named one never fires again.</p>
+<h3 id="the-access-state">The <code>access</code> state</h3>
+<p>Reads, commands, camera, analytics and utility decide from the user's access context, and a realtime push
+goes to the audience of the device, both derived from the <code>access</code> state: the users with their status and
+role permission codes, their device overrides and time windows, and the home time zone
+(<a href="../../constraints/#access-data-is-read-from-the-access-state">constraint</a>). The state is rebuilt from
+PostgreSQL after any access change and replaces the previous one on every replica; a request or a hub
+invocation reads the state of its pinned generation, so a change acknowledged to its writer is visible on
+every serving replica from then on, and neither the context nor the audience is re-read from PostgreSQL per
+request.</p>
+<p>The audience of a device is the active users holding <code>devices.view</code> or <code>devices.control</code> through a role,
+without the users with a <code>Hidden</code> override on that device and with the active users with a <code>ViewOnly</code>
+override. For a member's presence device the role holders are narrowed first to its owner and the holders of
+<code>locations.view</code> or <code>home.manage</code>. A disabled or pending user is in no audience. Pushes do not apply time
+windows. A device that no override names, including one just created, reaches the default audience.</p>
+<p>The access context is cached per user and per token under a key that carries the state's version, so a
+changed state is never answered from an older context, and the token partition stops a narrow token from
+reusing or poisoning the owner's full-session context. The entry expires after
+<code>Authorization:Cache:AccessContextTtl</code> (5 s), which only limits how long a superseded version stays in
+memory; authorization caches measure elapsed time on a monotonic clock. A token request takes its
+permission codes from the token's claims only for the token's owner; for any other user they come from the
+state. A replica that does not serve a configuration generation refuses an access check with
+<code>ReplicaNotServingException</code> and sends no push, rather than answer from a state that may miss an
+acknowledged revocation.</p>
+<h2 id="realtime-hubs">Realtime hubs</h2>
+<p><code>AdminUpdatesHub</code> admits any signed-in user but adds the connection only to the groups of permissions it
+holds; alert pushes carry an id, and the client refetches its own filtered view. Membership is decided at
+connect and rechecked against PostgreSQL when an applied access change requests it and every 5 s, so a user
+who loses <code>integrations.manage</code> leaves the group at the next recheck, not at once. A PAT connection is
+bounded by the permission codes its claims carried at connect and is dropped once the token stops being
+live.</p>
+<p>On <code>DeviceUpdatesHub</code> a connection receives pushes for every device it may access and cannot narrow them
+(<a href="../../../reference/signalr/#delivery">delivery</a>). Debugger hub commands
+need the session owner or <code>home.manage</code>. Live revocation of hub connections is described in
+<a href="../authentication/#live-signalr-revocation">authentication</a>.</p>
+<h2 id="personal-access-tokens">Personal access tokens</h2>
+<p>A token is a long-lived bearer credential that lives in a script, a scheduler or an agent
+configuration, places a session cookie never goes, so its blast radius is a property of what a
+token <em>is</em>, not of who created it
+(<a href="../../constraints/#a-token-can-never-exceed-its-owner">constraint</a>).</p>
+<p>A token's effective permission set is <code>ceiling ∩ scope ∩ owner</code>, applied in the order owner, scope,
+ceiling:</p>
+<ul>
+<li><strong>Ceiling</strong>: a capability limit that is a constant in the domain assembly, never configuration; an
+instance-level switch would be turned off first thing. The ceiling admits the whole catalogue. A narrower
+automation surface (<code>devices.view</code>, <code>devices.control</code>, <code>rooms.view</code>, <code>dashboards.view</code>, <code>utility.view</code>,
+<code>notifications.send</code>, <code>geofences.view</code>, <code>geofences.manage</code>) is kept beside it, and pointing the ceiling at
+it is a one-line change.</li>
+<li><strong>Scope</strong>: the permissions the token itself requests, plus a device filter resolved live per request (all
+devices, room groups, or explicit ids) and an optional CIDR allowlist matched against the real connection
+address. A null scope means no narrowing.</li>
+<li><strong>Owner</strong>: the issuing user's <em>current</em> permissions, so a token can never outrank or outlive the person
+behind it.</li>
+</ul>
+<p>Never widen that set anywhere else. The intersection is computed once and read from principal claims, but
+only to answer for the token's <strong>own owner</strong>. A token says nothing about anybody else, so a question about
+any other user is answered from that user's roles in the database, exactly as the session-cookie path is. A
+token principal that names no user at all is refused rather than guessed at. A token's scope is part of the
+intersection, so a token scoped to device permissions holds no scene access even when its owner does.</p>
+<p>The device filter is orthogonal to permissions. The permission filter applies when the principal is built;
+the device filter additionally restricts every request that resolves to a specific device, even when
+<code>devices.view</code> is in scope. Device endpoints carry no gate of their own, so every single-device entry point
+asserts the scope; single-device reads refuse, and audit the rejection, while lists intersect the scope
+before pagination and drop out-of-scope devices silently, so totals stay honest and logs do not flood. A
+silent list filter treats a null scope as allowed, unlike an explicit access assertion, and a malformed scope
+denies everything. &quot;Groups&quot; resolve to every device in the listed rooms; there is no device-group entity.
+Analytics honour the device scope too, or a single-device token could enumerate every device and numeric
+capability.</p>
+<p>A token stands in for its owner when it has no scope, or every permission over all devices. The owner's own
+data, which no permission governs (their location reports and history under <code>/api/locations/me/*</code>, their push
+targets under <code>/api/users/me/push-devices</code>, their preferences under <code>/api/users/me/preferences</code>, and
+their tab layout (<code>GET</code> and <code>PUT /api/dashboards/tabs</code>, <code>DELETE /api/dashboards/tabs/pin/{id}</code>)), is
+reachable only by such a token; a narrower one gets 403 there. The dashboard routes that a permission governs
+keep that permission as their gate: listing personal dashboards and pinning take <code>dashboards.view</code>, editing them
+<code>dashboards.edit</code>. The live device channel (<code>/hubs/devices</code>)
+delivers by the owner's audience and carries the owner's in-app notifications, so it admits only such a token
+too and aborts any narrower one at connect. The token, password, two-factor, passkey, step-up and onboarding
+routes under <code>/api/users/me/*</code> take the session cookie only, so no token can mint or list tokens there, and so
+do signing out (<code>POST /api/auth/logout</code>) and signing out every session (<code>POST /api/auth/logout/all</code>), so a
+token cannot end its owner's sessions. <code>GET /api/auth/me</code> answers any authenticated caller.</p>
+<p>The CIDR allowlist handles dual-stack clients (<code>::ffff:x.y.z.w</code> matches <code>x.y.z.0/24</code>), an empty list never
+matches, and creating a token rejects the first malformed entry, so the 400 names the row.</p>
+<p>Scope validation is deliberately asymmetric: a permission code unknown to the catalogue, or above the
+ceiling, is an error, while a known code the issuing user does not currently hold is only a warning, so a
+token can be pre-issued ahead of a role change. <code>GET /api/users/me/tokens/permissions</code> lists the codes the
+caller may put in a scope: their own permissions clamped to the ceiling.</p>
+<p>Tokens can never mint, list or revoke tokens, clear a second factor, or drive any interactive-only
+surface. <strong>Interactive-only surfaces</strong> carry <code>[SessionCookieOnly]</code>, which refuses any inbound bearer
+credential with 403 <code>interactive authentication required</code> before the permission check runs: token management and admin token, credential and second-factor
+administration, linking and unlinking an external identity, setting a user's password through the user edit
+route, password change, step-up, second-factor and passkey enrolment, onboarding, device
+onboarding, baby-monitor sessions and camera media.</p>
+<p>Tokens are stored only as a hash with a short display prefix; the raw value is shown once at issue.
+Last-used markers are written best-effort from a fresh scope.</p>
+<h2 id="rate-limiting">Rate limiting</h2>
+<p>Every named policy counts through <code>IRateLimitStorage</code> in Redis, shared by every replica, so a budget never
+multiplies by the pod count. Replicas share a budget only when they share the Redis and the <code>RateLimiting:KeyPrefix</code> (default <code>ratelimit</code>).
+There is no in-process mode, so budgets survive restarts.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Policy</th>
+<th>Partition</th>
+<th>Budget</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>auth</code></td>
+<td>Client address</td>
+<td><code>RateLimiting:Auth:PermitLimit</code> per <code>RateLimiting:Auth:WindowSeconds</code> (10 per 60 s)</td>
+</tr>
+<tr>
+<td><code>2fa-verify</code>, <code>2fa-webauthn-verify</code></td>
+<td>Client address</td>
+<td>100 per minute, beside each challenge's own attempt cap</td>
+</tr>
+<tr>
+<td><code>2fa-enroll-verify</code>, <code>2fa-webauthn-enroll-verify</code></td>
+<td>User, or client address when anonymous</td>
+<td>10 per hour</td>
+</tr>
+<tr>
+<td><code>2fa-step-up</code></td>
+<td>User</td>
+<td>30 per hour</td>
+</tr>
+<tr>
+<td><code>password-change</code>, <code>step-up-password</code></td>
+<td>User</td>
+<td>5 per 15 minutes</td>
+</tr>
+<tr>
+<td><code>pat-create</code></td>
+<td>User</td>
+<td>5 per hour</td>
+</tr>
+<tr>
+<td><code>secrets-bind</code></td>
+<td>User</td>
+<td>60 per hour</td>
+</tr>
+<tr>
+<td><code>discovery-scan</code></td>
+<td>User</td>
+<td>5 per hour</td>
+</tr>
+<tr>
+<td><code>plugin-sync</code></td>
+<td>User or client</td>
+<td>10 per hour</td>
+</tr>
+<tr>
+<td><code>blueprints-sync</code></td>
+<td>Repository</td>
+<td><code>RateLimiting:BlueprintSync:*</code> (1 per 60 s)</td>
+</tr>
+<tr>
+<td><code>blueprints-validate-all</code></td>
+<td>User or client</td>
+<td>1 per minute</td>
+</tr>
+<tr>
+<td><code>widgets-sync</code></td>
+<td>Repository</td>
+<td>1 per minute</td>
+</tr>
+<tr>
+<td><code>webhooks</code></td>
+<td>Webhook id</td>
+<td>5 per 10 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>Per-user policies partition on the user-id claim, which a token principal also carries, so token traffic
+shares a browser session's budget. Per-address policies
+partition by IPv4 address or the /64 of an IPv6 address, after the forwarded-headers middleware; requests
+with no peer address share one bucket, so a missing address never escapes a limit. Behind an untrusted proxy
+every client shares one bucket per policy (see
+<a href="../authentication/#forwarded-headers-and-trusted-networks">forwarded headers</a>).</p>
+<p>The fixed-window limiter needs storage that increments and arms the first-increment expiry atomically: one
+<code>MULTI</code>/<code>EXEC</code> of <code>INCR</code>, an expiry with <code>NX</code> (which keeps the window fixed and re-arms a counter that lost
+its expiry rather than locking the key out) and a TTL read for <code>Retry-After</code>. Returning a permit credits
+whichever window is running, never creates a counter, never goes below zero and never moves a window end.
+No covered policy queues, and the synchronous non-blocking acquire is unsupported and denies. A limiter for a
+key nobody has used for ten seconds is dropped from memory; its count lives in the storage, so dropping it
+loses nothing. While Redis does not answer, every named limit and the login gate fail closed.</p>
+<p>Two limits are deliberately per replica. A global concurrency limiter sheds load with 429 and a
+<code>Retry-After</code> header, because it protects that replica's own database pool: size
+<code>RateLimiting:Concurrency:MaxConcurrentRequests</code> (80) around four times the pool. Health and metrics
+endpoints are exempt so probes always answer, unless a <code>/health</code> request carries a credential. The long-lived
+connections are exempt too, because the limiter holds its permit until the response ends: every SignalR hub, the
+workload gateway, the camera <code>stream.ws</code>, <code>webrtc.ws</code>, <code>stream.mp4</code> and event clip routes, and the Matter-bridge
+media stream. The camera routes keep their viewer and event-media slots, and the workload gateway and the
+Matter-bridge stream keep the handshake limiter in front of their token lookup. The hubs have no budget of their
+own: nothing caps the open hub connections of a replica, and every hub requires an authenticated caller. The workload
+handshake limiter counts failed handshakes per source before this replica's token and crypto work.</p>
+<h2 id="destructive-administration">Destructive administration</h2>
+<p>Refused with 409 and a machine-readable code: deleting yourself, deleting or demoting the last
+<strong>active</strong> administrator, disabling the built-in administrator or removing its Administrator role, deleting
+a role still in use, and deleting a user who owns shared resources. The workflow counts carry no
+<code>ON DELETE RESTRICT</code>, so that ownership check is the only refusal. Restarting the host requires an explicit
+confirmation flag.</p>
+<h2 id="anonymous-endpoints">Anonymous endpoints</h2>
+<p>The set of endpoints reachable without authentication is closed and deliberate: health probes, the login
+options and password sign-in, passkey login start and finish, the second-factor login step, the anonymous
+reset-link redeem, webhook triggers, the plugin OAuth callback, the public widget runtime, and
+provider-authenticated assistant endpoints. Each carries its own compensating control. <code>/health/details</code>
+answers anonymously with statuses only; the safe-mode reason, the unresolved secret reference count and check
+descriptions need <code>home.manage</code>. The anonymous identity-provider list returns only id and display name.</p>
+<p>Minimal-API endpoints and real-time hubs are not covered by the automated controller route check.</p>
+<h2 id="input-hygiene">Input hygiene</h2>
+<ul>
+<li>Request bodies refuse a repeated member name, so no JSON key is resolved by &quot;last one wins&quot;.</li>
+<li>Enum values crossing the wire fail closed when undefined; numeric strings are refused even when they map
+to a declared value.</li>
+<li>List queries page through central helpers; a raw <code>.Skip(...)</code> is forbidden, because an unbounded page
+overflows into a negative <code>OFFSET</code>. Oversized query arguments are capped.</li>
+<li>CSV exports use one cell encoder that prefixes leading formula triggers (<code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, TAB, CR)
+with an apostrophe before quoting, and they write asynchronously, since a started response that fails
+on synchronous IO is silently truncated.</li>
+<li>Stored URL fields on dashboards are validated deny-by-default on every write path: <code>javascript:</code>,
+<code>data:</code>, <code>vbscript:</code>, <code>file:</code> and <code>blob:</code> are refused case-insensitively after control characters are
+stripped (browsers strip them before resolving the scheme); HTTP, HTTPS, relative paths and empty values
+are accepted. A definition that does not parse, or nests too deep, is refused rather than skipped, since an
+unscanned definition could carry stored XSS; URL-named keys are matched without word boundaries on
+purpose.</li>
+<li>Currency codes are three uppercase letters and a known ISO 4217 code when the runtime exposes the list.</li>
+<li>A namespace check matches a whole root segment, so <code>ReeveWorkflow.*</code> counts as first-party and
+<code>Contoso.Reeve.X</code> does not.</li>
+</ul>
+<h2 id="rules-that-are-easy-to-get-wrong">Rules that are easy to get wrong</h2>
+<ul>
+<li>A workflow that runs another workflow re-checks ownership. The target id is node configuration, so the
+sub-workflow block resolves the child against the owner of the workflow running it, and a run started
+under one user's token never reaches another user's workflow.</li>
+<li>An installed widget's manifest, runtime and files are served to every signed-in user, not only to its
+installer, so it renders on a shared dashboard for each viewer; installing and uninstalling need the
+install permission, and its holders list, update-check and uninstall every installation. Dashboard
+editors read the installed widgets they can place. The runtime runs sandboxed in an opaque origin and the host bridge acts with the
+viewer's own session, so a widget reaches only the bound devices that viewer may reach.</li>
+<li>User-authored expression surfaces get a <strong>parser, never a script host</strong>. The utility tariff formula
+engine is a hand-written recursive-descent parser evaluated against a variable dictionary. The unsandboxed
+workflow scripting model is never exposed to a surface that ordinary household users reach.</li>
+<li>Client view mode is a rendering preference, never an authorization input, and no client gates an
+affordance on a role name (<a href="../../constraints/#web-and-mobile-client-rules">constraint</a>).</li>
+</ul>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>

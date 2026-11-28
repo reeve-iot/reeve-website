@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network egress · Reeve docs</title>
+<meta name="description" content="Everything the platform sends outbound (webhooks, integration calls, plugin HTTP, workflow script requests, repository fetches) passes through one shared guard. This page states what it blocks, what i">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../../assets/docs.css">
+<script src="../../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../../">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span style="padding: 3px 10px; border: 1px solid #E7DFD1; border-radius: 100px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #7A5C2E">Docs</span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="deployment, permissions, plugin manifest" style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../../" style="padding: 12px 0">Home</a>
+<a href="../../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Documentation menu</summary>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Get started</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements</a>
+<a href="../../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
+<a href="../../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
+<a href="../../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
+<a href="../../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
+<a href="../../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
+<a href="../../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
+<a href="../../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
+<a href="../../../operations/secrets/" style="padding: 7px 12px; color: #475569">Secrets</a>
+<a href="../../../operations/running-multiple-replicas/" style="padding: 7px 12px; color: #475569">Running multiple replicas</a>
+<a href="../../../operations/upgrading/" style="padding: 7px 12px; color: #475569">Upgrading</a>
+<a href="../../../operations/backup-and-restore/" style="padding: 7px 12px; color: #475569">Backup and restore</a>
+<a href="../../../operations/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../../operations/troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Architecture</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../device-model/" style="padding: 7px 12px; color: #475569">Device model</a>
+<a href="../../device-drivers/" style="padding: 7px 12px; color: #475569">Device drivers</a>
+<a href="../../data/" style="padding: 7px 12px; color: #475569">Data</a>
+<a href="../../automation/" style="padding: 7px 12px; color: #475569">Automation</a>
+<a href="../../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
+<a href="../../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
+<a href="../../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
+<a href="../../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
+<a href="../../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
+<a href="../../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../constraints/" style="padding: 7px 12px; color: #475569">Constraints</a>
+<a href="../../glossary/" style="padding: 7px 12px; color: #475569">Glossary</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Security</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../authentication/" style="padding: 7px 12px; color: #475569">Authentication</a>
+<a href="../authorization/" style="padding: 7px 12px; color: #475569">Authorization</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Network egress</a>
+<a href="../plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
+<a href="../secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
+<a href="../known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../reference/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../reference/devices/" style="padding: 7px 12px; color: #475569">Devices</a>
+<a href="../../../reference/helpers/" style="padding: 7px 12px; color: #475569">Helpers</a>
+<a href="../../../reference/automation-and-workflows/" style="padding: 7px 12px; color: #475569">Automation and workflows</a>
+<a href="../../../reference/expressions/" style="padding: 7px 12px; color: #475569">Expressions</a>
+<a href="../../../reference/blueprints/" style="padding: 7px 12px; color: #475569">Blueprints</a>
+<a href="../../../reference/alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../../../reference/repairs/" style="padding: 7px 12px; color: #475569">Repairs</a>
+<a href="../../../reference/custom-widgets/" style="padding: 7px 12px; color: #475569">Custom widgets</a>
+<a href="../../../reference/utility-resources/" style="padding: 7px 12px; color: #475569">Utility resources</a>
+<a href="../../../reference/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
+<a href="../../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
+<a href="../../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
+<a href="../../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
+<a href="../../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
+<a href="../../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
+<a href="../../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
+<a href="../../../reference/adapter-microservice-pattern/" style="padding: 7px 12px; color: #475569">Adapter microservices</a>
+<a href="../../../reference/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../../reference/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
+<a href="../../../reference/mobile/" style="padding: 7px 12px; color: #475569">Mobile app</a>
+<a href="../../../reference/observability/" style="padding: 7px 12px; color: #475569">Observability</a>
+<a href="../../../reference/signalr/" style="padding: 7px 12px; color: #475569">Real-time hub</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Sidecars</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../reference/matter-bridge/" style="padding: 7px 12px; color: #475569">Matter bridge</a>
+<a href="../../../operations/matter-bridge/" style="padding: 7px 12px; color: #475569">Running the Matter bridge</a>
+<a href="../../../reference/matter-controller/" style="padding: 7px 12px; color: #475569">Matter controller</a>
+<a href="../../../reference/matter-vendor-clusters/" style="padding: 7px 12px; color: #475569">Matter vendor clusters</a>
+<a href="../../../reference/media-plane/" style="padding: 7px 12px; color: #475569">Media plane</a>
+<a href="../../../operations/media-plane/" style="padding: 7px 12px; color: #475569">Running the media plane</a>
+</div></details>
+<details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Development</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../../development/" style="padding: 7px 12px; color: #475569">Overview</a>
+<a href="../../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
+<a href="../../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
+<a href="../../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
+<a href="../../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="../../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="../../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
+<a href="../../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
+<a href="../../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
+<a href="../../../development/design-tokens/" style="padding: 7px 12px; color: #475569">Design tokens</a>
+<a href="../../../development/client-value-flows/" style="padding: 7px 12px; color: #475569">Client value flows</a>
+<a href="../../../development/json-source-generation/" style="padding: 7px 12px; color: #475569">JSON source generation</a>
+<a href="../../../development/flow-end-hook/" style="padding: 7px 12px; color: #475569">Flow end hook</a>
+<a href="../../../development/e2e-testing/" style="padding: 7px 12px; color: #475569">End-to-end tests</a>
+<a href="../../../development/image-builds/" style="padding: 7px 12px; color: #475569">Image builds</a>
+</div></details>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Docs / Security</p>
+<article class="doc">
+<h1 id="network-egress">Network egress</h1>
+<p>Everything the platform sends outbound (webhooks, integration calls, plugin HTTP, workflow script
+requests, repository fetches) passes through one shared guard. This page states what it blocks, what it
+cannot block, and how an operator opens a hole deliberately. The contributor rule is
+<a href="../../constraints/#every-outbound-client-is-guarded">every outbound client is guarded</a>.</p>
+<h2 id="what-the-guard-refuses">What the guard refuses</h2>
+<p>Deny-by-default, in this order:</p>
+<ol>
+<li><strong>Non-HTTP(S) schemes.</strong></li>
+<li><strong>URLs carrying embedded credentials.</strong></li>
+<li><strong>Private destinations, checked at TCP connect time after DNS resolution</strong>: loopback, unspecified,
+link-local, cloud-metadata, carrier-grade-NAT, multicast and broadcast, RFC 1918, unique-local, site-local and the
+reserved <code>240.0.0.0/4</code> ranges. An address is
+judged by its bits: a zone index (<code>::1%1</code>) is dropped, and an IPv6 form that embeds an IPv4 address
+(IPv4-mapped, IPv4-compatible, NAT64 <code>64:ff9b::/96</code> and <code>64:ff9b:1::/96</code>, 6to4 <code>2002::/16</code>) is judged as
+that IPv4 address, so a private IPv4 address cannot be smuggled in by wrapping it. Other network-specific
+NAT64 prefixes, including the /48, /56 and /64 layouts inside <code>64:ff9b:1::/48</code>, are not recognised: such an
+address is judged as the IPv6 address it is. Plugin egress
+follows its own address rule, in <a href="#plugin-egress-to-the-lan">plugin egress to the LAN</a>.</li>
+</ol>
+<p>User- and admin-supplied URLs are also validated at the API boundary, the hostname checked against the live
+operator allowlist first, so a hostile value is refused when it is saved rather than only when it is
+dialled. Connect-time IP checking is the part that matters: a URL-time check alone is defeated by DNS
+rebinding, because the name that resolved publicly at validation can resolve privately at connect.</p>
+<p>While the operator allowlist holds a <code>Host</code> entry, the URL check also rejects every host that matches none of them.
+<code>PrivateHost</code> and <code>IpAddress</code> entries open addresses at connect time and restrict nothing. Neither a <code>Host</code> nor a
+<code>PrivateHost</code> entry opens a link-local or cloud-metadata address, for core clients or plugins; only an exact
+<code>IpAddress</code> entry does. The built-in repository hosts (<code>github.com</code>, <code>gitlab.com</code>, <code>raw.githubusercontent.com</code>,
+<code>ghcr.io</code>), the hosts added with <code>Repositories:AllowedHosts</code> and the registries listed in
+<code>Repositories:PlainHttpRegistries</code> are exempt from the private-address block.</p>
+<p>With <code>HTTP_PROXY</code>/<code>HTTPS_PROXY</code> set, core egress (webhooks, workflow HTTP, OIDC, blueprints, error reporting)
+is checked against the proxy's address, not the target; the proxy then decides what is reachable, including
+link-local metadata. Plugin egress ignores the proxy (see below).</p>
+<p>The OIDC back-channel (the discovery document, the signing keys and the token endpoint) is a guarded client
+attributed as <code>core:oidc</code>, so a <code>jwks_uri</code> or <code>token_endpoint</code> that the provider's discovery document names is
+checked at connect like the configured addresses. <code>Authentication:Oidc:AllowPrivateMetadata</code> opens LAN and loopback
+addresses for this client only; link-local, cloud-metadata, carrier-grade-NAT, multicast and unspecified addresses
+stay closed to it.</p>
+<h2 id="the-guarded-handler">The guarded handler</h2>
+<ul>
+<li>Every guarded client carries an overall request timeout.</li>
+<li>The handler is pooled across workflow runs, webhooks and plugins, so it keeps no cookie jar
+(<code>UseCookies = false</code>): a <code>Set-Cookie</code> is never replayed to another caller. A caller's explicit <code>Cookie</code>
+header is sent as written.</li>
+<li>Only <code>Authorization</code> is stripped automatically on a redirect, so a client that sends a credential in any
+other header must disable automatic redirects.</li>
+<li>A block on any redirect hop is attributed to the caller. Connect-time blocks arrive wrapped in an
+<code>HttpRequestException</code>; boundary refusals arrive bare.</li>
+<li>An <code>SsrfBlockedException</code> message is safe to show to the caller. Its structured reason, host, port and
+resolved address are internal attribution only, and only the reason's name is persisted.</li>
+</ul>
+<h2 id="redirects">Redirects</h2>
+<p>The inner handler never follows redirects automatically, for any method. A safe wrapper follows GET
+3xx responses only; a non-GET 3xx is handed back raw and the caller decides whether to re-issue.</p>
+<p><strong>The per-plugin host allowlist is re-checked at every hop.</strong> A chain from an allowed host to another
+allowed host to a disallowed one is refused at the second hop, even though the first two hops are
+individually permitted.</p>
+<p>A redirect from HTTPS to HTTP is not followed: the 3xx is handed back to the caller, so neither a credential
+nor the response (an OIDC key set, a blueprint) travels in cleartext. A redirect is deny-by-default across a
+host or port boundary: only an allow-list of safe headers is forwarded and everything else is dropped, so no
+credential crosses. A hop inherits the redaction mark of the request that started the chain, because a handler below
+the logging handler never passes back through it.</p>
+<h2 id="the-operator-allowlist">The operator allowlist</h2>
+<p>The effective allowlist has one source, chosen when the host starts. By default it is the enabled database
+rows, read per request, so a change takes effect without a restart; rows can be added, enabled, disabled,
+annotated and deleted. When the deployment declares <code>Managed:Egress</code>, the allowlist is that section alone: the
+rows are ignored, the interface lists the section's entries with the source <code>config</code>, and every write answers
+409 <code>feature_managed</code> (a caller without <code>egress.manage</code> still receives 403). The section is polled and applied
+without a restart on every replica; see <a href="../../../operations/managed-configuration/">managed configuration</a>.
+Entries match case-insensitively, so unblocking <code>example.com</code> reuses an existing <code>Example.com</code> row,
+and an update always advances its modification time, so a note-only change is stamped. Hosts the operator
+allowlisted may resolve to private or loopback ranges at connect time; that is the escape hatch for
+on-premises servers. A host entry never opens a link-local or cloud-metadata address, and for plugin egress it does
+not open any of the always-closed networks; only an exact address entry (<code>IpAddress</code>) of the allowlist does. An <code>IpAddress</code> entry takes an exact address; a CIDR range is
+refused.</p>
+<p>A <code>Host</code> or <code>PrivateHost</code> entry is a <a href="#host-patterns">host pattern</a>. An entry that breaks the grammar is refused:
+the panel answers 400 with the rule, and a <code>Managed:Egress</code> section that holds one is refused with a
+<code>configuration.invalid</code> alert while the last valid list stays in force. A stored row the grammar no longer accepts
+is skipped and admits nothing, but it still counts as a <code>Host</code> entry, so the list stays strict rather than opening.</p>
+<p>Repository syncs and registry pulls follow <code>Repositories:AllowedHosts</code>
+(<a href="../../../operations/configuration/#repository-hosts-and-registries">configuration</a>), not this list. Plugin, widget
+and blueprint repository syncs, resource index syncs and OCI registry pulls are not checked against the <code>Host</code>
+entries, so narrowing the list does not stop them; they still pass the connect-time address check. Adding a blueprint
+or widget repository or a resource index is checked against the list: while it holds a <code>Host</code> entry, the repository's
+host must match one.</p>
+<p>Private-host entries <strong>match host only</strong>. A port suffix on such an entry is ignored: naming a host
+opens every port on it. Do not write a port expecting it to narrow the grant.</p>
+<p>Reading the allowlist and the block log needs <code>egress.view</code>; changing them needs <code>egress.manage</code>.</p>
+<h2 id="plugin-egress-to-the-lan">Plugin egress to the LAN</h2>
+<p>Plugin egress, the vended HTTP client and the broker connection of <code>mqtt.outbound</code>, is checked once per resolved
+address, after DNS, at TCP connect. The plugin's own host allowlist decides which names it may
+dial; the address rule decides where those names may land:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Address class</th>
+<th>Ranges (IPv4-mapped forms included)</th>
+<th>Plugin egress</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Always closed</td>
+<td>loopback <code>127.0.0.0/8</code>, <code>::1</code>; unspecified <code>0.0.0.0/8</code>, <code>::</code>; link-local <code>169.254.0.0/16</code>, <code>fe80::/10</code>; the cloud metadata addresses outside link-local (<code>192.0.0.192</code>, Azure <code>168.63.129.16</code>, AWS <code>fd00:ec2::254</code>, Google Cloud <code>fd20:ce::254</code>, Oracle Cloud <code>fd00:c1::a9fe:a9fe</code>, Akamai <code>fd00:a9fe:a9fe::1</code>); carrier-grade NAT <code>100.64.0.0/10</code>; multicast <code>224.0.0.0/4</code>, <code>ff00::/8</code>, and broadcast <code>255.255.255.255</code></td>
+<td>Refused, whatever the grant and the operator host lists say</td>
+</tr>
+<tr>
+<td>LAN</td>
+<td>RFC 1918 <code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, <code>192.168.0.0/16</code>; reserved <code>240.0.0.0/4</code>; unique-local <code>fc00::/7</code> other than the metadata addresses; deprecated site-local <code>fec0::/10</code></td>
+<td>Open for any granted host, unless the tightening below is on</td>
+</tr>
+<tr>
+<td>Everything else</td>
+<td>public addresses</td>
+<td>Open for any granted host</td>
+</tr>
+</tbody>
+</table></div>
+<p>The only way through an always-closed address is an exact address entry (<code>IpAddress</code>) in the operator
+allowlist. A host entry on the private-host list does not open it for plugins.</p>
+<p>Of the Reeve host's own addresses only loopback is closed. The backend's pod or container address, the
+node's address, the Docker bridge gateway on Compose, and every in-cluster Service and pod address are LAN
+addresses: a plugin granted <code>&quot;*&quot;</code>, or a granted name that resolves there, reaches them. A service there that
+must stay out of plugins' reach needs its own authentication or a network policy. The tightening below keeps
+fixed manifest names off the LAN; it does not narrow a <code>&quot;*&quot;</code> grant.</p>
+<p>The vended HTTP client ignores the system proxy (<code>HTTP_PROXY</code>, <code>HTTPS_PROXY</code>) and never negotiates HTTP/3,
+so the check always sees the address that is actually dialled; a plugin request for HTTP/3 is sent over
+HTTP/2 or HTTP/1.1.</p>
+<p>Reeve runs no broker of its own, so a broker connection under <code>mqtt.outbound</code> always names its broker, is admitted
+only when the broker is on the plugin's granted hosts, and then passes the address rule above. A broker receives only the credentials the plugin supplied. A refused broker logs <code>Blocked egress</code> with the host and resolved address on every attempt, and
+the connection retries on its reconnect backoff, logging its first five failures and then every twentieth. An MQTT
+refusal writes no row to the blocked-egress log. A broker dialled through the check must accept the TCP connection
+within <code>SsrfGuard:ConnectTimeout</code>, or the attempt fails and is retried.</p>
+<p><strong>Tightening.</strong> With <code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code> on (off by default), a LAN address is
+reached only when one of these admits it:</p>
+<ul>
+<li>the plugin's grant is <code>&quot;*&quot;</code>;</li>
+<li>the allowlist entry that admits the host was typed by the owner into an instance's configuration through a
+<a href="../../../reference/plugins/#config-host-tokens">config host token</a>, not fixed in the manifest;</li>
+<li>the host is on the operator's private-host list;</li>
+<li>the address is on the operator's address list.</li>
+</ul>
+<p>A fixed manifest name that resolves to a LAN address is then refused, which closes DNS rebinding of a
+public name onto the LAN. A refusal logs the resolved host and its address, never a configuration
+value. The setting is in <a href="../../../operations/configuration/#plugins">configuration</a>.</p>
+<h3 id="a-plugins-oauth-token-exchange">A plugin's OAuth token exchange</h3>
+<p>The host exchanges the authorization code of a plugin's OAuth step itself, through the plugin's egress. The token
+endpoint has to be admitted by the hosts the plugin requests, the grant its configuration flow runs under (a
+<code>config:</code> host token does not count, because the owner's values are not part of that grant): an
+endpoint outside them is refused with <code>oauth_token_endpoint_not_granted</code> when the authorization URL is built, and
+the callback refuses it again before dialling. The connect follows the address rule above, the POST is not
+redirected, and a refusal is recorded in the blocked-egress log against the plugin and its pending instance. The
+token refresh that follows runs on the core guard (<code>core:oauth-refresh</code>), which closes every private address.</p>
+<h2 id="host-patterns">Host patterns</h2>
+<p>Operator <code>Host</code> and <code>PrivateHost</code> entries and a plugin's fixed hosts share one grammar, <code>[pattern][:port]</code>:</p>
+<ul>
+<li>Labels are separated by dots. A label is 1 to 63 ASCII letters, digits, <code>-</code> or <code>_</code>, and does not start or end
+with <code>-</code>; an internationalised label is accepted when its punycode form follows that rule. One trailing dot is
+ignored, and case never matters.</li>
+<li><code>*</code> matches exactly one label and <code>**</code> one or more. A wildcard is a whole label, only the first one, and is
+followed by at least one other label (<code>*.example.com</code>, <code>**.example.com</code>).</li>
+<li><code>:port</code> is 1 to 65535 in digits, or <code>:*</code>; an omitted port means any port.</li>
+<li>An IPv6 address is written in brackets, <code>[fd00::20]</code> or <code>[fd00::20]:8443</code>, without a zone index. An IPv4
+address is written as it is, since its labels are digits. Either then matches a URL that names that address.</li>
+<li>A scheme (<code>https://</code>), a path, a query, user information, a space or an unbracketed IPv6 address is refused.</li>
+<li>An internationalised name may be written in Unicode or in punycode: both are kept in punycode and match a host
+given in either form, at URL time and at connect time.</li>
+</ul>
+<p>A <code>Host</code> entry naming an address is what lets a URL with that address through a strict list. An <code>IpAddress</code> entry
+does not; it only opens the connect-time private-address block.</p>
+<h2 id="clients-that-do-not-use-the-guard">Clients that do not use the guard</h2>
+<p>The camera proxy client and the media-plane control, WHEP and remux clients are built <strong>without</strong> the
+guard. The guard blocks RFC 1918 addresses at connect, and a Kubernetes ClusterIP is one; these clients
+exist to reach a plugin's workload or the operator's media plane, both in-cluster. The camera proxy's origin
+is named by the owning plugin; the media plane's address is the operator's own configuration. Each client
+disables redirects, so the request goes only to the origin as named, and each has a bounded connect timeout.
+The residual risk, a plugin that controls its camera origin reaching internal addresses, is in
+<a href="../known-limitations/">known limitations</a>.</p>
+<p>Some clients reach an address only an administrator sets and are not guarded, because that address is usually
+on the LAN or in the cluster: the S3 object-storage endpoint (from configuration or the storage administration
+page), a Vault or OpenBao address (from configuration), and the external gateway URL the workload gateway's upgrade
+probe dials. The GitHub repository client reaches GitHub's hosts only, through a host allowlist rather than the
+address check. A C# script block that sets <code>GuardEgress = false</code> on its client opts out of the guard on purpose.</p>
+<h2 id="addresses-supplied-by-other-callers">Addresses supplied by other callers</h2>
+<ul>
+<li><strong>Blueprint repositories.</strong> Repository URLs and the raw-URL template are SSRF-validated when they are
+added, so a hostile template host, such as a link-local metadata address, cannot be persisted. The
+repository token is attached to a raw fetch only over https and only when the request host belongs to
+the repository's provider: GitHub's API, raw and archive hosts, or a GitLab repository's own host and
+project path. A GitLab repository URL that names no project path cannot be given a credential. A
+self-hosted GitLab is inferred from the hostname and read through the REST raw-file endpoint with
+<code>PRIVATE-TOKEN</code> and <code>%2F</code>-encoded paths, because the web raw route redirects token requests to the
+sign-in page.</li>
+<li><strong>Device onboarding.</strong> A device's network location is validated before the provider is touched. It must
+be an IP literal that round-trips to its canonical form (no hostnames, URLs, <code>ip:port</code> or lax numeric
+forms) in RFC 1918, link-local or IPv6 unique-local space; an IPv4-mapped address is unwrapped and
+re-checked; public, loopback, unspecified, multicast and carrier-grade-NAT addresses are refused. A
+narrowing check also refuses link-local and scope-id addresses, because the commissioner runs in another
+network namespace where they name no interface; that refusal is terminal and names setup-code pairing as
+what works.</li>
+</ul>
+<h2 id="the-blocked-egress-log">The blocked-egress log</h2>
+<p>Every refusal is recorded: host, port, reason, subsystem, resolved address, and the attributed plugin
+instance or workflow execution. A visible block log turns &quot;the integration silently does nothing&quot; into
+a diagnosable event.</p>
+<p>Recording never blocks the request: observations go through a bounded channel that drops the oldest entry under
+sustained overflow. The writer coalesces identical signals into one row per flush window and caps rows per host,
+so a noisy host cannot flood the table. An over-long text field is truncated to its column, and an unparsed URL
+gets a stand-in host, so the attempt still has a row. Drops and cap sheds are logged as deltas per flush.</p>
+<p>Each coalesced row also raises an <code>egress.denied</code> alert for that subject, host and port, and the same
+subject's next allowed call to that host and port clears it (see <a href="../../../reference/alerts/">alerts</a>). The
+clear is queued and never runs in the request, and a denial recorded after the allowed call stays open.</p>
+<p>Rows are paginated, filterable, exportable and pruned after a retention window. The CSV export streams only
+after the <code>egress.view</code> check passes. One-click unblock adds the host to the allowlist; unblocking a private
+address requires an explicit confirmation, because it is the usual pivot of a server-side request forgery.</p>
+<p>Not every refusal can be unblocked that way. A refusal attributed to a <em>plugin's</em> host allowlist is
+fixed by granting that host to that plugin, not by an operator allowlist entry. Scheme,
+embedded-credential and DNS refusals cannot be fixed by allowlisting at all.</p>
+<h2 id="successful-calls-are-logged-too">Successful calls are logged too</h2>
+<p>Outbound calls from vended plugin clients and from workflow script blocks record the URL, sanitised with
+secrets and authorization headers stripped, and the response status, visible in the plugin call log and the
+workflow execution log.</p>
+<h2 id="tls-trust-for-a-private-ca">TLS trust for a private CA</h2>
+<p><code>Tls__TrustedCaCertificates</code> adds CA roots to the host's own outbound TLS, after the system roots: a
+certificate the system roots accept is accepted, a host name mismatch or a missing certificate is never
+rescued, and with no list nothing changes. The list is read once at start. Every <code>IHttpClientFactory</code>
+client gets this trust after its own configuration, and only when its primary handler sets no validation
+callback or chain policy of its own.</p>
+<p>It is trusted by the guarded clients above (including a plugin's HTTP egress and its OAuth token exchange, and
+the OIDC back-channel), the other <code>IHttpClientFactory</code> clients (GitHub, camera and media plane), the OTLP trace
+and metric exporters, the S3 object-storage client, Vault and OpenBao (together with the provider's own
+<code>CaBundle</code>), the gateway upgrade probe, and MQTT connections that set no <code>CaFilePath</code>, including a
+plugin's. A plugin that opens its own TLS can ask for <code>IHostTlsTrust</code>.</p>
+<p>It does not cover:</p>
+<ul>
+<li>Npgsql and Redis, which keep the trust settings of their connection strings, and the Kubernetes and
+Docker clients, which trust the cluster CA or a socket.</li>
+<li>The Serilog Grafana Loki sink, built from configuration outside the host's dependency injection.</li>
+<li>An OTLP exporter configured with its own mTLS options (<code>OTEL_EXPORTER_OTLP_CERTIFICATE</code>, client
+certificate): it validates against that CA and bypasses the list.</li>
+<li>A pinned plugin host, an MQTT <code>CaFilePath</code>, and any client that sets its own validation: each is an
+explicit narrowing that the list does not widen. A <code>CaFilePath</code> replaces the system roots with that one CA;
+intermediates the broker presents complete the chain to it but never become an anchor, and the broker
+certificate must still name the broker's host and carry the server-authentication usage.</li>
+<li>Plugin code that builds its own client without <code>IHostTlsTrust</code>, and workloads, which receive the list as
+an environment value instead.</li>
+</ul>
+<p>The listed-CA check does no revocation check. On MQTT that differs from the platform verdict: a revoked
+broker certificate issued by a listed CA is accepted.</p>
+<h3 id="certificate-pinning">Certificate pinning</h3>
+<p>Pinning is per host: an exact allowlist of leaf SHA-256 thumbprints, where chain and name errors are
+ignored (the point of pinning a self-signed LAN device) and every other certificate is refused. Unpinned
+hosts keep normal validation. A pinned host completes its handshake inside the connect callback and returns
+the negotiated stream, the one place the handshake can be controlled, so it never reaches the host trust
+list.</p>
+<h3 id="no-tls-session-resumption">No TLS session resumption</h3>
+<p>The <code>Reeve.Api</code> process never resumes a TLS session: it runs with <code>System.Net.Security.DisableTlsResume</code>,
+and the clients the host builds also turn resumption off in their own options
+(<a href="../../constraints/#outbound-tls-clients-do-not-resume-sessions">constraint</a>). A resumed session is
+validated against the leaf cached in the session, not the one the server currently serves, and the
+process-wide ticket cache passes it on, so a server that reloads a short-lived leaf at each renewal (such as
+OpenBao) would be refused with <code>NotTimeValid</code> once the cached leaf expired. The runtime switch also covers
+MQTTnet, plugins that open their own TLS and library clients. Each new connection costs a full handshake,
+and inbound resumption in Kestrel is lost too, which matters little behind an ingress. A plugin workload
+container or a test host is a different process and is not covered.</p>
+<h3 id="certificate-rejection-alerts">Certificate rejection alerts</h3>
+<p>A rejected server certificate raises <code>tls.certificate_rejected</code>. The report never blocks or alters the
+verdict. The rejection text names only the chain status left after the operator's roots were tried, so a private
+CA's <code>PartialChain</code> does not appear. Log lines are throttled to one per subsystem and host per interval,
+while the alert is raised on every rejection; a container without an alert store only logs.</p>
+<p>The alert is cleared by the next accepted handshake of the same subsystem to the same host, whatever issuer
+the accepted certificate names, and on every replica. The usual cause is a replaced certificate (a renewed
+leaf, a new intermediate), after which the old rejection describes nothing that still happens. A plugin instance is its own subsystem, so one instance's success never clears
+another's rejection.</p>
+<h2 id="limits-stated-plainly">Limits, stated plainly</h2>
+<p><strong>A native plugin that constructs its own HTTP client bypasses the guard and the block log entirely.</strong>
+Such a call is neither blocked nor recorded. Containing it is an infrastructure concern (a Kubernetes
+network policy or an egress firewall), and interception in the application layer is deliberately not
+attempted, because a half-scoped version would create false confidence. The hard boundary for
+untrusted code is the sandboxed plugin lane; see <a href="../plugin-trust/">plugin trust</a> and
+<a href="../../constraints/#only-the-vended-http-client-is-gated">the constraint</a>.</p>
+<h2 id="rules-for-contributors">Rules for contributors</h2>
+<ul>
+<li><strong>Register every new outbound HTTP client with the shared guarded handler.</strong> A bare client
+registration silently opts out of every egress control and out of the block log. A client that must
+reach in-cluster addresses, as the camera and media-plane clients do, disables redirects and is listed
+in <a href="../known-limitations/">known limitations</a>.</li>
+<li>Do not add a redirect-following handler of your own; use the safe wrapper.</li>
+<li>Do not relax the connect-time check to make a test pass. Point the test at a documentation-range
+address or use the allowlist the same way an operator would.</li>
+</ul>
+<h2 id="failure-modes">Failure modes</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>An integration silently reaches nothing</td>
+<td>A private or loopback target refused at connect time. Read the blocked-egress log.</td>
+</tr>
+<tr>
+<td>A plugin cannot reach a service on the Reeve host's loopback</td>
+<td>Loopback is always closed to plugins. Only an exact <code>IpAddress</code> entry of the allowlist opens it.</td>
+</tr>
+<tr>
+<td>A plugin's HTTP calls bypass the deployment's HTTP proxy</td>
+<td>The vended client never uses the system proxy, so the address check sees the real target.</td>
+</tr>
+<tr>
+<td>A plugin's OAuth step fails with <code>oauth_token_endpoint_not_granted</code></td>
+<td>The token endpoint's host is not among the hosts the plugin requests. The plugin has to request it.</td>
+</tr>
+<tr>
+<td>OIDC sign-in fails against an identity provider on the LAN</td>
+<td>The back-channel refuses private addresses unless <code>Authentication:Oidc:AllowPrivateMetadata</code> is on or the provider's host is on the private-host list. Read the blocked-egress log for <code>core:oidc</code>.</td>
+</tr>
+<tr>
+<td>A plugin cannot reach a LAN service under a fixed manifest name</td>
+<td><code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code> is on. The address has to come from the owner, or the host has to be on the operator's private-host list.</td>
+</tr>
+<tr>
+<td>One-click unblock refuses</td>
+<td>The refusal was attributed to a plugin's host allowlist, or it was a scheme, credential or DNS refusal, none of which an operator allowlist can fix.</td>
+</tr>
+<tr>
+<td>An allowlist entry with a port does not narrow anything</td>
+<td>Private-host entries match host only; the port is ignored.</td>
+</tr>
+<tr>
+<td>A redirect chain fails partway</td>
+<td>The allowlist is re-checked at every hop; a later hop was not granted.</td>
+</tr>
+<tr>
+<td>A secret provider or broker fails with <code>NotTimeValid</code> after its certificate was renewed</td>
+<td>A client outside the <code>Reeve.Api</code> process resumed a TLS session against the old leaf.</td>
+</tr>
+<tr>
+<td><code>tls.certificate_rejected</code> for a private-CA host</td>
+<td>The CA is not in <code>Tls__TrustedCaCertificates</code>, or the client sets its own validation and the list does not apply.</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace">Engineered home automation for serious operators.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>
