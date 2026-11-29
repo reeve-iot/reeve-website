@@ -8,6 +8,8 @@ Plain static HTML, no server-side code:
 - `docs/` is the documentation, generated from the Markdown in the Reeve repository. Do not edit it by hand.
 - `assets/` holds the documentation stylesheet and script (navigation and search), and under `assets/screenshots/`
   the home-page captures that the Reeve README does not use.
+- `sitemap.xml` and `robots.txt` are for search engines. The generator writes them next to `index.html`, together with the
+  documentation; the sitemap lists the home page and every documentation page.
 - `tools/` holds the generator and its templates.
 - `favicon.svg` is the browser tab icon.
 - `CNAME` names the domain for GitHub Pages, and `.nojekyll` makes Pages serve the files as they are.
@@ -16,7 +18,8 @@ Plain static HTML, no server-side code:
 
 The Markdown under `docs/` in the Reeve repository is the source. The generator renders every page into the
 site layout, maps links between pages, sends links to source files to GitHub and reports links whose page or
-heading does not exist.
+heading does not exist. It also rewrites `sitemap.xml` and `robots.txt` at the site root; the sitemap has no dates, so
+a rebuild of unchanged input gives identical files. The site origin is the `SITE_ORIGIN` constant in the generator.
 
 ```bash
 pip install markdown-it-py

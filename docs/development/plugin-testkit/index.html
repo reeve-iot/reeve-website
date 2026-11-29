@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plugin Authoring TestKit reference · Reeve docs</title>
 <meta name="description" content="Reeve.PluginAuthoring.TestKit is the NuGet package that plugin authors reference from their test project. Its source is in github.com/reeve-iot/reeve-testkit, and the package is published to nuget.org">
+<link rel="canonical" href="https://reeve-iot.dev/docs/development/plugin-testkit/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -181,19 +182,19 @@ real plugin instance — no mocks of the plugin under test, only of its environm
 <tbody>
 <tr>
 <td><code>PluginHarness</code></td>
-<td>Loads a plugin DLL by path into a fresh collectible <code>AssemblyLoadContext</code> that resolves the plugin's dependencies from its own <code>.deps.json</code>. <code>LoadFactory(path)</code> returns the assembly's single <code>IPluginFactory</code> (it throws when there is none or more than one). <code>LoadInstance&lt;T&gt;(path)</code> creates the single public parameterless implementation of <code>T</code>, for a block or trigger plugin that has no <code>IPluginFactory</code> (pass its <code>IWorkflowBlockFactory</code> or <code>ITriggerPluginFactory</code>). <code>StartAsync(path, config, host, instanceId?, ct)</code> loads the factory, calls <code>Create</code> and <code>StartAsync</code>, and returns the running <code>IReevePlugin</code>. Disposing the harness (<code>await using</code>) stops and disposes every plugin it started and unloads its load contexts.</td>
+<td>Loads a plugin DLL by path into a fresh collectible <code>AssemblyLoadContext</code>. <code>LoadFactory(path)</code> returns the assembly's single <code>IPluginFactory</code> and throws <code>InvalidOperationException</code> when there is none or more than one. <code>LoadInstance&lt;T&gt;(path)</code> creates the single concrete implementation of <code>T</code>, for a block or trigger plugin that has no <code>IPluginFactory</code> (pass its <code>IWorkflowBlockFactory</code> or <code>ITriggerPluginFactory</code>). The types it loads need a public parameterless constructor. <code>StartAsync(path, config, host, instanceId?, ct)</code> loads the factory, calls <code>Create</code> and <code>StartAsync</code>, and returns the running <code>IReevePlugin</code>. Disposing the harness (<code>await using</code>) stops and disposes every plugin it created, also one whose start threw, and unloads its load contexts. A harness is not thread-safe; use one per test.</td>
 </tr>
 <tr>
 <td><code>FakePluginHostServices</code></td>
-<td>In-memory <code>IPluginHostServices</code>. The baseline members are recording fakes: <code>AuditWriter</code> (behind <code>AuditSink</code>), <code>DeviceEventSink</code> (behind <code>DeviceEvents</code>), <code>InMemoryIssueRegistry</code> (behind <code>IssueRegistry</code>), a memory cache and a data protector that returns its input. Gated capabilities are absent, as on a host that did not grant them: <code>With&lt;T&gt;(impl)</code> places one in the bag <code>TryGet&lt;T&gt;()</code> reads, and <code>WithGrantedPermissions(...)</code> and <code>WithGrantedDeviceTypes(...)</code> set what <code>GrantedPermissions</code> and <code>GrantedDeviceTypes</code> report. <code>InMemoryObjectStorage</code> is an <code>IObjectStorage</code> you can hand to the capability you place. <code>Reset()</code> clears everything between tests; dispose it after use.</td>
+<td>In-memory <code>IPluginHostServices</code>. <code>AuditWriter</code>, <code>DeviceEventSink</code> and <code>InMemoryIssueRegistry</code> are the recorders behind <code>AuditSink</code>, <code>DeviceEvents</code> and <code>IssueRegistry</code>; <code>Cache</code> is a real memory cache and <code>DataProtector</code> returns its input. Gated capabilities are absent, as on a host that granted none: <code>With&lt;T&gt;(impl)</code> grants one, with the capability interface as <code>T</code> (for example <code>With&lt;IHttpEgress&gt;(egress)</code>; a class as <code>T</code> throws <code>ArgumentException</code>). <code>GrantedPermissions</code> is empty and <code>GrantedDeviceTypes</code> is <code>AllTypes</code> until <code>WithGrantedPermissions(...)</code> and <code>WithGrantedDeviceTypes(...)</code> set them. <code>InMemoryObjectStorage</code> is an <code>IObjectStorage</code> the plugin reaches through a granted <code>IObjectStorageAccess</code> whose <code>Storage</code> returns it, and <code>InMemoryDeviceMetadata</code> is an <code>IPluginDeviceMetadata</code> to return from the <code>DeviceMetadata</code> of a granted <code>IDeviceReadAccess</code>. <code>Reset()</code> clears the recorders, the issue registry, the cache, the object storage and the grants; dispose the instance after use.</td>
 </tr>
 <tr>
 <td><code>RecordingDeviceEventSink</code></td>
-<td>Records every call in arrival order: <code>Discovered</code>, <code>Removed</code>, <code>StateChanges</code> (the raw JSON overload), <code>CanonicalStateChanges</code> (the typed <code>CanonicalDevice</code> overload) and <code>AvailabilityChanges</code>. <code>Reset()</code> clears them.</td>
+<td>Records every call in arrival order: <code>Discovered</code>, <code>Removed</code>, <code>StateChanges</code> (the raw JSON overload), <code>CanonicalStateChanges</code> (the typed <code>CanonicalDevice</code> overload), <code>CapabilityChanges</code>, <code>AvailabilityChanges</code> and <code>DeviceEvents</code>. <code>Reset()</code> clears them.</td>
 </tr>
 <tr>
 <td><code>InMemoryIssueRegistry</code></td>
-<td>The host's issue registry. <code>OpenIssues</code> and <code>ClearedIssues</code> expose its state; <code>AssertIssueRaised(code)</code> and <code>AssertIssueCleared(code)</code> return the issue or throw. <code>OpenIssuesBySubject</code>, <code>OpenIssuesFor(code)</code> and a <code>subject</code> overload of both asserts cover per-subject issues.</td>
+<td>The host's issue registry. <code>OpenIssues</code> lists the open issues without a subject, <code>OpenIssuesBySubject</code> every open issue, <code>OpenIssuesFor(code)</code> the open issues of one code and <code>ClearedIssues</code> the cleared ones. <code>AssertIssueRaised(code[, subject])</code> returns the open issue and <code>AssertIssueCleared(code[, subject])</code> the most recently cleared one, or they throw. Raising and clearing validate the input the way the host registry does and throw <code>ArgumentException</code> for what the host refuses; a message over 2000 characters is cut, as on the host.</td>
 </tr>
 <tr>
 <td><code>RecordingAuditWriter</code></td>
@@ -236,17 +237,18 @@ public sealed class MyWeatherInputTests
 }
 </code></pre>
 <p><code>PluginDllLocator</code> is the internal helper the scaffolded <code>tests/SmokeTests.cs</code> defines, so every test in the project can
-use it. It returns the plugin project's own <code>bin/</code> copy, which sits beside the plugin's <code>.deps.json</code> and holds no SDK
-assembly, so the plugin shares the test's <code>Reeve.PluginAbstractions</code>. Do not pass <code>Assembly.Location</code> instead: that is
-the copy in the test's output folder, where the SDK assemblies the TestKit brings sit beside it, and the harness
-resolves the plugin's dependencies from the folder it loads it from.</p>
+use it. It returns the plugin project's own build output, <code>&lt;plugin&gt;/bin/&lt;configuration&gt;/&lt;tfm&gt;/&lt;name&gt;.dll</code>, beside the
+plugin's <code>.deps.json</code>. Copy it if your test project was not created from the template.</p>
+<p>Like the host, the harness gives the plugin the test's copies of the assemblies the host shares with plugins
+(<code>Reeve.PluginAbstractions</code>, <code>ReeveWorkflow.Abstractions</code>, <code>Reeve.Contracts</code>, <code>Reeve.Adapters.Protocol</code> and
+<code>Microsoft.Extensions.Logging.Abstractions</code>). It resolves the plugin's other dependencies through its <code>.deps.json</code> from
+the folder it loads the plugin from, and from the test process when that folder lacks them.</p>
 <h2 id="what-the-testkit-does-not-mock">What the TestKit does not mock</h2>
 <ul>
 <li>The plugin under test. You always load the real DLL through <code>PluginHarness</code>, so the factory, <code>Create</code>, <code>StartAsync</code>
 and the <code>IPluginHostServices</code> injection point are the production ones.</li>
-<li>The host's own plugin load context. The harness's load context resolves every dependency from the plugin's folder;
-the host shares the SDK assemblies with the plugin instead, and its pre-flight checks the references against the
-host's copies. Run <a href="../plugin-dev-cli/#validate-run-pre-flight-on-a-manifest--dll-pair-locally"><code>reeve-plugindev validate</code></a> for that check.</li>
+<li>The host's pre-flight checks. The harness shares the same five assemblies with the plugin as the host does, but it
+does not check the plugin's references against the host's copies. Run <a href="../plugin-dev-cli/#validate-run-pre-flight-on-a-manifest--dll-pair-locally"><code>reeve-plugindev validate</code></a> for that check.</li>
 <li>The reload pipeline. Tests against reload behaviour belong in the host's integration tests, not the TestKit. The
 TestKit is for the offline unit-test loop.</li>
 </ul>

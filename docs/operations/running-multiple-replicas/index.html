@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Running multiple replicas · Reeve docs</title>
 <meta name="description" content="Read this page before scaling the backend out. It covers what you configure, what you see and what it costs. The design behind it (PostgreSQL as the arbiter, the cluster library, generations) is in th">
+<link rel="canonical" href="https://reeve-iot.dev/docs/operations/running-multiple-replicas/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -390,10 +391,6 @@ GitHub
 <tr>
 <td>Matter bridge</td>
 <td>State and button presses behind round-robin are in <a href="../matter-bridge/#how-commands-behave-across-replicas">the Matter bridge guide</a>.</td>
-</tr>
-<tr>
-<td>Zigbee2MQTT shared ingest</td>
-<td>With <code>SharedIngest</code> and no <code>last_seen</code>, an identical repeat inside 10 s can be lost, because its copies alternate between replicas.</td>
 </tr>
 <tr>
 <td>Device and energy access</td>
@@ -826,7 +823,7 @@ the owner's next status or progress save finds the row finished and ends its pas
 </tr>
 <tr>
 <td>Shared subscriptions</td>
-<td>Nothing shards by default. Zigbee2MQTT shards its device-state stream only with <code>SharedIngest=true</code>, which needs <code>last_seen</code> enabled on the bridge: a sharded burst reaches replicas out of order, and without the bridge's timestamp a cumulative counter reads as reset and is billed again. Its share group carries the plugin instance id. Its retained bridge, device-list and availability topics stay broadcast, and a retained state is not replayed to a shared subscription after a reconnect. Home Assistant MQTT discovery subscribes its retained discovery configs on every replica, so any replica can send a command, and ingests state on the one replica holding the instance's ingest lease. The holder gives the lease up once its broker link has been down for 15 s, and another replica takes over within about a minute. WASM MQTT subscriptions stay broadcast. A subscription the broker refuses is logged at warning and retried after 5 s, then at a doubling delay capped at 5 min. A broker without shared-subscription support may grant a <code>$share</code> filter that never matches, which nothing reports.</td>
+<td>Nothing shards. Zigbee2MQTT and Home Assistant MQTT discovery each take one ingest lease per instance: only the holder connects to the broker, subscribes every topic as a broadcast subscription and ingests, and a command or Resync that reaches another replica is carried by the backend to the holder. A replica without the lease retries every 10 s, and a stopped instance releases it. WASM MQTT subscriptions stay broadcast. A subscription the broker refuses is logged at warning and retried after 5 s, then at a doubling delay capped at 5 min. A plugin that asks the host for <code>MqttConsumeMode.SharedAcrossReplicas</code> gets a <code>$share</code> subscription, and a broker without shared-subscription support may grant that filter so that it never matches, which nothing reports.</td>
 </tr>
 <tr>
 <td>A device's push</td>
@@ -952,7 +949,7 @@ calculating the share makes no membership read.</p>
 <pre><code class="language-text">Declining the workload session for instance 0c73170d…: the plugin instance … is being reloaded on this
 replica. The adapter will reconnect.
 </code></pre>
-<p>A plugin update reloads one replica at a time, so an adapter the reloading replica refuses reconnects to another one. An install that is not an update, a configuration edit and a WASM activation reload every replica at once. The recycle is then fleet-wide, and observation stops for the assembly swap plus the adapter's reconnect delay. Each refusal counts as a failed attempt on the adapter side and advances its jittered backoff (500 ms doubling toward a 30 s cap), so the gap is longer than the swap itself and still shorter than a pod restart.</p>
+<p>A plugin update reloads one replica at a time, so an adapter the reloading replica refuses reconnects to another one. An install that is not an update, a configuration edit and a WASM activation reload every replica at once. The recycle is then fleet-wide, and observation stops for the assembly swap plus the adapter's reconnect delay. The reload first tries to send each session it evacuates a CLOSE frame (best effort, bounded at 2 s), so an adapter on a current SDK starts its backoff again from the first step. Each refusal during the reload then counts as a failed attempt and advances its jittered backoff (500 ms doubling toward a 30 s cap), so the gap is longer than the swap itself and still shorter than a pod restart.</p>
 <p><strong>If a session will not close, the reload goes ahead anyway</strong> after <code>Workloads:Gateway:InstallEvacuationTimeoutSeconds</code> (15 s) and names the instance that was still live. Its owner will not vouch for the rest of that session.</p>
 <p><strong>Three things make a reload proceed without that protection, and each says so at warning level.</strong> Grep the gateway log of the replica that reloaded before you conclude a reload was clean:</p>
 <div class="table-wrap"><table>

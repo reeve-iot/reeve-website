@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Protocol integrations · Reeve docs</title>
 <meta name="description" content="An integration is a plugin. Where it runs is a topology decision, not a trust decision.">
+<link rel="canonical" href="https://reeve-iot.dev/docs/architecture/integrations/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -181,7 +182,7 @@ GitHub
 <tr>
 <td>Sidecar plus a thin companion plugin</td>
 <td>a radio is pinned to a host, or the runtime is heavy and native</td>
-<td>Thread and 802.15.4, Z-Wave, Bluetooth over the host bus, the Matter bridge</td>
+<td>Thread and 802.15.4, Bluetooth over the host bus, the Matter bridge</td>
 </tr>
 </tbody>
 </table></div>
@@ -192,7 +193,7 @@ Do not reason about a sidecar as a sandbox, and do not add one for a protocol th
 The rule is <a href="../constraints/#hardware-bound-integrations-run-beside-the-backend">Hardware-bound integrations run beside the backend</a>;
 how a sidecar is declared, consented to and updated is in <a href="../workloads/">workloads.md</a>.</p>
 <p>Protocol integrations live in their own repositories and release independently: the inbound Matter
-controller, Bluetooth, Z-Wave, the discovery host, and the lightweight in-process plugins. <strong>A change to the plugin SDK is
+controller, Bluetooth, the discovery host, and the lightweight in-process plugins. <strong>A change to the plugin SDK is
 therefore a cross-repository contract change, and a protocol claim is verified in the owning
 repository.</strong> Only the Matter bridge sidecar, the shared session protocol and the BLE decoding library
 live in this repository.</p>
@@ -291,7 +292,8 @@ composes it from a shared replica identity
 (<a href="../constraints/#transport-identity-is-per-replica-and-nothing-may-depend-on-affinity">Transport identity is per replica</a>).</li>
 <li>Retained messages are never delivered to shared subscriptions. Anything depending on a retained
 snapshot (bridge state, availability, discovery configuration) stays broadcast, never sharded.
-Sharding is opt-in per instance, off by default, and applies only to the device-state stream.</li>
+A plugin shards only by asking the host for a shared subscription, and only a device-state stream is
+a candidate; none of the published MQTT plugins does.</li>
 <li>Shared subscriptions round-robin with <strong>no affinity</strong>, so state can arrive out of order across
 replicas. Order tolerance comes from a source-time monotonic guard enforced as a conditional upsert
 under a row lock, so an older concurrent write from another replica is rejected outright.</li>
@@ -481,7 +483,7 @@ token instead of the device's own payload is a silent wire break that looks like
 </thead>
 <tbody>
 <tr>
-<td>A shared-subscription setting makes state worse on a single replica</td>
+<td>A plugin's shared subscription makes state worse on a single replica</td>
 <td>Sharding costs retained-on-reconnect delivery and buys nothing below two replicas.</td>
 </tr>
 <tr>

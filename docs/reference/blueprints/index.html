@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blueprints · Reeve docs</title>
 <meta name="description" content="A blueprint is a reusable workflow published in a remote repository, verified by checksum and installed against typed inputs that the operator binds at install time. Administrators decide which reposi">
+<link rel="canonical" href="https://reeve-iot.dev/docs/reference/blueprints/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -247,7 +248,7 @@ a literal string, and the expression engine evaluates it later during execution.
 <tr>
 <td><code>default</code></td>
 <td>no</td>
-<td>Shown in the form. It is not merged into the bindings, see <a href="#install-processing-order">install processing order</a>.</td>
+<td>Shown in the form. An input left unbound takes it, see <a href="#install-processing-order">install processing order</a>.</td>
 </tr>
 <tr>
 <td><code>selector</code></td>
@@ -383,20 +384,20 @@ capabilities and a value.</p>
   ]
 }
 </code></pre>
-<h2 id="worked-example-toggle-a-fan">Worked example: toggle a fan</h2>
+<h2 id="worked-example-set-a-fans-power">Worked example: set a fan's power</h2>
 <p>This blueprint uses the <code>device</code> selector, constrained by capability and device type, and a <code>boolean</code> input with a
 default.</p>
 <pre><code class="language-json">{
-  &quot;id&quot;: &quot;toggle-fan-power&quot;,
+  &quot;id&quot;: &quot;set-fan-power&quot;,
   &quot;schemaVersion&quot;: &quot;1.0&quot;,
-  &quot;name&quot;: &quot;Toggle fan power&quot;,
+  &quot;name&quot;: &quot;Set fan power&quot;,
   &quot;version&quot;: &quot;1.0.0&quot;,
   &quot;description&quot;: &quot;Switch a fan on or off based on a boolean input.&quot;,
   &quot;tags&quot;: [
     &quot;general&quot;
   ],
   &quot;author&quot;: &quot;&lt;author&gt;&quot;,
-  &quot;definitionJson&quot;: &quot;{\&quot;nodes\&quot;:[{\&quot;id\&quot;:\&quot;start\&quot;,\&quot;blockTypeId\&quot;:\&quot;WorkflowInput\&quot;,\&quot;position\&quot;:{\&quot;x\&quot;:160,\&quot;y\&quot;:160},\&quot;configuration\&quot;:{}},{\&quot;id\&quot;:\&quot;toggle\&quot;,\&quot;blockTypeId\&quot;:\&quot;SetProperty\&quot;,\&quot;position\&quot;:{\&quot;x\&quot;:400,\&quot;y\&quot;:160},\&quot;configuration\&quot;:{},\&quot;typeArguments\&quot;:{\&quot;T\&quot;:\&quot;Boolean\&quot;}}],\&quot;edges\&quot;:[{\&quot;id\&quot;:\&quot;start-&gt;toggle\&quot;,\&quot;sourceNodeId\&quot;:\&quot;start\&quot;,\&quot;targetNodeId\&quot;:\&quot;toggle\&quot;,\&quot;mappings\&quot;:{\&quot;Target\&quot;:{\&quot;type\&quot;:\&quot;literal\&quot;,\&quot;literalValue\&quot;:{\&quot;deviceId\&quot;:\&quot;{{input.device}}\&quot;,\&quot;key\&quot;:\&quot;fan.isOn\&quot;}},\&quot;Value\&quot;:{\&quot;type\&quot;:\&quot;literal\&quot;,\&quot;literalValue\&quot;:\&quot;{{input.on}}\&quot;}}}]}&quot;,
+  &quot;definitionJson&quot;: &quot;{\&quot;nodes\&quot;:[{\&quot;id\&quot;:\&quot;start\&quot;,\&quot;blockTypeId\&quot;:\&quot;WorkflowInput\&quot;,\&quot;position\&quot;:{\&quot;x\&quot;:160,\&quot;y\&quot;:160},\&quot;configuration\&quot;:{}},{\&quot;id\&quot;:\&quot;set-power\&quot;,\&quot;blockTypeId\&quot;:\&quot;SetProperty\&quot;,\&quot;position\&quot;:{\&quot;x\&quot;:400,\&quot;y\&quot;:160},\&quot;configuration\&quot;:{},\&quot;typeArguments\&quot;:{\&quot;T\&quot;:\&quot;Boolean\&quot;}}],\&quot;edges\&quot;:[{\&quot;id\&quot;:\&quot;start-&gt;set-power\&quot;,\&quot;sourceNodeId\&quot;:\&quot;start\&quot;,\&quot;targetNodeId\&quot;:\&quot;set-power\&quot;,\&quot;mappings\&quot;:{\&quot;Target\&quot;:{\&quot;type\&quot;:\&quot;literal\&quot;,\&quot;literalValue\&quot;:{\&quot;deviceId\&quot;:\&quot;{{input.device}}\&quot;,\&quot;key\&quot;:\&quot;fan.isOn\&quot;}},\&quot;Value\&quot;:{\&quot;type\&quot;:\&quot;literal\&quot;,\&quot;literalValue\&quot;:\&quot;{{input.on}}\&quot;}}}]}&quot;,
   &quot;inputs&quot;: [
     {
       &quot;name&quot;: &quot;device&quot;,
@@ -442,8 +443,8 @@ native JSON type (string id, number, object for a time range, boolean).</p>
 <td>It does not recurse into a bound value that itself looks like a placeholder.</td>
 </tr>
 <tr>
-<td>A declared default is not merged into the bindings.</td>
-<td>Validation treats &quot;has a default&quot; as satisfied, so an input left unbound ships the literal placeholder text into the generated workflow.</td>
+<td>An unbound input takes its declared default.</td>
+<td>The default is merged into the bindings before validation and substitution, with its native JSON type. An explicit value, including <code>false</code> or <code>0</code>, always wins. The merged values are stored on the installation, so update and repair render the same values. A default accepted at install therefore stays with the installation: a new version's default applies only to inputs that version adds or that have no stored value. A default must fit its selector, or the blueprint's schema is refused.</td>
 </tr>
 <tr>
 <td>The installation row and its workflow commit in one transaction.</td>
@@ -671,7 +672,7 @@ events are <code>blueprint.installation.created</code>, <code>blueprint.installa
 <tbody>
 <tr>
 <td>An installed blueprint's workflow contains literal placeholder text</td>
-<td>An input with a declared default was left unbound. Defaults are never merged into bindings.</td>
+<td>An optional input without a default was left unbound. Bind it, or give the input a default.</td>
 </tr>
 <tr>
 <td>An installation flips to a binding error</td>

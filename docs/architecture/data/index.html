@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Data and persistence · Reeve docs</title>
 <meta name="description" content="This page describes where Reeve keeps its state, how the schema is created and changed, how time series are stored and read, how data is retained and deleted, and how the alert registry and the System">
+<link rel="canonical" href="https://reeve-iot.dev/docs/architecture/data/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -360,10 +361,9 @@ replica that first claims it for three seconds; the claim is keyed on the value 
 that replica's stream, so a series returning to an earlier value is not taken for a copy. <strong>De-duplication
 fails open</strong>: with Redis unavailable every claim is granted, so an outage degrades to a row per replica,
 counted, never to a lost or delayed reading.</li>
-<li>Which replica ingests. Home Assistant discovery ingests on one lease-holding replica and ESPHome on
-the connection owner, both timing readings at receipt. Zigbee2MQTT state is sharded across replicas only
-when an operator opts in with <code>last_seen</code> enabled, because the broker reorders a device's burst across
-replicas and only a device timestamp repairs it.</li>
+<li>Which replica ingests. Zigbee2MQTT and Home Assistant discovery each ingest on one lease-holding
+replica, and ESPHome on the connection owner. Zigbee2MQTT times a reading by <code>last_seen</code> when the
+bridge sends it; the others time readings at receipt.</li>
 <li>Batch window. After a batch's first state update arrives the sink keeps it open for
 <code>DeviceIngest:BatchWindow</code> (20 ms, at most 500 ms) unless it is already full, so a queue holding 50 or more
 updates is written without waiting. Every state push, automation trigger and telemetry row is up to one
