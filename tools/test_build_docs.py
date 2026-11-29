@@ -1,4 +1,5 @@
 """Unit tests for the documentation generator. Run: python3 -m unittest discover -s tools"""
+import re
 import sys
 import tempfile
 import unittest
@@ -6,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from build_docs import INTERNAL_MENTION, Site  # noqa: E402
+from build_docs import INTERNAL_MENTION, SITE_ORIGIN, Site, canonical_url  # noqa: E402
 
 ADR_URL = "https://github.com/reeve-iot/reeve-workloads/blob/main/docs/adr/0016-an-example-record.md"
 
@@ -81,6 +82,38 @@ class NavigationTest(unittest.TestCase):
             site.pages = {"../CHANGELOG.md": None, "operations/README.md": None, "operations/deployment.md": None}
             site.nav_keys = {"", "../CHANGELOG.md", "operations/README.md", "operations/deployment.md"}
             self.assertEqual(site.navigation_problems(), [])
+
+
+class SitemapTest(unittest.TestCase):
+    def sitemap(self, keys):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Site(Path(tmp))
+            site.pages = {key: None for key in keys}
+            return site.sitemap_xml()
+
+    def test_lists_the_home_page_the_landing_page_and_every_page_as_a_directory_url(self):
+        xml = self.sitemap(["operations/README.md", "operations/deployment.md", "../CHANGELOG.md"])
+        locs = re.findall(r"<loc>([^<]+)</loc>", xml)
+        self.assertEqual(locs, [
+            f"{SITE_ORIGIN}/",
+            f"{SITE_ORIGIN}/docs/",
+            f"{SITE_ORIGIN}/docs/changelog/",
+            f"{SITE_ORIGIN}/docs/operations/",
+            f"{SITE_ORIGIN}/docs/operations/deployment/",
+        ])
+
+    def test_is_a_sitemaps_org_urlset_without_dates(self):
+        xml = self.sitemap(["faq.md"])
+        self.assertTrue(xml.startswith('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'))
+        self.assertNotIn("lastmod", xml)
+
+    def test_is_the_same_whatever_the_page_order(self):
+        self.assertEqual(self.sitemap(["faq.md", "operations/deployment.md"]),
+                         self.sitemap(["operations/deployment.md", "faq.md"]))
+
+    def test_the_canonical_url_of_the_landing_page_is_the_docs_directory(self):
+        self.assertEqual(canonical_url(""), f"{SITE_ORIGIN}/docs/")
+        self.assertEqual(canonical_url("faq"), f"{SITE_ORIGIN}/docs/faq/")
 
 
 class InternalMentionTest(unittest.TestCase):

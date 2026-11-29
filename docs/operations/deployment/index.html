@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Deployment · Reeve docs</title>
 <meta name="description" content="Reeve runs on Docker Compose on a single machine, or on Kubernetes through its Helm chart. Both read the same settings; Configuration names every one of them, and Requirements lists what the host must">
+<link rel="canonical" href="https://reeve-iot.dev/docs/operations/deployment/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -442,11 +443,11 @@ therefore refused while the replica is not serving, and plugins retry; the MQTT 
 <a href="../running-multiple-replicas/">Running multiple replicas</a> before enabling coordination or scaling out.</p>
 <h2 id="kubernetes-and-helm">Kubernetes and Helm</h2>
 <h3 id="installing-the-chart">Installing the chart</h3>
-<pre><code class="language-bash">helm install reeve oci://ghcr.io/reeve-iot/charts/reeve --version 1.0.0 \
+<pre><code class="language-bash">helm install reeve oci://ghcr.io/reeve-iot/charts/reeve --version 1.0.1 \
   --namespace &lt;namespace&gt; --create-namespace \
   -f values.yaml
 </code></pre>
-<p><code>helm show values oci://ghcr.io/reeve-iot/charts/reeve --version 1.0.0</code> prints every value with its default,
+<p><code>helm show values oci://ghcr.io/reeve-iot/charts/reeve --version 1.0.1</code> prints every value with its default,
 and <code>deploy/helm/reeve/values.example.yaml</code> in the repository is a starting point for your own <code>values.yaml</code>.
 Every value is described in <a href="../configuration/#helm-chart-values">Helm chart values</a>. The chart bundles no
 PostgreSQL: it points at a database you run. To install from a checkout instead, pass <code>./deploy/helm/reeve</code>
@@ -594,7 +595,7 @@ on the remote cluster, bound to the kubeconfig identity.</p>
 </table></div>
 <h3 id="node-preparation">Node preparation</h3>
 <p>Label the nodes that carry hardware, then pin the workloads that need it: <code>reeve-iot.dev/ble</code>,
-<code>reeve-iot.dev/has-thread-radio</code>, <code>reeve-iot.dev/has-zwave-radio</code>, <code>reeve-iot.dev/lan-reachable</code>.</p>
+<code>reeve-iot.dev/has-thread-radio</code>, <code>reeve-iot.dev/lan-reachable</code>.</p>
 <ul>
 <li>A privileged adapter needs the namespace's pod-security level to permit privileged pods. Keep the
 stricter warn and audit levels.</li>
@@ -705,7 +706,7 @@ spec:
   source:
     repoURL: ghcr.io/reeve-iot/charts
     chart: reeve
-    targetRevision: 1.0.0
+    targetRevision: 1.0.1
     helm:
       valuesObject:
         argocd:
@@ -876,7 +877,7 @@ socket. Moving off Docker before clustering is in <a href="../troubleshooting/">
 </table></div>
 <p>A workload only talks to Reeve, so on Docker it stays on the container network.</p>
 <h3 id="retained-data">Retained data</h3>
-<p>Critical retained data (Matter and Thread fabric material, Bluetooth bind keys, Z-Wave keys) is never
+<p>Critical retained data (Matter and Thread fabric material, Bluetooth bind keys) is never
 deleted automatically. Volumes carry a criticality label so a backup selector can pick them up. Adoption,
 drift detection and teardown key on the workload-instance label, never on a reconstructed name. An adopted
 claim must exist or the operation fails (no path provisions a fresh empty volume in its place), and at most

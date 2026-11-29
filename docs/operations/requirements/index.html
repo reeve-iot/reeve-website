@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Requirements · Reeve docs</title>
 <meta name="description" content="What a Reeve installation needs from the machines, the network and the clients. How to install it is in Deployment.">
+<link rel="canonical" href="https://reeve-iot.dev/docs/operations/requirements/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -221,7 +222,7 @@ GitHub
 Bring your own; see <a href="../observability/">Observability</a> and <a href="../backup-and-restore/">Backup and restore</a>.</p>
 <h2 id="platform">Platform</h2>
 <ul>
-<li><strong>Images.</strong> The published images (<code>ghcr.io/reeve-iot/reeve-backend</code>, <code>reeve-frontend</code> and <code>reeve-matter-bridge</code>) are linux/amd64. The backend image is built on Microsoft's
+<li><strong>Images.</strong> The published images (<code>ghcr.io/reeve-iot/reeve-backend</code>, <code>reeve-frontend</code> and <code>reeve-matter-bridge</code>) are multi-architecture images for linux/amd64 and linux/arm64. The backend image is built on Microsoft's
 <code>aspnet:11.0</code> image, whose userland is Ubuntu 26.04 LTS (glibc 2.43); an image you derive from it
 installs Ubuntu 26.04 packages. The machine's own distribution does not matter to the containers.</li>
 <li><strong>Docker Compose.</strong> Docker Engine with the Compose plugin (profiles and <code>--profile '*'</code> are used). The
@@ -268,18 +269,18 @@ requests, not in steady running.</p>
 </tr>
 <tr>
 <td>arm64 with LSE atomics (Armv8.1 and newer)</td>
-<td>from an image you build</td>
+<td>yes</td>
 <td>Precompiled code is used</td>
 </tr>
 <tr>
 <td>arm64 without LSE (Armv8.0)</td>
-<td>from an image you build</td>
+<td>yes</td>
 <td>Slower, as for x86-64-v2</td>
 </tr>
 <tr>
 <td>32-bit (x86, armv7), including a 32-bit system on a 64-bit processor</td>
 <td><strong>no</strong></td>
-<td>No backend image builds for it</td>
+<td>No image is published for it</td>
 </tr>
 </tbody>
 </table></div>
@@ -293,10 +294,9 @@ means Reeve does not run. The flags behind them are in <code>/proc/cpuinfo</code
 minimum, <code>avx2</code>, <code>bmi2</code>, <code>fma</code>, <code>f16c</code>, <code>movbe</code> and <code>abm</code> (LZCNT) for the precompiled code.</li>
 <li><strong>arm64.</strong> <code>grep -m1 Features /proc/cpuinfo</code> lists <code>atomics</code> when the processor has LSE.</li>
 </ul>
-<p>The published images are amd64 only; for arm64, build the backend image yourself with
-<code>docker buildx build --platform linux/arm64</code>, which compiles it for arm64; see
-<a href="../../development/image-builds/#readytorun">Image builds</a>. On a slow machine that compiles its start-up just
-in time, raise <code>Bootstrap:MaxStartupSeconds</code> (60 s) if the start-up watchdog ends the boot with exit code
+<p>Docker and Kubernetes pull the image that matches the node's architecture. The backend image for arm64 is
+compiled for arm64; see <a href="../../development/image-builds/#readytorun">Image builds</a>. On a slow machine that compiles
+its start-up just in time, raise <code>Bootstrap:MaxStartupSeconds</code> (60 s) if the start-up watchdog ends the boot with exit code
 75; see <a href="../configuration/#bootstrap-and-safe-mode">Bootstrap and safe mode</a>.</p>
 <h2 id="sizing">Sizing</h2>
 <p>The Compose stack's limits are a working starting point for a typical installation:</p>

@@ -5,7 +5,7 @@ Usage: python3 tools/build_docs.py PATH_TO_REEVE_CHECKOUT
 
 Reads PATH/docs/**/*.md and PATH/CHANGELOG.md, renders every page into the
 site's documentation layout and writes docs/**/index.html, docs/assets/ and
-docs/search-index.json. Everything under docs/ is generated: edit the Markdown
+docs/search-index.json, plus sitemap.xml and robots.txt at the site root. Everything under docs/ is generated: edit the Markdown
 in the Reeve repository, or the templates and navigation here, and rebuild.
 """
 
@@ -24,6 +24,7 @@ from markdown_it.token import Token
 SITE = Path(__file__).resolve().parent.parent
 OUT = SITE / "docs"
 TEMPLATES = SITE / "tools" / "templates"
+SITE_ORIGIN = "https://reeve-iot.dev"
 REPO_URL = "https://github.com/reeve-iot/reeve"
 CHANGELOG = "../CHANGELOG.md"
 
@@ -250,6 +251,11 @@ def url_from(from_dir, to_dir, fragment=""):
     return url + (("#" + fragment) if fragment else "")
 
 
+def canonical_url(page_dir):
+    """Absolute URL of the documentation page in docs/<page_dir>/."""
+    return f"{SITE_ORIGIN}/docs/" + (page_dir + "/" if page_dir else "")
+
+
 def root_from(page_dir):
     depth = 1 + (len(page_dir.split("/")) if page_dir else 0)
     return "../" * depth
@@ -401,11 +407,20 @@ class Site:
             description = html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", first.group(1)))).strip()
         return title or posixpath.basename(key), (description or "")[:200], body, headings
 
+    def sitemap_xml(self):
+        """sitemap.xml: the home page and every documentation page, in a fixed order and without dates."""
+        urls = [SITE_ORIGIN + "/", canonical_url("")]
+        urls += sorted(canonical_url(out_dir_for(key)) for key in self.pages)
+        entries = "".join(f"  <url><loc>{html.escape(url)}</loc></url>\n" for url in dict.fromkeys(urls))
+        return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + entries + "</urlset>\n")
+
     def write_page(self, key, title, description, main):
         page_dir = out_dir_for(key)
         template = (TEMPLATES / "page.html").read_text(encoding="utf-8")
         page = (template.replace("{{title}}", html.escape(title))
                 .replace("{{description}}", html.escape(description, quote=True))
+                .replace("{{canonical}}", html.escape(canonical_url(page_dir), quote=True))
                 .replace("{{nav}}", self.render_nav(key))
                 .replace("{{main}}", main)
                 .replace("{{root}}", root_from(page_dir)))
@@ -453,6 +468,9 @@ class Site:
                         "Install, run, secure and extend Reeve, the self-hosted home automation platform.", landing)
         index.insert(0, {"t": "Documentation", "g": "Get started", "u": "docs/", "h": [["Quick start", "quick-start"]]})
         (OUT / "search-index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+        (SITE / "sitemap.xml").write_text(self.sitemap_xml(), encoding="utf-8")
+        (SITE / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE_ORIGIN}/sitemap.xml\n", encoding="utf-8")
 
         for key, target_key, fragment, href in self.links:
             if target_key not in self.ids:

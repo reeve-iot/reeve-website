@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Upgrading · Reeve docs</title>
 <meta name="description" content="How to move a Reeve installation to another release and back. This page holds the rules that apply to every upgrade. What a particular release changes, and any step it needs, is in the changelog. Read">
+<link rel="canonical" href="https://reeve-iot.dev/docs/operations/upgrading/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -164,7 +165,7 @@ GitHub
 <article class="doc">
 <h1 id="upgrading">Upgrading</h1>
 <p>How to move a Reeve installation to another release and back. This page holds the rules that apply to every upgrade. What a particular release changes, and any step it needs, is in <a href="../../changelog/">the changelog</a>. Read the entries of every release between the running build and the target before you start.</p>
-<p>Reeve 1.0.0 is the first release, so there is nothing to upgrade from yet. The rules below describe how later releases move: which roll replica by replica, which need every replica stopped first, and what the backend does on its own at boot.</p>
+<p>The rules below describe how later releases move: which roll replica by replica, which need every replica stopped first, and what the backend does on its own at boot.</p>
 <h2 id="version-compatibility">Version compatibility</h2>
 <p>Every backend assembly reports one host version, set in <code>backend/Directory.Build.props</code>. It is the host's capability and contract line: the number a plugin manifest's <code>minBackendVersion</code> and a widget or blueprint's <code>compatibility.minAppVersion</code> are checked against. It is not a marketing version.</p>
 <ul>
@@ -174,7 +175,7 @@ GitHub
 </ul>
 <h3 id="the-window-reeverollfrom">The window: <code>ReeveRollFrom</code></h3>
 <p>A build also carries <code>ReeveRollFrom</code>, the oldest host build it may serve beside. It is a plain <code>X.Y.Z</code> at or below the build's own core, and the build fails to compile otherwise. Empty means the exact build only. A build accepts every build whose version is at least its <code>ReeveRollFrom</code>, with build metadata ignored. The window has no upper bound.</p>
-<p>A release sets it with a <code>&lt;ReeveRollFrom&gt;</code> property in <code>backend/Directory.Build.props</code>, or with the <code>REEVE_ROLL_FROM</code> build argument of the backend Dockerfile, and states it in its <a href="../../changelog/">changelog</a> entry. Release 1.0.0 has no predecessor, leaves it unset, and runs only beside builds of its own version.</p>
+<p>A release sets it with a <code>&lt;ReeveRollFrom&gt;</code> property in <code>backend/Directory.Build.props</code>, or with the <code>REEVE_ROLL_FROM</code> build argument of the backend Dockerfile, and states it in its <a href="../../changelog/">changelog</a> entry. Release 1.0.0 has no predecessor, leaves it unset, and runs only beside builds of its own version. Release 1.0.1 sets it to 1.0.0, so an upgrade from 1.0.0 rolls. Because 1.0.0 serves only beside its own build, going back from 1.0.1 to 1.0.0 is a full stop, and a 1.0.0 replica that restarts during that roll refuses until it is replaced.</p>
 <p>Whether a release rolls follows from that window:</p>
 <ul>
 <li>Inside the window, every replica is replaced one at a time while the others serve (<a href="#upgrading-a-release-rolls-replica-by-replica">rolling</a>).</li>
