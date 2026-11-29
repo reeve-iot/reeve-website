@@ -1,5 +1,8 @@
 (function () {
-  var root = document.body.getAttribute("data-root") || "./";
+  // The site root is the folder above this script's assets/ folder. Taking it from the script's own URL, not from
+  // page text, keeps every link and fetch below on this site.
+  var script = document.currentScript;
+  var root = script && script.src ? new URL("../", script.src).href : "./";
 
   // The whole menu folds on narrow screens; keep it open where the sidebar has room.
   var menu = document.querySelector(".docs-menu");
