@@ -120,7 +120,6 @@ GitHub
 <a href="../plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -392,6 +391,12 @@ reason is <code>NotAdmitted</code> when the concurrency mode or safe mode did no
 <code>WaitForDuration</code> never parks such a run: it sleeps in place and the script waits.</p>
 <h2 id="triggers">Triggers</h2>
 <p>Each trigger type is a plugin registered under a string id. Triggers run off the request thread.</p>
+<p>A plugin's trigger type id must be its own. A plugin that runs in a pool describes its trigger types, and the backend
+registers them from that description: an id that is already registered by a built-in or WASM type, or by
+another plugin, is refused for that plugin alone, logged, and the plugin's other trigger types are registered. A
+plugin's types follow its installed version and are removed when it is uninstalled. The trigger types of a pooled
+plugin are available once the pool described the plugin, at once when its description is stored, and its triggers
+wait for no restart after an install or an update: an update re-arms them on the new version at the next sync.</p>
 <p><strong>Where they run.</strong> <code>Cron</code>, <code>Sun</code>, <code>Webhook</code> and every third-party or WASM trigger type run on <strong>one</strong> replica, the
 one that holds the <code>trigger-host</code> role. When that replica drains or loses the role, its triggers stop firing. The other
 types (<code>StateChange</code>, <code>DeviceEvent</code>, the geofence and camera types) are armed on <strong>every</strong> replica, so the replica that
@@ -410,7 +415,7 @@ fires with a warning.</p>
 occurrence carries identically, never from a replica's clock. Sources with an observed-at (Zigbee2MQTT <code>last_seen</code>,
 plugins setting <code>LastUpdateUtc</code>, helper change times, location fixes, geofence crossings, events with an observed-at)
 get a key that names the occurrence. Sources without one (Zigbee2MQTT without <code>last_seen</code>, Home Assistant discovery,
-virtual devices, a WASM driver's <code>device_emit_state</code>) get a key from a hash of the payload, which names only the
+virtual devices, a WASM plugin's <code>device_emit_state</code>) get a key from a hash of the payload, which names only the
 payload.</p>
 <p>A state snapshot with no observed-at, no raw payload and no canonical values has no key. The trigger refuses it with a
 logged warning instead of firing on every replica. A producer event id (Frigate's names a tracked object that several
@@ -432,10 +437,17 @@ from its row. Until a replica has rebuilt it, a run from the old plugin is refus
 so a stale plugin never answers an event the new configuration ignores. Editing the workflow, inputs or debug mode
 rebuilds nothing, and the next run on any replica uses the new values, including one already queued. A changed plugin
 grant re-arms an armed WASM trigger.</p>
-<p>Each trigger's <code>StartAsync</code> gets 5 s. A start that throws or times out writes an in-memory failed-to-arm record
-(reason <code>TimedOut</code>, or <code>Faulted</code> with the exception message, and the UTC time), cleared when the trigger arms. An
-abandoned start is never armed and cannot fire an automation. A start that never finishes leaves the trigger unarmed
-until the process restarts, and System status shows <code>automation.trigger_unarmed</code> (see <a href="#traps">Traps</a>).</p>
+<p>Each trigger's <code>StartAsync</code> gets 5 s. A start that throws or times out writes an in-memory failed-to-arm record (reason
+<code>TimedOut</code>, or <code>Faulted</code> with the exception message, and the UTC time), cleared when the trigger arms. An abandoned
+start is never armed and cannot fire an automation. A start that never finishes leaves a built-in or WASM trigger
+unarmed until the process restarts, and System status shows <code>automation.trigger_unarmed</code> (see <a href="#traps">Traps</a>).</p>
+<p>A trigger of a plugin that runs in a pool is armed again after its pool restarted. The restart ends the trigger's scope
+in the pool, and the next sync after a pool is published again stops the lost trigger and starts a new one in the same
+pass. A start while no pool is published fails at once instead of waiting for one, so a restart that outlasts a pass
+leaves the trigger unarmed until the pass after the pool is back, and System status shows <code>automation.trigger_unarmed</code>
+only under the same bound as any failed start (30 s and two passes). A pooled trigger whose <code>StartAsync</code> never returns
+is retried at every pass instead: each try leaves its hung start in the pool until the pool restarts, and the alert
+names the trigger after 30 s and two passes.</p>
 <h3 id="trigger-types">Trigger types</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -740,12 +752,21 @@ boundary, or &quot;inside below 20 and after sunset&quot; would go silent when s
 (<code>TriggerContext.OwnerId</code> is the automation author's user id). A stored value for that key is overwritten.</p>
 <h2 id="blocks">Blocks</h2>
 <p>Block factories declare their input ports, output ports, sub-canvas names and configuration schema. The config panel,
-sub-canvas navigation and the palette are generated from those declarations. Plugins register further block types
-through the block-plugin interface. <code>*</code> marks a required input. Any input port also accepts an <code>expr:</code> expression.</p>
+sub-canvas navigation and the palette are generated from those declarations. Plugins register further action
+blocks through the block-plugin interface; only the host's own blocks hold sub-canvases, suspend or evaluate
+expressions (see <a href="../../development/plugin-authoring/#workflow-blocks-are-actions">plugin authoring</a>). <code>*</code> marks a required input. Any input port also accepts an <code>expr:</code> expression.</p>
 <p><strong>A block the host cannot describe is not registered.</strong> A plugin block that throws while the host reads its
 description (for example one built against an incompatible SDK) is refused at registration and logged at Error with
 its block type id. It is then absent from the palette and from every run, as an uninstalled one is. Rebuild the plugin
-against a compatible SDK.</p>
+against a compatible SDK. For a plugin that runs in a pool the pool reads the description: a block that throws while
+the pool reads it fails the description of the whole assembly, so none of the plugin's blocks is described and every
+pooled type of that assembly fails to start with <code>factory_failed</code> naming the block factory class.</p>
+<p>The backend registers the blocks of a pooled plugin from that description when it starts, after the pool is up. Until
+every such plugin's blocks are registered, or the 30 s budget of that pass has ended, a new run is skipped and a parked
+run that is due waits: nothing starts, resumes or recovers, so a run is never abandoned for a block that is not
+registered yet. A run that a trigger would have started in that window is skipped, not queued, and a parked run resumes
+after the window ends. Nothing is held when the descriptions of all pooled plugins are stored, which is every start of
+an unchanged build, or when no plugin is pooled.</p>
 <p>The engine merges node configuration into any input a wire did not fill. So an input port is authorable only when the
 factory also declares a config field of the same name, and that field must be <code>Required: false</code>. Ports with no
 literal form (pickers) have no such field.</p>
@@ -1194,20 +1215,32 @@ over everything below. A <code>retryCount</code> or <code>retryBackoffSeconds</c
 is retried and any other runs once. The editor shows this as <strong>Default: the block decides</strong>. A plugin block forwards
 what its plugin declares, and a WASM descriptor that omits the field counts as <code>false</code>. With the key <code>false</code>, a silent
 node is retried whatever its block says.</p>
-<p>A retry covers a fixed list of exception types: a timeout, an <code>HttpRequestException</code>, and a <code>TaskCanceledException</code>
-the run itself did not cause. Anything else fails on the first attempt. <code>HttpRequest</code> with <code>ThrowOnFailure</code> raises an
-<code>HttpRequestException</code> for any non-success status, a refused egress and a malformed URL alike, so a POST answered 409
-is sent again wherever that node's retry is on. A retry repeats the block three times after the first attempt unless
-the node stores another count. The backoff starts from <code>retryBackoffSeconds</code> (one second when unset) and grows
-exponentially with jitter. A workflow's own <code>retryPolicy</code> is separate: it re-runs the whole graph on an ordinary
-failure, blocks that said <code>false</code> included.</p>
+<p>A retry covers a fixed list of exception types: a timeout, an <code>HttpRequestException</code>, and a <code>TaskCanceledException</code> the
+run itself did not cause. Anything else fails on the first attempt. <code>HttpRequest</code> with <code>ThrowOnFailure</code> raises an
+<code>HttpRequestException</code> for any non-success status, a refused egress and a malformed URL alike, so a POST answered 409 is
+sent again wherever that node's retry is on. A retry repeats the block three times after the first attempt unless the
+node stores another count. The backoff starts from <code>retryBackoffSeconds</code> (one second when unset) and grows exponentially
+with jitter. A workflow's own <code>retryPolicy</code> is separate: it re-runs the whole graph on an ordinary failure, blocks that
+said <code>false</code> included. A block of a pooled plugin whose pool is lost while it runs, or is not running when its type is
+verified at the block's first use, fails with the code <code>plugin-pool-lost</code>, an <code>HttpRequestException</code>, so a node that
+retries runs it again in a fresh pool scope once the pool is back, and a node that does not goes through its error
+policy. The codes <code>plugin-block-input-too-large</code> and <code>plugin-block-input-not-carried</code> are not retried: the first means
+the inputs do not fit into one pool call of 1 MiB, the second that an input holds a value that cannot be written as
+JSON.</p>
 <p>Retries are exhausted <strong>first</strong>. The node's error policy applies only afterwards. Three failures escape the policy and
 fail the run whatever it says: a definition the engine cannot read, a wait below the root canvas, and a state row a
 peer has reclaimed. The error object exposed downstream is normalized. Raw exceptions and stack traces never reach a
 downstream handler or a plugin:</p>
-<pre><code class="language-json">{ &quot;type&quot;: &quot;…&quot;, &quot;message&quot;: &quot;…&quot;, &quot;blockTypeId&quot;: &quot;HttpRequest&quot;, &quot;nodeId&quot;: &quot;…&quot;,
+<pre><code class="language-json">{ &quot;type&quot;: &quot;…&quot;, &quot;exceptionType&quot;: &quot;…&quot;, &quot;code&quot;: &quot;…&quot;, &quot;message&quot;: &quot;…&quot;, &quot;blockTypeId&quot;: &quot;HttpRequest&quot;, &quot;nodeId&quot;: &quot;…&quot;,
   &quot;caughtBy&quot;: &quot;TryCatch | errorPolicy | null&quot;, &quot;policy&quot;: &quot;EmitError | FailWorkflow | …&quot;, &quot;timestampUtc&quot;: &quot;…&quot; }
 </code></pre>
+<p><code>type</code> and <code>exceptionType</code> are the short name of the exception, and <code>code</code> is the code the exception carries, or
+<code>block-failed</code> when it carries none. A block of a pooled plugin adds these codes: <code>plugin-pool-lost</code> when its pool was
+lost while it ran, <code>plugin-block-input-too-large</code> and <code>plugin-block-input-not-carried</code> when its inputs cannot cross to
+the pool, and <code>block-output-too-large</code> and <code>block-output-type-mismatch</code> when its outputs cannot cross back or do not
+read as the port type. A failure of such a block that carries no code, is not an <code>HttpRequestException</code> and is not a
+<code>TaskCanceledException</code> has the type <code>PooledBlockException</code>, and its message starts with the type name of the
+exception the block threw.</p>
 <p>Execution status is one of <code>Running</code>, <code>Succeeded</code>, <code>Failed</code>, <code>Cancelled</code>, <code>TimedOut</code>. &quot;Skipped&quot; is not an execution
 status (a single-mode skip is an audit event), but steps use <code>Succeeded</code>, <code>Failed</code> or <code>Skipped</code>. <code>Cancelled</code> covers
 host shutdown, restart supersession and operator cancel, and a cancelled row without an operator request carries a
@@ -1547,7 +1580,10 @@ a fire through uncounted.</p>
 </table></div>
 <p><strong>A webhook is a fire signal, not a data channel.</strong> The body is <strong>not</strong> mapped into workflow input ports, and the
 workflow runs with its own defaults. For an accepted call, the body, headers (minus the secret) and source address are
-stored as an invocation record for inspection and replay only.</p>
+stored as an invocation record for inspection and replay only. The records are kept under the id and shown only to
+the user whose trigger holds it. When an id that no trigger holds is claimed again (its owner deleted the trigger, the
+automation or the account), the history recorded under it is deleted first, so the next owner never sees the previous
+owner's calls.</p>
 <p>There is no body-signature scheme. The header secret is the whole auth model, and <strong>an unconfigured secret leaves that
 id open to anyone who can reach the endpoint.</strong> An unknown id, an inactive trigger and a wrong secret all return the
 same not-found response so ids cannot be enumerated. A missing or wrong secret is written to the backend log with the

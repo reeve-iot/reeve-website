@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -199,7 +198,7 @@ GitHub
 <tr>
 <td>MQTT broker</td>
 <td>only for MQTT integrations</td>
-<td>Zigbee2MQTT and MQTT-publish plugins, which connect to the broker named in their configuration. Reeve ships none: run your own, any MQTT 3.1.1 or 5 broker. The host itself and sidecar workloads never use one</td>
+<td>Zigbee2MQTT and the other MQTT plugins, which connect to the broker named in their configuration. Reeve ships none: run your own, any MQTT 3.1.1 or 5 broker. The host itself and sidecar workloads never use one</td>
 </tr>
 <tr>
 <td>Matter bridge sidecar</td>
@@ -223,7 +222,7 @@ Bring your own; see <a href="../observability/">Observability</a> and <a href=".
 <h2 id="platform">Platform</h2>
 <ul>
 <li><strong>Images.</strong> The published images (<code>ghcr.io/reeve-iot/reeve-backend</code>, <code>reeve-frontend</code> and <code>reeve-matter-bridge</code>) are multi-architecture images for linux/amd64 and linux/arm64. The backend image is built on Microsoft's
-<code>aspnet:11.0</code> image, whose userland is Ubuntu 26.04 LTS (glibc 2.43); an image you derive from it
+<code>aspnet:11.0</code> image, whose userland is Ubuntu 26.04 LTS (glibc 2.43, OpenSSL 3.5); an image you derive from it
 installs Ubuntu 26.04 packages. The machine's own distribution does not matter to the containers.</li>
 <li><strong>Docker Compose.</strong> Docker Engine with the Compose plugin (profiles and <code>--profile '*'</code> are used). The
 Docker workload provider needs the daemon socket and the host's docker group id, which only the opt-in
@@ -233,7 +232,8 @@ Docker-compatible socket.</li>
 native sleep action, which needs 1.30. Optional pieces the chart can use: an ingress
 controller (the chart's annotations target ingress-nginx), the External Secrets Operator, the Prometheus
 Operator for the ServiceMonitor, Multus for network attachments, and a PostgreSQL operator such as CloudNativePG. Workload user namespaces need Kubernetes 1.33 or newer and a
-runtime that supports them (idmap mounts for tmpfs need Linux 6.3 or newer).</li>
+runtime that supports them (idmap mounts for tmpfs need Linux 6.3 or newer). A workload with a pinned
+<code>security.appArmorProfile</code> runs only on nodes that have AppArmor enabled and the profile loaded.</li>
 <li><strong>Building from source.</strong> The .NET 11 SDK and Node.js 26; see
 <a href="../../development/getting-started/">Getting started</a>.</li>
 </ul>
@@ -334,11 +334,15 @@ its start-up just in time, raise <code>Bootstrap:MaxStartupSeconds</code> (60 s)
 </tr>
 </tbody>
 </table></div>
-<p>The chart requests 250m CPU and 512 MiB for each backend replica, limited to 1 CPU and 1 GiB. Plugins load
-in-process, and an install or update holds its new artifact beside what is already resident, so raise the
-backend's limit with the number of plugins. The cluster library's default timings are sized for a small
-node of the Raspberry Pi 4 class; see <a href="../running-multiple-replicas/#timings">Running multiple replicas</a>.
-Disk use is dominated by telemetry history and its retention; see
+<p>The chart requests 250m CPU and 512 MiB for each backend replica, limited to 1 CPU and 1 GiB. Plugins run in
+the pool process, a child of the backend in the same container, so their memory counts against that limit, and an
+install or update holds its new artifact beside what is already resident. Raise the backend's limit with the number of
+plugins. In one measurement with 17 plugin types installed and 15 instances running, none of them attached to a real
+device, the pool process held about 160 MiB, flat over two hours, and the container's memory, which is what the limit
+counts, was between 434 and 552 MiB in the samples, about half of the chart's 1 GiB limit; the measured stack set no
+limit. Devices and their traffic add to that, and this is one measurement, not a guarantee. The cluster library's
+default timings are sized for a small node of the Raspberry Pi 4 class; see <a href="../running-multiple-replicas/#timings">Running multiple
+replicas</a>. Disk use is dominated by telemetry history and its retention; see
 <a href="../configuration/#history-and-retention">History and retention</a>.</p>
 <h2 id="database">Database</h2>
 <ul>
@@ -351,6 +355,9 @@ the backend refuses a connection that has either.</li>
 <li>With a standby, synchronous replication, and <code>wal_receiver_status_interval</code> at 1 s; see
 <a href="../deployment/#postgresql-with-a-standby-cloudnativepg">PostgreSQL with a standby</a>.</li>
 <li>Enough <code>max_connections</code> for every replica's pools; see <a href="../configuration/#database">Database</a>.</li>
+<li>Over TLS, <code>ssl_groups</code> listing the hybrid group first, for example
+<code>ssl_groups = 'X25519MLKEM768:X25519:prime256v1'</code> on a server built with OpenSSL 3.5 or newer. PostgreSQL 18's
+default list is classical only, so the backend, which offers the hybrid, otherwise agrees on X25519.</li>
 </ul>
 <h2 id="network">Network</h2>
 <ul>
@@ -358,6 +365,11 @@ the backend refuses a connection that has either.</li>
 own. A reverse proxy in front must pass WebSocket upgrades on <code>/hubs</code> and <code>/ws/workloads</code>, keep read
 timeouts above the 25-second workload heartbeat, and must not compress the API or hub paths; see
 <a href="../deployment/#network-policy-and-ingress">Network policy and ingress</a>.</li>
+<li><strong>A hybrid key exchange at your TLS edge.</strong> The edge should offer X25519MLKEM768 (X25519 combined with ML-KEM-768),
+so that recorded traffic stays unreadable to a future quantum computer; current Chrome, Firefox and Safari offer it.
+nginx built with OpenSSL 3.5 or newer does by default, and so do Traefik and Caddy built with Go 1.24 or newer, unless
+their group or curve list is set by hand. The backend's own outbound TLS already offers it; see
+<a href="../../architecture/security/network-egress/#key-exchange">key exchange</a>.</li>
 <li><strong>HTTPS and a domain for passkeys.</strong> The WebAuthn relying-party id is a registrable domain or
 <code>localhost</code>, never an IP address, and browsers allow passkeys only in a secure context. Passkeys in the
 Android app also need <code>/.well-known/assetlinks.json</code> served as JSON; see

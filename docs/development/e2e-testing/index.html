@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -177,19 +176,19 @@ GitHub
 <tbody>
 <tr>
 <td>Backend unit</td>
-<td>xUnit with FluentAssertions and NSubstitute</td>
+<td>xUnit v3 with AwesomeAssertions and NSubstitute</td>
 <td>One class and its collaborators</td>
 <td>Nothing about the database provider. Much of this tier runs on the in-memory provider</td>
 </tr>
 <tr>
 <td>Backend integration (API)</td>
-<td>xUnit over the real application</td>
+<td>xUnit v3 over the real application</td>
 <td>The whole stack</td>
-<td>Containerised PostgreSQL/TimescaleDB, Redis and MQTT. In-memory or file-database substitutes for persistence or session storage are not allowed</td>
+<td>Containerised PostgreSQL/TimescaleDB and Redis. In-memory or file-database substitutes for persistence or session storage are not allowed</td>
 </tr>
 <tr>
 <td>Backend integration (infrastructure)</td>
-<td>xUnit</td>
+<td>xUnit v3</td>
 <td>The persistence layer</td>
 <td>A throwaway database force-dropped and recreated per test, with the real migration applied</td>
 </tr>
@@ -201,7 +200,7 @@ GitHub
 </tr>
 <tr>
 <td>Mobile unit</td>
-<td>xUnit against the platform-free core project only</td>
+<td>xUnit v3 against the platform-free core project only</td>
 <td>View models and services</td>
 <td>No page, host, activity or container can be constructed</td>
 </tr>
@@ -213,9 +212,11 @@ GitHub
 </tr>
 </tbody>
 </table></div>
-<p>Continuous integration (<code>.github/workflows/ci.yml</code>) runs the unit tiers and the integration tiers on every push to
-<code>main</code> and on every pull request. The full Playwright suite runs on demand in <code>.github/workflows/e2e.yml</code> (Actions tab). Locally, run the
-tests your change can reach; <a href="../getting-started/#test">getting started</a> has the commands.</p>
+<p>Continuous integration (<code>.github/workflows/ci.yml</code>) runs the unit tiers, the integration tiers and the full Playwright
+suite (<code>.github/workflows/e2e.yml</code>) every night on the newest <code>main</code>, and on every pull request and push to <code>main</code>
+that changes a path the tier depends on.
+The Playwright suite can also be started by hand from the Actions tab. Locally, run the tests your change can reach;
+<a href="../getting-started/#test">getting started</a> has the commands.</p>
 <h2 id="testing-rules">Testing rules</h2>
 <h3 id="what-a-test-proves">What a test proves</h3>
 <ul>
@@ -385,9 +386,13 @@ without further setup.</p>
 </table></div>
 <p>With <code>CI</code> set, <code>forbidOnly</code> is on. The browsers need their system libraries. <code>npm run e2e:install</code> runs <code>playwright install --with-deps</code>.</p>
 <h3 id="in-github-actions">In GitHub Actions</h3>
-<p><code>.github/workflows/e2e.yml</code> runs the same steps on demand from the Actions tab (<code>workflow_dispatch</code>). It pulls the
+<p><code>.github/workflows/e2e.yml</code> runs the same steps. CI calls it every night, and on a pull request or a push to <code>main</code>
+that changes the backend, the frontend, <code>services/adapter-protocol/</code> or the E2E stack in <code>deploy/</code>; it can also be
+started by hand from the Actions tab (<code>workflow_dispatch</code>). It pulls the
 virtual-devices simulator image, runs <code>deploy/e2e/up.sh</code>, which builds the images, starts the stack and waits for
 <code>/api/auth/login-options</code>, installs the frontend and a Chromium build, and runs the Playwright suite.</p>
+<p>Every native plugin type runs in the pool process, so the suite runs the <code>virtual-devices</code> and <code>notifications</code> plugin
+types there. See the CI section of <a href="https://github.com/reeve-iot/reeve/blob/main/deploy/e2e/README.md#running-in-ci">deploy/e2e/README.md</a>.</p>
 <p>Support helpers live in <code>frontend/e2e/support/</code>: an authenticated API client, bootstrap credential handling, UI
 helpers, broker publishing, virtual-device seeding and assertions, notification and mail helpers, workflow builders and
 the clock control.</p>
@@ -439,14 +444,17 @@ every step. No CI job runs it. A contributor starts it by hand before changing a
 upgrade. It takes about 35 minutes forwards only and 55 as a round trip.</p>
 <p><strong>Running it.</strong> It needs Docker with Compose and Buildx, <code>oras</code>, a full clone with the release tags, and the WASM
 fixtures under <code>backend/tests/Fixtures/wasm/</code>. <code>BACKEND_IMAGE</code> is the registry path of the
-backend image without a tag, <code>ghcr.io/reeve-iot/reeve-backend</code> for the published releases.</p>
+backend image without a tag, <code>ghcr.io/reeve-iot/reeve-backend</code> for the published releases. The old side is pulled as
+<code>BACKEND_IMAGE:&lt;version&gt;</code>, the release's version without the <code>v</code>, and <code>--check-image</code> refuses when that reference is not
+in the registry. The harness reads Redis inside the Redis container with the password of the stack's secret, never from
+a command line of the host.</p>
 <pre><code class="language-bash">export BACKEND_IMAGE=ghcr.io/reeve-iot/reeve-backend
 python3 tools/roll-pair.py --check-image | tee roll-pair.txt
 python3 tools/roll-harness/roll.py --project reeve-roll-local --pair-file roll-pair.txt --out roll-out
 </code></pre>
 <p>The driver joins the stack's network through <code>deploy/e2e/ci-join-network.sh</code>, so it expects to run in a container on
 the same Docker daemon. <code>ROLL_JOIN_NETWORK=0</code> skips that step. <code>--self-test</code> on either script runs its own unit checks
-without a stack.</p>
+without a stack. CI runs both self-tests in the build job.</p>
 <p><strong>Pair.</strong> <code>tools/roll-pair.py</code> picks the old release and the mode, and refuses a pair with a named reason: the old
 core is below the candidate's, or equal with the old commit a strict ancestor of the candidate's. Releases are tags
 <code>vX.Y.Z</code>, and release candidates are never the old side.</p>
@@ -504,12 +512,12 @@ polls for an absence.</p>
 <tr>
 <td>2</td>
 <td>an event fires once</td>
-<td>a StateChange trigger on the MQTT fixture's switch. Per step the fire claim keys are cleared, OFF then ON is published, and exactly one run and one <code>holder-claim:fire:*</code> key are expected. The stack widens <code>Workflow:Engine:FireDedupWindowSeconds</code> to 120 s so the key outlives the wait for the run</td>
+<td>a StateChange trigger on the switch endpoint's switch. Per step the fire claim keys are cleared, OFF then ON is posted to the endpoint, and exactly one run and one <code>holder-claim:fire:*</code> key are expected. The stack widens <code>Workflow:Engine:FireDedupWindowSeconds</code> to 120 s so the key outlives the wait for the run</td>
 </tr>
 <tr>
 <td>3</td>
 <td>one owner per unit kind</td>
-<td>the candidate's <code>unit:</code> capabilities contain every baseline one. Each <code>reeve_cluster.owned</code> row of a baseline kind has a live owner holding its capability</td>
+<td>the candidate's <code>unit:</code> capabilities contain every baseline one except the kinds the harness lists as removed (<code>REMOVED_UNIT_KINDS</code>). Each <code>reeve_cluster.owned</code> row of a baseline kind has a live owner holding its capability; a row of a listed kind is not judged</td>
 </tr>
 <tr>
 <td>4</td>
@@ -530,9 +538,10 @@ polls for an absence.</p>
 </table></div>
 <p>The driver exits 1 when a check fails and 2 on an infrastructure fault or an incomplete step. A check that did not run
 is a failure.</p>
-<p>The fixtures are offline. A <code>registry:2</code> service serves WASM plugins: an MQTT switch driver and three copies of the
-peer-service module that declare a deployment. Two copies are updated by check 4, and the third is never updated, so
-check 5's parameter write is not refused by a pending update. An MQTT message is the only simulated input. The
+<p>The fixtures are offline. A <code>registry:2</code> service serves WASM plugins: a switch endpoint (<code>switch-endpoint.wasm</code>) and
+three copies of the peer-service module that declare a deployment. Two copies are updated by check 4, and the third
+is never updated, so check 5's parameter write is not refused by a pending update. The only simulated input is a
+<code>POST</code> of <code>ON</code> or <code>OFF</code> to the switch endpoint, which reports the switch through <code>device-emit-*</code>. The
 deployment copies run peer-service because its <code>describe()</code> echoes no permissions, so a manifest declaring
 <code>workloads.deploy</code> is not refused by the echo cross-check.</p>
 <h2 id="test-only-endpoints">Test-only endpoints</h2>
@@ -550,7 +559,7 @@ one before running.</p>
 <tbody>
 <tr>
 <td><code>POST /api/test/reset</code></td>
-<td>Truncates application and auth data except the migration ledger, clears cached sessions, disables the preserved plugin instance rows (the platform-owned one aside) so the recovery sweep restarts nothing, stops running plugin instances so no stale loop writes device metadata, waits for the outage records those stops queue, and leaves each spec to enable the instance it needs. It then re-runs the initializer to restore migration-seeded rows and the bootstrap administrator, and resets the clock</td>
+<td>Truncates application and auth data except the migration ledger, clears cached sessions, disables the preserved plugin instance rows (the platform-owned one aside) so the recovery sweep restarts nothing, stops running plugin instances so no stale loop writes device metadata, waits for the outage records those stops queue, and leaves each spec to enable the instance it needs. It takes every table's exclusive lock without waiting and, when one is held, releases the rest and waits for that one alone, so it never holds a table a concurrent reader needs next. It then re-runs the initializer to restore migration-seeded rows and the bootstrap administrator, and resets the clock</td>
 </tr>
 <tr>
 <td><code>POST /api/test/clock</code></td>
@@ -566,6 +575,9 @@ one before running.</p>
 automation-management permission, and defaults to debug mode so execution logs and step errors are available.</p>
 <p>The test clock is frozen by default, so the session-outage pass never marks a source in an end-to-end run: every
 <code>LastSeenAtUtc</code> equals the pass's read instant and the bound is strict.</p>
+<p>The workload gateway reads the same clock. Moving it forward past the 90-second heartbeat liveness window evicts the
+simulator's session from presence while its socket stays open. The next spec's plugin start asks that socket to
+reconnect, so that spec waits only for the simulator's reconnect.</p>
 <h2 id="determinism">Determinism</h2>
 <ul>
 <li>One worker, no parallelism. The database is reset before each test.</li>

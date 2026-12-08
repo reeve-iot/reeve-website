@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workloads · Reeve docs</title>
-<meta name="description" content="A workload is a container a plugin declares and Reeve deploys beside the backend: a protocol sidecar pinned to a radio, a camera restreamer, a per-node scanner. The plugin half stays in process; the w">
+<meta name="description" content="A workload is a container a plugin declares and Reeve deploys beside the backend: a protocol sidecar pinned to a radio, a camera restreamer, a per-node scanner. The plugin half runs in a pool; the wor">
 <link rel="canonical" href="https://reeve-iot.dev/docs/architecture/workloads/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -165,7 +164,7 @@ GitHub
 <article class="doc">
 <h1 id="workloads">Workloads</h1>
 <p>A <strong>workload</strong> is a container a plugin declares and Reeve deploys beside the backend: a protocol
-sidecar pinned to a radio, a camera restreamer, a per-node scanner. The plugin half stays in process;
+sidecar pinned to a radio, a camera restreamer, a per-node scanner. The plugin half runs in a pool;
 the workload half runs where the hardware or the heavy runtime is. Which integrations take this shape,
 and why it is topology rather than a trust boundary, is in
 <a href="../constraints/#hardware-bound-integrations-run-beside-the-backend">constraints</a>.</p>
@@ -222,9 +221,9 @@ Docker is not frozen.</li>
 replica serves. Frozen rows (externally managed after a switch to Manual) do not count, a row mid-switch
 does. A single backend is unaffected.</p>
 <h2 id="the-manifest">The manifest</h2>
-<p>Workloads are declared under a <code>deployment</code> section of the plugin manifest. Its JSON schema is a closed
-contract: unknown keys are refused. The parser collects all errors, fails closed at install and is
-tolerant at load.</p>
+<p>Workloads are declared under the <code>deployment</code> section of a release manifest and by nothing else. Its JSON
+schema is a closed contract: unknown keys are refused. The parser collects all errors, fails closed at install
+and is tolerant at load.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -243,7 +242,7 @@ tolerant at load.</p>
 </tr>
 <tr>
 <td><code>image.component</code></td>
-<td>product-image reference, bundled workloads only; exclusive with ref and digest</td>
+<td>the format has the form; a release that uses it is refused at install and in the install preview</td>
 </tr>
 <tr>
 <td><code>image.platforms</code></td>
@@ -313,6 +312,12 @@ update is active. An update keeps every override except for workloads named in
 <code>adoptDeclaredResourceWorkloadIds</code> in the update request.</p>
 <p><code>security.userNamespace</code> (default false) runs a workload in its own user namespace. Only Kubernetes offers
 it.</p>
+<p><code>security.appArmorProfile</code> (default empty) names an AppArmor profile the operator loaded on the host or
+node, and the workload runs confined by it instead of the runtime's default. Docker and Kubernetes offer
+it; a manifest cannot give it a default, and pinning or changing it needs consent, which the
+<code>PrivilegedInstall</code> switch covers. Reeve never writes or loads the profile.</p>
+<p>A plugin update that omits a network key, <code>security.userNamespace</code> or <code>security.appArmorProfile</code> keeps the
+value the instance's workloads stored, as long as they agree; the update wizard prefills the same values.</p>
 <h4 id="the-resolved-parameter-map-is-the-accept-list">The resolved parameter map is the accept-list</h4>
 <p>On install and on the day-2 edit, the resolved map's keys are exactly the declared plus the reserved
 names. A submitted name absent from it is rejected. A name the server populates itself is protected by
@@ -352,8 +357,8 @@ the spec hash of every workload that references it.</p>
 <p>The operator lists extra trusted CAs once, in <code>Tls__TrustedCaCertificates</code> (chart
 <code>tls.trustedCaCertificates</code> or <code>tls.trustedCaCertificatesFrom</code>): a PEM bundle, validated at startup. A
 list that does not parse stops the start.</p>
-<p>The host trusts the list after the system roots for its own outbound TLS: its HTTP clients, secret
-providers and MQTT connections, and so the in-process plugins that use them. A plugin that opens its own
+<p>The host trusts the list after the system roots for its own outbound TLS: its HTTP clients and secret
+providers, and so the plugins that use them. A plugin that opens its own
 TLS asks for <code>IHostTlsTrust</code>. Database, Redis, Kubernetes and Docker clients keep their own settings.</p>
 <p>A workload that declares <code>trustedCaCertificates</code> receives the PEM in an env. The value is not part of
 the spec hash, so a change needs a host restart and rolls out no workload: a workload sees it on its next
@@ -378,8 +383,8 @@ on them. Nothing the network contains is disclosed, since no gate reads or judge
 disclosure, and the decision is the operator's.</p>
 <h3 id="the-consented-profile">The consented profile</h3>
 <p>The grant stores the consented profile verbatim: kind, network mode, privilege booleans, capability set,
-resolved device, bus and host paths, volumes, node-local state, and the digest of any normalized pod
-patch.</p>
+resolved device, bus and host paths, the pinned AppArmor profile, volumes, node-local state, and the
+digest of any normalized pod patch.</p>
 <p>Consent is judged where a spec can change, not at every apply. Each write that can change what a workload
 requires (install, update, day-2 parameter edit, an instance created with parameters, consenting again)
 compares the resolved requirements against the profile, and asks or refuses on any increase. The consent
@@ -559,7 +564,7 @@ Before it closes each session it evacuates, the reload tries to send a CLOSE fra
 climb it only for that one reload.</p>
 <p>The fence is per process, not in Redis, so a replica that dies holding one wedges no install. It is
 raised before evacuation and lifted only after the swap, because a session registered in between would
-bind to the object about to be unloaded. A wedged socket does not stop the reload. After an instance
+bind to the instance about to be replaced. A wedged socket does not stop the reload. After an instance
 starts, session resync sends a CLOSE frame to each session this replica holds so each sidecar reconnects
 with a full snapshot. How the swap is placed across replicas is on <a href="../cluster/">cluster</a>.</p>
 <h3 id="presence-is-shared-the-socket-is-local">Presence is shared; the socket is local</h3>
@@ -605,7 +610,7 @@ durable plane. Only a genuinely offline instance answers NoSession.</li>
 </ul>
 <p>Cluster messages use pinned wire names, because a mixed-version fleet drops a hint whose key moved.</p>
 <h3 id="adapter-frames-enter-the-device-pipeline">Adapter frames enter the device pipeline</h3>
-<p>Authenticated, de-duplicated frames from an adapter feed the same device pipeline the in-process plugin
+<p>Authenticated, de-duplicated frames from an adapter feed the same device pipeline the plugin
 path feeds, attributed to the owning plugin instance. A frame for an unresolvable workload is dropped,
 never mis-attributed.</p>
 <ul>
@@ -745,10 +750,10 @@ parameters. The consented profile is the exception: the candidate's requirements
 because rolling workloads already run the candidate's spec. If the update ends without completing, the
 earlier profile is put back, unless consent changed again meanwhile.</p>
 <h3 id="the-plugin-roll-is-a-one-way-door">The plugin roll is a one-way door</h3>
-<p>The roll records the new version on the grant and the installation, then reloads the fleet one replica at a
-time, peers first and the leader last. Once entered it cannot be rolled back. A native plugin's workflow
-blocks and triggers load at boot, so a replica reports &quot;loaded at V, needs a restart&quot; and the roll counts
-it as done.</p>
+<p>The roll records the new version on the grant and the installation, then reloads the fleet one replica at a time, peers
+first and the leader last. Once entered it cannot be rolled back. A replica whose registered parts of the type are
+behind the version (alert subscribers that answered after restart, or blocks a swap left at the earlier version) reports
+&quot;loaded at V, needs a restart&quot; and the roll counts it as done.</p>
 <p>Replica placement is on <a href="../cluster/">cluster</a>, the operator's actions on a halted roll in
 <a href="../../operations/upgrading/">upgrading</a>. Until the roll finishes, every workload of the group carries the
 <code>plugin.roll_incomplete</code> alert.</p>
@@ -798,8 +803,7 @@ so mirrors must retain the previous release's digests or rollback is impossible.
 <li>Desired state comes from the plugin's installed grant version. When that version's directory is absent,
 hold. Never fall back to a newer parked or rolled-back manifest on disk.</li>
 <li>A failure inside an authorization or gating path resolves to deny or hold. Secret masking fails closed.</li>
-<li>A bundled workload takes the application's own image from the running backend's configuration.
-Third-party images require an authored digest.</li>
+<li>Every image requires an authored digest.</li>
 </ul>
 <h2 id="workload-logs">Workload logs</h2>
 <h3 id="the-live-tail-follows-a-position-not-a-text-diff">The live tail follows a position, not a text diff</h3>

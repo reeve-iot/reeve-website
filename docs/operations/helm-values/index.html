@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -696,14 +695,14 @@ secrets:
     ref: vault:reeve/bootstrap#password
   oidcStateSigningKey:
     ref: vault:reeve/oidc-state#signing_key
+cluster:
+  ask:
+    keySource:
+      ref: vault:reeve/cluster#ask_key
 database:
   password:
     ref: vault:reeve/db#password
 </code></pre>
-<p><code>Plugins:OfficialIndexToken</code> is an optional GitHub token for the official plugin index. It lifts GitHub's anonymous
-rate limit, also goes with requests to the plugin repositories and image registries the index lists, and has no chart value. Supply it through <code>backend.extraEnv</code> as
-<code>Plugins__OfficialIndexToken_REF</code> or <code>Plugins__OfficialIndexToken_FILE</code>, for example
-<code>Plugins__OfficialIndexToken_REF=vault:plugins/index#token</code>.</p>
 <p>Mount provider authentication files with <code>backend.extraVolumes</code> and <code>backend.extraVolumeMounts</code>. The backend resolves
 references before it starts listening. It retries transient outages for at most
 <code>backend.secretReferenceTimeoutSeconds</code> (240 s by default) and logs the retries to the console logger before the host
@@ -791,8 +790,8 @@ securityContext:
 </code></pre>
 <p>The root filesystem is read-only. The chart mounts <code>emptyDir</code> volumes at the paths that must be writable: <code>/tmp</code> on
 the backend (ASP.NET Core temporary files and the WebAssembly plugin compile cache, <code>XDG_CACHE_HOME=/tmp/.cache</code>), and
-<code>/tmp</code>, <code>/var/cache/nginx</code> (the cache and the server configuration the image renders at start) and <code>/var/run</code> (the PID
-file) on the frontend.</p>
+<code>/tmp</code> (the PID file) and <code>/var/cache/nginx</code> (the cache and the server configuration the image renders at start) on the
+frontend. The frontend container listens on port 8080; the frontend Service keeps its own <code>service.frontend.port</code>.</p>
 <h2 id="network-policy">Network policy</h2>
 <pre><code class="language-yaml">networkPolicy:
   enabled: false
@@ -833,7 +832,11 @@ CIDRs only, so an in-cluster Service ClusterIP cannot be targeted. A pod-CIDR ru
 corporate private networks must be reachable, so this is the default. Restrict it to a subnet (for example
 <code>203.0.113.0/24</code>) if your network isolates external services some other way.</p>
 <p>The built-in Redis gets its own policy, <code>&lt;fullname&gt;-redis</code>: only the backend pods may connect to it, on its port. A
-host-network pod on the Redis node is not covered by a pod selector, so also set <code>redis.builtin.passwordSource</code>. Anything
+host-network pod on the Redis node is not covered by a pod selector, which is one reason the built-in Redis always has a
+password: with no <code>redis.builtin.passwordSource</code> the chart generates 48 characters into <code>&lt;fullname&gt;-redis</code> and reads it
+back on every upgrade. Under <code>argocd.enabled</code> the chart cannot read it back, so it refuses until a <code>passwordSource</code> names
+a Secret created out of band. <code>redis.builtin.allowNoPassword: true</code> runs it open, only for a cluster where nothing else
+can reach it. Anything
 else you point at the Redis needs a NetworkPolicy of your own. With the media plane enabled, it gets an ingress-only
 policy as well.</p>
 <p>The cluster needs a CNI that enforces NetworkPolicy (Cilium and Calico do, Flannel does not). External OIDC needs the
@@ -916,8 +919,8 @@ restored on the next install broadcast or restart.</li>
 </tbody>
 </table></div>
 <p>The Job runs <code>--migrate-only</code>, which reads the database password, the bootstrap administrator password and the Data
-Protection key-encryption keys when they are set. It mounts neither the JWT nor the
-OIDC state key, but the render still requires <code>secrets.oidcStateSigningKey</code> to have a source. The backend keeps its
+Protection key-encryption keys when they are set. It mounts neither the JWT, the
+OIDC state key nor the cluster Ask key (<code>cluster.ask.keySource</code>), but the render still requires <code>secrets.oidcStateSigningKey</code> to have a source. The backend keeps its
 regular release ServiceAccount, and the Job uses the separate hook account. For Vault Kubernetes auth, bind the role to
 <code>system:serviceaccount:&lt;namespace&gt;:&lt;fullname&gt;</code> and <code>system:serviceaccount:&lt;namespace&gt;:&lt;fullname&gt;-db-migrate</code>. For
 OpenBao JWT auth, use <code>type: jwt</code>, <code>user_claim: sub</code>, <code>bound_claims.sub</code> containing both subjects, and

@@ -120,7 +120,6 @@ GitHub
 <a href="../plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -229,12 +228,24 @@ survive the ingestion path unaltered, and vendor-specific detail belongs in the 
 message's metadata under a key the plugin defines — the typed scalar fields alone cannot reproduce
 full fidelity.</li>
 </ul>
+<h3 id="numbers-in-telemetry-and-metadata">Numbers in telemetry and metadata</h3>
+<p>A telemetry or metadata value may be any .NET numeric primitive: <code>byte</code>, <code>sbyte</code>, <code>short</code>, <code>ushort</code>, <code>int</code>, <code>uint</code>,
+<code>long</code>, <code>ulong</code>, <code>Int128</code>, <code>UInt128</code>, <code>Half</code>, <code>float</code>, <code>double</code> or <code>decimal</code>. <code>Reeve.Adapters.Protocol</code> writes each as
+a plain JSON number that reads back to the same value, under JIT, trimming and NativeAOT alike, so publish the type
+the device reports rather than widening it. The other value types a NativeAOT adapter may use are listed in
+<a href="../../development/json-source-generation/#making-the-analyzer-enforce-it">JSON source generation</a>.</p>
+<p>A companion plugin that ingests the frames itself decides what it keeps. When the plugin has no ingestor, the backend
+stores the telemetry as the device's raw state in a <code>jsonb</code> column, which keeps every number's exact value. It also
+records each top-level number in the telemetry history as a <code>double</code>: an integer beyond 2^53, or a value with more
+significant digits than a <code>double</code> holds, is rounded there, and a reading that rounds to the previous one is not
+recorded again. The web UI rounds the same way when it shows the state. A value whose every digit matters, such as a
+64-bit counter or an identifier, belongs in a string.</p>
 <h3 id="the-brokers-remaining-role">The broker's remaining role</h3>
 <p>The broker survives <strong>only for genuinely-MQTT integrations</strong>: Zigbee2MQTT, an MQTT-publish plugin
 kind, and the discovery host. Non-adapter workloads may receive broker connection material through
 bootstrap keys; requesting them from an adapter-health workload is a validation error.</p>
 <p>Sidecars get no dedicated broker user and no per-workload access-control lists, and a manual deployment exposes no
-broker. See <a href="../mqtt-integrations/">MQTT integrations</a> for the rules that apply where a broker is in the path.</p>
+broker.</p>
 <h2 id="exposing-a-media-surface">Exposing a media surface</h2>
 <p>A camera-bearing plugin <strong>names an origin and the backend proxies it</strong>, so the browser never learns
 the workload's address and needs no credential beyond the session it already holds.</p>

@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -194,12 +193,12 @@ so an arbitrary later request answers 500. An operator who writes <code>Max Auto
 applies leave both untouched.</li>
 </ul>
 <h2 id="schema-and-migrations">Schema and migrations</h2>
-<p>The host's schema is one migration, <code>InitialSchema</code>, in <code>backend/src/Reeve.Infrastructure/Migrations</code> with one
-model snapshot. It creates the tables, the hypertables, the continuous aggregate, and the refresh, compression
-and retention policies. The workflow, workloads and cluster libraries own their tables and histories, and boot
-migrates them in a fixed order: the cluster runner, the workflow library's migrator, the host's migration, then
+<p>The host's schema is a chain of migrations in <code>backend/src/Reeve.Infrastructure/Migrations</code> with one model
+snapshot. The first, <code>InitialSchema</code>, creates the tables, the hypertables, the continuous aggregate, and the
+refresh, compression and retention policies. The workflow, workloads and cluster libraries own their tables and histories, and boot
+migrates them in a fixed order: the cluster runner, the workflow library's migrator, the host's migrations, then
 the workloads migrator. The host's keys and indexes point at library tables, so the library goes first
-(<a href="../constraints/#the-schema-is-one-migration-applied-at-boot-under-a-lock">rule</a>).</p>
+(<a href="../constraints/#the-schema-is-a-migration-chain-applied-at-boot-under-a-lock">rule</a>).</p>
 <p>Migrations apply at boot, followed by reference-data seeders, the bootstrap administrator and repository seeds.
 In a fleet one replica takes the boot lock (<code>BootLock</code>, a PostgreSQL session advisory lock on
 its own unpooled connection) and initialises while the others retry every two seconds. After 60 attempts a final
@@ -232,7 +231,7 @@ property breaks the model's seed validator and fails everything that builds the 
 recorded as applied. A table seeded that way that the initializer does not recreate must be listed in the test
 reset's snapshot-and-restore set (the API integration factory and the end-to-end reset).</li>
 <li>Raw SQL inside a migration is line-sensitive under idempotent-script generation
-(<a href="../constraints/#the-schema-is-one-migration-applied-at-boot-under-a-lock">rule</a>). Applying migrations the
+(<a href="../constraints/#the-schema-is-a-migration-chain-applied-at-boot-under-a-lock">rule</a>). Applying migrations the
 normal way runs each body verbatim and is blind to both hazards. Only generating the idempotent script and
 running it twice against an empty database (the first run provisions everything, the second is a no-op)
 exercises that path, which <code>IdempotentMigrationScriptTests</code> does.</li>
@@ -712,7 +711,7 @@ metadata, get and put bytes, open and put a stream, delete, list keys by prefix,
 <strong>Concurrency is last-write-wins with no version precondition</strong>; pair it with a lease when mutual exclusion matters.</p>
 <ul>
 <li>Objects are addressed by (namespace, key). A plugin type's namespace is its raw <code>PluginTypeId</code>, so deleting and
-re-adding an instance preserves its data. Plugins are trusted in-process code, so there is no hashing and no
+re-adding an instance preserves its data. Plugins are trusted code, so there is no hashing and no
 namespace authorisation in the store. Core subsystems use a <code>core:</code> prefix, which cannot collide because an install
 refuses a plugin type id containing <code>:</code> or made of one or two dots, and WASM registration refuses it again.</li>
 <li>A key is at most 512 characters matching <code>^[A-Za-z0-9._/\-]+$</code>, with slashes as logical paths. Key by the

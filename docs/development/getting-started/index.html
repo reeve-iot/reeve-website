@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Getting started</a>
 <a href="../plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -170,8 +169,9 @@ change must keep are in <a href="../../architecture/constraints/">constraints</a
 <h2 id="prerequisites">Prerequisites</h2>
 <p>The .NET 11 SDK, Node.js 26 and Docker with Compose. The Android head also needs the <code>maui-android</code> workload and
 JDK 21. Everything restores from nuget.org and npmjs.com, so no package feed or token is needed.</p>
-<p>Every project, the SDK packages included, targets <code>net11.0</code> only (the properties in the root <code>Directory.Build.props</code>)
-and compiles with runtime async.</p>
+<p>Every project targets <code>net11.0</code> only (the properties in the root <code>Directory.Build.props</code>) and compiles with runtime
+async. The plugin SDK packages come from <a href="https://github.com/reeve-iot/reeve-sdk">the SDK repository</a> at the one
+version in <code>ReeveSdkVersion</code>.</p>
 <h2 id="repository-shape">Repository shape</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -198,16 +198,8 @@ and compiles with runtime async.</p>
 <td>Controllers, SignalR hubs, composition root</td>
 </tr>
 <tr>
-<td><code>backend/src/Reeve.Contracts</code></td>
-<td>DTOs shared across the backend and mirrored in the SPA</td>
-</tr>
-<tr>
-<td><code>backend/src/Reeve.PluginAbstractions</code></td>
-<td>Plugin interfaces and shared plugin models</td>
-</tr>
-<tr>
-<td><code>backend/src/Reeve.PluginAuthoring</code></td>
-<td>Driver conveniences: canonical value maps, unit converters, typed device builders</td>
+<td><code>backend/src/Reeve.Api.Contracts</code></td>
+<td>The DTOs shared across the backend and the mobile core and mirrored in the SPA; not published</td>
 </tr>
 <tr>
 <td><code>frontend/src</code></td>
@@ -223,7 +215,7 @@ and compiles with runtime async.</p>
 </tr>
 <tr>
 <td><code>services/</code></td>
-<td>Adapter and bridge microservices, plus the shared wire-protocol contract packages they and their client plugins compile against</td>
+<td>The Matter bridge microservice and its wire-protocol contract</td>
 </tr>
 <tr>
 <td><code>deploy/</code></td>
@@ -231,11 +223,7 @@ and compiles with runtime async.</p>
 </tr>
 <tr>
 <td><code>tools/</code></td>
-<td>Plugin development CLI and repository tooling</td>
-</tr>
-<tr>
-<td><code>templates/</code></td>
-<td>The <code>dotnet new</code> plugin template</td>
+<td>Repository tooling: benchmarks, the roll harness, conformance generators</td>
 </tr>
 <tr>
 <td><code>docs/</code></td>
@@ -258,11 +246,8 @@ docker compose up -d     # TimescaleDB, Redis, backend, frontend
 <code>docker-compose.docker-workloads.yml</code> as <a href="../../operations/deployment/#the-docker-socket">the Docker socket</a>
 describes. <a href="../../operations/deployment/">Deployment</a> and <a href="../../operations/configuration/">configuration</a> describe
 every setting.</p>
-<p>Reeve runs no MQTT broker, so an MQTT plugin needs one you start yourself. Run from source, a broker on <code>localhost</code> or
-<code>127.0.0.1</code> is refused as a loopback address, as it is for any plugin. To use one in development, list its exact
-address as an <code>IpAddress</code> entry of the egress allowlist (the admin panel, or <code>Managed:Egress</code> in a directory of
-<code>Managed:Directory</code>), or run the broker on a LAN or container-bridge address and name that. The same applies to the
-core's own clients: an identity provider, registry mirror or webhook target on <code>localhost</code> needs its address listed.
+<p>Reeve runs no MQTT broker, so an MQTT plugin needs one you start yourself; it connects with its own client to the
+address you enter, <code>localhost</code> included. A plugin's HTTP target or the core's own clients are different: an identity provider, registry mirror or webhook target on <code>localhost</code> needs its address listed.
 The <code>deploy/test-broker</code> image is the broker fixture the test stacks use.</p>
 <h2 id="build">Build</h2>
 <pre><code class="language-bash">dotnet build Reeve.slnx                                                   # backend, services and mobile core
@@ -278,9 +263,9 @@ dotnet test Reeve.slnx --filter &quot;FullyQualifiedName~SomeTest&quot;         
 dotnet test Reeve.slnx --filter &quot;FullyQualifiedName!~IntegrationTests&quot; \
   --settings backend/tests/coverage.runsettings --collect:&quot;XPlat Code Coverage&quot;
 </code></pre>
-<p>An unfiltered <code>dotnet test Reeve.slnx</code> also runs the integration projects, which start TimescaleDB, Redis and an MQTT
-broker in containers. CI runs them on every push to <code>main</code> and every pull request, so run locally only the one or two integration
-classes your change touches.</p>
+<p>An unfiltered <code>dotnet test Reeve.slnx</code> also runs the integration projects, which start TimescaleDB and Redis in
+containers. CI runs them on every pull request and every push to <code>main</code> that touches the backend, so run
+locally only the one or two integration classes your change touches.</p>
 <p>Frontend, from <code>frontend/</code>:</p>
 <pre><code class="language-bash">npm test             # vitest, single pass
 npm run test:watch
@@ -301,8 +286,8 @@ breaks in an unrelated way.</li>
 </ul>
 <h3 id="backend-test-conventions">Backend test conventions</h3>
 <ul>
-<li>xUnit with FluentAssertions and NSubstitute.</li>
-<li>Integration tests run against real containerised TimescaleDB, Redis and MQTT through <code>WebApplicationFactory</code>. SQLite
+<li>xUnit v3 with AwesomeAssertions and NSubstitute.</li>
+<li>Integration tests run against real containerised TimescaleDB and Redis through <code>WebApplicationFactory</code>. SQLite
 is never used in any test, and an in-memory substitute for the database is not an integration test.</li>
 <li>The EF InMemory provider is allowed only where the database does not matter to the behaviour under test, such as a
 constructor that needs a context the code path never queries. InMemory evaluates LINQ in C# and ignores
@@ -349,14 +334,15 @@ Types are <code>feat</code>, <code>fix</code>, <code>refactor</code>, <code>test
 change carries <code>BREAKING CHANGE:</code> in the footer.</p>
 <p>Open a pull request against <code>main</code> when the branch is ready to merge: the implementation is finished, and the
 tests pass. Rebase onto the newest <code>main</code> first. CI (<code>.github/workflows/ci.yml</code>) builds
-the solution and runs the unit, integration, frontend, Matter bridge and chart checks. Update the documentation the
+the solution and runs the unit, integration, end-to-end, frontend, Matter bridge and chart checks, each job only when
+the pull request changes a path it depends on. Update the documentation the
 change affects: new behaviour in <a href="../../reference/requirements/">requirements</a>, a hard rule in
 <a href="../../architecture/constraints/">constraints</a>, component detail on the matching <a href="../../reference/">reference</a>
 page, an operator procedure under <a href="../../operations/">operations</a>.</p>
 <h2 id="writing-a-plugin">Writing a plugin</h2>
 <p>Plugins live in their own repositories and compile against the released SDK packages, never against a local project
 reference. Start with the <a href="../plugin-contribution-kit/">plugin contribution kit</a>. The
-<a href="../plugin-dev-cli/">development CLI</a> and <a href="../plugin-testkit/">test kit</a> are documented beside it, and
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md">development CLI</a> and <a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md">test kit</a> are documented in the SDK repository, and
 <a href="../../architecture/security/plugin-trust/">plugin trust</a> explains what operators look for before they trust a
 publisher.</p>
 </article>

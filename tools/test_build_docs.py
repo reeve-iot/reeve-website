@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from build_docs import INTERNAL_MENTION, SITE_ORIGIN, Site, canonical_url  # noqa: E402
+from build_docs import INTERNAL_MENTION, NAV, SDK_DOCS_URL, SITE_ORIGIN, Site, canonical_url  # noqa: E402
 
 ADR_URL = "https://github.com/reeve-iot/reeve-workloads/blob/main/docs/adr/0016-an-example-record.md"
 
@@ -82,6 +82,39 @@ class NavigationTest(unittest.TestCase):
             site.pages = {"../CHANGELOG.md": None, "operations/README.md": None, "operations/deployment.md": None}
             site.nav_keys = {"", "../CHANGELOG.md", "operations/README.md", "operations/deployment.md"}
             self.assertEqual(site.navigation_problems(), [])
+
+
+class ExternalNavigationEntryTest(unittest.TestCase):
+    def site(self, tmp):
+        return Site(Path(tmp))
+
+    def test_an_external_entry_is_rendered_as_a_link_to_its_address_on_every_page(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = self.site(tmp)
+            for key in ("", "faq.md", "operations/deployment.md"):
+                with self.subTest(key=key):
+                    nav = site.render_nav(key)
+                    self.assertIn(f'<a href="{SDK_DOCS_URL}/plugin-dev-cli.md"', nav)
+                    self.assertIn(">Plugin development CLI</a>", nav)
+                    self.assertIn(f'<a href="{SDK_DOCS_URL}/plugin-testkit.md"', nav)
+
+    def test_an_external_entry_is_never_the_current_page(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            nav = self.site(tmp).render_nav("development/plugin-authoring.md")
+        self.assertEqual(nav.count('aria-current="page"'), 1)
+        self.assertNotIn("plugin-dev-cli.md\" aria-current", nav)
+
+    def test_an_external_entry_is_not_reported_as_a_page_that_does_not_exist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = self.site(tmp)
+            site.pages = {key: None for _, items in NAV for key, _ in items if not key.startswith("https://")}
+            self.assertEqual(site.navigation_problems(), [])
+
+    def test_an_external_entry_is_not_a_page_of_the_site(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = self.site(tmp)
+            self.assertFalse(any(key.startswith("https://") for key in site.nav_keys))
+            self.assertIsNone(site.nav_key_for(f"{SDK_DOCS_URL}/plugin-testkit.md"))
 
 
 class SitemapTest(unittest.TestCase):

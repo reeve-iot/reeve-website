@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Frontend</a>
 <a href="../mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -426,6 +425,7 @@ GitHub
 <h2 id="build-and-code-rules">Build and code rules</h2>
 <ul>
 <li>A <code>.tsx</code> file under <code>src</code> exports only components (the fast-refresh lint rule is an error, and lint allows no warnings). Constants, pure helpers and shared copy live in sibling <code>.ts</code> modules.</li>
+<li>Lint is type-aware under <code>src</code> (not in tests): <code>@typescript-eslint/no-floating-promises</code> is an error. Await the promise, end it with a <code>.catch</code> that handles the failure, or mark a deliberate fire-and-forget with <code>void</code> where the caller handles errors elsewhere. Calls to <code>invalidateQueries</code> and to react-router's <code>navigate</code> may float; nothing else is allow-listed.</li>
 <li>Build and typecheck run a project-references build. A bare no-emit typecheck skips project references.</li>
 <li>Routes are code-split. Heavy pages are lazy wrappers that also export only components. The build puts the component library, SignalR, charts, maps, video and the code editor into named vendor chunks under a 500 kB warning limit. A new heavy dependency needs a chunk entry.</li>
 <li>A store selector returns a value that is stable between renders. Do not build a fresh array or object inside it (<code>state.user?.permissions ?? []</code>). Read permissions through the permission hooks.</li>
@@ -573,7 +573,7 @@ dotnet run --project backend/contracts-codegen -- check      # CI: fails when a 
 </ul>
 <h2 id="plugins-in-the-admin-ui">Plugins in the admin UI</h2>
 <h3 id="signing-keys">Signing keys</h3>
-<p>A repository's pinned Ed25519 key (base64) enables signature verification. Null means verification is impossible. A key advertised by a resource index is only a candidate until the operator pins it.</p>
+<p>A repository's pinned ML-DSA-65 key (base64, 2604 characters) enables signature verification. Null means verification is impossible. A key advertised by a resource index is only a candidate until the operator pins it.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -617,7 +617,9 @@ dotnet run --project backend/contracts-codegen -- check      # CI: fails when a 
 <ul>
 <li>A plugin whose manifest has a <code>deployment</code> section with workloads goes through the consent wizard and sends the workload-consent acknowledgement. A deep link is navigation, never consent.</li>
 <li>A 409 <code>requires_confirmation</code> opens the anomaly dialog (changed signing key, dropped signature, changed DLL name). The retry carries the same grant plus the acknowledged codes.</li>
-<li>&quot;Installed but outside this backend's version range&quot; and &quot;refused on this replica; the next boot repeats the refusal&quot; are persistent. Never show them with restart prompts.</li>
+<li>&quot;Installed but outside this backend's version range&quot; and &quot;refused on this replica until the artifact changes or the
+backend restarts&quot; are persistent, and a restart is no promise to end the second. Never show them with restart
+prompts.</li>
 <li>The fleet verdict is the same from every replica. Name a replica only when its own report decided it.</li>
 </ul>
 <h3 id="plugin-supplied-content">Plugin-supplied content</h3>

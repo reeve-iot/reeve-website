@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Contribution kit</a>
 <a href="../plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -172,9 +171,12 @@ launch profiles with the right interfaces wired. The variant option is <code>--k
 reserves <code>--type</code> for <code>project | item | solution</code>.</li>
 <li><strong>A reload loop.</strong> <code>reeve-plugindev watch</code> rebuilds on file change and drives the host's existing reload endpoint,
 so the development loop matches the production reload path.</li>
-<li><strong>Pre-flight validation.</strong> The host runs it before it loads a candidate, and <code>reeve-plugindev validate</code> runs it
-locally. It uses <code>MetadataLoadContext</code> and never executes plugin code, so it catches a missing factory, a manifest
-mismatch or a version mismatch before the running instance is stopped.</li>
+<li><strong>Pre-flight validation.</strong> <code>reeve-plugindev validate</code> runs it locally. Its pre-flight uses <code>MetadataLoadContext</code>,
+and its default mode then loads the plugin in the tool's own process to compare the manifest's <code>declared</code> section
+with the code; <code>--metadata-only</code> runs no plugin code. It catches a missing factory, a manifest mismatch, a version
+mismatch or a stale declaration before the build is installed. The host's reload judges its target the same way
+before it stops the running instance: a declaration that differs from the build, a manifest that is missing or a
+floor the SDK of this Reeve does not meet refuses the reload and the running instance keeps running.</li>
 </ol>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
@@ -182,9 +184,8 @@ mismatch or a version mismatch before the running instance is stopped.</li>
 <p>The .NET 11 SDK. The SDK packages and the dev tool restore from nuget.org, so no feed configuration is needed.</p>
 </li>
 <li>
-<p>A checkout of the <a href="https://github.com/reeve-iot/reeve">Reeve repository</a>, from step 1 on (the template is
-installed from it), and for step 3 the database and Redis the backend needs, because the reload loop runs the
-backend from source. Start only those two from <code>deploy/</code>:</p>
+<p>For step 3, a checkout of the <a href="https://github.com/reeve-iot/reeve">Reeve repository</a> and the database and Redis the
+backend needs, because the reload loop runs the backend from source. Start only those two from <code>deploy/</code>:</p>
 <pre><code class="language-bash">cd deploy
 cp .env.example .env
 ./scripts/bootstrap-secrets.sh
@@ -202,9 +203,10 @@ beside the one you start from source.</p>
 </li>
 </ul>
 <h2 id="step-1--install-the-template-one-time">Step 1 — Install the template (one-time)</h2>
-<pre><code class="language-bash">dotnet new install ./templates/Reeve.PluginTemplate
+<pre><code class="language-bash">dotnet new install Reeve.PluginTemplate::&lt;sdk-version&gt;
 </code></pre>
-<p>Run it from a checkout of the Reeve repository. The template is in <code>templates/Reeve.PluginTemplate/</code>. Five variants
+<p>The template is the <code>Reeve.PluginTemplate</code> package, released from <a href="https://github.com/reeve-iot/reeve-sdk/tree/main/templates/Reeve.PluginTemplate">the SDK repository</a>
+on the SDK's version; use the SDK version you build against, 1.4.0 or later. Five variants
 are bundled: <code>Input</code>, <code>Output</code>, <code>Trigger</code>, <code>Block</code>, <code>Notification</code>. <code>Input</code>, <code>Output</code> and <code>Notification</code>
 generate an <code>IPluginFactory</code> with the matching primary interface; <code>Trigger</code> and <code>Block</code> generate an
 <code>ITriggerPluginFactory</code> or <code>IWorkflowBlockFactory</code> with its registration. Each comes with a manifest stub
@@ -212,23 +214,30 @@ whose <code>capabilities[]</code> is already populated.</p>
 <h2 id="step-2--scaffold-the-plugin">Step 2 — Scaffold the plugin</h2>
 <pre><code class="language-bash">dotnet new reeve-plugin --kind=Input --name=MyWeatherInput --companyName=Acme
 cd MyWeatherInput
+dotnet tool restore
 dotnet build
 dotnet test tests/
 </code></pre>
+<p>The generated project pins <code>Reeve.PluginDev</code> in <code>.config/dotnet-tools.json</code>, and every build runs
+<code>reeve-plugindev declare</code> on the copy of <code>reeve-plugin.json</code> in the build output. That copy gains the <code>declared</code>
+section the backend reads from your code; the manifest in the project is not written. A build without the restored
+tool fails and names <code>dotnet tool restore</code>.</p>
 <p>The project builds <code>Reeve.Plugins.MyWeatherInput.dll</code>. The smoke test under <code>tests/</code> uses the <code>PluginHarness</code>
 (from <code>Reeve.PluginAuthoring.TestKit</code>) to load your DLL in-process, in a load context of its own, and assert that
 the factory's primary interface is reachable. The harness runs purely in memory, with no Docker and no network. The
 commands below run from the <code>MyWeatherInput</code> folder.</p>
 <h2 id="step-3--hot-reload-against-a-running-backend">Step 3 — Hot-reload against a running backend</h2>
-<p>Install the dev tool, at the version of the SDK the plugin builds against (the <code>Reeve.PluginAbstractions</code> version in
-<code>MyWeatherInput.csproj</code>) or newer:</p>
-<pre><code class="language-bash">dotnet tool install -g Reeve.PluginDev
+<p>The generated project pins the dev tool in <code>.config/dotnet-tools.json</code>, at a version no older than the SDK the plugin
+builds against, and the <code>dotnet tool restore</code> of Step 2 installed it. Run it through the project's tool manifest:</p>
+<pre><code class="language-bash">dotnet tool run reeve-plugindev --help
 </code></pre>
-<p>To pin it per repository instead, see <a href="../plugin-dev-cli/#install">the CLI reference</a>.</p>
+<p>The commands below are written as <code>reeve-plugindev ...</code>; run each as <code>dotnet tool run reeve-plugindev ...</code> in the
+project. To install the tool globally instead, see <a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md#install">the CLI reference</a>.</p>
 <p><code>watch</code> rebuilds your project and asks the backend to reload the instance from the DLL the backend itself
-loaded, so the backend has to load your build output. Run it from source with its bundled plugin directory
-pointing there; a <code>Reeve.Plugins.*.dll</code> with no manifest beside it is loaded from that directory by naming
-convention (see <a href="../../reference/plugins/">the plugin reference</a>):</p>
+resolved, so the backend has to read your build output. Run it from source with its bundled plugin directory
+pointing there. The build writes <code>reeve-plugin.json</code> with its <code>declared</code> section beside the DLL, and the backend finds
+the plugin only through that manifest: a <code>Reeve.Plugins.*.dll</code> with no manifest beside it is not loaded (see
+<a href="../../reference/plugins/">the plugin reference</a>):</p>
 <pre><code class="language-bash">cd &lt;reeve-checkout&gt;
 Plugins__PluginsDirectory=&lt;absolute-path&gt;/MyWeatherInput/bin/Debug/net11.0 \
     dotnet run --project backend/src/Reeve.Api
@@ -244,23 +253,44 @@ from the address of its Diagnostics page (<code>/app/admin/plugins/&lt;instance-
 </code></pre>
 <p>On every <code>.cs</code> save the tool runs <code>dotnet build</code> and, on success, POSTs to
 <code>/api/plugins/instances/{id}/reload</code> — the same endpoint the admin UI's &quot;Reload&quot;
-button uses. The reload runs the pre-flight validator, drains any in-flight state
-(if your plugin implements <code>IPluginDrainable</code>), swaps the assembly, and replays
-state into the new instance.</p>
-<p>If pre-flight rejects the candidate (factory missing, type-id mismatch, capability
-not declared, min-version unmet) the backend returns HTTP 422 with a structured
-<code>PreflightValidationFailure { code, details[] }</code> body and the existing instance keeps
-running. The tool prints the failure verbatim.</p>
+button uses. The reload first judges the target (the host's version floor, the manifest's
+selection and the pool's verification of the build against its declaration), drains
+any in-flight state (if your plugin implements <code>IPluginDrainable</code>), swaps the
+assembly, and replays state into the new instance. Drain state does not survive a
+pool restart.</p>
+<p>If the reload refuses the candidate (manifest missing, declaration that differs from
+the build, a build the pool cannot load, a floor above the host) the backend answers
+409 with the refusal's reason, the existing instance keeps running and its occurrence carries the refusal's code.
+The tool prints the answer verbatim.</p>
 <h2 id="step-4--validate-locally-without-uploading">Step 4 — Validate locally without uploading</h2>
 <pre><code class="language-bash">reeve-plugindev validate \
-    --manifest ./reeve-plugin.json \
+    --manifest ./bin/Debug/net11.0/reeve-plugin.json \
     --dll ./bin/Debug/net11.0/Reeve.Plugins.MyWeatherInput.dll
 </code></pre>
-<p>The validator runs the manifest through the parser the backend's install uses, then the same
-<code>MetadataLoadContext</code>-based pre-flight the host's reload runs, so &quot;passes locally&quot; implies that the install
-accepts the manifest and that the reload pre-flight passes. A source manifest's placeholder <code>sha256</code> (<code>REPLACED_BY_CI</code>) is replaced
-by the hash of <code>--dll</code> before the parse. A <code>Trigger</code> or <code>Block</code> plugin, which has no <code>IPluginFactory</code>, passes when
-it exports its registration.</p>
+<p>To learn how an install reads the manifest, validate the manifest <code>pack</code> wrote (the same <code>pack</code> Step 5 runs in CI),
+which names <code>builds</code> and carries the <code>declared</code> section. Pack unsigned into a scratch directory, then validate the
+manifest and the DLL of the build for your runtime (the project file is named after the plugin, the assembly is
+<code>Reeve.Plugins.&lt;name&gt;</code>):</p>
+<pre><code class="language-bash">reeve-plugindev pack --project ./MyWeatherInput.csproj --unsigned --out ./reeve-plugin-pack
+reeve-plugindev validate \
+    --manifest ./reeve-plugin-pack/reeve-plugin.json \
+    --dll ./reeve-plugin-pack/net11.0/Reeve.Plugins.MyWeatherInput.dll
+</code></pre>
+<p>The validator runs the manifest through the parser the backend's install uses, then the tool's
+<code>MetadataLoadContext</code>-based pre-flight, so &quot;passes locally&quot; for that manifest means that the install reads it and that
+the build matches it. The tool's reading of the section does not judge the parts as the install does: it passes a
+trigger type id or an alert subscriber name declared twice, and a block with a port that is both an input and an output
+or a shape the workflow library refuses, which the install refuses. A built manifest, one that names <code>builds</code> or whose
+<code>sha256</code> is not the placeholder <code>REPLACED_BY_CI</code>, without a <code>declared</code> section is refused as <code>declaration_missing</code>, as a
+host refuses it. A manifest that still carries the placeholder and no <code>builds</code> is a source manifest, wherever it lies,
+and that includes the copy the build writes beside the DLL, because <code>declare</code> leaves the placeholder as it is. For a
+source manifest <code>validate</code> checks the manifest against the code and passes without the section, and the tool says on
+standard error that the build or <code>pack</code> adds it: a pass for a source manifest does not imply that the release is
+accepted. A source manifest's placeholder <code>sha256</code> (<code>REPLACED_BY_CI</code>) is replaced by the hash of <code>--dll</code> before the
+parse. A <code>declared</code> section the install's reading of the manifest refuses is refused in both modes. By default the tool
+also loads the plugin in its own process, describes it and compares the result with the section (<code>declaration_mismatch</code>,
+<code>declaration_failed</code>); add <code>--metadata-only</code> to run no plugin code. A <code>Trigger</code> or <code>Block</code> plugin, which has no
+<code>IPluginFactory</code>, passes when it exports its registration.</p>
 <h2 id="step-5--publish-to-an-oci-registry">Step 5 — Publish to an OCI registry</h2>
 <p>The template ships a GitHub Actions workflow at <code>.github/workflows/build-and-publish.yml</code>. On a tag push (<code>v0.1.0</code>)
 it builds, runs the TestKit harness, packs the plugin with <code>reeve-plugindev pack</code> (which hashes and signs each
@@ -277,13 +307,13 @@ needed for it. A GitHub package starts private: make it public, or give the oper
 workflow downloads a pinned <code>oras</code> release and checks it against its published SHA-256 before using it.</p>
 <h2 id="related-guides">Related guides</h2>
 <ul>
-<li><a href="../plugin-testkit/">TestKit reference</a> — every public fake, helper, and the
+<li><a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md">TestKit reference</a> — every public fake, helper, and the
 <code>PluginHarness</code> API.</li>
 <li><a href="../client-value-flows/">Client-gated flows</a> — gating an action flow on a client
 capability and asking the client for a secret value.</li>
 <li><a href="../flow-end-hook/">Flow end hook</a> — stopping work a flow started when the host
 ends the flow: abort, timeout, expiry.</li>
-<li><a href="../plugin-dev-cli/">Dev CLI reference</a> — <code>reeve-plugindev</code> subcommand
+<li><a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md">Dev CLI reference</a> — <code>reeve-plugindev</code> subcommand
 reference.</li>
 <li><a href="../json-source-generation/">JSON source generation</a> — generated JSON metadata for
 stored values and session-plane payloads, so a missing type fails the build.</li>
@@ -292,10 +322,11 @@ multi-step configuration flow for plugins that need OAuth, a pairing button or
 conditional fields.</li>
 </ul>
 <h2 id="trust-model">Trust model</h2>
-<p>A <strong>native</strong> plugin is trusted in-process code. Its declared permissions are
-consent and an audit trail, not containment: an operator installing it is
+<p>A <strong>native</strong> plugin is trusted code that shares a pool process with the other plugins of the pool. Its declared
+permissions are consent and an audit trail, not containment: an operator installing it is
 deciding to run your program on their server. A <strong>WebAssembly</strong> plugin runs in a
-real capability sandbox, which is the lane to prefer for community code.</p>
+real capability sandbox, which is the lane to prefer for community code. That
+lane is experimental: a release may change its ABI incompatibly or remove it.</p>
 <p>The contribution kit helps you build and test a plugin; it does not sandbox one. <code>PluginHarness</code> simulates host services for offline unit testing, and
 the pre-flight validator catches honest mistakes — a missing required interface,
 a target-framework mismatch, capability declaration drift — without running
