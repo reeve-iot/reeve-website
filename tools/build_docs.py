@@ -27,6 +27,7 @@ TEMPLATES = SITE / "tools" / "templates"
 SITE_ORIGIN = "https://reeve-iot.dev"
 REPO_URL = "https://github.com/reeve-iot/reeve"
 CHANGELOG = "../CHANGELOG.md"
+SDK_DOCS_URL = "https://github.com/reeve-iot/reeve-sdk/blob/main/docs"
 
 NAV = [
     ("Get started", [
@@ -92,7 +93,6 @@ NAV = [
         ("reference/plugin-installs.md", "Installing plugins"),
         ("reference/plugin-distribution.md", "Plugin distribution"),
         ("reference/integrations.md", "Integrations"),
-        ("reference/mqtt-integrations.md", "MQTT integrations"),
         ("reference/discovery.md", "Discovery"),
         ("reference/esphome.md", "ESPHome"),
         ("reference/cast-plugin.md", "Cast"),
@@ -116,8 +116,8 @@ NAV = [
         ("development/getting-started.md", "Getting started"),
         ("development/plugin-contribution-kit.md", "Contribution kit"),
         ("development/plugin-authoring.md", "Plugin authoring"),
-        ("development/plugin-dev-cli.md", "Plugin development CLI"),
-        ("development/plugin-testkit.md", "Plugin test kit"),
+        (f"{SDK_DOCS_URL}/plugin-dev-cli.md", "Plugin development CLI"),
+        (f"{SDK_DOCS_URL}/plugin-testkit.md", "Plugin test kit"),
         ("development/backend-projects.md", "Backend projects"),
         ("development/frontend.md", "Frontend"),
         ("development/mobile.md", "Mobile"),
@@ -256,6 +256,10 @@ def canonical_url(page_dir):
     return f"{SITE_ORIGIN}/docs/" + (page_dir + "/" if page_dir else "")
 
 
+def is_external(key):
+    return key.startswith("https://")
+
+
 def root_from(page_dir):
     depth = 1 + (len(page_dir.split("/")) if page_dir else 0)
     return "../" * depth
@@ -272,8 +276,8 @@ class Site:
             if key != "README.md" and not key.startswith(INTERNAL_DIRS):
                 self.pages[key] = path
         self.pages[CHANGELOG] = repo / "CHANGELOG.md"
-        self.nav_keys = {k for _, items in NAV for k, _ in items}
-        self.group_of = {k: g for g, items in NAV for k, _ in items}
+        self.nav_keys = {k for _, items in NAV for k, _ in items if not is_external(k)}
+        self.group_of = {k: g for g, items in NAV for k, _ in items if not is_external(k)}
         self.ids = {}
         self.links = []
         self.problems = []
@@ -302,6 +306,9 @@ class Site:
             parts.append(f'<details class="docs-group"{is_open}><summary style="{GROUP_LABEL}">{group}</summary>')
             parts.append('<div style="margin-top: 8px; display: flex; flex-direction: column">')
             for item_key, label in items:
+                if is_external(item_key):
+                    parts.append(f'<a href="{html.escape(item_key, quote=True)}" style="{LINK}">{html.escape(label)}</a>')
+                    continue
                 href = url_from(page_dir, out_dir_for(item_key))
                 if item_key == active:
                     parts.append(f'<a href="{href}" aria-current="page" style="{LINK_ACTIVE}">{html.escape(label)}</a>')

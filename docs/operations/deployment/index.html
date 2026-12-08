@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -210,7 +209,7 @@ and a length of at least 32 characters, and the initial password for presence on
 <tbody>
 <tr>
 <td><code>Authentication:Jwt:SigningKey</code></td>
-<td>Signs the internal access-token envelope. At least 32 characters; <code>openssl rand -base64 64</code> gives a good one. Identical on every replica</td>
+<td>Signs the internal access-token envelope with HMAC-SHA256. At least 32 characters; <code>openssl rand -base64 64</code> gives a good one. Identical on every replica</td>
 </tr>
 <tr>
 <td><code>BootstrapAdmin:InitialPassword</code></td>
@@ -375,8 +374,10 @@ secrets:
   bootstrap_admin_password: { file: ./secrets/bootstrap-admin-password }
 </code></pre>
 <ul>
-<li>The stack reads <code>deploy/secrets/postgres-password</code>, <code>jwt-signing-key</code>, <code>bootstrap-admin-password</code>
-and <code>oidc-state-signing-key</code>. The database password file is shared by PostgreSQL and the
+<li>The stack reads <code>deploy/secrets/postgres-password</code>, <code>jwt-signing-key</code>, <code>bootstrap-admin-password</code>,
+<code>oidc-state-signing-key</code>, <code>redis-password</code> and <code>cluster-ask-key</code>. The last one authenticates the requests replicas
+send each other through Redis; every backend reads the same file, and the upgrade that introduces it on a running
+multi-replica stack is in <a href="../upgrading/#introducing-the-cluster-ask-key">upgrading</a>. The database password file is shared by PostgreSQL and the
 backend; the backend receives a non-secret connection string plus <code>Database__Password_FILE</code>.</li>
 <li><code>bootstrap-secrets.sh</code> keeps <code>deploy/secrets/</code> at mode 0700 and the files at 0644, so the non-root
 backend user can read the bind-mounted secrets while other host users cannot enter the directory. It
@@ -438,16 +439,15 @@ coordination only a fleet needs (the Matter bridge's live-state relay, the plugi
 cluster library's lease, its unit kinds and its held mutexes run at every replica count: a single node
 starts its unit kinds one placement pass after it serves, grants no mutex before it serves or while it is
 fenced, and a PostgreSQL outage long enough to fence it stops its unit kinds. A plugin connection lease is
-therefore refused while the replica is not serving, and plugins retry; the MQTT status topic reads
-<code>offline</code> for the takeover window after a leader ends. Read
+therefore refused while the replica is not serving, and plugins retry. Read
 <a href="../running-multiple-replicas/">Running multiple replicas</a> before enabling coordination or scaling out.</p>
 <h2 id="kubernetes-and-helm">Kubernetes and Helm</h2>
 <h3 id="installing-the-chart">Installing the chart</h3>
-<pre><code class="language-bash">helm install reeve oci://ghcr.io/reeve-iot/charts/reeve --version 1.0.1 \
+<pre><code class="language-bash">helm install reeve oci://ghcr.io/reeve-iot/charts/reeve --version 1.1.0 \
   --namespace &lt;namespace&gt; --create-namespace \
   -f values.yaml
 </code></pre>
-<p><code>helm show values oci://ghcr.io/reeve-iot/charts/reeve --version 1.0.1</code> prints every value with its default,
+<p><code>helm show values oci://ghcr.io/reeve-iot/charts/reeve --version 1.1.0</code> prints every value with its default,
 and <code>deploy/helm/reeve/values.example.yaml</code> in the repository is a starting point for your own <code>values.yaml</code>.
 Every value is described in <a href="../configuration/#helm-chart-values">Helm chart values</a>. The chart bundles no
 PostgreSQL: it points at a database you run. To install from a checkout instead, pass <code>./deploy/helm/reeve</code>
@@ -706,7 +706,7 @@ spec:
   source:
     repoURL: ghcr.io/reeve-iot/charts
     chart: reeve
-    targetRevision: 1.0.1
+    targetRevision: 1.1.0
     helm:
       valuesObject:
         argocd:

@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -357,6 +356,10 @@ id, not a health response.</p>
 </table></div>
 <p>Only <code>ready</code>-tagged checks affect <code>/health/ready</code>. Redis start-up is checked separately: the host does not start until
 Redis answers PING within <code>Redis:StartupWaitSeconds</code> and reports version 8.4 or later.</p>
+<p>No check reads the pool process, so that one crashing plugin does not take the replica out of rotation. A replica whose
+pool does not start stays ready; its signals are the <code>Faulted</code> instances, the Error entry
+<code>Pool default replica … ended</code> (or <code>Pool default could not be run.</code> when the launch itself throws, with no <code>ended</code>
+entry after it) and <code>PluginPoolRestarting</code>.</p>
 <p>The permission-filtered <code>GET /api/system/status</code> adds what a probe should not expose: the security box reports
 key-ring posture, the active and oldest key-encryption-key versions and the count of key rows still wrapped by an older
 version (read from envelope metadata, without decrypting rows), and the configured host CA certificates. The workloads
@@ -411,6 +414,12 @@ with a <code>home.manage</code> credential. Degraded checks never pull a pod out
 <td><code>absent(reeve_workload_instances)</code>: the workload gauge is observed on every scrape, so it is present whenever the backend is</td>
 <td>2 min</td>
 <td>Critical</td>
+</tr>
+<tr>
+<td><code>PluginPoolRestarting</code></td>
+<td><code>reeve_pool_restarts_total</code> (label <code>pool_id</code>, present from the first relaunch of a backend process) rose by 3 or more in 15 minutes on one replica: the pool fails to start, or a plugin crashes or hangs it</td>
+<td>(the 15 minute window)</td>
+<td>Warning</td>
 </tr>
 </tbody>
 </table></div>
@@ -542,11 +551,6 @@ broadcasts.</li>
 <li><code>reeve_cluster_redis_policy_uses_total{policy=&quot;grant&quot;}</code>: window claims admitted because Redis failed.</li>
 <li>The count of automations parked in a suspended state, the depth of parked plugin updates, telemetry table growth on
 any history table with no retention policy, and the blocked-egress log.</li>
-<li><code>reeve_plugin_alc_retained_total</code>: native plugin load contexts still alive at the one-hour unload check. The
-one-hour retention warning in the log names the plugin and context. Boot-only factory contexts are kept until restart
-by design and do not enter these checks. A context a live block swap took a plugin's blocks from does: it unloads
-once a later swap replaces those blocks, and counts as retained while a later fallback keeps them registered until
-the replica restarts.</li>
 </ul>
 <h3 id="observation-replication">Observation replication</h3>
 <p>On a multi-replica installation with observation replication enabled, the degraded-tagged <code>observation-replication</code>
@@ -673,9 +677,9 @@ tunnel.</p>
 path to the service's envelope endpoint (<code>/api/&lt;project&gt;/envelope/</code>) in the ingress or gateway: it keeps the service off
 the public internet and out of reach of content blockers. Empty posts straight to the DSN host.</p>
 <p><strong>Source maps.</strong> The bundle is built with hidden source maps and debug IDs; the image serves no maps. The <code>sourcemaps</code>
-target of <code>frontend/Dockerfile</code> holds the bundle with its maps, for upload by <code>sentry-cli</code>:</p>
+target of <code>frontend/Dockerfile</code> holds the bundle with its maps, for upload by the Sentry CLI (<code>sentry</code>, from <code>@sentry/cli</code> 4):</p>
 <pre><code class="language-bash">docker buildx build --target sourcemaps --output type=local,dest=./sourcemaps frontend
-sentry-cli --url https://errors.example.com sourcemaps upload ./sourcemaps
+SENTRY_HOST=https://errors.example.com sentry sourcemaps upload ./sourcemaps
 </code></pre>
 <p>Debug IDs come from the files' content, so upload from the same build that produced the served image.</p>
 <h2 id="metrics">Metrics</h2>
@@ -718,7 +722,7 @@ sentry-cli --url https://errors.example.com sourcemaps upload ./sourcemaps
 </tr>
 <tr>
 <td><code>Reeve.Infrastructure.Plugins</code></td>
-<td>Native plugin load-context unloads (<code>reeve_plugin_alc_*</code>)</td>
+<td>Pool process restarts (<code>reeve_pool_restarts_total</code>)</td>
 </tr>
 <tr>
 <td><code>Reeve.Wasm</code></td>
@@ -730,10 +734,50 @@ sentry-cli --url https://errors.example.com sourcemaps upload ./sourcemaps
 </tr>
 <tr>
 <td><code>Reeve.Plugins.*</code></td>
-<td>Any loaded plugin. Subscribed by wildcard, so a plugin naming its meter in that namespace is collected with no host change; the host knows about no specific plugin</td>
+<td>Any loaded plugin, by wildcard; a plugin is collected from its pool process</td>
 </tr>
 </tbody>
 </table></div>
+<h3 id="plugin-meters">Plugin meters</h3>
+<p>A plugin names its meter in <code>Reeve.Plugins.*</code> and is collected with no host change; the host knows about no specific
+plugin. A plugin is heard in the pool process: the pool reports what it hears to the backend every five seconds, and the
+backend records it on meters of the same names, instruments and tags, which the exporters read like any other. A value
+reaches the exporters up to five seconds after the plugin records it.</p>
+<ul>
+<li><strong>A restart of the pool resets the plugin's counters</strong>, as a restart of the backend does. The meters of a pool that
+has ended are removed from the backend with its session, so the series of its plugins stop.</li>
+<li><strong>Spans and runtime metrics of code in the pool are not exported.</strong> See <a href="#traces">Traces</a>.</li>
+<li><strong>The measurements of the last seconds before a pool stops are lost.</strong> The pool sends no final report: it tears down
+after its session has ended.</li>
+<li><strong>A pool collects at most 256 meters and 1024 instruments</strong> of the namespace, with bounded names, tags and series per
+instrument (the limits are listed in
+<a href="../../development/plugin-authoring/#user-interface-diagnostics-and-telemetry">plugin authoring</a>). What is over a
+limit is left out, never cut.</li>
+<li><strong>The warning <code>The pool dropped &lt;n&gt; plugin measurements before they reached the backend.</code></strong> means the pool left out or
+lost n measurements since its last report: a measurement over a limit (a whole-number value beyond 2^53 included), a
+value that is not finite, a negative delta on a counter, or a report the backend did not receive or refused.</li>
+<li><strong>The pool's own warnings.</strong> The pool process writes them to its output, and the backend logs each line of that
+output at Information as <code>Pool default: &lt;line&gt;</code>, with the pool's level and category in the line. An installation that
+keeps Warning and above sees none of them, only the backend's warning above; to read the cause, keep Information for
+the pool supervisor (see <a href="../troubleshooting/#plugins">troubleshooting plugins</a>). The lines are:
+<ul>
+<li><code>The instrument &lt;name&gt; of the meter &lt;meter&gt; is not collected: &lt;reason&gt;.</code> names an instrument the pool refuses,
+among other reasons because the pool has used every identifier it can number meters and instruments with.</li>
+<li><code>An instrument of a plugin meter could not be handled and is not collected.</code> an instrument that failed while the
+pool took it up.</li>
+<li><code>A metrics report was not delivered: &lt;code&gt;. Its measurements are counted as dropped.</code> a report the backend
+answered with a failure, and <code>A metrics report was not delivered because of an unexpected error. Its measurements are counted as dropped.</code> one that failed otherwise.</li>
+<li><code>&lt;n&gt; observable instrument callbacks failed during the flush; the other callbacks are reported.</code> callbacks that
+threw. The line appears when the number of failing callbacks differs from the previous flush's, not on every flush
+while the same number keeps failing; a different set of failing callbacks of the same size stays silent.</li>
+<li><code>The observable instrument callbacks ran without a failure again after &lt;n&gt; rounds with failures.</code> (Information)
+the first flush without a failing callback after flushes with failures, logged once; after a single such flush
+the text reads <code>after 1 round with failures</code>.</li>
+<li><code>The plugin metrics loop failed and reports no more measurements.</code> (Error) means the pool reports nothing more
+until it restarts.</li>
+</ul>
+</li>
+</ul>
 <h3 id="conventions">Conventions</h3>
 <ul>
 <li><strong>Labels are bounded.</strong> No label carries an unbounded value: observation-replication metrics are labelled by the
@@ -790,8 +834,10 @@ limits itself:</p>
 </table></div>
 <p>The per-instrument values are floors: a configured default above them applies to those instruments too. A stream that
 sees more label combinations than its limit keeps counting; further measurements land in one extra series tagged
-<code>otel.metric.overflow=&quot;true&quot;</code>, so totals stay correct while the breakdown is lost. If that series appears on a
-dashboard, raise <code>OpenTelemetry:MetricCardinalityLimit</code>; each step costs memory for every metric, per enabled reader.
+<code>otel.metric.overflow=&quot;true&quot;</code>, so totals stay correct while the breakdown is lost. A pool keeps at most 2000 label
+combinations of one plugin instrument in each five-second report; the limit above applies to what the backend records.
+If that series appears on a dashboard, raise <code>OpenTelemetry:MetricCardinalityLimit</code>; each step costs memory for every
+metric, per enabled reader.
 The price is paid per reader: the two readers of a pod with about 100 instruments hold about 4 MiB of points between
 them, and turning off the reader nobody consumes halves that. Histograms keep the bucket boundaries their instrument
 advises.</p>
@@ -846,9 +892,9 @@ advises.</p>
 <td>Connection pressure and slow queries</td>
 </tr>
 <tr>
-<td>Plugin context unloads</td>
-<td>Plugin type, kind (<code>instance</code> or <code>factory</code>)</td>
-<td>Unload checks in progress, which drop to zero after the one-hour check even when a context is retained, and contexts still alive at that check</td>
+<td>Pool restarts</td>
+<td><code>pool_id</code></td>
+<td>Pool processes launched again after one ended or failed to start. The backend counts each relaunch it schedules, so a rate that stays above zero for a pool that nobody stopped is a crash loop; the Error entry <code>Pool default replica … ended</code>, or <code>Pool default could not be run.</code> when the launch throws, names the cause</td>
 </tr>
 <tr>
 <td>Observation replication</td>
@@ -1050,14 +1096,9 @@ data, use <code>tools/sql-plan-compare</code>.</p>
 <td>Observed secret values skipped by the masking registry for size (<a href="#secret-masking">secret masking</a>)</td>
 </tr>
 <tr>
-<td><code>reeve_plugin_alc_unloading</code></td>
-<td>gauge</td>
-<td>Native plugin load contexts that have begun unloading</td>
-</tr>
-<tr>
-<td><code>reeve_plugin_alc_retained_total</code></td>
+<td><code>reeve_pool_restarts_total</code></td>
 <td>counter</td>
-<td>Contexts still alive at the one-hour check</td>
+<td><code>pool_id</code> (<code>default</code>): each relaunch the supervisor schedules after a pool process ended or failed to start. Not counted: a stop with the backend</td>
 </tr>
 <tr>
 <td><code>reeve.analytics.routing</code></td>
@@ -1361,12 +1402,17 @@ root of a trace of its own, because what a plugin starts in it outlives the call
 operation inside a trace, the span carries a link to the caller's span. It is tagged <code>reeve.plugin.lane.result</code> (<code>ok</code>,
 <code>stopped</code>, <code>failed</code>, <code>failedtostop</code>, <code>cancelled</code>, <code>gone</code> and so on); <code>failed</code> and <code>failedtostop</code> set error status. The
 span carries no status description, because the failure's text comes from plugin code; the log line has it.</p>
+<p>The pool process exports no traces and no metrics of its own runtime. The HTTP client spans and the runtime metrics
+describe the backend process, so a native plugin's HTTP calls, threads and allocations are in neither, and the pool's
+memory is visible only as the container's. A plugin's own meters are collected (<a href="#plugin-meters">plugin meters</a>); an
+<code>Activity</code> a plugin starts goes nowhere.</p>
 <p>An inbound request span carries the HTTP semantic-convention attributes ASP.NET Core sets, each once. Its <code>url.query</code>
 keeps the parameter names and redacts every value.</p>
 <p><strong>Spans carry no secrets.</strong> Workflow input and output values, authentication tokens and signing keys, and broker
 passwords or connection strings are omitted. An outbound HTTP span made through the plugin or workflow egress pipeline
 carries no path text in <code>url.full</code>: the route template the plugin names, or a keyed fingerprint, stands in for it,
-because a plugin's path can carry a token. Anything added to a span is checked against that list.</p>
+because a plugin's path can carry a token. A native plugin's calls run in the pool process, which exports no span.
+Anything added to a span is checked against that list.</p>
 <h2 id="logs">Logs</h2>
 <p>Logs go to standard output for the platform to collect. HttpClient request logs default to Warning; set
 <code>Serilog__MinimumLevel__Override__System.Net.Http.HttpClient=Information</code> to see each request.</p>
@@ -1376,11 +1422,14 @@ because a plugin's path can carry a token. Anything added to a span is checked a
 automation it belongs to; it turns &quot;the integration silently does nothing&quot; into a diagnosable event. <code>egress.view</code>
 reads it.</li>
 <li><strong>The plugin call log</strong> summarises every outbound call through the vended client: method, host, path, status and
-duration. Bodies, headers and the query string are never captured, nor is the path's text, since plugins carry
+duration. A plugin in the default pool has no entries there: its calls are lines in the binding's log
+(the instance's or the scope's) that end with
+&quot;(reported by the plugin process)&quot;. Bodies, headers and the query string are never captured, nor is the path's text, since plugins carry
 credentials there (a webhook token, a bridge key): the log shows the route template the plugin names for the request,
-or <code>/&lt;redacted:1a2b3c4d&gt;</code>, a fingerprint that is equal for equal paths within one backend process and shows nothing
-of the path. Workflow HTTP blocks and scripts keep the path in the run log, which only those who can view the
-workflow's runs read.</li>
+or <code>/&lt;redacted:1a2b3c4d&gt;</code>, a fingerprint that is equal for equal paths within the process that wrote the line (the
+backend, or for a native plugin the pool process, whose key changes when it restarts) and shows nothing of the path.
+Workflow HTTP blocks and scripts keep the path in the run log, which only those who can view the workflow's runs
+read.</li>
 </ul>
 <p>Permission denials are logged with the exact missing code; the client sees a generic message.</p>
 <p><strong>Levels worth knowing:</strong></p>

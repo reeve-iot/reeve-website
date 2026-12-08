@@ -120,7 +120,6 @@ GitHub
 <a href="../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -176,19 +175,16 @@ The topic pages below hold the detail and the rules.</p>
 <li>the backend (<code>backend/</code>): an ASP.NET Core application on .NET 11, run as one or more identical replicas;</li>
 <li>the web client (<code>frontend/</code>): a React single-page application, also installable as a PWA;</li>
 <li>the Android companion (<code>mobile/</code>): a .NET MAUI application over a platform-free core;</li>
-<li>the plugin SDK: the .NET packages <code>Reeve.PluginAbstractions</code>, <code>Reeve.PluginAuthoring</code> and <code>Reeve.Contracts</code>,
-the WebAssembly contract of record (<code>wit/</code>) and the guest SDKs for Go, Python, Rust and the Node workload
-client (<code>sdk/</code>);</li>
-<li>the services that run beside the backend (<code>services/</code>): the adapter wire-protocol contract packages and the
-Matter bridge;</li>
-<li>the deployment artefacts (<code>deploy/</code>: Docker Compose and the Helm chart) and the repository tooling
-(<code>tools/</code>: the plugin development CLI; <code>templates/</code>: the plugin template).</li>
+<li>the Matter bridge (<code>services/</code>), the service that runs beside the backend, and its wire-protocol contract;</li>
+<li>the deployment artefacts (<code>deploy/</code>: Docker Compose and the Helm chart) and the repository tooling (<code>tools/</code>).</li>
 </ul>
-<p>It holds no plugin source. Every plugin lives in its own repository.</p>
+<p>It holds no plugin source and no plugin SDK. Every plugin lives in its own repository, and the SDK (the packages a
+plugin compiles against, the <code>reeve-plugindev</code> tool, the plugin template, the WebAssembly contract and the guest SDKs)
+lives in <a href="https://github.com/reeve-iot/reeve-sdk">reeve-sdk</a>.</p>
 <h2 id="where-it-sits-among-the-reeve-repositories">Where it sits among the Reeve repositories</h2>
 <p>Reeve is federated: the platform and every plugin, library and catalogue live in their own repositories
 and release on their own cadence. Nothing in this repository's build assumes a sibling checkout. The
-repositories meet only through published artefacts: versioned SDK and library packages, the minimum host
+repositories meet only through published artefacts: versioned SDK and library packages, the minimum SDK
 version every plugin manifest declares, and the plugin index.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -202,7 +198,12 @@ version every plugin manifest declares, and the plugin index.</p>
 <tr>
 <td>reeve</td>
 <td>platform</td>
-<td>the backend, the clients, the plugin SDK, the services, the deployment artefacts</td>
+<td>the backend, the clients, the Matter bridge, the deployment artefacts</td>
+</tr>
+<tr>
+<td><a href="https://github.com/reeve-iot/reeve-sdk">reeve-sdk</a></td>
+<td>library (NuGet, npm)</td>
+<td>the plugin SDK: the ABI packages a plugin compiles against, the adapter and discovery protocols, the packaging contract, the <code>reeve-plugindev</code> tool, the plugin template, the test kit, the WebAssembly ABI and the guest SDKs; one version line, which a manifest's <code>minSdkVersion</code> names</td>
 </tr>
 <tr>
 <td><a href="https://github.com/reeve-iot/reeve-cluster">reeve-cluster</a></td>
@@ -230,14 +231,9 @@ version every plugin manifest declares, and the plugin index.</p>
 <td>typed PostgreSQL advisory locks for EF Core and Npgsql</td>
 </tr>
 <tr>
-<td><a href="https://github.com/reeve-iot/reeve-testkit">reeve-testkit</a></td>
-<td>library (NuGet)</td>
-<td>the in-process test harness and recording fakes for plugin authors</td>
-</tr>
-<tr>
 <td><a href="https://github.com/reeve-iot/reeve-common-plugins">reeve-common-plugins</a></td>
 <td>plugins</td>
-<td>lightweight in-process plugins, each released independently as an OCI artefact</td>
+<td>lightweight plugins, each released independently as an OCI artefact</td>
 </tr>
 <tr>
 <td><a href="https://github.com/reeve-iot/reeve-plugin-matter">reeve-plugin-matter</a></td>
@@ -276,7 +272,7 @@ version every plugin manifest declares, and the plugin index.</p>
 </tr>
 </tbody>
 </table></div>
-<p>A cross-repository problem is fixed by releasing: bump the SDK version, raise a plugin's minimum host
+<p>A cross-repository problem is fixed by releasing: bump the SDK version, raise a plugin's minimum SDK
 version, or publish a release. Cross-repository decisions are recorded here; the other repositories hold
 only their own.</p>
 <h2 id="building-blocks">Building blocks</h2>
@@ -306,7 +302,7 @@ plugins loaded into its process, sidecar workloads it deploys and supervises, an
 </tr>
 <tr>
 <td>Estate</td>
-<td>plugins in the backend's process; sidecar workloads on Kubernetes, Docker or run by hand; PostgreSQL with TimescaleDB, Redis, an MQTT broker</td>
+<td>plugins in pool processes, children of the backend; sidecar workloads on Kubernetes, Docker or run by hand; PostgreSQL with TimescaleDB, Redis, an MQTT broker</td>
 <td>vendor protocols, hardware-bound radios and heavy native runtimes, all durable and ephemeral storage</td>
 </tr>
 </tbody>
@@ -338,20 +334,22 @@ plugins loaded into its process, sidecar workloads it deploys and supervises, an
 <td>controllers, the real-time hubs, middleware, the composition root</td>
 </tr>
 <tr>
-<td><code>Reeve.Contracts</code></td>
-<td>DTOs, the canonical device records and the generated capability catalogue; referenced by every tier, plugins and the mobile core included</td>
+<td><code>Reeve.Api.Contracts</code></td>
+<td>the REST, realtime and mobile DTOs the SPA and the mobile core exchange with the backend; referenced by the host tiers and the mobile core, never by a plugin; not published</td>
 </tr>
 <tr>
-<td><code>Reeve.PluginAbstractions</code>, <code>Reeve.PluginAuthoring</code></td>
-<td>the published plugin SDK: the host facade a plugin sees, and optional driver conveniences</td>
+<td><code>Reeve.PluginHost</code>, <code>Reeve.PluginHost.Protocol</code></td>
+<td>the pool executable the backend supervises as a child process, and the private protocol the two speak over pipes</td>
 </tr>
 <tr>
-<td><code>Reeve.Ble.Decoding</code>, <code>Reeve.Discovery.Contracts</code></td>
-<td>the BLE advertisement decoding library and the discovery contracts plugins share</td>
+<td><code>Reeve.Egress</code></td>
+<td>the outbound-HTTP code (redirects including the GitLab project rule, recorded-path redaction, certificate pinning, listed-root trust, the record of a rejected certificate, the HTTP version cap, TLS options without session resumption) that the backend and the pool process both load</td>
 </tr>
 </tbody>
 </table></div>
-<p>No backend project references a plugin. Plugins reach the host only at run time, through the plugin host.</p>
+<p>The plugin SDK (<code>Reeve.PluginAbstractions</code>, <code>Reeve.Contracts</code>, <code>Reeve.PluginAuthoring</code>, <code>Reeve.PluginPackaging</code>, the
+adapter and discovery protocols) is not built here: every tier takes it as packages at the one version in
+<code>ReeveSdkVersion</code>. No backend project references a plugin. Plugins reach the host only at run time, through the plugin host.</p>
 <h2 id="runtime-model">Runtime model</h2>
 <h3 id="how-a-reading-reaches-a-screen">How a reading reaches a screen</h3>
 <p>A vendor message arrives at the plugin that owns the device: over the broker, a socket, a poll or a
@@ -379,13 +377,12 @@ way to write is the untranslated raw-property escape hatch.</p>
 any source controls it, and its name, unit and allowed values come from the declaring source with the best
 priority (the lowest priority number, ties broken by source id), whichever source reported last.</p>
 <h3 id="where-plugins-attach">Where plugins attach</h3>
-<p>A plugin is a driver plus whatever it chooses to contribute: devices, trigger types, workflow blocks,
-discovery matchers, configuration flows and server-driven views. It is installed from an OCI registry behind
-the publisher index, verified by content, and loaded either as a .NET assembly in a collectible load context
-or as a WebAssembly module. What it can reach is a set of capabilities keyed by the permission codes the
-operator granted, and an ungranted capability is absent. A plugin contributes no code to either client.
-Detail:
-<a href="plugins/">plugins</a>, <a href="security/plugin-trust/">plugin trust</a>.</p>
+<p>A plugin is a driver plus whatever it chooses to contribute: devices, trigger types, workflow blocks, discovery
+matchers, configuration flows and server-driven views. It is installed from an OCI registry behind the publisher index,
+verified by content, and run either as a .NET assembly in a collectible load context of a pool process or as a
+WebAssembly module. What it can reach is a set of capabilities keyed by the permission codes the operator granted, and
+an ungranted capability is absent. A plugin contributes no code to either client. Detail: <a href="plugins/">plugins</a>, <a href="security/plugin-trust/">plugin
+trust</a>.</p>
 <h3 id="where-workloads-attach">Where workloads attach</h3>
 <p>A plugin that needs code outside the backend process declares a <code>deployment</code> section in its manifest: a
 closed, versioned schema of managed workloads, each pinned by image digest. A reconciler renders it for the
@@ -393,7 +390,7 @@ installation's provider (Kubernetes, a local Docker daemon, or manual, where the
 artefacts) and checks on every pass that the desired spec stays inside the profile the operator consented
 to. The workload dials back over one WebSocket
 session authenticated by a per-instance token and holds no broker credentials. Hardware-bound integrations
-and heavy native runtimes run there; a protocol that is only a network socket stays in process
+and heavy native runtimes run there; a protocol that is only a network socket stays a plugin with no sidecar
 (<a href="workloads/">workloads</a>, <a href="integrations/">integrations</a>).</p>
 <h3 id="persistence">Persistence</h3>
 <p>PostgreSQL with TimescaleDB holds everything durable: relational tables and hypertables for telemetry and

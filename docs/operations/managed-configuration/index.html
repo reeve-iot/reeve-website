@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -443,8 +442,9 @@ keeps the screens visible and shows <em>Switched off by the deployment</em> wher
 </tbody>
 </table></div>
 <p><code>PrivilegedInstall</code> covers the widening consent codes <code>privileged</code>, <code>capability.*</code>, <code>hostNetwork</code>, <code>hostDbus</code>,
-<code>tunDevice</code>, <code>device</code>, <code>deviceGroup</code>, <code>hostPath</code>, <code>networkMode.operatorNetwork</code> and <code>network.unfiltered</code>. Root in the
-container, a volume group, node-local state, a backend REST credential, mDNS and IPv6 stay inside the baseline.</p>
+<code>tunDevice</code>, <code>device</code>, <code>deviceGroup</code>, <code>hostPath</code>, <code>appArmorProfile</code>, <code>networkMode.operatorNetwork</code> and
+<code>network.unfiltered</code>. Root in the container, a volume group, node-local state, a backend REST credential, mDNS and
+IPv6 stay inside the baseline.</p>
 <p><code>CustomRepositories</code> limits widget and blueprint installs to the official indexes only when <code>Managed:Indexes</code> is also declared. Without it, a visitor can add or repoint a resource index.</p>
 <h3 id="turning-the-script-block-off">Turning the script block off</h3>
 <p><code>Managed:Capabilities:CSharpScripting: false</code> removes the C# script block. The workflow editor's palette does not list
@@ -720,8 +720,8 @@ the last valid list stays and the alert stays until the files change again.</p>
 </tr>
 </tbody>
 </table></div>
-<p>A declared index with the official index URL and no token uses <code>Plugins:OfficialIndexToken</code>, the optional GitHub token for the public official index. The token is sent only to the
-index and its child repositories.</p>
+<p>A declared index with the official index URL and no token is read anonymously, like the seeded official index. A
+token on it is sent only to the index and its child repositories.</p>
 <p>While <code>Managed:Indexes</code> is present:</p>
 <ul>
 <li>A managed index keeps its database row. The row id is derived from the <code>Key</code>, so every replica agrees on it.</li>
@@ -973,21 +973,21 @@ providers that were stored before the section was declared. A secret declared in
 </tr>
 <tr>
 <td><code>Revoked</code></td>
-<td>The blocklist the plugin loader applies to a stored installation key. A plugin whose recorded verifying key is listed does not load under <code>Plugins:RequireSignature</code>, unless a repository's pinned key or a trusted key verifies it</td>
+<td>The blocklist an instance start applies to a stored installation key. A plugin whose recorded verifying key is listed does not load under <code>Plugins:RequireSignature</code>, unless a repository's pinned key or a trusted key verifies it</td>
 </tr>
 </tbody>
 </table></div>
 <ul>
-<li>A key is 44 base64 characters in canonical spelling that decode to 32 bytes (an Ed25519 public key).</li>
+<li>A key is 2604 base64 characters in canonical spelling that decode to 1952 bytes (an ML-DSA-65 public key).</li>
 <li>These are refused by the position and name of the setting (<code>Trusted:1:Key</code>, <code>Revoked:0:Key</code>), and the reason never carries the value: any other spelling, a key listed twice in one list, a key both trusted and revoked, and a key the section does not define.</li>
 <li>A key dropped from <code>Trusted</code> and not listed in <code>Revoked</code> is untrusted and blocks nothing.</li>
 <li>The panel lists both lists read-only. A repository's pinned key stays editable. Only accepting an index's proposed key, which adds a trusted key, is refused.</li>
 <li><code>Plugins:VerifiedPublicKeys</code> is not affected. It drives only the Verified badge.</li>
 </ul>
 <p>The official Reeve publisher key that the host trusts by default is a row of the panel's list, so a declared list
-replaces it too. To keep first-party releases verified, list it:
-<code>{ &quot;Key&quot;: &quot;cBRVRW8USjsP1GEff8x7fynepDJlyamt4Y05VY2//I8=&quot;, &quot;Signer&quot;: &quot;reeve&quot; }</code>
-(see <a href="../../reference/plugin-distribution/#the-official-publisher-key-is-built-in">the official publisher key</a>).</p>
+replaces it too. To keep first-party releases verified, list it under <code>Trusted</code> with the signer <code>reeve</code>, and the 2604-character
+ML-DSA-65 key from <a href="../../reference/plugin-distribution/#the-official-publisher-key-is-built-in">the official publisher key</a>
+as its <code>Key</code>. Check the fingerprint shown there against the Trusted keys page before you rely on it.</p>
 <h3 id="how-a-change-applies">How a change applies</h3>
 <ul>
 <li>Every replica reads the lists from its own copy of the directory on every verification. A key added to <code>Revoked</code> or removed from <code>Trusted</code> takes effect within the poll interval, with no restart.</li>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Backend projects · Reeve docs</title>
-<meta name="description" content="The backend is a layered set of .NET projects under backend/src/. Two protocol libraries under services/adapter-protocol/ are shared with the out-of-process adapters. MSBuild targets in backend/Direct">
+<meta name="description" content="The backend is a layered set of .NET projects under backend/src/. The plugin SDK is not part of it: it is released from its own repository and reaches the backend as NuGet packages at the one version ">
 <link rel="canonical" href="https://reeve-iot.dev/docs/development/backend-projects/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Backend projects</a>
 <a href="../frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -164,14 +163,21 @@ GitHub
 <p class="docs-crumb">Docs / Development</p>
 <article class="doc">
 <h1 id="backend-projects">Backend projects</h1>
-<p>The backend is a layered set of .NET projects under <code>backend/src/</code>. Two protocol libraries under
-<code>services/adapter-protocol/</code> are shared with the out-of-process adapters. MSBuild targets in
+<p>The backend is a layered set of .NET projects under <code>backend/src/</code>. The plugin SDK is not part
+of it: it is released from <a href="https://github.com/reeve-iot/reeve-sdk">its own repository</a> and reaches the backend as
+NuGet packages at the one version in <code>ReeveSdkVersion</code>. MSBuild targets in
 <code>backend/Directory.Build.targets</code> enforce the layering: a project reference a layer has not declared fails that
 project's build.</p>
 <p>The workflow engine (<code>ReeveWorkflow.*</code>), the workload engine (<code>Reeve.Workloads.*</code>) and the cluster and locking
 libraries (<code>Reeve.Cluster.*</code>, <code>Reeve.EntityFrameworkCore.AdvisoryLocks</code>) are NuGet packages built in their own
 repositories. They are listed in <code>Directory.Packages.props</code> and are never referenced as projects.</p>
 <h2 id="the-projects">The projects</h2>
+<p>The SDK packages the backend takes are <code>Reeve.Contracts</code> (the canonical device model, the device events and the records
+the plugin facades exchange), <code>Reeve.PluginAbstractions</code> (every interface, attribute and base type a plugin
+implements), <code>Reeve.PluginAuthoring</code>, <code>Reeve.Adapters.Protocol</code>, <code>Reeve.Discovery.Contracts</code>, <code>Reeve.PluginPackaging</code>
+(the packaging contract: the manifest reader, the build digest and signature payload, <code>SemVer</code>, <code>SdkCompatibility</code> and
+<code>PluginBuildSelector</code>), <code>Reeve.PluginDeployment</code> and <code>Reeve.PluginObservation</code>. The table lists what this repository
+builds.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -183,33 +189,33 @@ repositories. They are listed in <code>Directory.Packages.props</code> and are n
 </thead>
 <tbody>
 <tr>
-<td><code>Reeve.Contracts</code></td>
-<td>Every DTO on the wire: REST request and response shapes, realtime event payloads, validation attributes, serializer options.</td>
-<td>no project (packages <code>ReeveWorkflow.Abstractions</code>, <code>Reeve.Workloads.Abstractions</code>)</td>
+<td><code>Reeve.Api.Contracts</code></td>
+<td>The remaining DTOs on the wire between the backend and the SPA or the mobile app: REST request and response shapes, realtime event payloads, the workload and plugin-repository DTOs, serializer options. Same namespaces as the SDK's <code>Reeve.Contracts</code>. Not published.</td>
+<td>the SDK <code>Reeve.Contracts</code> package (packages <code>ReeveWorkflow.Abstractions</code>, <code>Reeve.Workloads.Abstractions</code>)</td>
 <td><code>Devices/</code>, <code>Cameras/</code>, <code>Automations/</code>, <code>Workloads/</code>, <code>Serialization/</code>, <code>Validation/</code></td>
 </tr>
 <tr>
 <td><code>Reeve.Domain</code></td>
 <td>Entities, aggregate invariants, the permission catalog, the authorization policy evaluator.</td>
-<td>Contracts</td>
+<td>the SDK <code>Reeve.Contracts</code> package, Api.Contracts</td>
 <td><code>Entities/</code>, <code>Authorization/</code>, <code>Permissions/</code>, <code>Alerts/</code>, <code>Workloads/</code></td>
 </tr>
 <tr>
 <td><code>Reeve.Application</code></td>
 <td>Use cases: service interfaces, command and query objects, validation, per-feature exceptions, the audit-writer abstraction.</td>
-<td>Domain, Contracts, PluginAbstractions</td>
+<td>Domain, the SDK packages, Api.Contracts</td>
 <td>one folder per feature area, for example <code>Devices/</code>, <code>Automations/</code>, <code>Plugins/</code>, <code>Workloads/</code>, <code>Security/</code></td>
 </tr>
 <tr>
 <td><code>Reeve.Infrastructure</code></td>
-<td>Every implementation: EF Core persistence and migrations, identity, MQTT, the plugin host, the workflow engine integration, object storage, cluster locks, health checks, telemetry writes.</td>
-<td>Application, Domain, Contracts, PluginAbstractions, PluginAuthoring, Discovery.Contracts, the two protocol libraries</td>
+<td>Every implementation: EF Core persistence and migrations, identity, the plugin host (including the launcher that starts pool processes over two anonymous pipes with an allowlisted environment, the endpoints that answer a pool's host calls, the SOCKS5 proxy that carries a pooled plugin's HTTP egress, and the proxies that stand in for plugins running in a pool), the workflow engine integration, object storage, cluster locks, health checks, telemetry writes.</td>
+<td>Application, Domain, Api.Contracts, PluginHost.Protocol, Egress, the SDK packages</td>
 <td><code>Persistence/</code>, <code>Migrations/</code>, <code>Plugins/</code>, <code>Automations/</code>, <code>Cluster/</code>, <code>Locks/</code>, <code>ObjectStorage/</code>, <code>HealthChecks/</code></td>
 </tr>
 <tr>
 <td><code>Reeve.Api</code></td>
 <td>The HTTP and realtime entry point: controllers, hubs, authentication handlers, rate limiting, exception-to-ProblemDetails mapping, the cluster pipeline (<code>UseReeveCluster</code> runs first, after request logging, security headers and CORS) and its error writer in <code>ClusterHost/</code>, and the composition root.</td>
-<td>Application, Infrastructure, Contracts, Discovery.Contracts</td>
+<td>Application, Infrastructure, Api.Contracts, the SDK packages</td>
 <td><code>Controllers/</code>, <code>Hubs/</code>, <code>Realtime/</code>, <code>RateLimiting/</code>, <code>ExceptionHandling/</code>, <code>Swagger/</code></td>
 </tr>
 <tr>
@@ -219,90 +225,70 @@ repositories. They are listed in <code>Directory.Packages.props</code> and are n
 <td>none</td>
 </tr>
 <tr>
-<td><code>Reeve.PluginAbstractions</code></td>
-<td>The device plugin SDK: every interface, attribute and base type a plugin implements. The workflow block SDK is the <code>ReeveWorkflow.Abstractions</code> package.</td>
-<td>Contracts, Adapters.Protocol</td>
-<td><code>Devices/</code>, <code>Discovery/</code>, <code>Configuration/</code>, <code>Cameras/</code>, <code>Actions/</code></td>
-</tr>
-<tr>
-<td><code>Reeve.PluginAuthoring</code></td>
-<td>Helpers for plugin authors: inbound vendor-to-canonical value maps, unit converters, typed canonical-device builders, outbound command maps.</td>
-<td>Contracts</td>
-<td><code>Inbound/</code>, <code>Commands/</code>, <code>Units/</code>, <code>Values/</code>, <code>Building/</code></td>
-</tr>
-<tr>
-<td><code>Reeve.Discovery.Contracts</code></td>
-<td>Discovered-device records and provider and matcher types shared with out-of-process adapters.</td>
-<td>nothing</td>
-<td>none</td>
-</tr>
-<tr>
-<td><code>Reeve.Ble.Decoding</code></td>
-<td>Transport-agnostic BLE advertisement decoding: encrypted MiBeacon and unencrypted BTHome v2 payloads, a rotating-telemetry accumulator and a raw GAP parser.</td>
-<td>nothing</td>
-<td>none</td>
-</tr>
-<tr>
 <td><code>ContractsCodegen</code> (<code>backend/contracts-codegen</code>)</td>
 <td>The generator that writes the frontend's Zod mirrors of the contract types into <code>frontend/src/contracts/generated/</code>. CI fails when the committed files differ from its output.</td>
-<td>Contracts</td>
+<td>the SDK <code>Reeve.Contracts</code> package, Api.Contracts</td>
 <td><code>Areas/</code>, <code>Zod/</code></td>
 </tr>
 <tr>
-<td><code>Reeve.Adapters.Protocol</code></td>
-<td>The wire protocol between the host and an out-of-process adapter.</td>
-<td>nothing</td>
-<td><code>services/adapter-protocol/</code></td>
-</tr>
-<tr>
 <td><code>Reeve.MatterBridge.Protocol</code></td>
-<td>The wire protocol between the host and the Matter bridge sidecar.</td>
-<td>Adapters.Protocol, Contracts</td>
+<td>The wire protocol between the host and the Matter bridge sidecar. Not published.</td>
+<td>the SDK <code>Reeve.Adapters.Protocol</code> and <code>Reeve.Contracts</code> packages</td>
 <td><code>services/adapter-protocol/</code></td>
 </tr>
 <tr>
-<td><code>Reeve.Adapters.Protocol.MockGateway</code></td>
-<td>Mock workload-gateway conformance fixtures for adapter and sidecar session clients, for plugin repositories' tests.</td>
-<td>Adapters.Protocol</td>
-<td><code>services/adapter-protocol/</code></td>
+<td><code>Reeve.Egress</code></td>
+<td>The outbound-HTTP code both the backend and the pool process load: the redirect handler (including the rule that keeps a GitLab request inside its project), recorded-path redaction, certificate pinning, the listed-root certificate check, the record of a rejected certificate, the cap of a request's HTTP version at HTTP/2 and TLS options without session resumption.</td>
+<td>the SDK <code>Reeve.PluginAbstractions</code> package</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>Reeve.PluginHost.Protocol</code></td>
+<td>The private wire protocol between the backend and a pool process: the frame codec, the messages, the handshake, the symmetric request session, and the records of the <code>plugin.*</code> and <code>host.*</code> targets, which carry plugin SDK types where those are plain data.</td>
+<td>the SDK <code>Reeve.PluginAbstractions</code> and <code>Reeve.PluginPackaging</code> packages</td>
+<td><code>Frames/</code>, <code>Messages/</code>, <code>Handshake/</code>, <code>Session/</code>, <code>Plugins/</code></td>
+</tr>
+<tr>
+<td><code>Reeve.PluginHost</code></td>
+<td>The pool process, an executable assembly: it says hello over two inherited pipes, runs a session, answers <code>pool.ping</code> and <code>pool.shutdown</code>, and runs plugin instances and type scopes: it answers the <code>plugin.*</code> targets and gives each plugin a host-services facade whose members call the backend through the <code>host.*</code> targets, the ordered baseline calls (log, audit, device events, issues) on a lane per binding and every other call with <code>PoolOwners.Instance</code> or <code>PoolOwners.Type</code> as its owner and no lane (<code>Instances/</code>, <code>Types/</code>, <code>Facade/</code>), including the vended HTTP client that sends a pooled plugin's requests to the backend's proxy (<code>Egress/</code>), after loading the plugin assembly into a load context of its own (<code>Loading/</code>). Exit codes: 0 after a shutdown request or a signal, 1 after an unexpected failure, 2 for bad arguments or handles that are not open pipes, 3 when the host refuses the handshake, 4 when the handshake or the session is lost.</td>
+<td>Reeve.PluginHost.Protocol, Egress, the SDK <code>Reeve.PluginAbstractions</code> and <code>Reeve.PluginPackaging</code> packages</td>
+<td><code>Instances/</code>, <code>Types/</code>, <code>Facade/</code>, <code>Egress/</code>, <code>Loading/</code></td>
 </tr>
 </tbody>
 </table></div>
-<p>The repository also holds projects outside the backend solution folders: <code>tools/Reeve.PluginDev</code> (the plugin
-development CLI), the benchmark and conformance generator tools under <code>tools/</code>, the HelloWorld plugin under
-<code>examples/</code> and the mobile projects under <code>mobile/</code>. <code>mobile/Reeve.Mobile</code> and <code>mobile/Reeve.MatterAndroid.Bindings</code>
+<p>The repository also holds projects outside the backend solution folders: the benchmark and conformance generator tools
+under <code>tools/</code> and the mobile projects under <code>mobile/</code>. <code>mobile/Reeve.Mobile</code> and <code>mobile/Reeve.MatterAndroid.Bindings</code>
 are Android workload projects and are not part of <code>Reeve.slnx</code>; see <a href="../mobile/">mobile.md</a>.</p>
 <h2 id="layering-rules">Layering rules</h2>
 <ul>
 <li>Application never references Infrastructure. Dependencies point inward: Infrastructure implements Application's
 interfaces and is wired in Api's composition root. A use case that needs a new capability gets a new
 abstraction in Application, not a reference the other way.</li>
-<li>PluginAbstractions is a compatibility surface. It ships as a package that plugins compile against, so a
-signature change, including adding a member to a <code>record</code> (which changes the generated constructor), breaks
-every plugin binary built against the earlier shape. A public API analyzer tracks the surface; review each
-change against the existing plugins.</li>
+<li>PluginAbstractions is a compatibility surface owned by the SDK repository. It ships as a package that plugins
+compile against, so the backend never changes it: a change to it is an SDK release, under the growth rules in
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/architecture/constraints.md">the SDK's constraints</a>, and the
+backend adopts it by raising <code>ReeveSdkVersion</code>.</li>
 <li>Domain carries no persistence concerns. No EF Core attributes or annotations; mapping lives in
 Infrastructure's <code>Persistence/</code>.</li>
-<li>Plugins never see Application or Domain. The plugin host loads native plugins into collectible assembly load
-contexts and hands them only PluginAbstractions and Contracts types.</li>
+<li>Plugins never see Application or Domain. The pool process, <code>Reeve.PluginHost</code>, loads native plugins into
+collectible assembly load contexts and hands them only PluginAbstractions and Contracts types.</li>
 <li>Vendor translation is a plugin concern. The host holds no vendor-protocol code; see
 <a href="../../architecture/constraints/">the constraints</a>.</li>
 </ul>
 <h2 id="notes">Notes</h2>
 <ul>
-<li>Contracts is the shared vocabulary of four consumers. The backend, the web SPA (<code>frontend/src/contracts/</code>,
-TypeScript generated by <code>backend/contracts-codegen</code>), the mobile app (a project reference) and third-party plugins all read it. A breaking
-DTO change touches all four.</li>
-<li>Domain references Contracts. It reads contract enums and value types so that a canonical capability has one
-spelling. It takes no dependency on EF Core, ASP.NET or any database provider.</li>
-<li>Nine projects ship as packages: Contracts, PluginAbstractions, PluginAuthoring, Discovery.Contracts,
-Ble.Decoding, Adapters.Protocol, MatterBridge.Protocol, Adapters.Protocol.MockGateway and the <code>Reeve.PluginDev</code>
-tool. The list is the set the release workflow packs (<code>.github/workflows/release.yml</code>).</li>
-<li><code>Reeve.Ble.Decoding</code> is a standalone package. The backend does not reference it; the ESPHome and Bluetooth plugins do.</li>
+<li>The SDK's Contracts is the vocabulary plugins share with the host: the canonical device model, the device events and the records
+the plugin host facades exchange. Api.Contracts is the vocabulary of the other three consumers, the backend, the web
+SPA (<code>frontend/src/contracts/</code>, TypeScript generated by <code>backend/contracts-codegen</code> from both) and the mobile app
+(a project reference). A change to a Contracts type is an SDK release and reaches every plugin; one to an Api.Contracts type touches the
+first three consumers only.</li>
+<li>Domain references the SDK's Contracts and Api.Contracts. It reads contract enums and value types so that a canonical
+capability has one spelling. It takes no dependency on EF Core, ASP.NET or any database provider.</li>
+<li>No project of this repository ships as a package for plugins. The SDK packages come from the SDK repository, and
+<code>Reeve.MatterBridge.Protocol</code> is the host's wire contract with the Matter bridge sidecar and is not published.</li>
 <li>PluginAuthoring is a convenience, not a trust boundary. The host validates everything a plugin produces
 regardless of which helper built it.</li>
-<li>Infrastructure references <code>services/adapter-protocol/</code> directly rather than through a package, so a protocol
-change is compiled against the host in the same build.</li>
+<li>A record the host adds for the SPA goes in Api.Contracts, never in the SDK's Contracts package.</li>
 <li>Api's <code>Controllers/</code> is grouped by feature, not versioned by folder. Device routes live under <code>api/devices/*</code>.
 A shared <code>ReeveControllerBase</code> carries the common pieces, and unmatched or bodiless error responses are
 normalised to <code>application/problem+json</code> with a trace id.</li>
@@ -320,24 +306,19 @@ normalised to <code>application/problem+json</code> with a trace id.</li>
 </thead>
 <tbody>
 <tr>
-<td><code>Reeve.Domain.Tests</code>, <code>Reeve.Application.Tests</code>, <code>Reeve.Api.Tests</code>, <code>Reeve.Api.E2E.Tests</code>, <code>Reeve.Infrastructure.Tests</code>, <code>Reeve.Ble.Decoding.Tests</code>, <code>ContractsCodegen.Tests</code>, <code>Reeve.PluginAuthoring.Tests</code>, <code>Reeve.Adapters.Protocol.Tests</code>, <code>Reeve.MatterBridge.Protocol.Tests</code>, <code>Reeve.PluginDev.Tests</code></td>
+<td><code>Reeve.Domain.Tests</code>, <code>Reeve.Application.Tests</code>, <code>Reeve.Api.Tests</code>, <code>Reeve.Api.E2E.Tests</code>, <code>Reeve.Infrastructure.Tests</code>, <code>ContractsCodegen.Tests</code>, <code>Reeve.MatterBridge.Protocol.Tests</code>, <code>Reeve.PluginHost.Protocol.Tests</code>, <code>Reeve.PluginHost.Tests</code></td>
 <td>unit</td>
 <td>nothing external; parts run on the in-memory persistence provider</td>
 </tr>
 <tr>
 <td><code>Reeve.Api.IntegrationTests</code></td>
 <td>integration</td>
-<td>containerised PostgreSQL/TimescaleDB, Redis and MQTT (Docker). The <code>ClusterAcceptance</code> collection runs three replicas against one database to exercise failover, rolling restarts and cross-replica requests</td>
+<td>containerised PostgreSQL/TimescaleDB and Redis (Docker). The <code>ClusterAcceptance</code> collection runs three replicas against one database to exercise failover, rolling restarts and cross-replica requests</td>
 </tr>
 <tr>
 <td><code>Reeve.Infrastructure.IntegrationTests</code></td>
 <td>integration</td>
 <td>a throwaway database per test with the real migration applied (Docker)</td>
-</tr>
-<tr>
-<td><code>Reeve.PluginDev.IntegrationTests</code></td>
-<td>integration</td>
-<td>Docker</td>
 </tr>
 </tbody>
 </table></div>
@@ -345,8 +326,36 @@ normalised to <code>application/problem+json</code> with a trace id.</li>
 is the shared test harness.</p>
 <p>Run the cluster acceptance tests alone with <code>--filter FullyQualifiedName~Reeve.Api.IntegrationTests.ClusterAcceptance.</code>.
 Each acceptance scenario carries a <code>History</code> trait, for example <code>--filter History=Failover</code>.</p>
+<p>The unit-test job and each integration job pass <code>--blame-hang-timeout 300s --blame-hang-dump-type none</code>: a test that
+hangs fails the run after five minutes and aborts the rest of its assembly.</p>
+<p>The unit-test job arms the runtime's crash report for every process of its test step, and writes no dump file. When one
+of them crashes (a fault in native code, an abort, <code>Environment.FailFast</code> or an unhandled managed exception), the failed
+job uploads that process's <code>*.crashreport.json</code> as the artifact <code>unit-crash-reports-&lt;arch&gt;</code>, kept for 7 days. The
+process can be the test executable, a pool host or a build node, and the file name carries its pid. A process that is
+killed with SIGKILL (the out-of-memory killer, the hang timeout of <code>--blame-hang-timeout</code>) or that exits normally leaves
+no report, and the artifact is absent when none exists. The report lists every thread's managed and native frames and
+marks the crashed thread. The first frames of that thread belong to the runtime's own crash handling; read the frames
+below them for the fault site. Native frames carry a module and an offset: resolve those of the runtime's modules against
+the runtime build in the report's <code>configuration.version</code>, and those of another library against the runner image or package
+that library comes from.</p>
+<p>CI runs <code>Reeve.Api.IntegrationTests</code> as five parallel jobs, each with its own database and Redis, split by
+<code>--filter</code> on the start of the test's full name: two jobs share the <code>ClusterAcceptance</code> classes, two take the
+other classes whose names after <code>Reeve.Api.IntegrationTests.</code> start with A, M or P, and with B, H or W, and the last
+runs every test the others do not name. A new class therefore always runs somewhere. No job should run much over 20
+minutes; when one does, move a prefix from its filter to another job's and keep the last job's exclusions in step.
+The <code>integration</code> job in <code>.github/workflows/ci.yml</code> holds the filters, and each job uploads its JUnit report as
+<code>test-results-api-&lt;shard&gt;-amd64</code>.</p>
 <p>A model-shape change compiles and passes the unit tier while breaking the real database; only the integration
 tiers verify it. See the <a href="../e2e-testing/#testing-rules">testing rules</a>.</p>
+<h2 id="analyzer-configuration">Analyzer configuration</h2>
+<p>Analyzer severities come from the root <code>.editorconfig</code>, which does not set <code>TreatWarningsAsErrors</code>.</p>
+<ul>
+<li>Test code: the root <code>.editorconfig</code> switches off the rules whose findings are noise in tests (CA1861, CA1859,
+CA2027, CA2012, CA1869, CA2241, CA2219, xUnit1042, xUnit1044 and xUnit1045) for the test projects under
+<code>backend/tests/</code>, <code>backend/contracts-codegen.Tests/</code>, <code>backend/src/Reeve.Api.E2E/</code>, <code>mobile/</code>, <code>services/</code>
+and <code>tools/</code>. Production code keeps every rule. A new test project outside those folders is added
+to the section's glob.</li>
+</ul>
 <h2 id="database-migrations">Database migrations</h2>
 <p>EF Core migrations for the host live in <code>backend/src/Reeve.Infrastructure/Migrations/</code>, together with the model
 snapshot. Scaffold them with the pinned tool (<code>dotnet tool restore</code>, then <code>dotnet ef</code>), never a global <code>dotnet-ef</code>
@@ -354,8 +363,8 @@ of another major version. The snapshot names the last migration (<code>LastMigra
 one conflict on that line: drop yours and its Designer, take the other branch's snapshot and scaffold yours again.</p>
 <p>The workflow, workload and cluster libraries own their own migration histories. The boot order is the cluster
 runner, the workflow library's migrator, the host's chain, then workloads.</p>
-<p>The directory holds one migration, <code>InitialSchema</code>, applied at boot. A few of its operations are written by hand
-because EF Core cannot express them, and a regeneration must keep them: the unique <code>lower()</code> indexes on
+<p>The directory holds the host's migration chain, applied at boot. A few operations of the first migration,
+<code>InitialSchema</code>, are written by hand because EF Core cannot express them, and a regeneration must keep them: the unique <code>lower()</code> indexes on
 <code>plugin_installations</code>, <code>plugin_auto_update_subscriptions</code> and <code>rooms</code>, the retention policy on the
 <code>device_telemetry_hourly</code> aggregate, the two foreign keys into <code>automation.workflows</code>, the two journal indexes on
 the workflow library's execution tables, and the <code>dashboards.view</code> grant to the Household Member role. Every column

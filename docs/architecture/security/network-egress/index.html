@@ -120,7 +120,6 @@ GitHub
 <a href="../../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -195,7 +194,9 @@ rebinding, because the name that resolved publicly at validation can resolve pri
 <code>Repositories:PlainHttpRegistries</code> are exempt from the private-address block.</p>
 <p>With <code>HTTP_PROXY</code>/<code>HTTPS_PROXY</code> set, core egress (webhooks, workflow HTTP, OIDC, blueprints, error reporting)
 is checked against the proxy's address, not the target; the proxy then decides what is reachable, including
-link-local metadata. Plugin egress ignores the proxy (see below).</p>
+link-local metadata. Plugin egress ignores that proxy: a native plugin's egress goes to the backend's own proxy
+(<a href="#egress-of-a-pooled-plugin">egress of a pooled plugin</a>), and a WASM plugin's client dials the checked address
+from the backend.</p>
 <p>The OIDC back-channel (the discovery document, the signing keys and the token endpoint) is a guarded client
 attributed as <code>core:oidc</code>, so a <code>jwks_uri</code> or <code>token_endpoint</code> that the provider's discovery document names is
 checked at connect like the configured addresses. <code>Authentication:Oidc:AllowPrivateMetadata</code> opens LAN and loopback
@@ -252,7 +253,7 @@ host must match one.</p>
 opens every port on it. Do not write a port expecting it to narrow the grant.</p>
 <p>Reading the allowlist and the block log needs <code>egress.view</code>; changing them needs <code>egress.manage</code>.</p>
 <h2 id="plugin-egress-to-the-lan">Plugin egress to the LAN</h2>
-<p>Plugin egress, the vended HTTP client and the broker connection of <code>mqtt.outbound</code>, is checked once per resolved
+<p>Plugin egress through the vended HTTP client is checked once per resolved
 address, after DNS, at TCP connect. The plugin's own host allowlist decides which names it may
 dial; the address rule decides where those names may land:</p>
 <div class="table-wrap"><table>
@@ -288,14 +289,12 @@ node's address, the Docker bridge gateway on Compose, and every in-cluster Servi
 addresses: a plugin granted <code>&quot;*&quot;</code>, or a granted name that resolves there, reaches them. A service there that
 must stay out of plugins' reach needs its own authentication or a network policy. The tightening below keeps
 fixed manifest names off the LAN; it does not narrow a <code>&quot;*&quot;</code> grant.</p>
-<p>The vended HTTP client ignores the system proxy (<code>HTTP_PROXY</code>, <code>HTTPS_PROXY</code>) and never negotiates HTTP/3,
-so the check always sees the address that is actually dialled; a plugin request for HTTP/3 is sent over
-HTTP/2 or HTTP/1.1.</p>
-<p>Reeve runs no broker of its own, so a broker connection under <code>mqtt.outbound</code> always names its broker, is admitted
-only when the broker is on the plugin's granted hosts, and then passes the address rule above. A broker receives only the credentials the plugin supplied. A refused broker logs <code>Blocked egress</code> with the host and resolved address on every attempt, and
-the connection retries on its reconnect backoff, logging its first five failures and then every twentieth. An MQTT
-refusal writes no row to the blocked-egress log. A broker dialled through the check must accept the TCP connection
-within <code>SsrfGuard:ConnectTimeout</code>, or the attempt fails and is retried.</p>
+<p>The vended HTTP client of a plugin ignores the system proxy (<code>HTTP_PROXY</code>, <code>HTTPS_PROXY</code>), so the check always sees
+the address that is actually dialled. A native plugin's client uses only the backend's proxy, which dials the address
+it checked; a WASM plugin's client is built in the backend and dials the checked address itself. Neither
+negotiates HTTP/3; a plugin request for HTTP/3 is sent over HTTP/2 or HTTP/1.1.</p>
+<p>The host has no MQTT client. A plugin that talks to a broker opens its own socket, which neither the host list nor
+the address rule covers, like any raw socket.</p>
 <p><strong>Tightening.</strong> With <code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code> on (off by default), a LAN address is
 reached only when one of these admits it:</p>
 <ul>
@@ -314,8 +313,198 @@ endpoint has to be admitted by the hosts the plugin requests, the grant its conf
 <code>config:</code> host token does not count, because the owner's values are not part of that grant): an
 endpoint outside them is refused with <code>oauth_token_endpoint_not_granted</code> when the authorization URL is built, and
 the callback refuses it again before dialling. The connect follows the address rule above, the POST is not
-redirected, and a refusal is recorded in the blocked-egress log against the plugin and its pending instance. The
-token refresh that follows runs on the core guard (<code>core:oauth-refresh</code>), which closes every private address.</p>
+redirected, and a refusal is recorded in the blocked-egress log against the plugin type, with no instance, because the
+pending instance is no plugin instance. The token refresh that follows runs on the core guard (<code>core:oauth-refresh</code>),
+which closes every private address.</p>
+<h2 id="egress-of-a-pooled-plugin">Egress of a pooled plugin</h2>
+<p>A plugin that runs in the <a href="../../plugins/#the-default-pool-process">default pool process</a> holds no sockets the backend
+judges: the vended <code>IHttpEgress</code> client in the pool sends every request through a SOCKS5 proxy that the backend
+runs, and the backend decides what that proxy reaches. The pool process performs no authorization. It asks the
+backend before a dial only to choose the exception the plugin sees; the proxy enforces the grant and the address rule
+whatever the pool asked.</p>
+<h3 id="the-proxy">The proxy</h3>
+<p>Each replica runs one proxy, started with the host. It listens on <code>127.0.0.1</code> on a free port, so a pool process has
+to share the backend's loopback, and it speaks SOCKS5 <code>CONNECT</code> only. It offers username and password
+authentication only and never selects &quot;no authentication&quot;, even when a client offers nothing else. Another command is
+answered <code>CommandNotSupported</code>.</p>
+<p>The user name is the binding's subject id (format <code>N</code>): the instance id, or the subject id of a type scope. The
+password is 32 random bytes, drawn at each start of the instance or open of the scope and kept in memory only. The
+backend opens the credentials before it creates the instance or opens the scope in the pool and sends them with the
+create or open request, together with the proxy's address, the connect timeout and the client's response buffer cap.
+They stop authenticating when the binding is unbound: the instance is disposed or its start fails or is cancelled, the
+scope is closed or its open fails or is cancelled, and when the replica's <code>Lost</code> is signalled, which on a lost session
+or an abandoned replica is after the pool process has exited or the 5 s exit wait has passed, and the connections
+opened with them are closed at that moment. A restart or an open draws a new password. The credentials are valid on
+the replica that supervises the binding: another replica's proxy knows nothing of them.</p>
+<p>A connection is judged in this order, and the first failure ends it:</p>
+<ol>
+<li>The pending-handshake limit: past it the connection is closed at once. A connection holds its place until its
+request has been read and the binding's connection limit has admitted it.</li>
+<li>The method: a client that offers no username and password method is answered &quot;no acceptable method&quot; and closed.</li>
+<li>The credentials: wrong ones are answered with a failure, closed, and logged as a warning that names no binding and
+no secret.</li>
+<li>The command: anything but <code>CONNECT</code> is <code>CommandNotSupported</code>.</li>
+<li>The binding's connection limit.</li>
+<li>The grant: the host and port of the request against the binding's granted hosts. A host outside it is
+<code>NotAllowed</code> and is recorded as blocked egress with the reason <code>PluginHostNotAllowlisted</code>.</li>
+<li>The binding's dial limit and then the address check and the dial, by the shared guard: the name is resolved once, in
+the backend, and the guard dials the addresses it checked. A request that finds the binding with 32 dials in progress
+is answered <code>GeneralFailure</code> without a dial. An address literal is never resolved. A closed address is <code>NotAllowed</code>
+and is recorded with the guard's reason, such as <code>BlockedPrivateIp</code>. The address rule is the one in <a href="#plugin-egress-to-the-lan">plugin egress to
+the LAN</a>.</li>
+<li>The relay, in both directions.</li>
+</ol>
+<p>The pool never resolves a name it sends to the proxy; a name that resolves differently in the pool and in the
+backend cannot lead the dial somewhere the guard did not check. The request parser refuses a domain that is an IP
+address, a domain with a character outside <code>A-Z</code>, <code>a-z</code>, <code>0-9</code>, <code>.</code>, <code>_</code> and <code>-</code>, and port 0; the connection is
+closed without a reply, as for any other protocol error.</p>
+<h3 id="limits">Limits</h3>
+<ul>
+<li>256 open connections per binding. The connection past it is answered <code>GeneralFailure</code>.</li>
+<li>32 dials in progress per binding (<code>PoolEgressLimits.MaxDialsPerInstance</code>). The request past it is answered
+<code>GeneralFailure</code> without a dial, and the place returns when a dial ends, whatever its outcome. The backend warns
+once per saturation.</li>
+<li>128 handshakes in progress, counted for all bindings together and before authentication. The connection past it
+is closed at once. A place is held until the client's request has been read and the binding's connection limit has
+admitted it; the dial and the reply hold none.</li>
+<li>A handshake has 10 s until the client's request has been read. The dial then has the connect timeout
+(<code>SsrfGuard:ConnectTimeout</code>, 10 s by default) and the reply 10 s more, so a connection can take 30 s from accept to
+relay by default. The connect timeout of the client in the pool is the same value and starts first. A target that
+does not answer in time therefore reaches the plugin as an <code>HttpRequestException</code>, whichever timeout ends first.
+When the client gives up first, the proxy's dial may still complete: the backend then writes the success reply to a
+client that has gone, logs the closed connection with 0 bytes sent and 0 bytes received, and clears an open
+<code>egress.denied</code> alert for that host and port.</li>
+<li>A relay has TCP keepalive on both sockets (60 s idle, a probe every 10 s, 6 probes) and no idle timeout. It ends when
+both sides have closed (a close by one side is passed on as a half-close), when either side resets, when the binding
+is unbound, and when the host stops.</li>
+<li>The per-binding limits apply to each binding, and nothing counts bindings per type. An instance, a workflow run that
+executed a block of the type, an armed trigger, the alert subscriber and a flow step in flight each hold a binding of
+their own, so a type with many of them can hold as many connections and dials as its bindings allow together. Nothing
+limits how many bindings a type holds at once, so N workflow runs that executed one of its blocks hold up to N × 256
+connections together; what bounds them all is the backend process's limit on open files, because every relay holds two
+sockets of the backend (<a href="../known-limitations/">known limitations</a>).</li>
+</ul>
+<p>A client sees these replies: <code>NotAllowed</code> for a host outside the grant and for a blocked address, <code>GeneralFailure</code> for a
+binding that is unbound or at its limit, <code>HostUnreachable</code> for a name that does not resolve, a connect timeout and any
+other socket error, <code>ConnectionRefused</code>, <code>NetworkUnreachable</code> and <code>CommandNotSupported</code>. A connection closed without a
+reply is a handshake that timed out, a refused pending limit, a protocol error, a binding that is unbound during the
+dial and a host that stops.</p>
+<h3 id="what-the-log-holds">What the log holds</h3>
+<p>The backend vouches for the lines it writes itself. A line about one binding is written under the logger category
+<code>Plugin.{plugin type id}.{id}</code>, where the id (in format <code>N</code>) is the one the binding's host services were built for: an
+instance's id for an instance. The binding is identified by that category, not by the message. The lines are these:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Message</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Information</td>
+<td><code>Plugin connection {Host}:{Port} closed after {DurationMs}ms, {BytesSent} bytes sent, {BytesReceived} bytes received</code></td>
+<td>A relayed connection ends. Under the binding's category.</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td><code>Plugin '{PluginTypeId}' egress to host {Host} denied: not on the granted network allowlist.</code></td>
+<td>A host outside the grant is refused, at the admission question and at the proxy. Under the binding's category.</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td><code>[SSRF guard] Blocked egress to {Host} ({Address}).</code></td>
+<td>The guard closes an address. Under the guard's category.</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td><code>A SOCKS5 client presented credentials that match no running binding; {Count} since the previous line.</code></td>
+<td>The credentials are wrong. At most one line per 60 s, and the first attempt writes at once; <code>{Count}</code> is the number of such attempts since the previous line. It names no binding and no secret.</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td><code>The egress proxy is refusing connections: {Limit} handshakes are pending</code></td>
+<td>The pending-handshake limit refuses connections, once per saturation.</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td><code>The binding subject {SubjectId:N} reached its limit of {Limit} egress dials in progress; a request was refused.</code></td>
+<td>A binding subject has 32 dials in progress and a further request was refused. Once per saturation: the line is written again after a dial ends and the limit is reached again.</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td><code>The egress proxy is refusing connections: {Limit} handshakes are pending, {Held} of them held by authenticated connections of session {Session}</code></td>
+<td>The same, when authenticated connections that sent no request hold places; it names the session that holds most, which for a pooled plugin is the grant's subject id: an instance id, or the subject id of a type scope.</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td><code>The binding subject {SubjectId:N} reached its limit of {Limit} open egress connections; a connection was refused.</code></td>
+<td>A binding subject reaches its connection limit, once per saturation.</td>
+</tr>
+<tr>
+<td>Warning</td>
+<td><code>The SOCKS5 server failed to accept a connection and tries again.</code></td>
+<td>An accept fails and the proxy accepts again.</td>
+</tr>
+<tr>
+<td>Critical</td>
+<td><code>The egress proxy stopped accepting connections</code></td>
+<td>Accepting failed for good. Pooled egress is dead until the replica restarts.</td>
+</tr>
+<tr>
+<td>Error</td>
+<td><code>A SOCKS5 connection failed unexpectedly and was closed.</code></td>
+<td>A connection failed in a way the proxy does not expect.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The lines without a binding category are written under the category of the proxy
+(<code>Reeve.Infrastructure.Plugins.Pools.Egress.PoolEgressProxy</code>). A dial that fails with a socket error or times out is
+not logged by the backend. A name the DNS lookup fails for (<code>HostNotFound</code>) is not recorded as blocked egress; a lookup
+that answers no address is recorded with <code>DnsUnresolvable</code>.</p>
+<p>The blocked-egress rows and the <code>egress.denied</code> alerts of a pooled plugin come from the backend's own checks: the
+<code>host.egress.admit</code> answer, the proxy's grant check and the guard. An alert is cleared by the next successful connect
+to that host and port through the proxy, once the success reply has been written.</p>
+<p>The plugin process reports the rest. The binding's log holds a line per request, and every such line ends with
+&quot;(reported by the plugin process)&quot;: the backend does not check them, and a plugin process that lies can write any of
+them. Nothing of the proxy's accounting depends on them. A request that completed is written as
+<code>Plugin HTTP {Method} {Host}{Path} -&gt; {Status} in {DurationMs}ms (reported by the plugin process)</code> at Information, with
+the redacted path, and one that failed as
+<code>Plugin HTTP {Method} {Host}{Path} failed ({Error}) after {DurationMs}ms (reported by the plugin process)</code> at Warning,
+where the error is the exception's type name.</p>
+<h3 id="admission-before-a-dial">Admission before a dial</h3>
+<p>Before a request leaves the pool, the pool asks <code>host.egress.admit</code> whether the binding's grant admits the host and
+port. A yes is remembered for that host and port, up to 1024 of them per binding; a no is asked again every time and
+recorded as blocked egress every time. A refused request throws <code>PluginEgressNotAllowedException</code> in the plugin before
+any connection is made. A redirect is a new request and passes the same admission; a host and port not yet admitted is
+asked. The question has a deadline of 30 s. A question that cannot be answered (the backend busy, the deadline, the
+session ended) fails the request with an <code>HttpRequestException</code> that carries the failure as its inner exception, and
+nothing is remembered.</p>
+<h3 id="tls-in-the-pool">TLS in the pool</h3>
+<p>TLS runs end to end in the pool process: the proxy relays the encrypted bytes and sees no certificate. The pool
+validates the server certificate with the system roots and then, when the failure is a chain error, with the roots the
+operator listed in <code>Tls__TrustedCaCertificates</code>. It fetches the listed roots from the backend on first need with
+<code>host.tls.roots</code> (5 s deadline, on the thread that validates the handshake) and keeps them for the life of the binding.
+The backend itself reads the list once per process, so a pooled binding fetches the list once and keeps it; a change to
+the list needs a backend restart, as for every other client. A fetch that fails counts as untrusted: what the list would
+vouch for is refused until a later validation fetches again. The certificate pin that applies follows the TLS host name,
+which follows a <code>Host</code> header the plugin sets; the grant check and the dial follow the URI. With a <code>Host</code> header that
+names a host other than the URI's, no TLS report is sent unless the header's name is itself a host the binding has used
+over TLS. A client with pins belongs to the plugin and outlives the binding's host services; its connections fail once
+the binding's credentials are refused. The pool process resumes no TLS session.</p>
+<p>The pool reports verdicts so that the operator sees the alerts of the TLS policy. A rejection goes to the
+backend with <code>host.tls.rejected</code> and raises <code>tls.certificate_rejected</code>; a later acceptance goes with <code>host.tls.accepted</code>
+and clears it. The pool queues at most 64 reports per binding and drops a report that finds the queue full. A rejection
+is queued every time. An acceptance is queued once per host and port, until a rejection of that host and port or a
+failed send makes it eligible again, and for at most 1024 host and port pairs per binding; the acceptances of further
+pairs are never reported. The backend takes a report only for a host and port the binding's grant admits, bounds the
+text it carries, and files it under a subsystem of its own, <code>plugin:{type}:{id}:pool</code>, the id being the one the
+binding's host services were built for. A pool therefore cannot clear an alert the backend raised itself, which uses
+<code>plugin:{type}:{id}</code>, and an operator sees a certificate alert from the backend and one from the pool as two
+alerts. The validation callback of a client behind a proxy does not know the destination port, so the pool reports only
+for a host it uses over TLS on exactly one port; a host used over TLS on two or more ports produces no reports. The
+verdict itself is not affected.</p>
 <h2 id="host-patterns">Host patterns</h2>
 <p>Operator <code>Host</code> and <code>PrivateHost</code> entries and a plugin's fixed hosts share one grammar, <code>[pattern][:port]</code>:</p>
 <ul>
@@ -365,9 +554,9 @@ network namespace where they name no interface; that refusal is terminal and nam
 what works.</li>
 </ul>
 <h2 id="the-blocked-egress-log">The blocked-egress log</h2>
-<p>Every refusal is recorded: host, port, reason, subsystem, resolved address, and the attributed plugin
-instance or workflow execution. A visible block log turns &quot;the integration silently does nothing&quot; into
-a diagnosable event.</p>
+<p>Every refusal is recorded: host, port, reason, subsystem, resolved address, and the attributed plugin type, plugin
+instance (only where the subject is one) or workflow execution. A visible block log turns &quot;the integration silently does
+nothing&quot; into a diagnosable event.</p>
 <p>Recording never blocks the request: observations go through a bounded channel that drops the oldest entry under
 sustained overflow. The writer coalesces identical signals into one row per flush window and caps rows per host,
 so a noisy host cannot flood the table. An over-long text field is truncated to its column, and an unparsed URL
@@ -384,7 +573,8 @@ embedded-credential and DNS refusals cannot be fixed by allowlisting at all.</p>
 <h2 id="successful-calls-are-logged-too">Successful calls are logged too</h2>
 <p>Outbound calls from vended plugin clients and from workflow script blocks record the URL, sanitised with
 secrets and authorization headers stripped, and the response status, visible in the plugin call log and the
-workflow execution log.</p>
+workflow execution log. A pooled plugin's calls are not in the plugin call log: its pool process writes them to the
+binding's log, the log of the instance or the scope (see <a href="#what-the-log-holds">what the log holds</a>).</p>
 <h2 id="tls-trust-for-a-private-ca">TLS trust for a private CA</h2>
 <p><code>Tls__TrustedCaCertificates</code> adds CA roots to the host's own outbound TLS, after the system roots: a
 certificate the system roots accept is accepted, a host name mismatch or a missing certificate is never
@@ -419,15 +609,24 @@ hosts keep normal validation. A pinned host completes its handshake inside the c
 the negotiated stream, the one place the handshake can be controlled, so it never reaches the host trust
 list.</p>
 <h3 id="no-tls-session-resumption">No TLS session resumption</h3>
-<p>The <code>Reeve.Api</code> process never resumes a TLS session: it runs with <code>System.Net.Security.DisableTlsResume</code>,
+<p>The <code>Reeve.Api</code> process and the pool process (<code>Reeve.PluginHost</code>) never resume a TLS session: each runs with
+<code>System.Net.Security.DisableTlsResume</code>,
 and the clients the host builds also turn resumption off in their own options
 (<a href="../../constraints/#outbound-tls-clients-do-not-resume-sessions">constraint</a>). A resumed session is
 validated against the leaf cached in the session, not the one the server currently serves, and the
 process-wide ticket cache passes it on, so a server that reloads a short-lived leaf at each renewal (such as
 OpenBao) would be refused with <code>NotTimeValid</code> once the cached leaf expired. The runtime switch also covers
-MQTTnet, plugins that open their own TLS and library clients. Each new connection costs a full handshake,
+plugins that open their own TLS, an MQTT client among them, and library clients. Each new connection costs a full handshake,
 and inbound resumption in Kestrel is lost too, which matters little behind an ingress. A plugin workload
 container or a test host is a different process and is not covered.</p>
+<h3 id="key-exchange">Key exchange</h3>
+<p>Reeve sets no TLS group or cipher list. Every .NET client and listener, Npgsql and Redis included, uses the defaults of
+the OpenSSL in the image, and on the backend image's OpenSSL 3.5 those offer X25519MLKEM768 (X25519 combined with
+ML-KEM-768, RFC 10024) first and then X25519 and the NIST curves. A TLS 1.3 server that supports the hybrid agrees on it,
+so the traffic resists a future quantum computer; one that does not falls back to X25519. The pool process inherits the
+same, and the Matter bridge does the same through Node's bundled OpenSSL. <code>OPENSSL_CONF</code> pointing at a file whose
+<code>system_default</code> section sets <code>Groups</code> changes the list for the whole process; there is no Reeve setting for it. A host
+run outside the published images on an OpenSSL older than 3.5 offers only classical groups.</p>
 <h3 id="certificate-rejection-alerts">Certificate rejection alerts</h3>
 <p>A rejected server certificate raises <code>tls.certificate_rejected</code>. The report never blocks or alters the
 verdict. The rejection text names only the chain status left after the operator's roots were tried, so a private
@@ -436,11 +635,13 @@ while the alert is raised on every rejection; a container without an alert store
 <p>The alert is cleared by the next accepted handshake of the same subsystem to the same host, whatever issuer
 the accepted certificate names, and on every replica. The usual cause is a replaced certificate (a renewed
 leaf, a new intermediate), after which the old rejection describes nothing that still happens. A plugin instance is its own subsystem, so one instance's success never clears
-another's rejection.</p>
+another's rejection. A pooled plugin's reports have a subsystem of their own, described under
+<a href="#tls-in-the-pool">TLS in the pool</a>.</p>
 <h2 id="limits-stated-plainly">Limits, stated plainly</h2>
 <p><strong>A native plugin that constructs its own HTTP client bypasses the guard and the block log entirely.</strong>
 Such a call is neither blocked nor recorded. Containing it is an infrastructure concern (a Kubernetes
-network policy or an egress firewall), and interception in the application layer is deliberately not
+network policy or an egress firewall; a plugin in the default pool is no exception, because its own sockets do not
+pass the proxy), and interception in the application layer is deliberately not
 attempted, because a half-scoped version would create false confidence. The hard boundary for
 untrusted code is the sandboxed plugin lane; see <a href="../plugin-trust/">plugin trust</a> and
 <a href="../../constraints/#only-the-vended-http-client-is-gated">the constraint</a>.</p>
@@ -473,7 +674,11 @@ address or use the allowlist the same way an operator would.</li>
 </tr>
 <tr>
 <td>A plugin's HTTP calls bypass the deployment's HTTP proxy</td>
-<td>The vended client never uses the system proxy, so the address check sees the real target.</td>
+<td>The vended client never uses the system proxy, so the address check sees the real target. A pooled plugin's client uses the backend's own proxy and nothing else.</td>
+</tr>
+<tr>
+<td>A pooled plugin's request fails with an <code>HttpRequestException</code></td>
+<td>The proxy refused the connection or could not dial it, and the inner exception is the HTTP client's SOCKS failure. A closed address leaves a blocked-egress row, and so does a lookup that answers no address (<code>DnsUnresolvable</code>); a name the DNS lookup fails for (<code>HostNotFound</code>) and a refused connection leave none. A target that does not answer within the connect timeout ends the same way, whether the proxy's dial or the client's own connect timeout, which is the same value and starts first, expires first. When the client gave up first, the proxy's dial may still complete, and the backend then logs a closed connection with 0 bytes and clears an open <code>egress.denied</code> alert for that host and port. The backend not answering the admission question fails the request the same way. A host outside the grant throws <code>PluginEgressNotAllowedException</code> instead.</td>
 </tr>
 <tr>
 <td>A plugin's OAuth step fails with <code>oauth_token_endpoint_not_granted</code></td>

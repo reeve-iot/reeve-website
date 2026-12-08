@@ -120,7 +120,6 @@ GitHub
 <a href="../plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -618,8 +617,8 @@ same way you recover from total loss.</p>
 <p>Integrations are plugins. The pages <a href="../plugins/">Plugins</a>, <a href="../plugin-distribution/">Plugin distribution</a> and
 <a href="../integrations/">Integrations</a> hold the detail. This section lists what an operator can rely on.</p>
 <h3 id="two-lanes-one-pipeline">Two lanes, one pipeline</h3>
-<p>A plugin uses one of two loaders: native (a .NET assembly in its own load context) or WebAssembly (a capability
-sandbox). Both share one manifest, one permission and consent model and one install pipeline. What each lane
+<p>A plugin uses one of two loaders: native (a .NET assembly in its own load context in a pool process) or WebAssembly (a
+capability sandbox). Both share one manifest, one permission and consent model and one install pipeline. What each lane
 guarantees is in <a href="../../architecture/security/plugin-trust/">plugin trust</a>.</p>
 <p>A plugin ships no frontend code. It declares a configuration schema and server-driven views, which the web
 application renders generically. Text supplied by a plugin author is shown quarantined and attributed. A plugin
@@ -640,8 +639,7 @@ that asks for a code outside the set is refused at install and not loaded.</p>
 neither asks again nor overwrites it.</li>
 <li>An empty host list denies all outbound HTTP. An empty device-type list means all types.</li>
 <li>A granted host may resolve to a private LAN address. Loopback, link-local, cloud-metadata, carrier-grade NAT and
-multicast addresses are always refused for the plugin's HTTP client, its OAuth token exchange and <code>mqtt.outbound</code>
-connections. An OAuth token endpoint must be among the plugin's requested hosts.</li>
+multicast addresses are always refused for the plugin's HTTP client and its OAuth token exchange. An OAuth token endpoint must be among the plugin's requested hosts.</li>
 <li>A host entry can be <code>config:{key}:url</code> or <code>config:{key}:host</code>. The owner consents once per type to &quot;addresses
 entered in field <em>label</em>&quot;. Each instance may then reach only the host its own configuration holds in that field.
 A value that does not parse is refused on save. See <a href="../plugins/#config-host-tokens">config host tokens</a>.</li>
@@ -686,22 +684,25 @@ may advertise a signing key, which verifies nothing until an operator compares t
 official publisher's key is built in and trusted from first boot. The operator can revoke it. Repository
 credentials are encrypted, never returned by an API, sent only to that repository's hosts and dropped on a
 cross-host redirect. See <a href="../plugin-distribution/">Plugin distribution</a>.</p>
-<p>Every plugin declares the minimum host version it needs. It is checked at install, reload and cold start. By
-default an incompatible plugin is refused. A warning mode, for an operator's own install only, logs and loads it.
+<p>Every plugin declares the minimum Reeve SDK it needs (<code>minSdkVersion</code>), and Reeve provides one SDK version. The floor is
+checked at install, reload and cold start: the plugin runs when the SDK is in the same major and at least the floor. By
+default an incompatible plugin is refused. A warning mode, for an operator's own install only, logs and loads one whose
+floor is above the provided SDK (<code>sdk_too_old</code>); a plugin of another SDK major, one with no floor and one signed with a
+retired algorithm are refused in both modes.
 Auto-update never takes a version the running host cannot satisfy. It takes the newest compatible version, or
-holds the subscription with the host as the reason. An instance loaded under the warning that then fails to start
-is faulted as <code>incompatible_host_version</code>. The host does not fall back to an earlier version.</p>
+holds the subscription with the host as the reason. A native plugin instance loaded under the warning that then fails to start
+is faulted as <code>sdk_too_old</code>. The host does not fall back to an earlier version.</p>
 <p>A native plugin whose entry assembly targets a newer .NET major than the host runs is refused. The install answers
 422 <code>target_framework_unsupported</code> and is audited as <code>plugin.install.failed</code>. Boot, reload and hot registration
 write a <code>plugin.load.rejected</code> audit, and a reload leaves the running copy running. <code>reeve-plugindev validate</code>
 reports the same refusal. A release can list several <code>builds</code>, one per target framework. The host loads the
-highest framework it can run among the builds whose host floor it meets. Under <code>Plugins:RequireSignature</code> the
+highest framework it can run among the builds whose SDK floor it meets. Under <code>Plugins:RequireSignature</code> the
 selected build of an installed type that has no signing information is refused.</p>
 <h3 id="updates-and-lifecycle">Updates and lifecycle</h3>
 <ul>
 <li>The entry assembly is resolved from the manifest, and the factory's declared type must match it.</li>
-<li>Reload is always operator-approved. A file watcher only flags a pending change. Pre-flight validation inspects
-metadata and runs no plugin code.</li>
+<li>Reload is always operator-approved. A file watcher only flags a pending change. A reload judges its target
+before it stops the running instance, and a refused target leaves the running instance running.</li>
 <li>Auto-update subscriptions follow the latest patch or minor version. A candidate with an identity or privilege
 anomaly, or one that asks for a network host the installed release did not, parks for approval. So does
 installing an installed version again with different bytes or without a verified signature. Approving grants only
@@ -711,13 +712,16 @@ update never adds device types, and one that would turn &quot;no device types&qu
 rollout the operator abandons is a declined version and is not retried. A deployment-bearing update that rolls
 back, is abandoned or never starts gives the old release back its grant.</li>
 <li>Every install path moves the subscription baseline to the running version.</li>
-<li>An install that the serving replica cannot activate reports one outcome: <em>Requires restart</em>, <em>Backend too old</em>
-(the version's host floor is above this backend) or <em>Rejected</em> (the next boot would refuse it too). A WASM
-instance that fails in its own code reports none of these. Its health shows the fault.</li>
-<li>Workflow blocks and alert subscribers of a native plugin change without a restart on each replica when the new
-version exports the same block shapes and its instances have reloaded. A block that is running finishes on the
-old code. A changed shape, a dropped block or a subscriber that cannot be built waits for the replica's restart,
-and the restart reason names it.</li>
+<li>An install that the serving replica cannot activate reports one outcome: <em>Requires restart</em> (a restart of this
+replica could complete the install), <em>Backend too old</em> (this backend is outside the host range the version declares,
+or does not support the build) or <em>Rejected</em> (the replica refused the artifact in a way that repeats on boot). An
+install can also read none of these, and the instance's health shows the failure. <a href="../../architecture/plugins/#an-install-reports-one-blocked-outcome-and-requires-restart-only-when-a-restart-could-help">The table of an install's
+outcome</a>
+holds the conditions.</li>
+<li>Workflow blocks and alert subscribers of a native plugin change without a restart on each replica once the new
+version's instances have reloaded. A block that is running finishes on the old code. A changed block shape or a
+dropped block takes effect with the swap; a subscriber that cannot be built waits for the replica's restart, and
+the restart reason names it.</li>
 <li>An uninstall stops new starts of workflows that use the plugin's blocks at once. The blocks are removed without
 a restart if no live run uses them within 30 s. Otherwise they stay until the restart, the starts stay refused
 and the answer lists the runs still going. The admin executions list filters by status and plugin and can cancel
@@ -1394,9 +1398,15 @@ itself. Signing out ends every session on the phone.</li>
 <p>A liveness probe answers while the process runs. Readiness gates on the primary database and the cluster library's check. A details endpoint exposes degraded-tagged checks without pulling a pod from rotation.</p>
 <p>Observability is exported, never bundled: a Prometheus scrape endpoint (optionally bearer-protected) and OTLP trace push to the operator's collector. Prometheus scraping and OTLP metrics are off unless enabled, and tracing is registered only when a collector endpoint is set. Dashboards and alert rules ship as importable files. Spans carry no workflow values, tokens or connection strings. The backend and the browser app can each report errors to a Sentry-protocol service, each with its own project DSN, both off by default. See <a href="../../operations/observability/">observability</a>.</p>
 <h3 id="trusted-certificate-authorities">Trusted certificate authorities</h3>
-<p>The operator can add CA certificates as a PEM bundle in <code>Tls__TrustedCaCertificates</code> (chart <code>tls.trustedCaCertificates</code>). A block that does not parse, or a bundle over 64 KiB after normalisation, stops startup with an error naming the setting. The host trusts the list after the system roots for its own outbound TLS: HTTP clients, secret providers, MQTT connections, and the access it gives in-process plugins. A host name mismatch is never accepted. Database, Redis, Kubernetes, Docker and Loki connections keep their own trust settings. A workload gets the list only if its manifest declares the bootstrap key <code>trustedCaCertificates</code>. Changing the list takes a host restart. See <a href="../../operations/configuration/#tls-trust">TLS trust</a>.</p>
+<p>The operator can add CA certificates as a PEM bundle in <code>Tls__TrustedCaCertificates</code> (chart
+<code>tls.trustedCaCertificates</code>). A block that does not parse, or a bundle over 64 KiB after normalisation, stops startup
+with an error naming the setting. The host trusts the list after the system roots for its own outbound TLS: HTTP
+clients, secret providers, and the access it gives plugins. A host name mismatch is never accepted. Database, Redis,
+Kubernetes, Docker and Loki connections keep their own trust settings. A workload gets the list only if its manifest
+declares the bootstrap key <code>trustedCaCertificates</code>. Changing the list takes a host restart. See <a href="../../operations/configuration/#tls-trust">TLS
+trust</a>.</p>
 <h3 id="egress-and-certificate-alerts">Egress and certificate alerts</h3>
-<p>A blocked outbound call raises one <code>egress.denied</code> alert per subject (a core client, workflow or plugin instance), host and port. The subject's next allowed call to that host and port clears it. A server certificate the host refuses raises <code>tls.certificate_rejected</code>, naming the client or secret provider, host, issuer and reason, and the next accepted handshake clears it. It covers HTTP clients and Vault, not S3, MQTT or the inside of a workload. An allowed call never waits on either alert. See <a href="../alerts/">alerts</a>.</p>
+<p>A blocked outbound call raises one <code>egress.denied</code> alert per subject (a core client, a workflow, a plugin instance, or the plugin type for a subject that has no instance), host and port. The subject's next allowed call to that host and port clears it. A server certificate the host refuses raises <code>tls.certificate_rejected</code>, naming the client or secret provider, host, issuer and reason, and the next accepted handshake clears it. It covers HTTP clients and Vault, not S3, MQTT or the inside of a workload. An allowed call never waits on either alert. See <a href="../alerts/">alerts</a>.</p>
 <h3 id="object-storage">Object storage</h3>
 <p>Blob-shaped state lives in named providers: the built-in database provider plus any number of local filesystem or S3-compatible providers. They are edited on the Object storage page, or declared by the deployment with <code>Managed:ObjectStorage</code>, which makes the list read-only while switching stays available. See <a href="../../operations/configuration/#object-storage">object storage</a>.</p>
 <p>Switching providers is a verified copy-and-flip migration that works on any number of replicas. Once the switch is accepted no replica writes to the old backend, and none uses it once the flip commits. One replica drives a migration at a time, and another replica taking over resumes where it stands. A migration that copies existing data ends by deleting target objects outside its snapshot. An operator with <code>home.manage</code> can abort a running migration from the Object storage page. The migration is marked failed and audited, and writes resume on the current provider. Objects already copied stay on the target until the next migration to it deletes them.</p>

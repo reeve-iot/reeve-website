@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -191,7 +190,7 @@ instead of counting toward safe mode.</p>
 reference (<code>X_REF</code>):</p>
 <p><code>Database:Password</code>, <code>Redis:Password</code>, <code>Authentication:Jwt:SigningKey</code>, <code>Authentication:Oidc:StateSigningKey</code>,
 <code>BootstrapAdmin:InitialPassword</code>, <code>Metrics:BearerToken</code>,
-<code>Plugins:GitHubToken</code>, <code>Plugins:OfficialIndexToken</code>, <code>MatterBridge:WorkloadToken</code>, <code>Cameras:MediaPlane:Password</code>, <code>Cameras:MediaPlane:IngestSecret</code>,
+<code>Plugins:GitHubToken</code>, <code>MatterBridge:WorkloadToken</code>, <code>Cameras:MediaPlane:Password</code>, <code>Cameras:MediaPlane:IngestSecret</code>,
 <code>DataProtection:Kek</code> and <code>DataProtection:KekPrevious</code>, the <code>Token</code> of every index in <code>Managed:Indexes:Indexes</code>, the
 <code>ClientSecret</code> of every provider in <code>Managed:Oidc:Providers</code> and the <code>SecretKey</code> of every provider in
 <code>Managed:ObjectStorage:Providers</code>.</p>
@@ -229,7 +228,7 @@ reference (<code>X_REF</code>):</p>
 </tr>
 <tr>
 <td>Picking up a change</td>
-<td>A setting read only at start (the database and Redis connection strings, the JWT and metrics setup) keeps its first value until a restart. Monitor-backed settings reload in place: a changed <code>_FILE</code> source of <code>Plugins:OfficialIndexToken</code> applies live. A changed <code>_REF</code> source always needs a restart, because start-up-resolved settings are not part of the periodic reference refresh</td>
+<td>A setting read only at start (the database and Redis connection strings, the JWT and metrics setup) keeps its first value until a restart. Monitor-backed settings reload in place: a changed <code>_FILE</code> source of <code>Plugins:GitHubToken</code> applies live. A changed <code>_REF</code> source always needs a restart, because start-up-resolved settings are not part of the periodic reference refresh</td>
 </tr>
 </tbody>
 </table></div>
@@ -784,7 +783,7 @@ because a host started with another content root has no <code>appsettings.json</
 <tr>
 <td><code>ClusterMutex:RenewInterval</code></td>
 <td><code>00:00:10</code></td>
-<td>Its renewal cadence. <code>TimeToLive</code> minus the cluster <code>SafetyMargin</code> must allow two renewals, or the host refuses to start</td>
+<td>Its renewal cadence. <code>TimeToLive</code> minus the cluster <code>SafetyMargin</code> must allow two renewals, and <code>TimeToLive</code> minus <code>SafetyMargin</code> minus <code>RenewInterval</code> must be at least 12 s, or the host refuses to start (<a href="#the-default-pool-process">why</a>)</td>
 </tr>
 </tbody>
 </table></div>
@@ -801,7 +800,7 @@ because a host started with another content root has no <code>appsettings.json</
 <tr>
 <td><code>REPLICA_ID</code> (environment variable), then <code>Workflow:Engine:ReplicaId</code></td>
 <td>none, required</td>
-<td>The replica id. Every host, clustered or not, requires one; the same precedence selects it for recovery, MQTT membership, the cluster library and workflow state. Every live replica needs a unique id: duplicates overwrite membership and can place a unit on two replicas, and raise <code>cluster.replica_id_conflict</code>. On Kubernetes set it from the pod name, at most 100 characters</td>
+<td>The replica id. Every host, clustered or not, requires one; the same precedence selects it for recovery, the cluster library, workflow state and the plugins' <code>ReplicaId</code>. Every live replica needs a unique id: duplicates overwrite membership and can place a unit on two replicas, and raise <code>cluster.replica_id_conflict</code>. On Kubernetes set it from the pod name, at most 100 characters</td>
 </tr>
 <tr>
 <td><code>Coordination:Clustered</code></td>
@@ -830,6 +829,63 @@ because a host started with another content root has no <code>appsettings.json</
 </tr>
 </tbody>
 </table></div>
+<h3 id="authenticating-requests-between-replicas">Authenticating requests between replicas</h3>
+<p>Replicas send each other requests over the cluster library's <code>Ask</code> relay in Redis
+(<a href="../running-multiple-replicas/#requests-between-replicas">requests between replicas</a>). Redis is not trusted with
+them: without a key, anyone who can write to Redis can publish a request that makes a replica run any <code>Ask</code> handler,
+and can overwrite the answer a caller returns. With <code>Cluster:Redis:AskAuthenticationKey</code>, every request, answer and
+decline carries an HMAC-SHA256 under that key. A replica runs a handler only for a request that verifies, was issued
+within 30 s of its own clock and has not been seen before, and a caller reports only an answer that verifies. The key
+authenticates; it does not encrypt. Reeve's own requests and answers are additionally sealed with the Data Protection
+key ring.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Cluster:Redis:AskAuthenticationKey</code></td>
+<td>none, required</td>
+<td>The shared secret, at least 32 bytes (UTF-8), the same on every replica. Any <a href="#secret-settings-and-their-sources">secret source</a>; <code>openssl rand -hex 32</code> makes one. A serving host without it refuses to start naming the key, and so does one with a shorter key. <code>--migrate-only</code> does not read it</td>
+</tr>
+<tr>
+<td><code>Cluster:Redis:AskAuthenticationPreviousKey</code></td>
+<td>unset</td>
+<td>A key that still verifies but no longer signs, for a rotation. Any secret source, at least 32 bytes, and only beside <code>AskAuthenticationKey</code></td>
+</tr>
+<tr>
+<td><code>Cluster:Redis:AcceptUnauthenticatedAsks</code></td>
+<td><code>false</code></td>
+<td>Also accept unsigned requests and answers, as an earlier release sends them. Only for the rollout that introduces the key; while it is on, the key protects nothing. Refused without a key</td>
+</tr>
+<tr>
+<td><code>Cluster:Redis:AllowNoAskAuthenticationKey</code></td>
+<td><code>false</code></td>
+<td>Run the relay without a key. The start then logs a warning. Only where nothing but the replicas can write to Redis</td>
+</tr>
+</tbody>
+</table></div>
+<p>Development and E2E ship a fixed key in their <code>appsettings</code>; no other environment has one. Compose reads
+<code>secrets/cluster-ask-key</code> and the chart generates a key (see <a href="#cluster-scaling-and-upgrades">Helm</a>).</p>
+<p><strong>Introducing the key on a running fleet.</strong> A replica with a key refuses unsigned requests, and the release before
+this one does not sign. Upgrade with <code>Cluster:Redis:AcceptUnauthenticatedAsks=true</code> (Compose:
+<code>CLUSTER_ACCEPT_UNAUTHENTICATED_ASKS=true</code> in <code>.env</code>; Helm: <code>cluster.ask.acceptUnauthenticated: true</code>), then, once
+every replica runs the new release, roll out again with it off. A single replica, or a full-stop upgrade, needs no
+intermediate step. See <a href="../upgrading/#introducing-the-cluster-ask-key">upgrading</a>.</p>
+<p><strong>Rotating the key.</strong> Three rollouts, each completed on every replica before the next starts, so that each pair of
+replicas verifies what the other signs:</p>
+<ol>
+<li>Put the new key in <code>AskAuthenticationPreviousKey</code>, keeping the old one as <code>AskAuthenticationKey</code>.</li>
+<li>Swap them: the new key becomes <code>AskAuthenticationKey</code> and the old one <code>AskAuthenticationPreviousKey</code>.</li>
+<li>Remove <code>AskAuthenticationPreviousKey</code>.</li>
+</ol>
+<p>A replica that cannot verify a request ignores it, and its caller ends <code>NotTaken</code>, the same as when Redis is down; the
+cluster library logs <code>Ignored an Ask request</code> on the receiving replica. A mismatched key therefore shows as requests
+between replicas that are never taken, not as an error at start.</p>
 <p>The replica-id conflict and workload alerts are raised and cleared every 30 seconds by the single replica
 that owns that kind. Running a fleet is described in <a href="../running-multiple-replicas/">running multiple replicas</a>.</p>
 <h2 id="redis-rate-limiting-and-shedding">Redis, rate limiting and shedding</h2>
@@ -1280,7 +1336,7 @@ entry the repository's host must be on it too.</p>
 <tr>
 <td><code>SsrfGuard:ConnectTimeout</code></td>
 <td><code>00:00:10</code></td>
-<td>Connect timeout</td>
+<td>Connect timeout. It also bounds the egress proxy's dial for a pooled plugin and that plugin's connect to the proxy</td>
 </tr>
 <tr>
 <td><code>SsrfGuard:RequestTimeout</code></td>
@@ -1376,8 +1432,8 @@ declares, and containing that is network policy's job.</p>
 <p>A certificate the host refuses, because its issuer is neither a system root nor in this list (or in the provider's
 <code>CaBundle</code>), raises a <code>tls.certificate_rejected</code> alert naming the client or secret provider, the host, the issuer
 and the reason (policy errors, chain status, the presented certificate's validity); add that issuer here to resolve
-it. The next accepted handshake to the same host clears the alert. The alert is not raised for an S3 or MQTT
-connection or from inside a workload.</p>
+it. The next accepted handshake to the same host clears the alert. The alert is not raised for an S3 connection, a
+plugin's own TLS connection or from inside a workload.</p>
 <p>Give the PEM as a multi-line value, or as one line with literal <code>\n</code> line breaks, which is what a Compose or <code>.env</code>
 value usually ends up as. The environment form is <code>Tls__TrustedCaCertificates</code>. The chart takes it as <code>tls.trustedCaCertificates</code> (inline) or <code>tls.trustedCaCertificatesFrom.configMap</code>
 and <code>.key</code> (a ConfigMap key); Compose reads <code>TLS_TRUSTED_CA_CERTIFICATES</code>. A change needs a host restart (Compose:
@@ -1402,17 +1458,17 @@ it; on the Manual provider, render the artifacts again and deploy them.
 <tr>
 <td><code>Plugins:RequireSignatureWasm</code></td>
 <td><code>false</code></td>
-<td>The same rule for WebAssembly modules. On, with no verified signature, every wasm module is skipped</td>
+<td>The same rule for WebAssembly modules. On, with no verified signature, every wasm module is skipped. The module is verified against the installation's repository pin and the trusted, non-revoked keys, never a key its own manifest names</td>
 </tr>
 <tr>
 <td><code>Plugins:VerifiedPublicKeys__&lt;n&gt;</code></td>
 <td>empty</td>
-<td>Publisher keys you trust, globally. Read fresh per query, so rotation needs no restart. The badge also counts the built-in official publisher key, so a first-party plugin that verified against it earns the badge with nothing configured; once that key is revoked the plugin is no longer verified and the badge goes. See <a href="../../architecture/security/plugin-trust/">plugin trust</a></td>
+<td>Publisher keys you trust, globally, each an ML-DSA-65 public key (2604 base64 characters); an Ed25519 entry never matches. Read fresh per query, so rotation needs no restart. The badge also counts the built-in official publisher key, so a first-party plugin that verified against it earns the badge with nothing configured; once that key is revoked the plugin is no longer verified and the badge goes. See <a href="../../architecture/security/plugin-trust/">plugin trust</a></td>
 </tr>
 <tr>
 <td><code>Plugins:CacheMaxEntries</code></td>
 <td><code>10000</code></td>
-<td>Entries each plugin instance's private in-memory cache may hold. An entry past the limit is not stored and the cache compacts in the background; the plugin sees a miss, never an error. Refused at start-up below 1</td>
+<td>Entries each in-memory cache of a plugin may hold: one cache per plugin instance and, for a plugin that runs in a pool, one per open scope of a type, each with the full limit. A pooled plugin receives the value with its grant. An entry past the limit is not stored and the cache compacts in the background; the plugin sees a miss, never an error. Refused at start-up below 1</td>
 </tr>
 <tr>
 <td><code>Plugins:SyncIntervalHours</code></td>
@@ -1445,11 +1501,6 @@ it; on the Manual provider, render the artifacts again and deploy them.
 <td>Token for the GitHub API, lifting the anonymous limit of 60 requests an hour. A GitHub plugin repository's own credential is used in its place for that repository. Any <a href="#secret-settings-and-their-sources">secret source</a>; never logged or stored</td>
 </tr>
 <tr>
-<td><code>Plugins:OfficialIndexToken</code></td>
-<td>unset</td>
-<td>A GitHub token sent with the requests that fetch the official plugin index and with requests to the plugin repositories and image registries the index lists. The index is public, so the token is only needed to lift GitHub's anonymous rate limit when the index is fetched often. Any <a href="#secret-settings-and-their-sources">secret source</a>; a changed <code>_FILE</code> source applies live</td>
-</tr>
-<tr>
 <td><code>Plugins:TypeCatchUpTimeout</code></td>
 <td><code>00:00:20</code></td>
 <td>How long a request for an installed type this replica has not loaded yet waits for it to load before answering a retryable 503. It covers fetching the artifact, and must stay under the ingress read timeout. A config-flow submit may spend it on top of the step's own timeout. A replica that keeps answering 503 for a type needs a restart; a replica in safe mode loads no plugin types</td>
@@ -1467,7 +1518,7 @@ it; on the Manual provider, render the artifacts again and deploy them.
 <tr>
 <td><code>Plugins:InstanceSweepInterval</code></td>
 <td><code>00:01:00</code></td>
-<td>How often each replica re-attempts the start of an enabled instance that is not running here. The sweep requests its starts from each instance's lane and does not wait for them, so a slow start delays neither the sweep nor another instance; each outcome is logged when it ends. It is the floor for a start that failed or was refused, and for an instance a failed restart or reload left stopped; it does not retry a reload that was refused before the instance stopped. 1 s to 1 h</td>
+<td>How often each replica re-attempts the start of an enabled instance that is not running here. The sweep requests its starts from each instance's lane and does not wait for them, so a slow start delays neither the sweep nor another instance; each outcome is logged when it ends. It is the floor for a start that failed or was refused, and for an instance a failed restart or reload left stopped; it does not retry a reload that was refused before the instance stopped. A start that met no pool (<code>pool_not_running</code>) is the exception: it is tried at every sweep until the pool is back, and logged at Error only for the first of a stretch of such starts. 1 s to 1 h</td>
 </tr>
 <tr>
 <td><code>Plugins:InstallLockWaitSeconds</code></td>
@@ -1502,7 +1553,7 @@ it; on the Manual provider, render the artifacts again and deploy them.
 <tr>
 <td><code>Plugins:Egress:MaxResponseContentBufferBytes</code></td>
 <td><code>4194304</code> (4 MiB)</td>
-<td>The most of a response body the HTTP client given to an in-process plugin buffers. A read the client buffers itself (<code>GetStringAsync</code>, <code>GetByteArrayAsync</code>, <code>GetAsync</code> or <code>SendAsync</code> with the default <code>ResponseContentRead</code>) fails past it. Content read after <code>ResponseHeadersRead</code> or through <code>GetStreamAsync</code> is not limited. 1 to 2147483647, or the backend refuses to start. Not a chart value: set <code>Plugins__Egress__MaxResponseContentBufferBytes</code> through <code>backend.extraEnv</code></td>
+<td>The most of a response body the HTTP client given to a plugin buffers. A read the client buffers itself (<code>GetStringAsync</code>, <code>GetByteArrayAsync</code>, <code>GetAsync</code> or <code>SendAsync</code> with the default <code>ResponseContentRead</code>) fails past it. Content read after <code>ResponseHeadersRead</code> or through <code>GetStreamAsync</code> is not limited. 1 to 2147483647, or the backend refuses to start. Not a chart value: set <code>Plugins__Egress__MaxResponseContentBufferBytes</code> through <code>backend.extraEnv</code></td>
 </tr>
 <tr>
 <td><code>PluginDiagnostics:IframeAllowlist__&lt;n&gt;</code></td>
@@ -1531,6 +1582,93 @@ repository added again gets a new id and does not adopt the old record.</li>
 background, not at boot, so readiness does not wait for downloads. An offline source is a normal condition of
 an old install.</li>
 </ul>
+<h3 id="the-default-pool-process">The default pool process</h3>
+<p>Each replica starts one <code>Reeve.PluginHost</code> child process and restarts it when it dies; see
+<a href="../../architecture/plugins/#the-default-pool-process">the default pool process</a>. A value outside its range, or a
+missing host file, stops the backend at start with a message that names the key. On Helm, set these through
+<code>backend.extraEnv</code> as <code>Plugins__Pools__Default__&lt;Setting&gt;</code>.</p>
+<p>The pool process receives only these environment variables of the backend: <code>PATH</code>, <code>HOME</code>, <code>USER</code>, <code>TMPDIR</code>, <code>TMP</code>,
+<code>TEMP</code>, <code>LANG</code>, <code>LC_ALL</code>, <code>TZ</code>, <code>SSL_CERT_FILE</code>, <code>SSL_CERT_DIR</code>, <code>XDG_CACHE_HOME</code> and <code>SystemRoot</code>, plus every variable
+whose name starts with <code>DOTNET_</code>. A setting supplied to the backend under a <code>DOTNET_</code>-prefixed name therefore reaches
+the pool process. A relative <code>HostPath</code> is resolved against the backend's working directory. The pool process shares the
+memory limit of the backend's container and cannot be bounded separately: every <code>DOTNET_GC*</code> setting reaches both
+processes, and a pooled plugin that leaks memory can end the container and with it the replica
+(<a href="../requirements/#sizing">sizing</a>). Every native plugin type shares that one process, and the process is the unit of
+isolation: the backend authenticates the pool, not the instance or the scope, so one pooled plugin can reach
+another's tokens, configuration, egress grant and leases, and set its OAuth refresh context
+(<a href="../../architecture/plugins/#the-pool-process-is-the-unit-of-isolation">why</a>).</p>
+<p>No health check reads the pool process: a replica whose pool does not start stays ready
+(<a href="../observability/#what-to-alert-on">what to alert on</a>).</p>
+<p>Each replica runs the egress proxy of the pool. It listens on <code>127.0.0.1</code> on a free port,
+and the pool process shares the backend's network namespace, so it reaches the proxy there. A failure to bind the
+proxy fails the start of the host. See <a href="../../architecture/security/network-egress/#egress-of-a-pooled-plugin">egress of a pooled plugin</a>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Plugins:Pools:Default:HostPath</code></td>
+<td>unset; <code>Reeve.PluginHost.dll</code> beside the backend</td>
+<td>The pool executable. The file must exist. The image ships it, so leave it unset unless the backend runs from a custom layout</td>
+</tr>
+<tr>
+<td><code>Plugins:Pools:Default:StartTimeout</code></td>
+<td><code>00:00:30</code></td>
+<td>How long a launched process may take to say hello before it is killed and counted as a failed start. 1 s to 5 min</td>
+</tr>
+<tr>
+<td><code>Plugins:Pools:Default:RestartDelay</code></td>
+<td><code>00:00:01</code></td>
+<td>The wait before the first restart. 100 ms up to <code>RestartDelayMax</code></td>
+</tr>
+<tr>
+<td><code>Plugins:Pools:Default:RestartDelayMax</code></td>
+<td><code>00:00:30</code></td>
+<td>The ceiling the restart wait doubles up to after each consecutive failed start or early end. At most 5 min</td>
+</tr>
+<tr>
+<td><code>Plugins:Pools:Default:StableAfter</code></td>
+<td><code>00:01:00</code></td>
+<td>How long a pool must have been running before its end resets the restart wait to <code>RestartDelay</code>. At least <code>RestartDelayMax</code></td>
+</tr>
+<tr>
+<td><code>Plugins:Pools:Default:ShutdownTimeout</code></td>
+<td><code>00:00:15</code></td>
+<td>At shutdown, both the deadline of the shutdown request and how long the backend then waits for the process to exit before it kills it. The pool ends its own work within 5 s of its session ending, and the session then drains for up to 5 s: a value of 10 s or less leaves no margin and can kill the pool in the middle of that teardown. 1 s to 60 s</td>
+</tr>
+<tr>
+<td><code>Plugins:Pools:Default:HeartbeatSeconds</code></td>
+<td><code>5</code></td>
+<td>The heartbeat interval of the session. The session ends after three silent intervals. 1 to 30</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>What a pooled plugin carries.</strong> Every native plugin type runs in the pool. A pooled plugin has the baseline host
+services and the gated facades its grant holds, including object storage, the device state feeds, <code>IHostTlsTrust</code>
+whatever the grant and, when the grant holds <code>http.outbound</code>, the vended HTTP client, whose requests go through the
+backend's proxy (<a href="../../architecture/security/network-egress/#egress-of-a-pooled-plugin">egress of a pooled plugin</a>). It
+also has <code>IOutputPluginLocator</code>, which the pool answers from its own instances, and <code>IPluginConnectionOwnership</code>, which
+needs no grant and whose lease the backend holds. The driver, output, notification, peer call, view, navigation,
+diagnostics, source removal, discovery, onboarding, HTTP endpoint, camera media origin, camera plane ingest, WebRTC
+source, adapter telemetry ingest, adapter data frame ingest, adapter observation, observation checkpoint and drain
+capabilities, its flows, and the workflow blocks, workflow triggers and alert subscribers of its manifest are carried. A
+native plugin needs a <code>reeve-plugin.json</code> with a <code>declared</code> section; the backend registers the type, its blocks, trigger
+types and alert subscribers from that section when it starts, whether or not the pool process is up.</p>
+<p><strong>Connection leases of pooled plugins.</strong> A pooled plugin's connection lease is held by the backend and checked by the
+pool every 5 s and a check can wait its whole 5 s deadline, so the mutex must still be valid for at least 12 s after a
+renewal interval (the check interval, the check deadline and 2 s of margin). The host refuses to start, when
+<code>ClusterMutex:TimeToLive</code> minus the cluster <code>SafetyMargin</code> minus <code>ClusterMutex:RenewInterval</code> is below that, whether or
+not a plugin is installed, with <code>ClusterMutex leaves {seconds} s of validity after a renewal interval; pooled plugins check their connection leases every 5 s and need at least 12 s.</code> The defaults leave 17 s. A pool that does not
+acknowledge a lost lease within 2 s is killed and restarted, and every instance in it restarts. The backend logs at
+Warning <code>The pool did not acknowledge that a connection lease of the plugin instance &lt;id&gt; is lost; its replica is abandoned.</code> and at Error <code>Pool default replica &lt;id&gt; is abandoned: it did not acknowledge a lost connection lease</code>. The
+backend logs at Error <code>Pool default process &lt;pid&gt; did not exit within 00:00:05 after it was killed.</code> when a killed pool
+process has not exited after 5 s. The instances are restarted and the pool's leases are released after that anyway, the
+one case in which a release can come while the process could still run.</p>
 <h3 id="plugin-configuration-flows">Plugin configuration flows</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -2407,10 +2545,11 @@ with <code>-f</code>, so a <code>git pull</code> never conflicts with it:</p>
 carries its own environment. Changing it restarts the backend: phones with a running session see the restart as a
 short link loss, and after turning it off they are told once that the operator turned it off and stop.</p>
 <h2 id="mqtt-broker">MQTT broker</h2>
-<p>Reeve ships no MQTT broker and the host needs none, so it has no broker settings. An MQTT integration connects to the broker named in its
-plugin instance's configuration, which the operator runs; any MQTT 3.1.1 or 5 broker works
-(<a href="../../reference/mqtt-integrations/">MQTT integrations</a>). A connection that names no broker is refused. Replica
-identity on a broker comes from the replica id (<a href="#coordination-and-replica-identity">coordination</a>).</p>
+<p>Reeve ships no MQTT broker and the host has no MQTT client, so it has no broker settings. An MQTT plugin connects
+with its own client to the broker named in its instance's configuration, which the operator runs; any MQTT 3.1.1 or 5
+broker works. The plugin derives its client id from the replica id
+(<a href="#coordination-and-replica-identity">coordination</a>). The connection is the plugin's own socket, so the plugin egress
+host list and address check do not apply to it.</p>
 <h2 id="the-matter-bridge">The Matter bridge</h2>
 <p>The Matter bridge is a separate container that exposes Reeve's devices to Apple Home, Google Home, Amazon Alexa
 and Home Assistant as one Matter bridge node. Its backend settings, its own environment and its Helm values are
@@ -2835,6 +2974,10 @@ on port 5433, Redis on 6380 and the test broker fixture on 1884. <code>deploy/de
 <td><code>docker-compose.e2e.yml</code>, <code>docker-compose.roll.yml</code></td>
 <td>End-to-end and rolling-update test harnesses. They show working examples of a plain-HTTP registry (<code>host:port</code> in both <code>Repositories:AllowedHosts</code> and <code>Repositories:PlainHttpRegistries</code>); <code>docker-compose.roll.yml</code> also shows a <code>PrivateHost</code> entry under <code>Managed:Egress</code></td>
 </tr>
+<tr>
+<td><code>docker-compose.observation.yml</code></td>
+<td>The registry of the three-replica observation run on the project network, with <code>registry</code> and <code>registry:5000</code> in <code>Repositories:AllowedHosts</code> and <code>registry:5000</code> in <code>Repositories:PlainHttpRegistries</code> on the three replicas of the multi-replica overlay</td>
+</tr>
 </tbody>
 </table></div>
 <p>The multi-replica overlay sets <code>Coordination__Clustered=true</code>, <code>Workloads__PluginRoll__FleetSize</code>
@@ -2845,7 +2988,7 @@ own replica ids, plugin volumes and ports (8081, 8082) and the Manual workload p
 <code>WORKLOADS_OBSERVATION_POLL_MS</code>, <code>WORKLOADS_OBSERVATION_FOLLOWER_POLL_MS</code> (100 ms) and checkpoint interval (5 s) are
 test values; the product defaults are 250 ms and 60 s.</p>
 <h3 id="secret-files">Secret files</h3>
-<p><code>scripts/bootstrap-secrets.sh</code> creates the first four files below in a directory only its owner can enter and never
+<p><code>scripts/bootstrap-secrets.sh</code> creates the first six files below in a directory only its owner can enter and never
 replaces an existing file. You create the Matter bridge and media-plane files yourself.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -2870,6 +3013,14 @@ replaces an existing file. You create the Matter bridge and media-plane files yo
 <tr>
 <td><code>secrets/oidc-state-signing-key</code></td>
 <td><code>Authentication__Oidc__StateSigningKey_FILE</code></td>
+</tr>
+<tr>
+<td><code>secrets/redis-password</code></td>
+<td>Redis's <code>requirepass</code> (fed to the server on stdin, never on its command line) and <code>Redis__Password_FILE</code></td>
+</tr>
+<tr>
+<td><code>secrets/cluster-ask-key</code></td>
+<td><code>Cluster__Redis__AskAuthenticationKey_FILE</code>, the key that authenticates requests between replicas</td>
 </tr>
 <tr>
 <td><code>secrets/matter-bridge-workload-token</code></td>
@@ -2970,7 +3121,10 @@ writable in every deployment shape, and substitutes only two variables:</p>
 Reeve's template and keep its <code>resolver</code> line and its <code>upstream</code> block with <code>resolve</code>. A backend name known only
 from <code>/etc/hosts</code> is not resolved by the resolver; give it as an address. The rendered configuration:</p>
 <ul>
-<li>Serves <code>/healthz</code> for the health check; the image exposes port 80.</li>
+<li>Listens on port 8080 and runs without root, as the image's <code>nginx</code> user (uid 101) or the chart's
+<code>securityContext.runAsUser</code>, with its PID file in <code>/tmp</code>. A template you mount must <code>listen 8080</code>, and every file
+you mount must be readable by that user. Redirects carry a relative <code>Location</code>, so the published port never leaks.</li>
+<li>Serves <code>/healthz</code> for the health check.</li>
 <li>Sends <code>X-Frame-Options: DENY</code>, <code>X-Content-Type-Options: nosniff</code>, a <code>Referrer-Policy</code>, <code>Permissions-Policy: geolocation=(self), microphone=(), camera=()</code> and the application's Content-Security-Policy on what it serves
 itself. The policy allows connections to the page's own origin and to any <code>https:</code> or <code>wss:</code> origin. Proxied <code>/api/</code> and <code>/hubs/</code> responses keep the backend's own
 headers, so a widget runtime page keeps the frame and script policy that lets it render in its iframe.</li>
@@ -3113,7 +3267,7 @@ list item.</p>
 <tr>
 <td><code>securityContext.readOnlyRootFilesystem</code></td>
 <td><code>true</code></td>
-<td>Read-only root. The chart mounts <code>emptyDir</code> volumes at the writable paths: <code>/tmp</code> on the backend (also the WASM plugin compile cache, <code>XDG_CACHE_HOME=/tmp/.cache</code>, overridable through <code>backend.extraEnv</code>); <code>/tmp</code>, <code>/var/cache/nginx</code> (which also holds the server config the frontend image renders at start) and <code>/var/run</code> on the frontend.</td>
+<td>Read-only root. The chart mounts <code>emptyDir</code> volumes at the writable paths: <code>/tmp</code> on the backend (also the WASM plugin compile cache, <code>XDG_CACHE_HOME=/tmp/.cache</code>, overridable through <code>backend.extraEnv</code>); <code>/tmp</code> (the PID file) and <code>/var/cache/nginx</code> (which also holds the server config the frontend image renders at start) on the frontend.</td>
 </tr>
 <tr>
 <td><code>securityContext.seccompProfile.type</code></td>
@@ -3170,7 +3324,7 @@ list item.</p>
 <tr>
 <td><code>resources.backend.limits.{cpu,memory}</code></td>
 <td><code>1000m</code>, <code>1Gi</code></td>
-<td>Backend limits. Plugins load in-process, and an install or update adds its artefact on top of what is already resident, so leave headroom above steady-state use.</td>
+<td>Backend limits, shared with the pool process.</td>
 </tr>
 <tr>
 <td><code>resources.backend.requests.{cpu,memory}</code></td>
@@ -3299,9 +3453,6 @@ Prometheus scraper) must read the same value and does not resolve provider refer
 <code>redis.builtin.passwordSource</code> (which also refuses <code>file</code>),
 <code>adapters.matterBridge.workloadTokenSource</code>, <code>adapters.matterBridge.dacKeySource</code>,
 <code>cameras.mediaPlane.auth.passwordSource</code>, <code>cameras.mediaPlane.ingest.secretSource</code> and <code>metrics.bearerTokenSource</code>.</p>
-<p>The optional GitHub token for the official plugin index (<code>Plugins:OfficialIndexToken</code>) has no chart value; set it through
-<code>backend.extraEnv</code> as <code>Plugins__OfficialIndexToken_REF</code> (for example <code>home:plugins/index#token</code>) or
-<code>Plugins__OfficialIndexToken_FILE</code>.</p>
 <p>Startup secret references are resolved before the backend listens. Transient provider outages are retried for
 <code>backend.secretReferenceTimeoutSeconds</code>; past it the process exits and the pod restarts into <code>CrashLoopBackOff</code>
 until the provider returns. An invalid reference, an access denial or a TLS validation failure stops the
@@ -3787,6 +3938,26 @@ one.</p>
 <td><code>cluster.actionTimeBudgetSeconds</code></td>
 <td><code>55</code></td>
 <td><code>Cluster__ActionTimeBudget</code>.</td>
+</tr>
+<tr>
+<td><code>cluster.ask.keySource</code></td>
+<td><code>null</code></td>
+<td>The key that authenticates requests between replicas, <code>Cluster__Redis__AskAuthenticationKey</code> (<a href="#authenticating-requests-between-replicas">details</a>): <code>value</code>, <code>existingSecret</code>, <code>externalSecret</code>, <code>file</code> or <code>ref</code>, at least 32 bytes. With none the chart generates 64 characters into <code>&lt;fullname&gt;-cluster-ask</code> and reads them back on every upgrade. Under <code>argocd.enabled</code> it cannot read them back, so the render refuses until <code>keySource</code> names a Secret created out of band (the message gives the commands).</td>
+</tr>
+<tr>
+<td><code>cluster.ask.previousKeySource</code></td>
+<td><code>null</code></td>
+<td>The key being rotated out (<code>Cluster__Redis__AskAuthenticationPreviousKey</code>), same forms. Refused without a key.</td>
+</tr>
+<tr>
+<td><code>cluster.ask.acceptUnauthenticated</code></td>
+<td><code>false</code></td>
+<td><code>Cluster__Redis__AcceptUnauthenticatedAsks</code>: only for the upgrade that introduces the key on a running fleet. Refused without a key.</td>
+</tr>
+<tr>
+<td><code>cluster.ask.allowNoKey</code></td>
+<td><code>false</code></td>
+<td>Generates no key and runs the relay unauthenticated (<code>Cluster__Redis__AllowNoAskAuthenticationKey</code>). Only where nothing but the backend can write to Redis.</td>
 </tr>
 <tr>
 <td><code>cluster.checkSynchronousReplication</code></td>

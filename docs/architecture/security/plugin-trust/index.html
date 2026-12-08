@@ -120,7 +120,6 @@ GitHub
 <a href="../../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -178,12 +177,12 @@ what it does not. How plugins are built, distributed and loaded is in <a href=".
 <tbody>
 <tr>
 <td>What runs</td>
-<td>A .NET assembly loaded into the backend process</td>
+<td>A .NET assembly in the pool process, a child of the backend in its container</td>
 <td>A WebAssembly guest behind a host-function ABI</td>
 </tr>
 <tr>
 <td>Isolation</td>
-<td><strong>None.</strong> The load context is for hot-reload, not containment</td>
+<td><strong>None.</strong> The pool process shares the backend's operating-system user, container and network; its load contexts are for reload, not containment</td>
 <td>Real. A memory cap and a per-call time limit on every module</td>
 </tr>
 <tr>
@@ -193,7 +192,7 @@ what it does not. How plugins are built, distributed and loaded is in <a href=".
 </tr>
 <tr>
 <td>Reach</td>
-<td>The process's database connection, cache and key ring, by ordinary reflection</td>
+<td>What the backend's operating-system user can read or connect to in the container, and every binding of the pool by name</td>
 <td>Only what was granted</td>
 </tr>
 <tr>
@@ -201,21 +200,29 @@ what it does not. How plugins are built, distributed and loaded is in <a href=".
 <td>Code from a publisher you would trust to run any program on your server</td>
 <td>Community code</td>
 </tr>
+<tr>
+<td>Status</td>
+<td>Stable</td>
+<td><a href="../../plugins/#the-wasm-lane-is-experimental">Experimental</a>: unproven in use, and a release may change or remove it</td>
+</tr>
 </tbody>
 </table></div>
 <p><code>Reeve.Application</code>, <code>Reeve.Infrastructure</code> and <code>Reeve.Domain</code> are deliberately absent from the
-shared-assembly list, so a native plugin cannot bind their types through the normal loader path. Plugins
+shared-assembly list, so a native plugin cannot bind their types through the normal assembly resolution. Plugins
 are also never handed a raw cache connection, HTTP client factory, data-protection provider or service
 provider, and the facades they do get are built from their grant. For a native plugin all of that narrows
-accidental coupling and closes the obvious paths. <strong>It is not a security boundary</strong>: in-process code that
-wants those objects can reach them by reflection. The facades are a real boundary only for the WASM lane.
+accidental coupling and closes the obvious paths. <strong>It is not a security boundary</strong>: the pool process holds none of the
+backend's objects, but it runs as the same operating-system user with the backend's network, and code that wants more
+than its facades give it can reach it by files, sockets and the host calls of every binding in its pool. The facades
+are a real boundary only for the WASM lane.
 Neither is the SDK's <code>internal</code> surface: the published <code>Reeve.PluginAbstractions</code> grants internal access to the
 host's assembly names, which any plugin assembly can take.</p>
 <p>Native plugins are not isolated from each other either.</p>
 <p><strong>For a native plugin, the permission model is consent and audit, not
 containment</strong> (<a href="../../constraints/#a-native-plugin-is-trusted-code-not-a-sandbox">constraint</a>).</p>
 <h2 id="signing">Signing</h2>
-<p>Releases are signed with Ed25519 over the artefact's content hash. Verification runs <strong>before</strong> the
+<p>Releases are signed with ML-DSA-65 (FIPS 204, verified through the platform's <code>MLDsa</code>): a native build over the digest of its file listing, a single file over its SHA-256,
+each together with the digest of the manifest (<a href="../../../reference/plugin-distribution/#signing">the exact payloads</a>). Verification runs <strong>before</strong> the
 anomaly acknowledgement, so consent, acknowledged anomalies and auto-update approval can never bypass
 a signature requirement.</p>
 <ul>
@@ -223,14 +230,29 @@ a signature requirement.</p>
 consulted for that repository at all. A deliberate narrowing must not be silently undone.</li>
 <li>With no pin, every active trusted key is tried, oldest trust decision first.</li>
 <li>The trusted and revoked keys are read through one source on every verification, so a trust or a revoke takes effect on
-every replica on its next read, with no restart. The plugin loader applies the revoked-key rule with the same read.
+every replica on its next read, with no restart. An instance start applies the revoked-key rule with the same read.
 The source is the table, or, when the deployment declares <code>Managed:TrustedKeys</code>, the validated lists the replica holds
 in memory, which its own configuration reload swaps; the choice is fixed until the next restart and a managed list is
 not writable through the API.</li>
 <li>The recorded signature verdicts of the installed plugins (the Verified badge and the update anomaly check) are
-refreshed by one owned job, never by the request that wrote a key. A trust or revoke through the API wakes the job,
-so the verdicts follow within seconds (at most 30 seconds when the wake is lost); a declared change is picked up
-on the job's next 30-second check. Verification and the loader do not wait for it: a revoke is in force at once.</li>
+refreshed by one owned job, never by the request that wrote a key. A trust or revoke through the API wakes the job, so
+the verdicts follow within seconds (at most 30 seconds when the wake is lost); a declared change is picked up on the
+job's next 30-second check. Verification and an instance start do not wait for it: a revoke is in force at once,
+except for an instance start's kept verdict on another replica, which is dropped when the wake arrives. An instance
+start under <code>Plugins:RequireSignature</code> keeps its signature verdict per entry file, and every replica drops those
+verdicts on the same wake (and on a managed list's reload, which is local to each replica), so the next start after a
+revoke or a trust is judged again. The cluster-bus wake is best effort: a replica that misses it keeps those verdicts
+until the entry file changes or the replica restarts.</li>
+<li>A <code>reeve-build-v1:</code> payload and a signature over a manifest that changed after signing read <code>VerificationFailed</code>,
+provided some key accepts the manifest's signer; with no such key the release reads <code>Unsigned</code> (<code>key_not_configured</code>),
+as any other release does.</li>
+<li>An installed release whose manifest carries an Ed25519 signature (top level or per build) is not judged by that
+verdict at all: one classifier reads the manifest text before any other reader parses it, and every reader (restore,
+boot reconciliation, catalogue, load, install) refuses it with <code>signature_retired</code>. The update check counts it as a
+signed release, so a native candidate that is unsigned or unverified raises <code>signature_dropped</code>, whatever verdict is
+stored (update anomaly rules do not cover WASM candidates).</li>
+<li>A platform whose crypto provider has no ML-DSA-65 verifies nothing: the host refuses to start while
+<code>Plugins:RequireSignature</code> or <code>Plugins:RequireSignatureWasm</code> is on, and otherwise records <code>ml_dsa_unsupported</code>.</li>
 <li>A repository with no key at all yields &quot;unsigned&quot;, never &quot;verified&quot;.</li>
 <li>A key a publisher's index advertises is only a proposal: whoever can replace the index could replace the
 key, so only an operator trusts or pins one. A proposed key rotation waits for the operator rather than
@@ -242,10 +264,15 @@ it and nothing writes it back; a deployment that declares <code>Managed:TrustedK
 </ul>
 <p>Signature enforcement is off by default: an install proceeds and the verification status is recorded
 and badged. With <code>Plugins:RequireSignature</code> on, an unverified native install is refused whichever provider
-it comes from (a GitHub release, a GitLab release or an OCI registry), before the host inspects the
-assembly; the partial artefact is removed and no instance row is created. <code>Plugins:RequireSignatureWasm</code> is
+it comes from (a GitHub release, a GitLab release or an OCI registry), before the host judges the
+declaration; the partial artefact is removed and no instance row is created. <code>Plugins:RequireSignatureWasm</code> is
 the same rule for the WASM lane, and it also applies when a replica re-pulls a WASM module, from the
-repository or from the cluster's stored copy. The digest an index names for an OCI artefact proves only that
+repository or from the cluster's stored copy, and every time the host registers a module at boot or after an
+install. At registration the keys come from the installation's repository pin and the trusted list, less the revoked
+keys, exactly as for a native plugin; a <code>publicKey</code> the module's own manifest names is never one of them, so revoking
+a key stops a module signed with it from loading on the next registration. A native signature covers every file of
+its build, not only the entry assembly, so a dependency or native library swapped by whoever can publish to the
+repository fails verification. The digest an index names for an OCI artefact proves only that
 the bytes are the ones the index meant; it says nothing about who built them, so it never stands in for a
 signature.</p>
 <p>The catalogue's verified badge is computed from <code>Plugins:VerifiedPublicKeys</code> and the built-in official publisher key,
@@ -254,14 +281,14 @@ set it from the manifest</strong>, and there is no author-declared quality tier 
 self-declared tier signals nothing, and provenance is the only trust signal. Signatures are not forced on
 every plugin, because the project runs no key infrastructure for third-party authors; the update-review path
 handles a takeover instead.</p>
-<p>A signed plugin still has full in-process power once loaded. A signature tells you <em>who</em> built the
+<p>A signed plugin still has the full power of the pool process once loaded. A signature tells you <em>who</em> built the
 artefact, not what it does.</p>
 <h2 id="permissions-and-the-install-gate">Permissions and the install gate</h2>
 <p>A manifest declares the permissions, device-type scope and outbound host patterns the plugin wants.
 At install the operator sees the request and grants explicitly; the stored grant is clamped to what
 the manifest asked for, so an unattended update can never silently widen it
 (<a href="../../constraints/#granted-is-clamped-to-requested-and-the-code-set-is-closed">constraint</a>). A code outside the
-closed set is refused. A plugin that talks to an MQTT broker requests <code>mqtt.outbound</code>.</p>
+closed set is refused, <code>mqtt.outbound</code> included: a plugin that talks to an MQTT broker opens its own connection.</p>
 <p><strong>A permission marked required is a hard precondition, not advice.</strong> A plugin that cannot function
 without a capability should not reach a half-working installed state that reports unhealthy forever.</p>
 <ul>
@@ -282,7 +309,7 @@ must contain every required code. Updating one applies a <em>transition</em> rul
 currently-granted required code is refused. Grants narrowed while a permission was still advisory stay
 editable instead of being permanently trapped.</p>
 <h2 id="privileged-workloads">Privileged workloads</h2>
-<p>Some plugins ship a container workload alongside the in-process half. Whether an update escalates
+<p>Some plugins ship a container workload alongside the half that runs in a pool. Whether an update escalates
 privilege is computed <strong>server-side</strong>, by comparing the recorded consented profile against a profile
 derived from the release manifest and the resubmitted parameters
 (<a href="../../constraints/#the-server-decides-whether-a-privileged-update-needs-fresh-consent">constraint</a>). The browser cannot manufacture
@@ -310,9 +337,9 @@ provider works through a namespaced Role. The overlay refuses an unset <code>DOC
 <p><strong>What the socket grants.</strong> The socket is the daemon's full API with no authorisation of its own. Whoever can
 open it can create a container that is privileged, runs in the host's PID and network namespaces, and
 bind-mounts the host's root filesystem. That is root on the host, not a narrower Docker permission.</p>
-<p><strong>Who holds it.</strong> Everything that runs in the backend process: the host itself, every native plugin (see
-<a href="#the-two-lanes">the two lanes</a>) and every workflow script. A native plugin needs no permission to reach
-the socket; it opens the same file the provider does. A remote-code-execution bug in the backend, or in any
+<p><strong>Who holds it.</strong> Everything that runs in the backend process or in a pool process, its child: the host itself, every
+native plugin (see <a href="#the-two-lanes">the two lanes</a>) and every workflow script. A native plugin needs no permission to
+reach the socket; it opens the same file the provider does. A remote-code-execution bug in the backend, or in any
 library it loads, is root on the host too.</p>
 <p><strong>A read-only mount restricts nothing.</strong> <code>:ro</code> on the socket's bind mount stops the container from replacing
 or removing the socket file. Connecting to a Unix socket is not a write to the filesystem, so every API call,
@@ -358,7 +385,9 @@ so it would admit them for any caller.</p>
 <ol>
 <li><strong>Know the publisher.</strong> For the native lane this is the whole control. Would you run their other
 software on this host?</li>
-<li><strong>Prefer the sandboxed lane</strong> for anything from the wider community.</li>
+<li><strong>Prefer the sandboxed lane</strong> for anything from the wider community. The lane is
+<a href="../../plugins/#the-wasm-lane-is-experimental">experimental</a>: its sandbox is unproven in use, and a release may
+stop loading a module you installed.</li>
 <li><strong>Turn on signature enforcement</strong> once your trusted key list reflects the publishers you actually
 use.</li>
 <li><strong>Pin a key on a repository</strong> you want narrowed, and remember the pin is exclusive.</li>

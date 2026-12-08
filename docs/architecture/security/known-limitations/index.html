@@ -120,7 +120,6 @@ GitHub
 <a href="../../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -171,16 +170,71 @@ these limitations sit in are described in <a href="../authentication/">authentic
 and <a href="../secrets-and-audit/">secrets and audit</a>.</p>
 <h2 id="code-that-runs-with-full-trust">Code that runs with full trust</h2>
 <h3 id="a-native-plugin-is-not-contained">A native plugin is not contained</h3>
-<p>A native plugin is a .NET assembly loaded into the backend process. It can reach the database
-connection, the cache and the data-protection key ring by reflection, whatever its declared permissions say.
-The permission prompt is consent and an audit trail, not containment, because in-process isolation cannot be
-built on the runtime. Mitigation: install native plugins only from publishers you would let run any program
-on the server, prefer the sandboxed WASM lane for community code, and pin or trust signing keys. See
+<p>A native plugin is a .NET assembly that runs in the default pool process, a child of the backend in its container. The
+process shares the backend's operating-system user, files and network, so the plugin can reach whatever that user can
+read or connect to, whatever its declared permissions say. The permission prompt is consent and an audit trail, not
+containment. Mitigation: install native plugins only from publishers you would let run any program on the server,
+prefer the sandboxed WASM lane for community code, and pin or trust signing keys. See
 <a href="../plugin-trust/#the-two-lanes">plugin trust</a>.</p>
+<h3 id="a-native-plugins-manifest-is-not-signed">A native plugin's manifest is not signed</h3>
+<p>A native plugin's <code>reeve-plugin.json</code> carries the <code>declared</code> section that the backend builds the plugin's type, its
+workflow blocks, triggers and alert subscribers from, and the manifest is not covered by the artifact's signature: a
+signature covers the build's files, and the manifest is written by the host or the packer beside them. Whoever can
+write the plugin directory can change the section. Verification before the first use limits what that buys: the pool
+describes the assembly at the first use of a type on each pool process and the backend refuses the type when the
+description differs from the section, so a section cannot make an assembly do or declare something it does not
+contain. The section grants nothing by itself: every permission, host and device type a plugin holds is an operator's
+grant, clamped to what the manifest requests, and consent is recorded per grant, so a changed section can widen only
+what a plugin requests and never what it holds. Mitigation: keep the plugin volume writable only by the backend.</p>
+<h3 id="the-sandboxed-lane-is-experimental">The sandboxed lane is experimental</h3>
+<p>No production plugin is built on the WASM lane. Its sandbox is enforced as <a href="../plugin-trust/#the-two-lanes">plugin trust</a>
+describes, but it is unproven in use, and a release may change its ABI incompatibly or remove the lane, after which
+an installed module no longer loads. It is accepted because the lane is the only one that confines a plugin without
+extra infrastructure. Mitigation: grant a WASM plugin the narrowest permissions and hosts, and read the release notes
+before an upgrade when a WASM plugin is installed. A guest that gets past a denial is a vulnerability to report.</p>
 <h3 id="a-native-plugins-own-http-client-bypasses-the-egress-guard">A native plugin's own HTTP client bypasses the egress guard</h3>
 <p>Only the HTTP client the host vends to a plugin is guarded. A native plugin that builds its own client
 reaches any address, and the call appears in neither the block log nor the call log. The host does not
 try to intercept such calls in the application. Mitigation: a Kubernetes network policy or an egress firewall around the backend.</p>
+<h3 id="a-plugin-in-the-default-pool-reaches-the-network-through-the-proxy-only-by-its-vended-client">A plugin in the default pool reaches the network through the proxy only by its vended client</h3>
+<p>A plugin that runs in the <a href="../../plugins/#the-default-pool-process">default pool process</a> sends its vended HTTP
+client's requests through the backend's SOCKS5 proxy, where the grant and the address rule apply. Its own sockets do
+not pass the proxy: the pool process is a child of the backend with the backend's network, so a raw socket or a client
+the plugin builds itself reaches any address the container reaches, and the backend sees nothing of it.
+Mitigation: a network policy or an egress firewall around the backend container.</p>
+<p>The unit of isolation is the pool process, not the instance or the scope. The backend authenticates the pool, not the
+binding, so a binding can name any binding its pool hosts on every <code>host.*</code> call. Within the grant of the binding it
+names, that includes reading its tokens and configuration, using its egress grant, taking its leases and setting its
+OAuth refresh context; it can also read the proxy credentials of every binding in the process from memory, so one
+binding can borrow another's egress and file certificate reports for it. Proxy credentials isolate a binding only from
+other local processes. The backend runs one pool, the default, and every native type
+shares that process; no configuration separates two pooled types from each other. See
+<a href="../../plugins/#the-pool-process-is-the-unit-of-isolation">the pool process is the unit of isolation</a>.</p>
+<p>The proxy credentials are valid on the replica that supervises the binding only. They are drawn at each start or
+scope open and kept in memory, and no other replica can check them, so the proxy listens on loopback and a pool process
+has to share the backend's loopback.</p>
+<p>Further consequences an operator should know:</p>
+<ul>
+<li>The 128 handshakes that may be pending are one pool for every binding and are counted before authentication. Any
+local process that holds 128 silent connections to the proxy delays the new connections of every binding until
+its connections time out (10 s each); established relays and dials in progress are unaffected. The backend warns once
+per saturation and names the session when authenticated connections hold the places.</li>
+<li>Nothing bounds the total number of relays across bindings: each binding has at most 256, and every relay holds two
+sockets on the backend. An idle relay holds no buffer; a buffer is rented only while a chunk is being copied.</li>
+<li>The host in a refused admission is whatever the pool names, checked for syntax only, so a pool process can create
+blocked-egress rows and <code>egress.denied</code> alerts for hosts outside its grant. It cannot clear them: an alert is cleared
+only by a connect through the proxy.</li>
+<li>A denied admission and a refused connect are recorded for every attempt, so a plugin that loops on a host outside
+its grant fills the bounded blocked-egress recorder.</li>
+<li>A pool can report certificate rejections only for hosts its binding's grant admits, but under a wildcard grant it
+can raise alerts for any number of distinct hosts; no cap on distinct alerts is applied.</li>
+<li>A pooled binding reports the acceptance of at most 1024 distinct host and port pairs: a certificate alert the pool
+raised for any further pair is not cleared by an acceptance. It also remembers the backend's yes for 1024 pairs, and a
+request to any further pair asks the backend every time.</li>
+<li>A host a pooled plugin uses over TLS on two or more ports produces no certificate reports, so a rejection for
+that host raises no <code>tls.certificate_rejected</code> alert. The request is refused.</li>
+</ul>
+<p>See <a href="../network-egress/#egress-of-a-pooled-plugin">egress of a pooled plugin</a>.</p>
 <h3 id="workflow-scripts-run-with-full-trust">Workflow scripts run with full trust</h3>
 <p>The C# scripting block compiles and runs user code in the backend process with the host's privileges. A
 sandbox is not achievable in process, because reflection defeats any allowlist. The whole safeguard is the
@@ -188,13 +242,13 @@ Administrator-only <code>workflows.scripting</code> permission, checked when a w
 runs against the workflow's owner. Treat that permission as deploy access to the host, and never feed
 untrusted input into a script.</p>
 <h3 id="the-docker-socket-gives-the-backend-control-of-the-host">The Docker socket gives the backend control of the host</h3>
-<p>The Compose stack leaves the Docker socket out by default, and workloads then run on the Manual provider.
-An operator who wants the Docker workload provider adds the <code>docker-compose.docker-workloads.yml</code> overlay,
-which mounts the socket and the socket's group into the backend. From then on anyone who controls the
-backend process, including a native plugin or a workflow script, is root on the host: a read-only mount does
-not restrict the API, and a socket proxy cannot filter the container-create body the provider needs.
-Mitigation: keep the overlay off unless you run workloads on Docker, or use the Kubernetes provider, rootless
-Docker or Podman, or a dedicated virtual machine. See <a href="../plugin-trust/#the-docker-socket">the Docker socket</a>.</p>
+<p>The Compose stack leaves the Docker socket out by default, and workloads then run on the Manual provider. An operator
+who wants the Docker workload provider adds the <code>docker-compose.docker-workloads.yml</code> overlay, which mounts the socket
+and the socket's group into the backend. From then on anyone who controls the backend process or its pool process, so a
+native plugin or a workflow script, is root on the host: a read-only mount does not restrict the API, and a socket
+proxy cannot filter the container-create body the provider needs. Mitigation: keep the overlay off unless you run
+workloads on Docker, or use the Kubernetes provider, rootless Docker or Podman, or a dedicated virtual machine. See
+<a href="../plugin-trust/#the-docker-socket">the Docker socket</a>.</p>
 <h2 id="network-reach">Network reach</h2>
 <h3 id="the-camera-proxy-and-media-plane-clients-bypass-the-ssrf-guard">The camera proxy and media-plane clients bypass the SSRF guard</h3>
 <p>These clients must reach in-cluster addresses, which the guard blocks at connect time, so they are built
@@ -348,8 +402,8 @@ references it bound without an audit row.</p>
 <p>The backend checks the signing keys for presence and a minimum length of 32 characters, and the initial
 administrator password for presence only. There is no weak-value blocklist and no example values ship, so choose strong ones before first start.</p>
 <h3 id="a-private-ca-added-for-outbound-tls-is-not-checked-for-revocation">A private CA added for outbound TLS is not checked for revocation</h3>
-<p>Certificates accepted through <code>Tls__TrustedCaCertificates</code> are not checked for revocation. On MQTT this
-differs from the platform verdict: a revoked broker certificate issued by a listed CA is accepted.</p>
+<p>Certificates accepted through <code>Tls__TrustedCaCertificates</code> are not checked for revocation. A plugin that checks a
+certificate with <code>IHostTlsTrust</code>, an MQTT broker's for example, therefore accepts a revoked certificate issued by a listed CA.</p>
 <h3 id="matter-media-tickets-are-replayable-until-they-expire">Matter media tickets are replayable until they expire</h3>
 <p>A media ticket the Matter bridge redeems is not single-use and cannot be revoked before it expires (120
 seconds by default, <code>MediaTicketLifetimeSeconds</code> in the bridge configuration). Anyone who holds a ticket and
@@ -359,6 +413,20 @@ key ring, so any replica redeems what another issued. Keep the lifetime short.</
 <p>A Matter fabric carries no user signal, so every controller commissioned onto the bridge can actuate every
 device the bridge identity exposes. Per-fabric or per-user separation on one bridge is not possible.
 Mitigation: run several bridge identities and expose to each only the devices its controllers should reach.</p>
+<h3 id="some-key-exchanges-and-signatures-are-classical-only">Some key exchanges and signatures are classical only</h3>
+<p>Most of Reeve's TLS already agrees on a hybrid key exchange that a future quantum computer cannot break
+(<a href="../network-egress/#key-exchange">key exchange</a>), and its tokens, key ring and envelopes are symmetric with 256-bit
+keys. These parts still rest only on elliptic curves, which such a computer could break, so traffic recorded today
+could be read then, or a signature forged:</p>
+<ul>
+<li>Camera WebRTC media. The media plane's DTLS (pion/dtls 3) has no ML-KEM.</li>
+<li>Matter. The specification fixes P-256 for commissioning, sessions and fabric certificates.</li>
+<li>The Bluetooth plugin's bindkeys, sealed to its adapter with X25519 (<code>AdapterSecretEncryptor</code>).</li>
+<li>A PostgreSQL server whose <code>ssl_groups</code> stays at the default, an edge without the hybrid group, and Android 8 and 9,
+which have no TLS 1.3.</li>
+</ul>
+<p>Mitigation: offer the hybrid at the edge and in <code>ssl_groups</code>
+(<a href="../../../operations/requirements/">requirements</a>).</p>
 <h2 id="cameras">Cameras</h2>
 <h3 id="live-camera-streams-are-not-withheld-for-privacy">Live camera streams are not withheld for privacy</h3>
 <p>The server refuses a camera's live snapshot while its privacy shutter is closed or livestream privacy is on.
@@ -438,12 +506,28 @@ a reply lost just after the target restarted.</li>
 detection, and only a log line says so.</li>
 <li><strong>A camera motion stretch is announced once per hour.</strong> A stretch longer than the one-hour edge claim is
 announced again.</li>
-<li><strong>&quot;Registration refused&quot; disappears on restart.</strong> The badge lives in memory; the refusal persists, but boot
-does not raise the badge again.</li>
+<li><strong>A <em>Rejected</em> badge disappears on restart.</strong> The badge lives in memory, and boot does not raise it again; the
+instance's health shows the refusal when its start meets it.</li>
 <li><strong>A config-flow end hook can be skipped.</strong> If Redis fails while the flow's end claim is taken, the flow ends
 without calling the plugin's end hook, and nobody is told.</li>
 <li><strong>Matter exposure defaults to native device types.</strong> Controllers that do not know the newer device types see
 those devices only when the optional fallback exposure is enabled.</li>
+<li><strong>A pooled plugin's object reads hold whole objects in the backend's memory.</strong> A read is served to the pool in
+chunks of 256 KiB, but the backend loads the whole object first. A pooled
+binding can hold up to 64 reads open and each stays until its plugin finishes it or 2 minutes pass without a use,
+so the memory a pooled plugin can pin is up to 64 times the smaller of the storage's object size cap, which is 5 GiB
+by default for the filesystem and S3 backends, and about 2 GiB, the most one in-memory buffer holds. An object above
+that cannot be read at all. The loads in progress are not bounded per owner below the pool session's limit of
+concurrent host calls. The pin is in the backend replica, not in the pool process.</li>
+<li><strong>The last byte of a hinted S3 upload waits for the end of its source.</strong> The S3 backend sends the last byte of a put that carries a size hint and is not sensitive only when the source has ended, so that an aborted upload stores nothing. A source that
+pauses before its end for longer than the object store allows an open request to stay idle fails the put.</li>
+<li><strong>A state handler of a pooled plugin has 30 seconds.</strong> A handler of the device state feeds runs under that deadline
+in a pool and its token is cancelled when it passes, after which that update is dropped. A handler that ignores its
+token leaves one invocation running in the pool process for each update that passes its deadline. A handler that does
+not return holds one of the 16 call places the instance has from the backend
+until the deadline, and the next update of that subscription takes the place again. The 8 subscriptions an instance
+may have cannot take all 16, but hung handlers of several instances can fill the 48 places of the pool replica's
+direction and delay the other instances' commands until the deadlines pass.</li>
 </ul>
 </article>
 </main>

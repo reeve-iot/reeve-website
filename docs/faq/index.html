@@ -120,7 +120,6 @@ GitHub
 <a href="../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -194,16 +193,19 @@ the host acknowledges first and stops a moment later; the page then loses its co
 peer contributes nothing to that scan, which still reports success. Results are stored and every replica runs its own
 scans, so the inventory converges within one scan interval.</p>
 <h3 id="a-request-for-a-just-installed-plugin-answers-503-or-the-plugin-shows-restart-required">A request for a just-installed plugin answers 503, or the plugin shows &quot;restart required&quot;</h3>
-<p>Cause: an install made on one replica reaches the others by broadcast and by catch-up. A replica that has not loaded
-the type yet waits up to <code>Plugins:TypeCatchUpTimeout</code> (it may have to pull the artifact) and then answers 503. A
-native plugin's triggers load only at boot, so a version registered while the host runs needs a restart for
-them. Its alert subscribers need one only when one could not be built or
-activated (the badge's reason then ends with <code>alert subscribers after restart:</code> and why). Its workflow blocks need one only when a block changed shape or is no
-longer exported (the badge's reason then ends with <code>blocks after restart:</code> and why), or an instance reload or start
-failed (the badge names that call; only the replica's log says <code>blocks not swapped:</code> and why). A plugin that exports
-only blocks has no badge, so its outcome is only in each replica's log.</p>
+<p>Cause: an install made on one replica reaches the others by broadcast and by catch-up. A replica that has not loaded the
+type yet waits up to <code>Plugins:TypeCatchUpTimeout</code> (it may have to pull the artifact) and then answers 503. A native
+plugin's alert subscribers need a restart only when one could not be built or activated (the badge's reason then ends
+with <code>alert subscribers after restart:</code> and why). What an install reads and what the badge shows after any other
+activation is in <a href="../architecture/plugins/#an-install-reports-one-blocked-outcome-and-requires-restart-only-when-a-restart-could-help">the table of an install's
+outcome</a>;
+the replica's log names the failed call and says <code>blocks not swapped:</code> and why. Where the table says no outcome, the
+blocks stay at the version before until an activation succeeds or the backend starts, and the plugin's replica outcomes
+and the log name the failure. A plugin without instances has no badge, so its outcome is in the install's response and
+in each replica's log.</p>
 <p>Fix: retry after the <code>Retry-After</code> interval, or restart the replica the badge names. The badge tells a plain
-restart-needed apart from a refusal a restart repeats (install another version, or upgrade the host). See
+restart-needed apart from a refusal of the artifact (install another version) and from a backend that is too old
+(run a backend the version supports, or install a version this backend supports). See
 <a href="../operations/troubleshooting/#running-several-replicas">Running several replicas</a>.</p>
 <h2 id="installing-and-container-images">Installing and container images</h2>
 <h3 id="plugin-install-fails-with-access-to-the-path-is-denied">Plugin install fails with &quot;Access to the path is denied&quot;</h3>
@@ -269,7 +271,7 @@ refusal for a protocol-floor raise means the update cannot keep its session and 
 running, or the pass was abandoned because the cluster lock was lost. Retry on a serving replica.</li>
 </ul>
 <p>An unattended auto-update that escalates privileges is parked for an operator to approve, not failed. A parked
-version that needs a newer host is skipped quietly, because approving cannot fix it.</p>
+version that needs a newer Reeve (a higher SDK floor) is skipped quietly, because approving cannot fix it.</p>
 <h3 id="uninstall-is-refused-because-workload-instances-did-not-reach-terminating">Uninstall is refused because workload instances did not reach Terminating</h3>
 <p>Cause: uninstall tears the workloads down and requires every row to reach <code>Terminating</code>; a row left in another state
 with its instance gone would be reconciled by nobody.</p>
@@ -291,20 +293,31 @@ same host and port.</p>
 <h3 id="the-first-install-of-a-first-party-plugin-warns-that-it-is-unsigned">The first install of a first-party plugin warns that it is unsigned</h3>
 <p>Cause: the official publisher key is not in force. First-party releases are signed with it and the host trusts it by
 default, so this means it was revoked on the Trusted keys page, or <code>Managed:TrustedKeys</code> is declared and does not list
-it. Fix: trust it again, or list it under <code>Trusted</code>
-(<a href="../reference/plugin-distribution/#the-official-publisher-key-is-built-in">the official publisher key</a>). With
-<code>CompatibilityEnforcement=Warn</code> a plugin that needs a newer host still installs, and the first-run seed names the
-compatibility reason; with <code>Enforce</code> the install is refused.</p>
+it. Fix: trust it again, or list it under <code>Trusted</code> (<a href="../reference/plugin-distribution/#the-official-publisher-key-is-built-in">the official publisher
+key</a>). With <code>CompatibilityEnforcement=Warn</code> a
+plugin whose SDK floor is above the SDK this Reeve provides in the same major (<code>sdk_too_old</code>) still installs, and the
+first-run seed names the compatibility reason; with <code>Enforce</code> the install is refused.</p>
 <h3 id="a-plugin-auto-update-is-on-hold-with-needs-a-newer-reeve-backend">A plugin auto-update is on hold with &quot;Needs a newer Reeve backend&quot;</h3>
-<p>Cause: the newest release declares a <code>minBackendVersion</code> above this host, or ships builds only for a newer .NET
-runtime. Auto-update never installs such a release, under <code>Enforce</code> or <code>Warn</code>; <code>Warn</code> covers an operator's own
+<p>Cause: the newest release declares an SDK floor above the SDK this host provides, or ships builds only for a newer
+.NET runtime. Auto-update never installs such a release, under <code>Enforce</code> or <code>Warn</code>; <code>Warn</code> covers an operator's own
 install only. A compatible release newer than the installed one is taken instead when there is one.</p>
 <p>Fix: upgrade the backend; the next sync releases the hold and installs the release. Reject skips that version.</p>
-<h3 id="a-plugin-installed-under-warn-is-faulted-with-incompatible_host_version-after-a-restart">A plugin installed under <code>Warn</code> is faulted with <code>incompatible_host_version</code> after a restart</h3>
-<p>Cause: the version needs a newer backend and was loaded only because of <code>CompatibilityEnforcement=Warn</code>, and its
-start failed (typically a missing type or method from a newer plugin API). The host does not fall back to an earlier
-version on its own.</p>
-<p>Fix: upgrade the backend, or install a release this host supports from the plugin's marketplace page.</p>
+<h3 id="a-plugin-is-refused-with-sdk_floor_missing-or-signature_retired-after-an-upgrade">A plugin is refused with <code>sdk_floor_missing</code> or <code>signature_retired</code> after an upgrade</h3>
+<p>Cause: the plugin was built and signed before the plugin SDK moved to its own repository. Its manifest declares no
+<code>minSdkVersion</code> (it names <code>minBackendVersion</code>, or nothing), which reads <code>sdk_floor_missing</code>, or it carries an Ed25519
+signature, which reads <code>signature_retired</code>. A manifest with both reads <code>signature_retired</code>. Reeve refuses such a release
+at install, at load and on a replica that restores it, whatever <code>Plugins:RequireSignature</code> and
+<code>Repositories:CompatibilityEnforcement</code> say. The instances read <code>Faulted</code>, and the installation record, grant and
+consent stay.</p>
+<p>Fix: update the plugin to a release its publisher built on SDK 1.4.0 or later and signed with ML-DSA-65. An auto-update
+subscription takes it on the next repository sync. Upgrading Reeve again does not cure it, and neither does a trusted
+key. If the publisher has released no such build, the plugin stays refused
+(<a href="../operations/upgrading/#the-plugin-sdk-comes-from-its-own-repository">upgrading</a>).</p>
+<h3 id="a-plugin-installed-under-warn-is-faulted-with-sdk_too_old-after-a-restart">A plugin installed under <code>Warn</code> is faulted with <code>sdk_too_old</code> after a restart</h3>
+<p>Cause: the version asks for a newer Reeve SDK than this backend provides, and the version was loaded only because of
+<code>CompatibilityEnforcement=Warn</code>, and its start failed (for example a missing type or method). The host does not fall
+back to an earlier version on its own.</p>
+<p>Fix: run a backend that provides the SDK the version needs, or install a release this host supports from the plugin's marketplace page.</p>
 <h3 id="devices-are-missing-after-a-plugin-version-moved">Devices are missing after a plugin version moved</h3>
 <p>At boot, a plugin type found in a separate install root without an installation record is refused and its version
 directories deleted, and an empty per-replica plugin store is re-pulled before the scan. See
@@ -437,27 +450,10 @@ every second.</p>
 <h2 id="plugin-development">Plugin development</h2>
 <h3 id="plugin-restore-fails-with-nu1101-for-a-reeve-package">Plugin restore fails with NU1101 for a <code>Reeve.*</code> package</h3>
 <p>Cause: the plugin repository carries a <code>nuget.config</code> whose package-source mapping does not route the package to
-nuget.org. All Reeve packages are on nuget.org, and the template's <code>nuget.config</code> points restore there. A mapping that
+nuget.org. All Reeve packages are on nuget.org. A mapping that
 lists <code>Reeve.*</code> does not match <code>ReeveWorkflow.*</code>, because the pattern needs the dot, so that namespace needs its own
 entry or restore finds no source for it.</p>
 <p>Fix: map every <code>Reeve.*</code> and <code>ReeveWorkflow.*</code> package to nuget.org, or remove the source mapping.</p>
-<h3 id="why-does-templates-have-its-own-directorypackagesprops">Why does <code>templates/</code> have its own <code>Directory.Packages.props</code>?</h3>
-<p>Template content is instantiated on its own with <code>dotnet new</code>, outside this repository, and the generated projects
-carry explicit <code>PackageReference</code> versions with no central package file. The nearest props file shadows the
-repository root's and turns central package management off for the template tree, so the versions survive extraction.</p>
-<h3 id="build-warning-msb3277-two-ef-core-versions-in-the-plugin-development-cli-or-the-bench">Build warning MSB3277 (two EF Core versions) in the plugin development CLI or the bench</h3>
-<p>The infrastructure project brings one EF Core version and a transitive package another into the tool's output
-folder. It has no effect: the tools use only validator helpers built on <code>MetadataLoadContext</code> and no EF runtime path.</p>
-<h3 id="python-plugin-toolchain-fails-with-glibc_239-not-found">Python plugin toolchain fails with <code>GLIBC_2.39 not found</code></h3>
-<p>The prebuilt <code>extism-py</code> linux-x64 binary links glibc 2.38 and 2.39. Use a base image with glibc 2.39 or later:
-Debian 13 (glibc 2.41) works, Debian 12 (glibc 2.36) aborts with that error.</p>
-<h3 id="a-go-plugin-build-reports-every-host-import-as-undefined">A Go plugin build reports every host import as undefined</h3>
-<p>Cause: the host-import file has a <code>_wasm</code> suffix, which adds an implicit <code>GOARCH=wasm</code> constraint. TinyGo's
-<code>-target=wasip1</code> sets the <code>tinygo.wasm</code> tag without that <code>GOARCH</code>, so the file is silently excluded and <code>hostLog</code> and
-<code>callHost</code> are undefined.</p>
-<p>Fix: give that file no <code>GOOS</code> or <code>GOARCH</code> suffix. Functions declared with <code>//go:wasmimport</code> cannot be used as values
-(&quot;cannot use ... as value&quot;): wrap them in ordinary forwarders. A Go workflow-block plugin that is declined at load
-usually has an empty or unsupported <code>ValueType</code>.</p>
 <h2 id="building-reeve-images">Building Reeve images</h2>
 <h3 id="the-matter-bridge-image-build-fails-while-cloning-libdatachannel">The Matter bridge image build fails while cloning libdatachannel</h3>
 <p>Cause: the build compiles <code>node-datachannel</code> from source, which clones libdatachannel from GitHub. GitHub throttles
@@ -468,9 +464,10 @@ is intermittent and can last tens of minutes.</p>
 shows. Secrets are mounted by the <code>RUN</code> step that needs them, never passed as build arguments.</p>
 <h3 id="the-matter-bridge-image-build-stops-at-a-missing-napih">The Matter bridge image build stops at a missing <code>napi.h</code></h3>
 <p>Cause: CMake's include path is unset. The headers come from <code>node-addon-api</code>, not from the published <code>node-datachannel</code>
-tarball, and <code>scripts/build-native.sh</code> installs it with <code>npm install --no-save</code>.</p>
-<p>Fix: keep that install <code>--no-save</code>. The Dockerfile fails the build when the dependency step rewrites
-<code>package-lock.json</code>.</p>
+tarball. <code>node-addon-api</code> and <code>cmake-js</code> are exact <code>devDependencies</code> of the bridge, installed by <code>npm ci</code> from
+<code>package-lock.json</code>, and <code>scripts/build-native.sh</code> refuses to start when either is missing.</p>
+<p>Fix: run <code>npm ci</code> before the native build, and update both packages in <code>package.json</code> and <code>package-lock.json</code>
+together (<code>npm install --save-dev --save-exact cmake-js@&lt;version&gt; node-addon-api@&lt;version&gt;</code>).</p>
 </article>
 </main>
 </div>

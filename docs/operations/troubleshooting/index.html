@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -421,28 +420,33 @@ mode.</p>
 </tr>
 <tr>
 <td>A newly installed plugin reads <em>Requires restart</em></td>
-<td>The committed version is not active on the replica that served the install, and a restart could load it</td>
-<td>Restart that replica. The response and the instance badge carry the reason the activation gave</td>
+<td>A restart of the replica that served the install could complete it</td>
+<td>Restart that replica. The response carries <code>requiresRestart</code>. The badge of a WASM instance carries the reason the activation gave; the badge of a native instance reads one of two fixed texts, or, for the alert subscribers, <code>Version &lt;v&gt; is registered, but some of its parts load only after a restart. (&lt;parts&gt;)</code>. For a failed activation the replica's log names the failed call; for the alert subscribers no call failed, and the log warns that the instance is registered at the version but needs a restart. <a href="../../architecture/plugins/#an-install-reports-one-blocked-outcome-and-requires-restart-only-when-a-restart-could-help">The table of an install's outcome</a> lists every case</td>
 </tr>
 <tr>
-<td>A newly installed plugin reads <em>Rejected</em></td>
-<td>The replica refused the artifact's registration for a reason the next boot refuses again, and the reason names the check</td>
-<td>Install a different version, or remove the conflict it names. Restarting repeats the refusal</td>
+<td>A newly installed or updated plugin reads <em>Rejected</em></td>
+<td>The replica refused the artifact in a way that repeats on boot, so a restart is not a promise; the reason names the refusal. A reload the judgement refuses before it stops the instance leaves the running copy serving. <a href="../../architecture/plugins/#an-install-reports-one-blocked-outcome-and-requires-restart-only-when-a-restart-could-help">The table of an install's outcome</a> holds the conditions</td>
+<td>Install a different version, or remove the conflict the reason names where it names one</td>
 </tr>
 <tr>
 <td>A newly installed plugin reads <em>Backend too old</em></td>
-<td>The version declares a minimum host version above the one this backend runs</td>
-<td>Upgrade the backend. The comparison is re-run on the next boot, so a restart changes nothing</td>
+<td>This backend is outside the host range the version declares, or does not support the build; the reason names the bound or the .NET version the build requires</td>
+<td>Run a backend the version supports, or install a version this backend supports. A restart does not change what this backend supports</td>
 </tr>
 <tr>
 <td>A native plugin reads <em>Requires restart</em> after an install that loaded its instance</td>
-<td>Its workflow blocks, triggers or alert subscribers are not the ones loaded: the installed version declares them, or the booted version's are still registered. Blocks and alert subscribers are swapped live unless one changed shape, is no longer exported or could not be built, or an instance reload or start failed</td>
-<td>Restart that replica. The badge's reason ends with <code>(blocks after restart: …)</code> or <code>(alert subscribers after restart: …)</code>, or names the failed call, and the replica's log reads <code>blocks not swapped: …</code>. A plugin that exports only blocks has no badge, so read each replica's log</td>
+<td>A restart of the replica that served the install could complete it. <a href="../../architecture/plugins/#an-install-reports-one-blocked-outcome-and-requires-restart-only-when-a-restart-could-help">The table of an install's outcome</a> says which case it is. Where the table says no outcome, there is no badge, and the plugin's replica outcomes and the log read <code>blocks not swapped: …</code>. A changed or dropped block does not cause <em>Requires restart</em></td>
+<td>Restart that replica. The badge's reason ends with <code>(alert subscribers after restart: …)</code> for the alert subscribers; otherwise it reads one of the fixed texts of <a href="../../architecture/plugins/#an-install-reports-one-blocked-outcome-and-requires-restart-only-when-a-restart-could-help">the table of an install's outcome</a> and the replica's log names the failed call with <code>blocks not swapped: …</code>, naming the version that was not activated while the blocks, triggers and alert subscribers still run the version before, until an activation succeeds or the backend starts. For a <em>Requires restart</em> of an activation that did not succeed, the replica's warning to search for reads &quot;Plugin install: native instance &lt;instance id&gt; is not running version &lt;version&gt; (&lt;reason&gt;); a restart is required.&quot;; for the alert subscribers it reads &quot;Plugin install: native instance &lt;instance id&gt; is registered at &lt;version&gt; but needs a restart: &lt;reason&gt;&quot;. A plugin that exports only blocks has no badge, so read each replica's log</td>
 </tr>
 <tr>
-<td>A WASM instance reads <em>Faulted</em> after an install that reported success</td>
-<td>The installed version's own code refused to start it, or its configuration lacks a field that version requires and gives no default for; the health message names which</td>
+<td>A WASM or native instance reads <em>Faulted</em> after an install that reported no outcome</td>
+<td>The start or reload failed at the installed version; the health message names the cause. <a href="../../architecture/plugins/#an-install-reports-one-blocked-outcome-and-requires-restart-only-when-a-restart-could-help">The table of an install's outcome</a> says when an install reports no outcome for it</td>
 <td>Fix the configuration or grant it names, or install another version. The replica retries the start on its own, and a restart does the same</td>
+</tr>
+<tr>
+<td>The <code>plugin.roll_incomplete</code> alert is open on a plugin instance, its detail reads <code>halted: {replica} {reason}; halt {haltId}</code> (the reason may be followed by <code>; and {n} more faults at {version}</code>), and a fault reason starts with <code>declaration_mismatch</code>, <code>factory_failed</code> or another refusal of the build</td>
+<td>An update of a plugin with a workload was installed and answered 201. The pool judged the release when the roll's first turn reloaded an instance and refused it: the release's declaration does not match its code on that host, its factory fails in the pool, or its assembly does not load. Retry does not change that: it acknowledges the refusal, and the roll can then end with the refused version pinned. An install of the previous version answers 409 until the update has ended</td>
+<td>Give up the update (<code>POST /api/workloads/updates/{intentId}/roll/give-up</code>), then install the version the type had before. Before the release is published again, its author runs <code>reeve-plugindev pack</code> and <code>reeve-plugindev validate</code>; <code>validate</code> compares the declaration with the code. See <a href="../upgrading/#a-halt-on-a-build-the-pool-refuses">a halt on a build the pool refuses</a></td>
 </tr>
 <tr>
 <td>Two replicas of a broker integration reconnect endlessly</td>
@@ -803,13 +807,13 @@ mode.</p>
 </tr>
 <tr>
 <td>A plugin refuses to load after a host upgrade</td>
-<td>Its declared compatibility range excludes the running host</td>
-<td>The audit entry names the range. Either the publisher ships a compatible release, or switch enforcement to warn temporarily</td>
+<td>Its <code>minSdkVersion</code> is in another SDK major than this Reeve provides (<code>sdk_major_mismatch</code>), it declares none (<code>sdk_floor_missing</code>), or its manifest carries an Ed25519 signature (<code>signature_retired</code>)</td>
+<td>For the SDK codes the audit entry names the SDK this Reeve provides (and the floor, when the plugin has one), and <code>signature_retired</code> says the release carries a signature Reeve no longer accepts. The publisher ships a release built on that SDK; the warning mode does not admit any of the three (<a href="../upgrading/#the-plugin-sdk-comes-from-its-own-repository">upgrading</a>)</td>
 </tr>
 <tr>
 <td>A freshly published version of a plugin refuses to install on a host that runs an older version of it</td>
-<td>Its build re-derived the minimum host version from a newer SDK</td>
-<td>Upgrade the host, or the publisher pins the older SDK</td>
+<td>Its build re-derived <code>minSdkVersion</code> from a newer SDK than this Reeve provides (<code>sdk_too_old</code>)</td>
+<td>Upgrade Reeve to a release that provides that SDK, or the publisher pins the older SDK</td>
 </tr>
 <tr>
 <td>A sandboxed module is skipped at install or boot</td>
@@ -825,16 +829,6 @@ mode.</p>
 <td>A plugin cannot reach a service on the local network or in the cluster</td>
 <td>The address is always closed to plugins (loopback, link-local, carrier-grade NAT, multicast), or <code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code> is on and the host is a fixed manifest name</td>
 <td>An always-closed address opens only through an exact <code>IpAddress</code> entry of the egress allowlist. Under the tightening, type the address into the instance's configuration or add the host as a <code>PrivateHost</code> entry of the egress allowlist. A LAN address is otherwise open for any granted host</td>
-</tr>
-<tr>
-<td>A plugin's MQTT connection to a broker typed into its settings never connects, and the log shows <code>Blocked egress</code></td>
-<td>The broker resolves to an always-closed address, such as <code>localhost</code>; or <code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code> is on and the broker is on the LAN</td>
-<td>Enter a broker the plugin can reach, on a LAN or public address. Under the tightening add the broker host as a <code>PrivateHost</code> entry of the egress allowlist; an always-closed address opens only through an exact <code>IpAddress</code> entry of the egress allowlist</td>
-</tr>
-<tr>
-<td>A plugin's MQTT publish fails at once with &quot;no MQTT broker configured for this instance.&quot;</td>
-<td>The plugin instance leaves its broker empty; Reeve runs no broker of its own</td>
-<td>Enter the operator's broker in the plugin instance's settings</td>
 </tr>
 <tr>
 <td>A plugin instance cannot reach the address typed into its settings</td>
@@ -892,6 +886,106 @@ mode.</p>
 <td>Scrub it through a configuration change; do not rely on the bundle alone</td>
 </tr>
 <tr>
+<td>Plugins read <code>Faulted</code> with &quot;The pool process that ran this plugin is not running&quot;, and stay so or flap</td>
+<td>The pool process ended and is being launched again, over and over because a plugin in it crashes it (an unhandled exception on one of its threads, an out-of-memory kill) or hangs it. The pool's own output reaches the log at Information with the pool id, so an installation that keeps Warning and above sees only the entries below</td>
+<td>Search the log for <code>Pool default replica … ended</code>: the Error entry carries the session end, the exit code and the newest of the pool's last 20 lines of output that fit its limit, joined by <code>|</code>, and the stack that names the plugin is normally among them; a line too long to show is counted instead. <code>Pool default restarts in …</code> and <code>reeve_pool_restarts_total</code> show the loop. The exit codes are listed under <a href="../../architecture/plugins/#the-pool-process-reports-why-it-ended-in-its-exit-code">the pool process reports why it ended</a>: 1 an unexpected failure, 4 a lost session or a heartbeat that stopped, a code above 128 (for example 134 or 137) a signal such as an abort or an out-of-memory kill. A line <code>output dropped … lines</code> means the log lost lines before them. Uninstall or update the plugin that crashes it. One crashing plugin restarts every instance in the pool, and a process the plugin started is not ended when the pool crashes, so look for a stray process on the host or in the container. The shipped rule <code>PluginPoolRestarting</code> fires on the loop: once the pool's restart counter has risen by three within 15 minutes, so one crash does not alert. Readiness ignores the pool, so the replica stays in rotation</td>
+</tr>
+<tr>
+<td>A pooled plugin instance stays <code>Faulted</code> with &quot;A lifecycle call of an earlier copy of the instance … is still running.&quot; or &quot;The instance … already exists in this pool.&quot;</td>
+<td>The <code>StartAsync</code>, <code>StopAsync</code> or constructor of an earlier copy of the plugin never returned, and the pool refuses the instance id (<code>previous_copy_running</code>, <code>instance_exists</code>) until the pool process is replaced. These codes are not a lost pool, so the backend retries the start with its back-off like any failed start</td>
+<td>Restart the replica, which restarts the pool and every plugin in it. Report the plugin to its publisher: one of those members ignores its cancellation token</td>
+</tr>
+<tr>
+<td>A pooled plugin's alert subscribers deliver nothing on one replica after it started, and its log warns &quot;Plugin ISystemAlertSubscriber '…' of '…' could not be built for the new version&quot; and &quot;… on this replica: alert subscribers after restart: …&quot;</td>
+<td>Building the subscriber's host services failed when the replica booted (it reads the installation, the release and the system user). The replica registers the subscribers once at boot and does not try again</td>
+<td>Restart that replica, or install the plugin again</td>
+</tr>
+<tr>
+<td>Every request of a pooled plugin fails after the log shows &quot;The egress proxy stopped accepting connections&quot; at Critical</td>
+<td>The replica's egress proxy stopped accepting connections and does not start again by itself</td>
+<td>Restart the replica. See <a href="../../architecture/security/network-egress/#what-the-log-holds">what the log holds</a></td>
+</tr>
+<tr>
+<td>The log warns &quot;The egress proxy is refusing connections: 128 handshakes are pending&quot;</td>
+<td>A local process, or a pooled plugin whose subject id the warning names as its session, holds connections to the proxy open without sending a request. Established relays and dials in progress are unaffected</td>
+<td>Find the process that connects to the replica's loopback and ends none of them, or restart the named plugin. The warning is written once per saturation; the connections end after their handshake deadline</td>
+</tr>
+<tr>
+<td>A pooled plugin's request fails with an <code>HttpRequestException</code> while the target does not answer</td>
+<td>The binding already has 32 dials in progress (<code>PoolEgressLimits.MaxDialsPerInstance</code>) toward targets that do not answer, so the next request is refused with a general failure until a dial ends. The log warns &quot;reached its limit of 32 egress dials in progress&quot;, once per saturation</td>
+<td>Fix or stop the target that does not answer; the dials end at the connect timeout</td>
+</tr>
+<tr>
+<td>The log warns that a binding subject &quot;reached its limit of 256 open egress connections&quot;</td>
+<td>The pooled plugin holds 256 connections through the proxy and a further one was refused. An idle connection ends by keepalive only when its peer is gone</td>
+<td>Look for a plugin that opens connections without closing them. Restarting the instance, or closing the scope, closes all of them</td>
+</tr>
+<tr>
+<td>A pooled plugin's request throws <code>PluginEgressNotAllowedException</code></td>
+<td>The host and port are not among the hosts the plugin's grant admits</td>
+<td>Grant the host and port to the plugin. The blocked-egress log lists the attempt</td>
+</tr>
+<tr>
+<td>A certificate alert for a pooled plugin's host appears twice for one binding</td>
+<td>One subsystem, <code>plugin:{type}:{id}</code>, is observed by the backend, and the other, <code>plugin:{type}:{id}:pool</code>, is reported by the pool process</td>
+<td>Expected. Each is cleared by an accepted handshake of its own subsystem. See <a href="../../architecture/security/network-egress/#certificate-rejection-alerts">certificate rejection alerts</a></td>
+</tr>
+<tr>
+<td>The log shows at Error &quot;The workflow blocks, trigger types and alert subscribers of the pooled plugin type '…' are not registered: …&quot;, and none of the plugin's blocks, trigger types or alert subscribers is available</td>
+<td>The installed assembly is not the one the catalogue selected, is refused, or is not selected at all, so none of the type's parts is registered. A refusal is final</td>
+<td>Read the reason at the end of the line, fix or update the plugin, and install the update or restart the backend: the parts are registered again at an install, an update or the next start</td>
+</tr>
+<tr>
+<td>The log shows at Error &quot;Refusing the pooled …&quot; or &quot;Refusing a pooled …&quot; followed by &quot;block&quot;, &quot;trigger type&quot; or &quot;alert subscriber&quot; and the part's id, its name or the plugin type</td>
+<td>One part's description is refused alone, and the line ends with the reason and &quot;The block is left out.&quot; (trigger types: &quot;The trigger type is left out.&quot;, alert subscribers: &quot;The alert subscriber is left out.&quot;). The reason is a text that is missing or longer than 2048 characters, a block port that is both an input and an output, a null entry in a list, or, for trigger types and alert subscribers, an id or name described twice</td>
+<td>Fix the description in the plugin. The part is registered at the next install, update or backend start; at boot and at a hot install the plugin's other parts are unaffected, and the install gate refuses such a release as <code>block_declaration_refused</code> or <code>invalid_declaration</code></td>
+</tr>
+<tr>
+<td>The log shows at Error &quot;The workflow blocks of the pooled plugin type '…' are not registered: the block '…' is refused: …&quot;</td>
+<td>The workflow engine refuses the shape of one block, for example a block that declares sub-canvases or suspension. Only the named block is refused; the type's other blocks, trigger types and alert subscribers are registered</td>
+<td>Read the reason at the end of the line, fix the block in the plugin, and install the update or restart the backend</td>
+</tr>
+<tr>
+<td>A workflow node of a pooled plugin's block fails with the code <code>plugin-pool-lost</code> and the message &quot;The pool that runs the block '…' was lost while the block was executing.&quot;</td>
+<td>The pool process ended while the block was executing. The node follows its own retry and error policy, and a retry runs in a new scope after the relaunch</td>
+<td>Look for the entries under the row about plugins that read <code>Faulted</code>.</td>
+</tr>
+<tr>
+<td>A workflow node of a pooled plugin's block fails with <code>plugin-block-input-too-large</code> or <code>block-output-too-large</code></td>
+<td>The inputs or the outputs of one execution do not fit into one pool call of 1048576 bytes once written as JSON</td>
+<td>Pass less data through the block, for example a reference to the data instead of the data</td>
+</tr>
+<tr>
+<td>An automation with a trigger of a pooled plugin does not fire for a while after the pool ended, and <code>automation.trigger_unarmed</code> may name it with &quot;The pool process that ran this plugin is not running.&quot; or a start that took longer than five seconds</td>
+<td>A trigger of a pooled type is unarmed while its pool is down, and events in that window start no automation. When a replica is published the trigger sync arms it again without an alert. The first arm after a restart also opens the scope in the new process, describes the type there and compares it with the manifest, which can outlast the 5 second start bound; the next pass arms it again. A trigger whose start never returns is tried at every pass and leaves its hung start in the pool until the pool restarts</td>
+<td>Wait one or two syncs. If the alert stays, the plugin's trigger start hangs or throws: the log line &quot;Starting trigger … exceeded … and was abandoned&quot; or the error names it, and the plugin needs a fix</td>
+</tr>
+<tr>
+<td>An alert did not reach a pooled alert subscriber, and the log warns &quot;The alert queue of the subscriber … is full&quot;, &quot;The pool published no replica within the delivery bound&quot; or &quot;The alert of the issue … was not delivered to the subscriber&quot;</td>
+<td>A pooled subscriber has a queue of 64 alerts and waits at most 30 seconds for a pool replica to be published; an open, an activation or a delivery that fails or exceeds 30 seconds drops that alert. An alert is delivered at most once, so one in flight when the pool ended is lost too. The log names the issue code, never the message</td>
+<td>Find why the pool was down or the subscriber failed (the row about plugins that read <code>Faulted</code>, and the subscriber's own log). The log names the subscriber and the issue code</td>
+</tr>
+<tr>
+<td>A step of a pooled plugin's setup, repair or action flow answers &quot;The plugin's process restarted. Submit this step again.&quot;</td>
+<td>The pool process ended while the step was submitted or while the scope for it was opened. The flow is not ended and the answers it stored survive</td>
+<td>Submit the step again; it runs on the relaunched pool</td>
+</tr>
+<tr>
+<td>A viewer of a camera whose plugin is pooled is told the camera is out of resources, or every viewer is disconnected at once</td>
+<td>An instance holds at most 48 WebRTC sessions (those of a host-negotiated camera count), and the 49th is refused with <code>OutOfResources</code>. Every session ends when the pool process ends and each viewer receives one end signal</td>
+<td>Close another viewer for the first case; viewers reconnect after the relaunch in the second</td>
+</tr>
+<tr>
+<td>The log warns &quot;A WebRTC session of the plugin instance … has 256 signals waiting for its viewer&quot;</td>
+<td>The viewer takes the plugin's signals more slowly than the plugin raises them, and a signal is dropped while 256 wait. Further drops of that session are not logged</td>
+<td>Look at the viewer's connection, and open a new session if it stalled</td>
+</tr>
+<tr>
+<td>A pooled plugin starts after a reload without the state it had, or the audit holds <code>plugin.drain.failed</code></td>
+<td>Drain state is held in the backend only between a capture and the restore, so a pool that ended captures nothing and its instances start as after a crash. A state that does not fit one pool call (about 0.75 MiB encoded) fails the capture and the reload goes on without it</td>
+<td>Expected after a pool restart. For the second case the plugin must keep less in its drain state</td>
+</tr>
+<tr>
 <td>A secret leaks in a diagnostics bundle despite redaction</td>
 <td>Redaction is key-based; a secret embedded inside a free-text value is not caught</td>
 <td>Plugins must not put secrets in free text</td>
@@ -928,6 +1022,63 @@ mode.</p>
 </tr>
 </tbody>
 </table></div>
+<h3 id="a-native-plugin-type-the-backend-refuses">A native plugin type the backend refuses</h3>
+<p>The backend reads a native plugin's factory, workflow blocks, trigger types and alert subscribers from the <code>declared</code>
+section of its <code>reeve-plugin.json</code> and loads no assembly to do so; the pool describes the assembly at the first use of
+the type on each pool process and the backend compares the answer with the section. A type that is refused stays
+installed with its grant, consent, files and workloads, and only its code does not run. Each refusal has one code and
+one text. Every instance of the type reads <code>Faulted</code> with the text, the recovery retries it as it retries any start, the
+boot and the first-use refusals are audited as <code>plugin.load.rejected</code> with the code as <code>reason</code>, and an install or
+update refused at the gate answers 422 with the code. What to do for each:</p>
+<ul>
+<li><code>declaration_missing</code>: the plugin was packed before the declaration existed (the text says &quot;was packed without its
+declaration&quot; and names Reeve.PluginDev 1.3.0). Update the plugin to a release that carries one. An installed plugin
+cannot be given the section: only its publisher can release one. Until then the plugin's workloads keep running and
+the update away from it is judged against the installed release. An auto-update never offers a release that was synced
+before the upgrade and has no declaration: it offers one once a sync of the repository finds a release with a
+declaration, and a sync skips a release without one.</li>
+<li><code>invalid_declaration</code>: the section cannot be read or fails the backend's checks, or a trigger type or alert subscriber
+is refused. The text names the member or the check, and for a factory check the value it refuses (a field name, a
+permission code, a host pattern). Update the plugin or ask its publisher for a release packed with a current
+Reeve.PluginDev.</li>
+<li><code>nothing_declared</code>: the release declares no plugin type, block, trigger or alert subscriber, so it would contribute
+nothing. The install is refused. The publisher repacks it.</li>
+<li><code>no_factory_declared</code>: the version an instance is pinned to declares parts only and no plugin type that runs
+instances. Update the plugin to a version that declares one.</li>
+<li><code>block_declaration_refused</code>: the release declares a workflow block this host's workflow library refuses. The text
+names the block ids and a fixed reason per block. The publisher builds against this host's workflow library.</li>
+<li><code>declaration_mismatch</code>: the assembly beside the manifest differs from the section. The text names the first
+differing member path, for example <code>parts.blocks[1].inputs[0].type</code>, and no value. Reinstall the plugin or update it.
+A plugin whose declared text is built from its runtime environment can differ on some hosts, so it is refused at the
+first use on those: the publisher builds declared texts from constants.</li>
+<li><code>type_not_found</code>, <code>assembly_not_loadable</code>, <code>factory_failed</code>, <code>preflight_host_type_missing</code>, <code>plugin_failed</code>,
+<code>response_too_large</code>, <code>malformed_response</code>: the pool could not describe the assembly or the assembly does not
+export the type. The text is the pool's and names a file, never a directory; for <code>preflight_host_type_missing</code> it
+names the host types the plugin lacks and needs a release built for this host. Reinstall or update the plugin.</li>
+<li><code>pool_not_running</code>: the default pool was not up for the start or the verification. It is not a refusal of the
+plugin: nothing is kept, a workflow block fails with <code>plugin-pool-lost</code> and goes through its retry policy, and the
+recovery retries the start at every sweep without backing off, so the instance starts at the first sweep after the
+pool is back. The start is logged at Error once per stretch of such failures of an instance and at Debug while it
+repeats, and the sweep's &quot;re-attempting start&quot; line is Debug as well after the first. A start whose own create or
+start call, or whose verification, was running when the pool ended (<code>session_ended</code>) is a failure of the instance and
+backs off. See the row about plugins that read <code>Faulted</code> for a pool that does not come up.</li>
+<li><code>deadline_exceeded</code> in a text that says the type could not be verified: the pool did not describe the type within
+30 s. It is not a refusal of the plugin either: nothing is kept and a workflow block fails with <code>plugin-pool-lost</code>,
+but the start is a failure of the instance and backs off, because the pool is up and keeps a thread in the plugin's
+describe until its code returns. Look for a plugin whose registration or factory does not return.</li>
+<li><code>manifest_missing</code>: at boot, a <code>Reeve.Plugins.*.dll</code> has no <code>reeve-plugin.json</code> beside it and is not loaded; the log
+names the file. Install the plugin from a repository, or pack it with <code>reeve-plugindev</code>, and remove the stray file.
+At an instance start, the assembly the install record resolved belongs to no installed plugin version (no manifest
+under a plugin root owns it) and the text says so. Reinstall the plugin.</li>
+<li><code>assembly_missing</code> and <code>entry_dll_missing</code>: the assembly the manifest names is not on this replica's disk. Reinstall
+the plugin; a replica that boots with an empty plugin volume restores the files of an installed version itself.</li>
+<li><code>not_a_managed_assembly</code> and <code>signature_rejected</code>: the entry file is not a .NET assembly, or its signature does not
+verify while <code>Plugins:RequireSignature</code> is on. Reinstall or update the plugin from a trusted repository.</li>
+<li><code>no_install_record</code> and <code>pinned_version_missing</code>: a plugin in a separate install root has no installation record,
+so it is not loaded and its directories are removed, or the record pins a version the replica's volume does not
+hold. Install the plugin again from its repository, or reinstall the pinned version.</li>
+<li><code>reserved_plugin_type_id</code>: the manifest's type id is one the platform reserves. The publisher renames the type.</li>
+</ul>
 <h3 id="plugin-storage-at-boot">Plugin storage at boot</h3>
 <ul>
 <li>On a replica with per-replica plugin storage a fresh pod boots with an empty install root. Before the WASM scan

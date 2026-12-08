@@ -120,7 +120,6 @@ GitHub
 <a href="../../reference/plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../../reference/plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../../reference/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../../reference/mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../../reference/discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../../reference/esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../../reference/cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -254,7 +253,7 @@ multi-architecture manifest list carries the tags, so the registry holds no per-
 <tr>
 <td><code>VERSION</code></td>
 <td>the version in <code>backend/Directory.Build.props</code></td>
-<td>Stamped into the assembly. A <code>+</code> suffix becomes the informational version only</td>
+<td>Stamped into every assembly, the adapter protocol libraries included, which import that file. A <code>+</code> suffix becomes the informational version only</td>
 </tr>
 <tr>
 <td><code>FILE_VERSION</code></td>
@@ -299,7 +298,13 @@ binaries statically link an end-of-life OpenSSL 1.1.1w in the DTLS and SRTP path
 OpenSSL 3 is required. The compile pulls libdatachannel from GitHub, and GitHub throttles anonymous git per source
 IP, which git reports as <code>could not read Username for 'https://github.com'</code>. The condition is intermittent and can
 last tens of minutes.</p>
-<p><code>scripts/build-native.sh</code> therefore retries the clone, backing off 30 s longer each time. <code>REEVE_CLONE_ATTEMPTS</code>
+<p>Every input of the native build is pinned. <code>cmake-js</code> and <code>node-addon-api</code> are exact <code>devDependencies</code> installed by
+<code>npm ci</code> with their lockfile integrity. The libdatachannel tag that <code>node-datachannel</code> names is cloned, and the build
+then refuses unless the tag resolved to the commit <code>scripts/build-native.sh</code> pins for it (its submodules are pinned
+by that commit), so a tag moved upstream fails the build instead of shipping. A <code>node-datachannel</code> update that names
+a new libdatachannel tag needs its commit added to the script:
+<code>git ls-remote https://github.com/paullouisageneau/libdatachannel.git 'refs/tags/&lt;tag&gt;^{}'</code>.</p>
+<p><code>scripts/build-native.sh</code> retries the clone, backing off 30 s longer each time. <code>REEVE_CLONE_ATTEMPTS</code>
 sets the number of attempts (default 8). A <code>GITHUB_TOKEN</code> build secret authenticates the clone and lifts the
 anonymous limit; any token with read access to public repositories will do. The token is mounted only by the <code>RUN</code>
 step that clones, passes through a git configuration file deleted in the same step, and the cloned tree's <code>.git</code>
@@ -309,10 +314,14 @@ directories are removed, so no layer carries it. Pass it with:</p>
 <p>The runtime stage starts from <code>node:26-bookworm-slim</code> and takes only <code>node_modules</code> and the compiled TypeScript. It
 refuses to build when <code>node_datachannel.node</code> is missing, when a prebuilt platform package is present, when any
 OpenSSL 1.x string is in the shipped modules, or when the binary does not declare OpenSSL 3.</p>
+<h2 id="dependency-installs">Dependency installs</h2>
+<p>CI jobs and the released images install npm packages with <code>npm ci --ignore-scripts</code>, so no dependency's lifecycle
+script runs. No locked package needs one. A dependency that does gets its own step after the install (<code>npm rebuild &lt;package&gt;</code>), and a tool that fetches its own payload runs it by name, as the e2e job runs <code>playwright install</code>. The
+guest SDK toolchains for the WebAssembly lane are built from <a href="https://github.com/reeve-iot/reeve-sdk/tree/main/languages">the SDK repository</a>.</p>
 <h2 id="other-images">Other images</h2>
-<p><code>deploy/test-broker/Dockerfile</code> is the MQTT broker fixture the test stacks use. It copies files over a published base
-and installs nothing.
-<code>sdk/python/tools/Dockerfile.extism-py</code> is the Python plugin toolchain; see <a href="../plugin-authoring/">plugin authoring</a>.</p>
+<p><code>deploy/test-broker/Dockerfile</code> is the MQTT broker fixture the test stacks use. It copies files over a published base,
+installs nothing and runs as the <code>mosquitto</code> user.
+<code>tools/visual.Dockerfile</code> is the visual harness's browser image; <code>tools/visual.sh</code> runs it as the calling user.</p>
 </article>
 </main>
 </div>

@@ -120,7 +120,6 @@ GitHub
 <a href="../plugin-installs/" style="padding: 7px 12px; color: #475569">Installing plugins</a>
 <a href="../plugin-distribution/" style="padding: 7px 12px; color: #475569">Plugin distribution</a>
 <a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
-<a href="../mqtt-integrations/" style="padding: 7px 12px; color: #475569">MQTT integrations</a>
 <a href="../discovery/" style="padding: 7px 12px; color: #475569">Discovery</a>
 <a href="../esphome/" style="padding: 7px 12px; color: #475569">ESPHome</a>
 <a href="../cast-plugin/" style="padding: 7px 12px; color: #475569">Cast</a>
@@ -146,8 +145,8 @@ GitHub
 <a href="../../development/getting-started/" style="padding: 7px 12px; color: #475569">Getting started</a>
 <a href="../../development/plugin-contribution-kit/" style="padding: 7px 12px; color: #475569">Contribution kit</a>
 <a href="../../development/plugin-authoring/" style="padding: 7px 12px; color: #475569">Plugin authoring</a>
-<a href="../../development/plugin-dev-cli/" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
-<a href="../../development/plugin-testkit/" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 7px 12px; color: #475569">Plugin development CLI</a>
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 7px 12px; color: #475569">Plugin test kit</a>
 <a href="../../development/backend-projects/" style="padding: 7px 12px; color: #475569">Backend projects</a>
 <a href="../../development/frontend/" style="padding: 7px 12px; color: #475569">Frontend</a>
 <a href="../../development/mobile/" style="padding: 7px 12px; color: #475569">Mobile</a>
@@ -187,21 +186,28 @@ manifest, permission, consent and install pipeline.</p>
 <tbody>
 <tr>
 <td><code>native</code></td>
-<td>A .NET assembly in a collectible assembly load context</td>
-<td>None — in-process, full trust</td>
-<td>Arbitrary .NET libraries, native SDKs, raw sockets, in-process speed</td>
+<td>A .NET assembly in a collectible assembly load context in the pool process, a child of the backend</td>
+<td>None — full trust, as the backend's operating-system user</td>
+<td>Arbitrary .NET libraries, native SDKs, raw sockets</td>
 </tr>
 <tr>
 <td><code>wasm</code></td>
-<td>A WebAssembly module in an embedded runtime</td>
+<td>A WebAssembly module in an embedded runtime in the backend</td>
 <td>A real capability sandbox</td>
 <td>Community and less-trusted code</td>
 </tr>
 </tbody>
 </table></div>
-<p>Native plugins run with the full trust of the backend process, so the permission model there is defence in depth.
-In the WASM lane an ungranted capability is a host import that returns a wire-level denial, with no in-process
-reflection to escape through.</p>
+<p>Native plugins run with the full trust of the backend's operating-system user, so the permission model there is
+defence in depth. In the WASM lane an ungranted capability is a host import that returns a wire-level denial, with
+no in-process reflection to escape through.</p>
+<p>The WASM lane is experimental. No production plugin is built on it, and a release may extend it, change its ABI
+incompatibly or remove it; see
+<a href="../../architecture/plugins/#the-wasm-lane-is-experimental">the WASM lane is experimental</a>.</p>
+<p>A WASM module is a workflow block, a notification sink, an HTTP endpoint or a trigger. The lane has no MQTT: the host
+refuses a module that reports the kind <code>mqtt-subscriber</code> or <code>device-driver</code> with <code>removed_kind</code>, and a module that
+imports <code>mqtt_publish</code> fails to load. A plugin that talks to a broker is a native plugin. See the
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/wit/README.md">WIT README</a> for the worlds and imports.</p>
 <h2 id="nothing-sandboxes-a-native-plugin">Nothing sandboxes a native plugin</h2>
 <p>For native plugins the permission model is consent, least privilege and an audit trail, not
 containment. A native plugin can reach past its grants by reflection, and bypasses the vended HTTP
@@ -245,15 +251,22 @@ that actually implements network policy.</p>
 <p>No non-plugin project references a plugin. The authoring helper package is a convenience layer
 (vendor-to-canonical value maps, unit converters, typed device builders) and never a trust or
 enforcement boundary — referencing it grants no capability.</p>
-<p>Only the assemblies named in <code>backend/src/Reeve.PluginAbstractions/HostSharedAssemblies.txt</code> are shared
+<p>Only the assemblies named in <code>HostSharedAssemblies.txt</code> of the SDK's <code>Reeve.PluginPackaging</code> package (the one list the pool's load context, <code>reeve-plugindev</code> and the <code>Reeve.PluginAbstractions</code> build targets all read) are shared
 with a plugin's load context: <code>Reeve.PluginAbstractions</code>, <code>ReeveWorkflow.Abstractions</code>, <code>Reeve.Contracts</code>,
 <code>Reeve.Adapters.Protocol</code> and <code>Microsoft.Extensions.Logging.Abstractions</code>. Anything else a plugin ships loads
 isolated in the plugin's own context, and if that type also appears on the shared host facade, the identity split
 throws a missing-method error the first time the plugin touches it.</p>
-<p>A plugin must not reference a newer version of a shared assembly than the host provides. Pre-flight refuses it
-(<code>preflight_assembly_missing</code>), so a plugin built against a newer SDK package needs a newer host. A manifest's
-<code>minBackendVersion</code> states the lowest host the plugin accepts, and the host refuses to install or load it on an
-older one; see <a href="../plugin-distribution/#version-compatibility">version compatibility</a>.</p>
+<p><code>reeve-plugindev</code> allows a build to rely on an assembly it does not ship only when the plugin host provides it (the runtime does not enforce this; it is the tool's check): the assemblies the plugin host
+shares with plugins (the host-shared list and the assemblies those reference) and the shared frameworks. <code>reeve-plugindev declare</code> and <code>pack</code> (and
+<code>validate</code>, as <code>declaration_failed</code>) refuse a build that references any other assembly statically and does not ship it,
+and name the assembly.</p>
+<p>A plugin must not reference a newer version of a shared assembly than the host provides. <code>reeve-plugindev validate</code>
+refuses it (<code>preflight_assembly_missing</code>), so a plugin built against a newer SDK package needs a Reeve that provides it. The tool
+also refuses a plugin that uses a type of a shared assembly the host does not provide, such as a contract a later
+release removed (<code>preflight_host_type_missing</code>, naming each type); a pool runs the type check when it describes the
+build. A manifest's <code>minSdkVersion</code> states the lowest Reeve SDK the plugin accepts, and the host refuses to install or
+load it when the SDK it provides is older, or of another major; see
+<a href="../plugin-distribution/#version-compatibility">version compatibility</a>.</p>
 <h2 id="lifecycle">Lifecycle</h2>
 <p>Each configured instance is a row in the database. Several instances of one plugin type, backed by one artifact,
 run concurrently.</p>
@@ -306,14 +319,11 @@ the host and tells a crash from &quot;not started yet&quot;, so a plugin never r
 and native handles in the load context's unloading handler: a static reference blocks unload, and an unload can
 otherwise orphan a connection.</p>
 <h3 id="native-load-contexts">Native load contexts</h3>
-<p>A native plugin loads into its own collectible assembly load context. A reload unloads the context explicitly, and a
-stop releases it so that it unloads once collected. The host logs whether a context unloaded after one, ten and sixty
-minutes, and reports one that is still alive at an hour as retained. A plugin whose own static field reaches its
-factory or registration (a singleton <code>Instance</code>, for example) keeps its old context until the process restarts, which
-costs one context per hot upgrade of such a plugin. See
-<a href="../../architecture/constraints/#what-the-host-keeps-from-a-load-context-keeps-the-context">the constraint</a>.</p>
-<p>An instance's HTTP routes reach the plugin through a lease the host owns. A stop, a reload or a delete empties the
-lease, so a request routed to the instance answers 503, or 404 once the instance is deleted.</p>
+<p>A native plugin runs in a collectible assembly load context of the pool process, one for each instance. The pool
+retires the context when its instance ends: it unloads the context and releases <code>System.Text.Json</code>'s type caches
+(<a href="../../architecture/constraints/#a-pool-retires-a-load-context-it-never-only-unloads-it">the constraint</a>). A plugin
+whose own static field reaches its factory or registration (a singleton <code>Instance</code>, for example) keeps its old context
+until the pool process ends, which costs one context per reload of such a plugin.</p>
 <h3 id="instance-operations">Instance operations</h3>
 <p>Start, restart, stop, reload and forget run one at a time per instance, in request order. Different instances run in
 parallel, so a slow <code>StartAsync</code> delays only the next operation on its own instance.</p>
@@ -475,6 +485,16 @@ like internal URLs. Plugin-contributed diagnostics run under a timeout and a 1 M
 when they exceed either.</li>
 <li>The seeded instance of the platform-owned <code>system</code> plugin is hidden from listings and answers 404 from every instance endpoint.</li>
 </ul>
+<h2 id="workflow-blocks">Workflow blocks</h2>
+<p>A plugin block is an action block: fixed input and output ports, a configuration schema and one execution from inputs
+to outputs with the grant-built facade as <code>context.HostServices</code>. Its <code>context.Services</code> resolves nothing, it gets no
+sub-canvas executor, and its expression evaluator throws. A block that declares sub-canvases
+(<code>SubCanvasNames</code>, <code>OnlyDrivesItsSubCanvases</code>), declared outputs (<code>SupportsDeclaredOutputs</code>,
+<code>DeclaredOutputsCollect</code>), dynamic or generic ports (<code>HasDynamicPorts</code>, <code>TypeParameters</code>), ports resolved elsewhere
+(<code>PortsAreResolvedElsewhere</code>, <code>RunsWorkflowFrom</code>), suspension (<code>CanSuspend</code>) or an <code>Expression&lt;T&gt;</code> or scope-variable
+port is refused on its own: the plugin installs and its other blocks and types load, and the replica logs the refused
+block with every rule it breaks. The rule is the same for a WASM block descriptor. <code>IsIdempotent</code> and <code>IsPrivileged</code> are allowed. See
+<a href="../../development/plugin-authoring/#workflow-blocks-are-actions">plugin authoring</a>.</p>
 <h2 id="permissions">Permissions</h2>
 <p>A manifest declares permission <code>codes</code> (each optionally <code>required</code>), <code>deviceTypes</code> and <code>hosts</code>. The
 operator grants a subset. Enforcement reads <strong>granted</strong> only, and the
@@ -498,8 +518,9 @@ path stays denied until the operator re-grants, so a missing capability must deg
 actionable unhealthy state rather than throw.</li>
 <li>A <code>hosts</code> entry <code>config:{key}:{mode}</code> is a config host token: granted per type like any host, resolved per
 running instance against that instance's config field <code>{key}</code> (<a href="#config-host-tokens">config host tokens</a>).</li>
-<li>An MQTT plugin requests <code>mqtt.outbound</code> and connects to the broker the owner types, admitted through a <code>config:</code>
-token.</li>
+<li>There is no MQTT code: a manifest that requests <code>mqtt.outbound</code> is refused at install as unknown. A release
+installed before the code was removed still loads, and the code in its manifest and stored grant wires nothing.
+An MQTT plugin opens its own connection to the broker the owner types.</li>
 <li>Empty <code>hosts</code> means deny-all outbound HTTP over the vended client. Empty <code>deviceTypes</code> means <strong>all</strong>
 device types.</li>
 </ul>
@@ -507,8 +528,9 @@ device types.</li>
 <p>The egress guard covers only the vended HTTP facade. A raw socket or a self-constructed client is
 ungated no matter what the manifest declares — device I/O over a raw socket needs no permission, and
 the host allowlist governs HTTP alone.</p>
-<p>Every resolved address is checked at connect, for the vended HTTP client and for <code>mqtt.outbound</code> broker
-connections; raw sockets are not covered. A granted host may resolve to a
+<p>Every resolved address is checked at connect, for the vended HTTP client; raw sockets, an MQTT plugin's broker
+connection included, are not covered. An address literal such as <code>[::1%251]</code> is judged by its address, zone
+or not, without a DNS lookup. A granted host may resolve to a
 private LAN address (RFC 1918, <code>fc00::/7</code>) with no opt-in, and the Reeve host's own pod, node and in-cluster
 Service addresses are LAN addresses.
 Loopback, link-local, carrier-grade NAT, multicast and the unspecified addresses are always refused; the
@@ -524,11 +546,15 @@ and never wrongly allowed. A later failed build is retried by the applier and do
 <p>The operator's <code>Host</code> and <code>PrivateHost</code> entries never widen a plugin's grant: a plugin reaches only the hosts
 its grant admits, and a new source is a manifest host and a new grant, not a row in the operator allowlist.</p>
 <p>Every call through the vended client is summarised into the plugin call log: method, host, path,
-status, duration. Bodies, headers and the query are never captured, and neither is the path's text,
-which may hold a credential: the log and the trace span's <code>url.full</code> carry the route template the
-plugin set for the request, or a per-process keyed fingerprint of the path. A denial lands on the egress
-dashboard, attributed to the plugin type and instance, and raises an <code>egress.denied</code> alert for that instance, host
-and port that the instance's next allowed call to them clears. It raises no plugin issue.</p>
+status, duration. A plugin in the default pool has no entry in that log: its pool process writes one line per request to the
+binding's log (the instance's or the scope's), and each ends with &quot;(reported by the plugin process)&quot;. Bodies,
+headers and the query are never captured, and neither is the path's text,
+which may hold a credential: the log, and the trace span's <code>url.full</code> of a call made in the backend (a WASM plugin's),
+carry the route template the plugin set for the request, or a per-process keyed fingerprint of the path. A denial lands
+on the egress dashboard, attributed to the plugin type and, for an instance, the instance (a type scope and the other
+subjects that are no plugin instance carry the plugin type only), and raises an <code>egress.denied</code> alert for that subject,
+host and port that the subject's next allowed call to them clears (for a pooled plugin, its next successful connect
+through the proxy). It raises no plugin issue.</p>
 <p>Every WASM module the host loads runs under the same limits, whether it is loaded to read its <code>describe</code> at
 install or boot, to run a workflow block, or for a plugin instance or trigger: its memory cannot grow past 512
 pages (32 MiB), and a call that runs longer than 30 seconds is stopped as soon as guest code runs again. Each host
@@ -588,12 +614,13 @@ An IPv4 address is accepted only as four decimal numbers from 0 to 255 without l
 in canonical form, and an IPv4-mapped one counts as the IPv4 address it carries. Refused values are a URL without a
 host, a URL of an unlisted scheme without a port, a port outside 1 to 65535, a wildcard, an IPv6 zone index, any other
 spelling of an IPv4 address (<code>127.1</code>, <code>0x7f.1</code>, <code>3221226004</code>) and, in <code>host</code> mode, a scheme, path or <code>@</code>.</p>
-<p><strong>Install check.</strong> The field must be exactly one field of type Text or Password in the plugin's instance config
-schema (a native factory's <code>ConfigurationSchema</code>, or the schema a WASM module describes). A field that appears only in
-a config-flow step does not count. Two tokens that differ only in case, or that read one field in both modes, are
-refused. The install loads the staged artifact to check this and refuses a token that names no declared field, more
-than one field or a field of another type as <code>invalid_manifest</code>. <code>reeve-plugindev pack</code> runs the same check before a
-release is published (<a href="../../development/plugin-dev-cli/#pack-publish-one-build-per-target-framework">CLI reference</a>).</p>
+<p><strong>Install check.</strong> The field must be exactly one field of type Text or Password in the plugin's instance config schema
+(a native factory's <code>ConfigurationSchema</code>, or the schema a WASM module describes). A field that appears only in a
+config-flow step does not count. Two tokens that differ only in case, or that read one field in both modes, are refused.
+The install checks this against the declaration of the staged manifest, loading no assembly, and refuses a token that
+names no declared field, more than one field or a field of another type as <code>invalid_manifest</code>. <code>reeve-plugindev pack</code>
+runs the same check on the factory it declares before a release is published (<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md#pack-publish-one-build-per-target-framework">CLI
+reference</a>).</p>
 <p><strong>Resolution.</strong> When an instance starts, each token the type's grant holds is resolved against that instance's stored
 config, with a Password field decrypted and a secret reference resolved. The resolved hosts join the instance's fixed
 hosts. A token the grant does not hold resolves to nothing, and an empty field adds no host. A secret reference is
@@ -608,7 +635,7 @@ with <code>plugin_config_field_invalid</code> and the field in <code>invalidFiel
 instance through the API, the end of a config or options flow, and an install or update that carries config. A masked
 secret that is not being changed (<code>***</code>) and a secret reference are not checked on save.</p>
 <p><strong>Where tokens apply.</strong> The resolved hosts feed the HTTP allowlist of the instance's vended client, which re-checks
-every redirect hop, and the <code>mqtt.outbound</code> broker check of that instance. Workflow blocks, alert subscribers, config
+every redirect hop. Workflow blocks, alert subscribers, config
 flows, repair flows and WASM trigger proxies run without instance config, so a token grants them no host. A resolved
 host passes the same connect-time address rule as any granted host (<a href="../../architecture/security/network-egress/#plugin-egress-to-the-lan">network
 egress</a>): loopback, link-local, cloud metadata,
@@ -654,7 +681,7 @@ speech reports them to the plugin that owns the camera device, which republishes
 host still neither defines nor inspects the payload — the type is there for the plugins, not for it,
 and the version field in the frame, not the package version, is what a receiver refuses on.</p>
 <h2 id="multiple-replicas">Multiple replicas</h2>
-<p>Every in-process plugin loads on <strong>every</strong> replica.</p>
+<p>Every plugin loads on <strong>every</strong> replica. A native plugin's code runs in the pool process of each replica.</p>
 <h3 id="plugin-instance-health">Plugin instance health</h3>
 <p>Two answers travel on every <code>/api/plugins/instances</code> response, for two kinds of caller:</p>
 <div class="table-wrap"><table>
@@ -809,72 +836,82 @@ WebAssembly lane.</p>
 version directory itself. A <code>builds</code> list has one build per target framework, in <code>&lt;version&gt;/&lt;framework&gt;/</code>, and the
 host chooses among them on every boot, hot registration, reload and start, so a host whose runtime or version
 changes picks again without a re-pull. The choice is one pure function of the declared builds, the running runtime's
-major, the host version and the compatibility switch; nothing names a runtime major:</p>
-<ol>
+major, the SDK version the host provides and the compatibility switch; nothing names a runtime major:</p>
+<ol start="0">
+<li>A list in which no build declares a <code>minSdkVersion</code> is refused <code>sdk_floor_missing</code> before anything else.</li>
 <li>Candidates are the builds whose framework major is at most the runtime's. None: <code>target_framework_unsupported</code>,
 naming the lowest framework the release offers. The compatibility <code>warn</code> switch does not reach this refusal.</li>
-<li>Of those, the builds whose <code>minBackendVersion</code> is at most the host version. None: <code>incompatible_host_version</code>,
-naming the lowest floor among the candidates; under <code>warn</code> the highest candidate loads and the load is audited as
-<code>plugin.compatibility.warned</code>. A build that meets its floor is preferred whenever one exists.</li>
+<li>Of those, the builds whose <code>minSdkVersion</code> the SDK of this host meets (same major, at least the floor). None: the
+refusal of the best-ranked candidate (<code>sdk_too_old</code>, <code>sdk_major_mismatch</code> or <code>sdk_floor_missing</code>), naming its floor
+and the SDK the host provides; under <code>warn</code> the highest candidate loads when
+its refusal is <code>sdk_too_old</code>, and the load is audited as <code>plugin.compatibility.warned</code>. A build that meets its
+floor is preferred whenever one exists.</li>
 <li>The highest framework wins; frameworks compare as numbers (<code>net100.0</code> ranks above <code>net99.0</code>).</li>
 </ol>
-<p>A flat manifest passes step 1 (its framework is read from the DLL) and its floor and ceiling stay with the
+<p>A flat manifest passes step 1 (its framework is read from the DLL) and its floor stays with the
 compatibility gates at install and start. For the selected entry the resolver also reads the assembly's target
 framework without loading it and refuses one newer than the running runtime. Boot, hot registration, reload and
 instance start apply any refusal before anything is loaded: boot skips the type, records a <code>plugin.load.rejected</code> audit
 and an occurrence, hot registration declines, a start marks the instance faulted and a reload fails while the running
-copy keeps running, and a framework or floor refusal offers the host upgrade as the remedy. A manifest the resolver
-cannot take an entry from is refused as <code>invalid_manifest</code>, without the upgrade remedy. Registration inspection at
-install runs on the same selected build.</p>
+copy keeps running. The refusals are named <code>target_framework_unsupported</code> (the framework),
+<code>sdk_too_old</code>, <code>sdk_major_mismatch</code> and <code>sdk_floor_missing</code> (the floor) and <code>invalid_manifest</code> (a manifest the resolver cannot take an entry from), and
+what an install reads for each is in
+<a href="../../architecture/plugins/#an-install-reports-one-blocked-outcome-and-requires-restart-only-when-a-restart-could-help">the table of an install's outcome</a>.
+The install gate judges the declaration of the manifest of that selected build and loads no assembly.</p>
 <p>Signing information is per installation and per framework. The boot and hot-registration check takes the hash and
 signature of the selected build, keyed by that entry's full path (<code>&lt;version&gt;/&lt;framework&gt;/&lt;dll&gt;</code>), so a dual-build plugin
 keeps its recorded verdict across boots and a change to the build that was not selected is not judged. Under
 <code>Plugins:RequireSignature</code> a DLL the resolver selected for a type that has an installation record, and for which no
 signing information could be found, is refused (<code>plugin.signature.rejected</code>, <code>signing_info_missing</code>) and never allowed.
-A type with no installation record (a hand-placed development drop, with or without a manifest) still loads, and
-without <code>RequireSignature</code> a missing entry loads as unsigned. The signature and the signing keys come from the
-installation record itself: the manifest it stored at install (the release row only for a record that has none) and its
-repository's keys, so a removed repository does not unload what it installed; with the repository gone the key that
-verified the install is the candidate, unless it has since been revoked. A hot registration that cannot read the
-installation record declines with <code>signing_info_unavailable</code>.</p>
+A type with no installation record (a hand-placed development drop with a manifest, in the image directory) still
+registers, and without <code>RequireSignature</code> a missing entry registers as unsigned. The signature and the signing keys come
+from the installation record itself: the manifest it stored at install (the release row only for a record that has none)
+and its repository's keys, so a removed repository does not unload what it installed; with the repository gone the key
+that verified the install is the candidate, unless it has since been revoked. A hot registration that cannot read the
+installation record declines with <code>signing_info_unavailable</code>. A hot registration verifies as boot does, before it
+registers anything and without loading the assembly: it refuses an entry that is not a managed assembly
+(<code>not_a_managed_assembly</code>) and, under <code>Plugins:RequireSignature</code>, a signature that does not verify
+(<code>signature_rejected</code>); a manifest of another loader is declined as <code>not_native</code>.</p>
 <p>The install gate and the auto-update pre-check run the same selection on a <code>builds</code> list, before any download, so the
 refusal and the floor it names are the selected ones. A <code>targetFramework</code> is <code>netN.0</code> with N below 1000.</p>
-<p>Only an unowned DLL is found by naming convention. A <code>Reeve.Plugins.*.dll</code> that no manifest owns is found by the
-convention, as one function serves the boot glob and the reload fallback: it skips everything in or below a directory
-that holds a manifest (a build's own subdirectory is never a second plugin) and the <code>.staging</code> area. When
+<p>A <code>Reeve.Plugins.*.dll</code> that no manifest owns is not loaded and is not resolved by any path: an instance start, a
+reload, a flow and the pruner find a native type's assembly only through the manifest beside it. The boot scan reports
+such a DLL in the image directory and in a separate install root, skipping everything in or below a directory that holds
+a manifest (a build's own subdirectory is never a second plugin) and the <code>.staging</code> area: the host logs an error naming
+the file and audits it as <code>plugin.load.rejected</code> with the reason <code>manifest_missing</code>. When
 <code>Plugins:CustomPluginsDirectory</code> separates the install root from the image directory, the install root holds installs
-only and is not walked for convention DLLs; a development drop belongs in the image directory, which is walked. A
-DLL in the install root with no manifest beside it is not loaded: no install writes one, and the host logs an error naming
-the file at boot.</p>
+only, and a type found there with no installation record is not loaded and its directories are removed. A development
+drop is a plugin directory in the image directory with a manifest that carries its <code>declared</code> section.</p>
 <h2 id="reload">Reload</h2>
 <p>The assembly watcher checks each loaded artifact on disk on a configurable interval and flags a
 change; it re-hashes a file only when its length or timestamp moved, plus a full re-hash hourly for
 an in-place replacement that kept both. It never auto-reloads. Auto-reload is unsafe mid-copy of
 a multi-file update and surprising, so reload is always operator-approved.</p>
-<p>Pre-flight validation runs first and inspects metadata only — it never executes code from the
-candidate artifact. For an assembly the host shares with plugins (the list the plugin load context
-shares) it checks the host's copy, as the runtime binds it, and refuses a plugin that references a
-higher version than the host has. Other references resolve against the plugin's folder, then the host's
-own assemblies, so a plugin need not bundle the shared ones. It also compares the factory's <code>PluginTypeId</code>
-with the manifest's <code>pluginTypeId</code> (case-insensitively) when the getter is a plain string literal, and refuses a
-mismatch with <code>preflight_type_mismatch</code>; any other form is logged as not compared and left to the start-time
-check. On failure the running instance keeps
-running and the request returns a structured refusal. The hash is tracked per assembly path, not per
-instance, and is never persisted: one artifact backs many instances. Every device owned by the
-reloading instance is offline from stop until restart; the confirmation lists those devices and
-requires an explicit acknowledgement.</p>
-<p>A reload is an operation on the instance's lane. It queues behind the pending operations, so it runs against
-whatever those left. It ends <code>Gone</code> when the instance is not running, and <code>Cancelled</code> when a restart or a stop took
-the running copy first. Pre-flight runs before the copy leaves the running map; a refused pre-flight leaves it
-running. The reload takes the copy out of the map only when it is about to stop it, and from then on a restart or a
-stop cancels the new copy's start. A reload for a grant change compares the running grant with the current one when
-it runs, and ends <code>NotApplicable</code> when they agree.</p>
-<h2 id="plugins-with-the-system-flag">Plugins with the system flag</h2>
-<p>Only a first-party, always-present service sets the system-plugin flag. Such a plugin is auto-created,
-auto-enabled and auto-consented once by a leader-only idempotent hook, stays visible and
-disable-able, and is never re-enabled against an explicit operator disable. A marketplace-installed
-plugin that sets the flag makes the boot hook create a conflicting bundled grant alongside the
-operator's install grant.</p>
+<p>A reload judges its target before it stops the running instance, in the order a start judges it: the version floor of
+the target version, the manifest's selection of the build, and the pool's verification of the build against the
+manifest's declaration. Under <code>Repositories:CompatibilityEnforcement = Enforce</code> a floor above the SDK the host provides refuses the
+reload with <code>sdk_too_old</code> (a floor in another major, or none, is refused under <code>Warn</code> too); under <code>Warn</code> the reload of
+a floor above the SDK runs, as a start does. A
+manifest that is missing, one that declares no factory or one whose signature is refused refuses the reload with the
+reason the selection gives. The verification asks the default pool to describe the build and refuses a declaration that
+differs from it (<code>declaration_mismatch</code>), a build the pool cannot load (<code>assembly_not_loadable</code>) and the other refusals
+a start's verification gives; it creates nothing in the pool. A verification that cannot reach the pool (the pool is not
+running, a deadline passes) is not a verdict: the reload goes on and the start verifies again. A refused reload fails at
+the target version naming the refusal, the running instance keeps running, is not marked faulted and keeps answering,
+and the request answers 409 with the refusal's reason. A verification refusal is recorded once on the type and in the
+<code>plugin.load.rejected</code> audit entry, and once on the instance; a floor refusal is audited <code>plugin.load.rejected</code>
+(<code>plugin.compatibility.warned</code> under <code>Warn</code>). A factory a host registers itself and a WebAssembly type are reloaded
+without the verification. Metadata checks that need no running pool (the manifest's capabilities against the code, the
+type id against the manifest) are <code>reeve-plugindev validate</code>'s; the host refuses a type id mismatch when the instance
+starts. The hash is tracked per assembly path, not per instance, and is never persisted: one artifact backs many
+instances. Every device owned by the reloading instance is offline from stop until restart; the confirmation lists those
+devices and requires an explicit acknowledgement.</p>
+<p>A reload is an operation on the instance's lane. It queues behind the pending operations, so it runs against whatever
+those left. It ends <code>Gone</code> when the instance is not running, and <code>Cancelled</code> when a restart or a stop took the running
+copy first. The judgement of the target runs before the copy leaves the running map; a refused target leaves it running.
+The reload takes the copy out of the map only when it is about to stop it, and from then on a restart or a stop cancels
+the new copy's start. A reload for a grant change compares the running grant with the current one when it runs, and ends
+<code>NotApplicable</code> when they agree.</p>
 <h2 id="frontend">Frontend</h2>
 <p><strong>A plugin contributes zero code to the frontend.</strong> It ships a configuration schema plus
 server-driven views the frontend fetches as a component kind and a payload and renders generically.
