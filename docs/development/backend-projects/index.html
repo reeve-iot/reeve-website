@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -198,17 +199,17 @@ builds.</p>
 <td><code>Reeve.Domain</code></td>
 <td>Entities, aggregate invariants, the permission catalog, the authorization policy evaluator.</td>
 <td>the SDK <code>Reeve.Contracts</code> package, Api.Contracts</td>
-<td><code>Entities/</code>, <code>Authorization/</code>, <code>Permissions/</code>, <code>Alerts/</code>, <code>Workloads/</code></td>
+<td><code>Entities/</code>, <code>Authorization/</code>, <code>Permissions/</code>, <code>Alerts/</code>, <code>Workloads/</code>, <code>Serialization/</code></td>
 </tr>
 <tr>
 <td><code>Reeve.Application</code></td>
 <td>Use cases: service interfaces, command and query objects, validation, per-feature exceptions, the audit-writer abstraction.</td>
 <td>Domain, the SDK packages, Api.Contracts</td>
-<td>one folder per feature area, for example <code>Devices/</code>, <code>Automations/</code>, <code>Plugins/</code>, <code>Workloads/</code>, <code>Security/</code></td>
+<td>one folder per feature area, for example <code>Devices/</code>, <code>Automations/</code>, <code>Plugins/</code>, <code>Workloads/</code>, <code>Security/</code>, and <code>Serialization/</code> for the generated JSON contexts</td>
 </tr>
 <tr>
 <td><code>Reeve.Infrastructure</code></td>
-<td>Every implementation: EF Core persistence and migrations, identity, the plugin host (including the launcher that starts pool processes over two anonymous pipes with an allowlisted environment, the endpoints that answer a pool's host calls, the SOCKS5 proxy that carries a pooled plugin's HTTP egress, and the proxies that stand in for plugins running in a pool), the workflow engine integration, object storage, cluster locks, health checks, telemetry writes.</td>
+<td>Every implementation: EF Core persistence and migrations, identity, the plugin host (including the gateway sessions that pool processes dial, the endpoints that answer a pool's host calls, the SOCKS5 proxy that carries a pooled plugin's HTTP egress, and the proxies that stand in for plugins running in a pool), the workflow engine integration, object storage, cluster locks, health checks, telemetry writes.</td>
 <td>Application, Domain, Api.Contracts, PluginHost.Protocol, Egress, the SDK packages</td>
 <td><code>Persistence/</code>, <code>Migrations/</code>, <code>Plugins/</code>, <code>Automations/</code>, <code>Cluster/</code>, <code>Locks/</code>, <code>ObjectStorage/</code>, <code>HealthChecks/</code></td>
 </tr>
@@ -240,7 +241,7 @@ builds.</p>
 <td><code>Reeve.Egress</code></td>
 <td>The outbound-HTTP code both the backend and the pool process load: the redirect handler (including the rule that keeps a GitLab request inside its project), recorded-path redaction, certificate pinning, the listed-root certificate check, the record of a rejected certificate, the cap of a request's HTTP version at HTTP/2 and TLS options without session resumption.</td>
 <td>the SDK <code>Reeve.PluginAbstractions</code> package</td>
-<td>none</td>
+<td><code>Serialization/</code></td>
 </tr>
 <tr>
 <td><code>Reeve.PluginHost.Protocol</code></td>
@@ -250,9 +251,9 @@ builds.</p>
 </tr>
 <tr>
 <td><code>Reeve.PluginHost</code></td>
-<td>The pool process, an executable assembly: it says hello over two inherited pipes, runs a session, answers <code>pool.ping</code> and <code>pool.shutdown</code>, and runs plugin instances and type scopes: it answers the <code>plugin.*</code> targets and gives each plugin a host-services facade whose members call the backend through the <code>host.*</code> targets, the ordered baseline calls (log, audit, device events, issues) on a lane per binding and every other call with <code>PoolOwners.Instance</code> or <code>PoolOwners.Type</code> as its owner and no lane (<code>Instances/</code>, <code>Types/</code>, <code>Facade/</code>), including the vended HTTP client that sends a pooled plugin's requests to the backend's proxy (<code>Egress/</code>), after loading the plugin assembly into a load context of its own (<code>Loading/</code>). Exit codes: 0 after a shutdown request or a signal, 1 after an unexpected failure, 2 for bad arguments or handles that are not open pipes, 3 when the host refuses the handshake, 4 when the handshake or the session is lost.</td>
+<td>The pool process, an executable assembly: it dials the backend over a WebSocket (started with no argument and the variables <code>REEVE_POOL_ID</code>, <code>REEVE_POOL_URL</code>, <code>REEVE_POOL_FILES_DIR</code> and one of <code>REEVE_POOL_TOKEN</code> and <code>REEVE_POOL_TOKEN_FILE</code>; it refuses any argument and a start without them), says hello, runs a session, answers <code>pool.ping</code> and <code>pool.shutdown</code>, and runs plugin instances and type scopes: it answers the <code>plugin.*</code> targets and gives each plugin a host-services facade whose members call the backend through the <code>host.*</code> targets, the ordered baseline calls (log, audit, device events, issues) on a lane per binding and every other call with <code>PoolOwners.Instance</code> or <code>PoolOwners.Type</code> as its owner and no lane (<code>Instances/</code>, <code>Types/</code>, <code>Facade/</code>), including the vended HTTP client that sends a pooled plugin's requests to the backend's proxy (<code>Egress/</code>), after loading the plugin assembly into a load context of its own (<code>Loading/</code>), and fetching an offered plugin build into the pool's files directory (<code>Files/</code>; see <a href="../../architecture/plugins/">plugins</a>). Exit codes: 0 after a shutdown request or a signal, 1 after an unexpected failure, 2 for an argument, missing or invalid connect settings or a files directory that cannot be prepared, 4 when the session is lost after it was accepted. A refused or failed handshake is retried and ends the process with no exit code of its own.</td>
 <td>Reeve.PluginHost.Protocol, Egress, the SDK <code>Reeve.PluginAbstractions</code> and <code>Reeve.PluginPackaging</code> packages</td>
-<td><code>Instances/</code>, <code>Types/</code>, <code>Facade/</code>, <code>Egress/</code>, <code>Loading/</code></td>
+<td><code>Instances/</code>, <code>Types/</code>, <code>Facade/</code>, <code>Egress/</code>, <code>Loading/</code>, <code>Files/</code></td>
 </tr>
 </tbody>
 </table></div>
@@ -295,6 +296,29 @@ normalised to <code>application/problem+json</code> with a trace id.</li>
 <li>The test-support controller under <code>api/test</code> lives in <code>Reeve.Api.E2E</code>, which only the E2E image carries. See
 <a href="../e2e-testing/#running-the-end-to-end-suite">e2e-testing.md</a>.</li>
 </ul>
+<h2 id="configuration-binding">Configuration binding</h2>
+<p><code>Reeve.Infrastructure</code> and <code>Reeve.Api</code> set <code>EnableConfigurationBindingGenerator</code>, so every call that binds
+configuration (<code>Bind</code>, <code>Get&lt;T&gt;</code>, <code>GetValue&lt;T&gt;</code>, <code>Configure&lt;T&gt;</code>) is compiled into generated code rather than resolved by
+reflection. The host is prepared for NativeAOT this way, and a configuration value reaches an options type the same
+way on both runtimes. Rules that keep it that way:</p>
+<ul>
+<li>An options type has settable properties (<code>{ get; set; }</code>). The generator skips an <code>init</code>-only property without a
+diagnostic, which leaves it at its default whatever the configuration says. A property whose accessor validates the
+value declares that in <code>set</code>.</li>
+<li>A call the generator cannot see, such as <code>Get&lt;T&gt;()</code> on a type parameter, reports SYSLIB1104. A generic helper takes the
+concrete binder from its caller (<code>ManagedFeatureBinding</code> takes <code>bind</code>, <code>AddAppliedSnapshotFeature</code> takes <code>bind</code>).</li>
+<li>Annotation rules are checked by a generated validator, never by <code>ValidateDataAnnotations()</code>: declare
+<code>[OptionsValidator] public sealed partial class XAnnotationsValidator : IValidateOptions&lt;X&gt;;</code> beside the options type
+and register it with <code>ValidateAnnotations&lt;X, XAnnotationsValidator&gt;(X.SectionName)</code>. A nested options object needs
+<code>[ValidateObjectMembers(typeof(...))]</code>, which SYSLIB1212 asks for. The generated attributes ignore a custom
+<code>ErrorMessage</code> on <code>[Range]</code>, so a rule with its own wording is an <code>.Validate(predicate, message)</code> instead.</li>
+<li>A failure reads <code>Section:Member: The field Member must be between 1 and 365.</code>. The generated validator uses the
+framework's own wording for each rule, and <code>ValidateAnnotations</code> takes the section so an operator finds the setting by
+its key.</li>
+</ul>
+<p><a href="https://github.com/reeve-iot/reeve/blob/main/backend/tests/Reeve.Infrastructure.Tests/Configuration/ConfigurationBindingTests.cs">ConfigurationBindingTests</a>
+binds a value from a JSON section and from an environment variable into each options type through the real
+registration. A new options type gets a row there.</p>
 <h2 id="test-projects">Test projects</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -324,10 +348,24 @@ normalised to <code>application/problem+json</code> with a trace id.</li>
 </table></div>
 <p><code>backend/tests/Fixtures/</code> holds small plugin projects that the plugin-host tests load. <code>Reeve.TestInfrastructure</code>
 is the shared test harness.</p>
+<p>A test that installs a plugin or runs a native type needs a pool, because an install is refused while no pool exists and a
+native type that is in no pool does not run. <code>Reeve.Api.IntegrationTests</code> seeds the pool <code>default</code>, makes it the default
+and places the native types the factory knows in <code>Support/PoolSeeding.cs</code>, which <code>ReeveApiFactory.ResetDatabaseAsync</code>
+calls after every reset. The unit tests that install into an in-memory database call <code>TestPoolRows.AddDefault(db)</code>
+and the integration tests of <code>Reeve.Infrastructure.IntegrationTests</code> add the pool rows they need. A test of the refusal
+without a pool deletes the pool rows first.</p>
 <p>Run the cluster acceptance tests alone with <code>--filter FullyQualifiedName~Reeve.Api.IntegrationTests.ClusterAcceptance.</code>.
 Each acceptance scenario carries a <code>History</code> trait, for example <code>--filter History=Failover</code>.</p>
 <p>The unit-test job and each integration job pass <code>--blame-hang-timeout 300s --blame-hang-dump-type none</code>: a test that
 hangs fails the run after five minutes and aborts the rest of its assembly.</p>
+<p>The unit-test job builds the unit-test projects once and stops the build servers. It then runs every unit-test project
+except <code>Reeve.Infrastructure.Tests</code> in one <code>dotnet test --no-build</code> step, and runs <code>Reeve.Infrastructure.Tests</code> alone in
+a step of its own, because its test process grows to several gigabytes with coverage and must not share memory with
+another test host. Both steps write TRX results with the prefix <code>unit</code>. A failed job uploads them with the blame
+<code>Sequence_*.xml</code> files as the artifact <code>unit-test-records-&lt;arch&gt;</code>, kept for 7 days, and prints the kernel's
+out-of-memory records and the memory in use. A test process that was killed from outside shows in the log as
+<code>[FATAL ERROR] Xunit.Sdk.TestPipelineException</code>; its TRX file carries <code>Test process crashed with exit code N.</code>, and
+exit code 137 is SIGKILL.</p>
 <p>The unit-test job arms the runtime's crash report for every process of its test step, and writes no dump file. When one
 of them crashes (a fault in native code, an abort, <code>Environment.FailFast</code> or an unhandled managed exception), the failed
 job uploads that process's <code>*.crashreport.json</code> as the artifact <code>unit-crash-reports-&lt;arch&gt;</code>, kept for 7 days. The
@@ -345,6 +383,9 @@ runs every test the others do not name. A new class therefore always runs somewh
 minutes; when one does, move a prefix from its filter to another job's and keep the last job's exclusions in step.
 The <code>integration</code> job in <code>.github/workflows/ci.yml</code> holds the filters, and each job uploads its JUnit report as
 <code>test-results-api-&lt;shard&gt;-amd64</code>.</p>
+<p>The egress proxy facts that count pending handshakes per source address connect from <code>127.0.0.1</code>, <code>127.0.0.2</code> and
+<code>127.0.0.3</code>, because the limit keys on the source address. Linux routes all of <code>127.0.0.0/8</code> to the loopback interface;
+on macOS add the aliases first (<code>sudo ifconfig lo0 alias 127.0.0.2 up</code> and the same for <code>127.0.0.3</code>).</p>
 <p>A model-shape change compiles and passes the unit tier while breaking the real database; only the integration
 tiers verify it. See the <a href="../e2e-testing/#testing-rules">testing rules</a>.</p>
 <h2 id="analyzer-configuration">Analyzer configuration</h2>
@@ -361,6 +402,13 @@ to the section's glob.</li>
 snapshot. Scaffold them with the pinned tool (<code>dotnet tool restore</code>, then <code>dotnet ef</code>), never a global <code>dotnet-ef</code>
 of another major version. The snapshot names the last migration (<code>LastMigrationId</code>), so two branches that each add
 one conflict on that line: drop yours and its Designer, take the other branch's snapshot and scaffold yours again.</p>
+<p><code>dotnet ef</code> takes <code>Reeve.Api</code> as the startup project, so the design-time packages are referenced there and nowhere
+else: <code>Microsoft.EntityFrameworkCore.Design</code>, <code>CmdScale.EntityFrameworkCore.TimescaleDB.Design</code> (which teaches the
+tool about hypertables and aggregates) and the two Roslyn workspace packages that keep the Design package's Roslyn
+dependencies on the version the script block uses. They are marked <code>PrivateAssets=all</code> and <code>Publish=false</code>, so they
+sit in the build output the tool loads and stay out of the published image. A new design-time package follows the same
+rule; the published output must not contain <code>Microsoft.EntityFrameworkCore.Design.dll</code>, <code>Mono.TextTemplating.dll</code>,
+<code>Microsoft.CodeAnalysis.Workspaces*.dll</code> or the <code>BuildHost-*</code> folders.</p>
 <p>The workflow, workload and cluster libraries own their own migration histories. The boot order is the cluster
 runner, the workflow library's migrator, the host's chain, then workloads.</p>
 <p>The directory holds the host's migration chain, applied at boot. A few operations of the first migration,

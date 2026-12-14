@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -263,14 +264,14 @@ that left a static, a thread or a subscribed handler behind keeps that context a
 assembly stays loaded in the pool process — records gone, artifact gone, registry entry gone, code still running —
 until the pool process ends. The removal itself is durable across a restart on every replica that deleted the
 artifact: with no installation record, boot self-heal re-pulls nothing and the boot scan finds nothing to register. It
-is the running pool process, not the deployment, that may still be holding the plugin, so roll the deployment when a
-native plugin has to actually stop.</p>
+is the running pool process that may still be holding the plugin, so restart the pool's container when a native
+plugin has to actually stop, which also empties the files directory where the pool keeps what it fetched.</p>
 <h3 id="auto-update-and-permissions-are-addressed-by-the-type">Auto-update and permissions are addressed by the type</h3>
 <p>Both are properties of the artifact, so both are addressed by the plugin type and are readable and
 writable while the type has no instance at all:</p>
 <ul>
 <li><code>GET</code>/<code>POST /api/plugins/types/{pluginTypeId}/auto-update</code>, plus <code>/approve</code> and <code>/reject</code>.
-<code>PluginAutoUpdateSubscription</code> carries <code>PluginTypeId</code> and is unique on it, case-blind — two instances
+<code>PluginAutoUpdateSubscription</code> carries <code>PluginTypeId</code> and is unique on it — two instances
 of one type cannot sit on different versions, so there is one subscription and one decision per type.
 <code>/approve</code> and <code>/reject</code> take <code>{ &quot;version&quot;: &quot;&lt;parked version&gt;&quot; }</code>: the version the caller reviewed. When
 another version is parked by then (a sync pass re-parked a newer release, or a second tab decided first),
@@ -565,12 +566,39 @@ endpoints.</p>
 <td>Live membership does not contain this replica, so install safety cannot be confirmed</td>
 <td>Check cluster membership and retry after this replica appears</td>
 </tr>
+<tr>
+<td><code>no_plugin_pool</code></td>
+<td>409</td>
+<td>No plugin pool exists, so no plugin can be installed or updated, a WASM plugin included</td>
+<td>Create a pool in Settings &gt; Plugins &gt; Pools, run its process and make it the default, then install again</td>
+</tr>
+<tr>
+<td><code>install_pool_required</code></td>
+<td>409</td>
+<td>A native type with no placement was installed and no pool is the default, and the request names none</td>
+<td>Name a pool in <code>poolId</code>, or make a pool the default in Settings &gt; Plugins &gt; Pools</td>
+</tr>
+<tr>
+<td><code>install_pool_differs</code></td>
+<td>409</td>
+<td>The request names a pool other than the one the native type already runs in</td>
+<td>Leave <code>poolId</code> out: an update keeps the pool of the type. Move the type in Settings &gt; Plugins &gt; Pools</td>
+</tr>
+<tr>
+<td><code>install_pool_unknown</code></td>
+<td>422</td>
+<td>The pool the request names does not exist</td>
+<td>Name an existing pool, or create it first</td>
+</tr>
 </tbody>
 </table></div>
 <p>For plugin code calling <code>IObjectStorage</code>, <code>ObjectStorageMigrationInProgressException</code> and
 <code>ObjectStorageUnavailableException</code> are transient. Retry the operation with backoff; the migration refusal
 clears when the switch finishes, and storage availability can recover when pool capacity returns.
-The artifact-installation errors above are separate from workload update refusals: <code>host_builds_mixed</code>,
+The pool refusals above (<code>no_plugin_pool</code>, <code>install_pool_required</code>, <code>install_pool_differs</code>, <code>install_pool_unknown</code>) apply to
+an install and to an update, manual or automatic, and are decided before anything is installed. The request's optional
+<code>poolId</code> names the pool a native type is placed in when it has no placement; without it the default pool takes the type.
+A type that already runs in a pool keeps it, and a WASM plugin ignores <code>poolId</code>. The artifact-installation errors above are separate from workload update refusals: <code>host_builds_mixed</code>,
 <code>fleet_size_unset</code> and <code>host_membership_unconfirmed</code> refuse before installation begins because the host state is
 uncertain or unconfigured.</p>
 <h3 id="two-size-caps-and-they-are-not-the-same-setting">Two size caps, and they are not the same setting</h3>

@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -240,8 +241,19 @@ the plugin only through that manifest: a <code>Reeve.Plugins.*.dll</code> with n
 <a href="../../reference/plugins/">the plugin reference</a>):</p>
 <pre><code class="language-bash">cd &lt;reeve-checkout&gt;
 Plugins__PluginsDirectory=&lt;absolute-path&gt;/MyWeatherInput/bin/Debug/net11.0 \
+Managed__Pools__Pools__0__Types__0=&lt;your-plugin-type-id&gt; \
     dotnet run --project backend/src/Reeve.Api
 </code></pre>
+<p>A pool is a process of its own, so a second terminal runs the pool that hosts your plugin. The <code>http</code> launch
+profile of the backend declares the pool <code>default</code> with a development token and the <code>pool</code> launch profile of
+<code>Reeve.PluginHost</code> dials it with the same token; the files directory has to be an absolute path the pool may empty:</p>
+<pre><code class="language-bash">cd &lt;reeve-checkout&gt;
+REEVE_POOL_FILES_DIR=&lt;absolute-path-of-a-scratch-directory&gt; \
+    dotnet run --project backend/src/Reeve.PluginHost --launch-profile pool
+</code></pre>
+<p>The profile declares the pools of the run: the panel refuses pool writes, the pools of that database that the profile
+does not declare are removed at start, and a start is refused when such a pool holds an installed type. When the backend
+restarts the pool process exits and has to be started again by hand with the second command.</p>
 <p>The backend listens on <code>http://localhost:5299</code>. Add an instance of the plugin in the web app and copy its id
 from the address of its Diagnostics page (<code>/app/admin/plugins/&lt;instance-id&gt;/diagnostics</code>). Then, from the
 <code>MyWeatherInput</code> folder, run the watch loop:</p>

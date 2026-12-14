@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Multi-replica cluster · Reeve docs</title>
-<meta name="description" content="Reeve runs active-active. Every backend replica serves requests, runs every plugin instance and answers for every installed type. One PostgreSQL database decides ownership, liveness and held slots. On">
+<meta name="description" content="Reeve runs active-active. Every backend replica serves requests and answers for every installed type; a native plugin instance runs at the host of its pool and a WASM instance on every replica. One Po">
 <link rel="canonical" href="https://reeve-iot.dev/docs/architecture/cluster/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -163,9 +164,10 @@ GitHub
 <p class="docs-crumb">Docs / Architecture</p>
 <article class="doc">
 <h1 id="multi-replica-cluster">Multi-replica cluster</h1>
-<p>Reeve runs active-active. Every backend replica serves requests, runs every plugin instance and answers for every
-installed type. One PostgreSQL database decides ownership, liveness and held slots. One Redis carries hints and
-short-lived coordination that is safe to lose. A single replica is a fleet of one and runs the same code paths.</p>
+<p>Reeve runs active-active. Every backend replica serves requests and answers for every installed type; a native plugin
+instance runs at the host of its pool and a WASM instance on every replica. One PostgreSQL database decides ownership,
+liveness and held slots. One Redis carries hints and short-lived coordination that is safe to lose. A single replica is
+a fleet of one and runs the same code paths.</p>
 <p>The shared rules are in <a href="../constraints/#concurrency-and-multi-replica-operation">constraints</a>. Operator procedures
 (scaling out, removing a replica, skips, floors) are in
 <a href="../../operations/running-multiple-replicas/">running multiple replicas</a>.</p>
@@ -288,9 +290,10 @@ nothing.</p>
 <p>The unit host retries a start that threw, with a backoff growing from 1 s to 30 s. A single node starts its unit kinds one
 placement pass after it serves. The kinds a replica holds are in its <code>reeve</code> status section and on the Cluster tab. The
 list is advisory, because a kind can show on two replicas for a moment while it moves.</p>
-<p>Singleton work placed this way includes the repository syncs, the trigger host, the OAuth token refresh, the Matter bridge
-link, the workflow journal reconcile, the helper time tick, the baby monitor evaluator, the workload presence, orphan and
-observation sweeps and the demo content runs.</p>
+<p>Singleton work placed this way includes the repository syncs, the trigger host (which arms the leader-owned and feed
+triggers only: a trigger of a pooled type is armed at the replica that holds the pool's session), the OAuth token
+refresh, the Matter bridge link, the workflow journal reconcile, the helper time tick, the baby monitor evaluator, the
+workload presence, orphan and observation sweeps and the demo content runs.</p>
 <h3 id="each-single-runner-job-is-a-unit-kind-of-its-own">Each single-runner job is a unit kind of its own</h3>
 <p>Every job that needs a single runner (alert maintenance and delivery, command cleanup, device-model retention, discovery
 cleanup, resource-index sync, object-storage migration, the device-history orphan sweep and similar) is its own unit kind,
@@ -345,15 +348,19 @@ fallback (<a href="../constraints/#advisory-locks">constraint</a>). Without the 
 <td>Refuses</td>
 </tr>
 <tr>
+<td>Host slot of a pool (<code>plugin-pool-host:{poolId}</code>)</td>
+<td>PostgreSQL held slot, limit one, id this backend's replica id joined with the pool process's replica id</td>
+<td>Refuses a new admission (<code>host_slot_unknown</code>); a session already admitted stays, its renewal is tried again and the outage is a Warning once; after an outage longer than the slot's time to live the first renewal once the database answers ends the session and the pool dials again. A fence ends the session at the abort of its connection</td>
+</tr>
+<tr>
 <td>Per-key mutexes</td>
 <td>PostgreSQL held slot, limit one</td>
 <td>Refuses</td>
 </tr>
 </tbody>
 </table></div>
-<p>Fire de-duplication and cooldowns are best effort, so they are not worth a database write per event or silent automations
-while Redis is down. A slot is held by a run or a socket on one replica, so it must end at that replica's fence, which only
-the database's member rows can tell.</p>
+<p>Fire de-duplication and cooldowns are best effort, so they are not worth a database write per event. A slot is held by
+a run or a socket on one replica, so it must end at that replica's fence, which only the database's member rows can tell.</p>
 <p>The windows are the stated exception to at-most-once. While Redis does not answer,
 <code>reeve_cluster_redis_policy_uses_total</code> counts each admission, and a Redis failover that loses a key can admit one event
 twice. A use that must fail closed is not a Redis claim. Only a serving replica wins a claim or takes a slot.</p>
@@ -368,6 +375,13 @@ run, and drops a fire queued while it is not serving. The host's claim is the on
 immediately before each refresh request. From the send on, the request, the read of the answer and the save of the rotated
 token run to the end even if the stop begins meanwhile, because the identity provider consumes the old refresh token at the
 send. A pause longer than the member lease between the check and the send can still send one stale request.</p>
+<p>The client secret an instance's plugin set lives in the process of the pool's host. When another backend hosts the pool, the
+unit's owner reads the refresh context from the host by a <a href="#requests-between-replicas">forward</a> of the host-side target
+<code>plugin.oauth.refresh-context.read</code> before the <code>EnsureOwner()</code> check, with the call deadline (<code>PoolDeadlines.Call</code>), and
+continues as it does for a context it holds. Anything but an answer that carries a context ends that pass for that instance
+with the warning &quot;No OAuth refresh context known&quot;, never in a refresh failure, so the count that flags an instance for
+re-authorisation does not move: the host is away or not known, the forward was not delivered, it ended unconfirmed, or the
+host holds no context.</p>
 <h2 id="the-hint-bus">The hint bus</h2>
 <p><code>IClusterBus</code> is one Redis pub/sub bus for every cross-replica hint. A broker fault never fails a caller. Publishes are best
 effort, and each channel has a database-authoritative backstop.</p>
@@ -410,6 +424,10 @@ effort, and each channel has a database-authoritative backstop.</p>
 <tr>
 <td>Device-history sweep requested, observation appended</td>
 <td>The owner's or reader's own timer</td>
+</tr>
+<tr>
+<td>Pooled feed states (<code>pooled_feed_states</code>)</td>
+<td>The stored current state the plugin reads through <code>IDeviceReadAccess</code>, and the source's next change</td>
 </tr>
 </tbody>
 </table></div>
@@ -456,10 +474,13 @@ starting replica catches up before it serves.</p>
 </tr>
 </tbody>
 </table></div>
-<p>A write waits for the slowest serving replica. A crashed replica holds it at most <code>AckTimeout</code> (51 s). A stalled one fences
-after <code>ReconcileTimeout</code> plus <code>ApplyStallLimit</code> (45 s). The web application and the companion show a notice and re-read on
-both answers. Some components converge after the answer (plugin instance starts, trigger arms, the Matter exposure gate,
-the egress allowlist), and the dispatch checks refuse a stale component meanwhile.</p>
+<p>A write waits for the slowest serving replica. A crashed replica holds it at most <code>AckTimeout</code> (51 s). A stalled one
+fences after <code>ReconcileTimeout</code> plus <code>ApplyStallLimit</code> (45 s). The web application and the companion show a notice and
+re-read on both answers. Some components converge after the answer (plugin instance starts, the pool a plugin type runs
+in, trigger arms, the Matter exposure gate, the egress allowlist). The dispatch checks refuse a stale instance key
+and a moved grant meanwhile; none reads the pool of a type, so an instance keeps serving in the pool it runs in until
+its reload, and for as long as the assigned pool refuses the type
+(<a href="../plugins/#moving-a-type">moving a type</a>).</p>
 <h3 id="aggregate-types-with-special-rules">Aggregate types with special rules</h3>
 <p><strong>Resource indexes.</strong> The <code>indexes</code> type captures only the configuration columns of <code>integration.resource_indexes</code>. The sync
 job writes the state columns (ETag, sync times, error, publisher key) on the same row. An update that touches only
@@ -533,7 +554,12 @@ ask (<a href="../constraints/#a-request-to-another-replica-goes-through-the-rela
 <tr>
 <td><code>SendAsync</code></td>
 <td>A process</td>
-<td>Flow submits, the flow end hook</td>
+<td>Flow starts and submits, the flow end hook</td>
+</tr>
+<tr>
+<td><code>SendWithoutRosterAsync</code></td>
+<td>A process, no roster read</td>
+<td>Pool forwards</td>
 </tr>
 <tr>
 <td><code>SendToReplicaAsync</code></td>
@@ -551,9 +577,16 @@ ask (<a href="../constraints/#a-request-to-another-replica-goes-through-the-rela
 the <code>matter-bridge-link</code> unit instead.</p>
 <p><strong>Sealed.</strong> Every request and answer is a format byte followed by JSON sealed with ASP.NET Data Protection (purpose
 <code>Reeve.ReplicaRequestRelay</code>, one sub-purpose per direction) on the key ring the replicas share. The library keeps both
-directions in Redis in plain text, and a flow submit carries raw form answers and the user id. A handler's exception and a
+directions in Redis in plain text, and a flow submit carries raw form answers and the user id; an OAuth refresh-context read
+carries the instance's client secret in the answer. A handler's exception and a
 request that does not open answer <code>failed</code> with no text, logged on the serving replica. A replica whose key ring differs
 from its peers' can neither serve their requests nor read their answers.</p>
+<p><strong>Size.</strong> A sealed request or answer is at most 1 MiB, the library's limit for the relay (<code>AskMaxPayloadBytes</code>); a larger
+request is not sent and a larger answer is replaced by a handler error. The envelope's JSON is written with relaxed escaping
+(it is sealed and never shown in a page, so markup characters are written as themselves) and a fixed-width issue time, and
+every reader decodes either form. The relay gives the exact sealed size of a request for a kind and a payload (addressed to a process or to a replica) and of
+an answer for a body, so a caller can refuse a request that cannot fit before it sends it. The host sets the library's
+limit from the one value the size check uses.</p>
 <p><strong>Outcomes.</strong> A process-addressed send asks only a target the roster reads as running. The target answers <code>gone</code> when
 another process of that replica id took the request. <code>gone</code> is the only outcome that lets a flow be adopted elsewhere.
 Roster faults, busy or fenced targets and unanswered asks never yield it.</p>
@@ -582,6 +615,38 @@ A retry reaches a peer.</li>
 </ul>
 <p>The web application and the companion retry a busy owner for 249 s, which covers the longest stop and the lease of a
 replica killed before it wrote <code>draining</code>.</p>
+<h3 id="flow-starts-of-a-pooled-type-run-at-the-host-of-its-pool">Flow starts of a pooled type run at the host of its pool</h3>
+<p>A flow of a plugin type that runs in a pool is owned by the process that hosts the pool. A start that arrives at another
+replica is relayed whole to that process, before anything is written, as <code>configflow.start</code> (configuration, options and
+action) or <code>repairflow.start</code> (repair), and runs there through the same code the host runs for a start of its own. The
+flow's owner is the host process, so every later submit, the end and the expiry already route to it, and the
+hosting replica needs no forward in its pool calls.</p>
+<ul>
+<li>Where a start runs is decided before it runs: here, at a process, or nowhere. A configuration, options or repair start
+is placed by the host table of the type's pool. An action start is placed by the remote entry of the running instance.
+A table that is not known, a host with no process, a host that names this replica while it does not hold the pool, and
+a pool with no host all place nowhere, and the start answers 503 <code>not_pool_host</code>.</li>
+<li>The caller is rebuilt as a submit's is, the permission set is read again from the database or the token, and the
+integrations permission (configuration, options, action) or the right to act on the alert's kind (repair) is checked at
+the host. The sender has already checked both. A fenced host answers <code>FLOW_OWNER_BUSY</code>, and a host never relays a start
+again.</li>
+<li>The sender waits the type's catch-up timeout plus the 30 s pool call plus a margin of 10 s for a configuration or an
+options start, and the pool call plus the margin for an action and a repair start. The host has 5 s to take it.</li>
+<li>A host that did not take the start answers 503 <code>FLOW_OWNER_BUSY</code>. A host that took it and did not answer in time gives
+504 <code>FLOW_OWNER_NO_ANSWER</code>: the flow may have been started, and a configuration, options or action flow then holds one
+of the user's active flow slots until it expires, while a repair flow ends by itself 15 minutes after its last use. A
+host that failed answers 500, and a host that is gone answers 503 <code>not_pool_host</code>. A relayed answer is the host's
+answer unchanged, except that a 503 for a type that is not loaded carries no <code>Retry-After</code> header. Nothing is retried.</li>
+<li>The five flow kinds (<code>configflow.start</code>, <code>configflow.submit</code>, <code>configflow.end</code>, <code>repairflow.start</code>, <code>repairflow.submit</code>) are
+ungated Ask kinds: a build without the handler answers <code>NotTaken</code>, so the sender answers 503 <code>FLOW_OWNER_BUSY</code>. The
+relay handlers, start and submit alike, are registered by one hosted service and are not behind the safe-mode fence of
+the HTTP pipeline; only a fenced replica refuses them.</li>
+<li>A start that the sender placed here and a race that then finds the instance at another host can still write an action
+flow at the sender. Its first submit ends it with the text that says to start it again.</li>
+<li>A flow whose owner is no longer the host of its pool is not moved. At its next submit, where a host is known and it
+is not the flow's owner, the answer ends the flow with an error that says to start it again. Where no host is known the
+submit answers a retry with the refusal's text. The end hook that cannot reach the pool stays a warning.</li>
+</ul>
 <h3 id="plugin-calls-go-to-the-connection-lease-holder">Plugin calls go to the connection-lease holder</h3>
 <p>A plugin keeps a long-lived connection on the replica that holds its connection lease, a held slot keyed
 <code>plugin-conn:&lt;type&gt;:&lt;instance&gt;:&lt;resource&gt;</code>. A command or resync that reaches the instance on another replica is passed on
@@ -610,8 +675,226 @@ backend of a pooled instance holds the lease for it, and releases it only when i
 holder.</p>
 <p>The answer budget is <code>Workloads:Gateway:CommandTimeoutSeconds</code>, capped at <code>Cluster:ActionTimeBudget</code> minus the relay's 2 s
 ask share. The take budget is at most 5 s of that. An action budget below 3 s is refused at start.</p>
+<h3 id="a-call-for-a-pooled-instance-goes-to-the-host-of-its-pool">A call for a pooled instance goes to the host of its pool</h3>
+<p>A replica that does not host a pool sends a call for a running instance of that pool to the host as the member request kind
+<code>plugin.pool-forward</code>, process-addressed and sent without a roster read: the sender's own table of pool hosts has already
+named the process, so a forward costs the library's one member-row read and no registry read as well. The request carries
+the sender's build, the pool, the pool replica, the instance, its incarnation, the target, the body and the caller's
+deadline at send time, rounded up to whole milliseconds. A call without a positive, finite deadline is refused at the
+sender. The host answers in this order, and the first that applies ends the check:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Answer</th>
+<th>Meaning</th>
+<th>The sender's exception code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>build_mismatch</code></td>
+<td>The sender's build is not the host's</td>
+<td><code>build_mismatch</code></td>
+</tr>
+<tr>
+<td><code>refused</code></td>
+<td>The target is not one the host forwards</td>
+<td><code>forward_refused</code></td>
+</tr>
+<tr>
+<td><code>not-host</code></td>
+<td>No live session of that pool replica here</td>
+<td><code>not-host</code></td>
+</tr>
+<tr>
+<td><code>host_fenced</code></td>
+<td>This replica's eligibility is off</td>
+<td><code>host_fenced</code></td>
+</tr>
+<tr>
+<td><code>gone</code></td>
+<td>The instance or its incarnation does not run here</td>
+<td><code>gone</code></td>
+</tr>
+<tr>
+<td><code>not-host</code></td>
+<td>The instance runs here, but not bound to that pool replica, or it is not a pooled instance</td>
+<td><code>not-host</code></td>
+</tr>
+<tr>
+<td><code>not-admitted</code></td>
+<td>It runs, but the host does not admit calls to it now, or the call is the plugin's HTTP endpoint and the instance holds no HTTP-endpoints grant</td>
+<td><code>not-admitted</code></td>
+</tr>
+<tr>
+<td><code>ok</code></td>
+<td>The pool answered; the body is its answer</td>
+<td></td>
+</tr>
+<tr>
+<td><code>failed</code></td>
+<td>The pool's call failed; the answer carries its code, message and data</td>
+<td>the pool's code</td>
+</tr>
+<tr>
+<td><code>forward_too_large</code></td>
+<td>The answer would not fit the relay</td>
+<td><code>forward_too_large</code></td>
+</tr>
+<tr>
+<td><code>unreadable</code></td>
+<td>The host could not read the request, or its deadline was not positive; nothing ran</td>
+<td><code>forward_not_taken</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The targets the host forwards are the instance calls of a running plugin: device commands and resync, redescribe, notification
+sinks, peer calls, views, the menu, diagnostics, source removal, discovery, onboarding, the HTTP endpoint, the camera
+reads and the camera's WebRTC, the start and end of an action, and the telemetry, discovery and data frames of an adapter
+session that terminates at another backend. Lifecycle calls, health, observation, checkpoints and drain are not forwarded,
+and neither is anything at type level, which has <a href="#a-call-for-a-type-of-a-pool-another-backend-hosts">its own forward</a>. The host replays the call through the pool
+session with the caller's own deadline, and a cancelled ask cancels the pool call. The open, the send and the close of a
+camera's WebRTC session are the exception: the host runs them itself, as it runs them for its own viewers, and the
+signals the plugin raises come back as <a href="#a-webrtc-session-for-a-viewer-at-another-backend">callbacks</a>. Two more targets are
+run by the host itself and are not pool calls: <code>plugin.oauth.refresh-context.read</code> (the body names the instance; the answer
+is an object that holds the refresh context or none) and <code>plugin.instance.reload</code> (the body names the actor; the host runs
+the service's reload of that instance here only, under that user, and answers its response with the host's replica id).
+A third, <code>plugin.instance.reload-preview.read</code> (the body names the instance; the answer carries the loaded and the pending
+build the host holds for it), only reads at the host and serves the preview of a reload. A replica that cannot get an
+answer shows the two builds as unknown. Each registers as its own set of host-side targets, a target name two sets answer
+stops the backend at startup, and the host asks a host-side target to stop at the deadline the sender carried and answers
+<code>deadline_exceeded</code> when it does; the ask does not guarantee an answer at the deadline, because a target answers when it
+has stopped. The reload is the exception: the host does not stop it at the deadline, and it runs to its end under the
+host's stopping token. A target the host runs
+itself answers every failure as <code>failed</code> with the code the sender maps back to the same exception, and an exception it
+cannot name as <code>forward_failed</code>. The reload answers <code>gone</code> when the instance does not run on the host, and one of five codes
+for the answers a local reload gives: <code>reload_not_found</code>, <code>reload_deleting</code>, <code>reload_forbidden</code>, <code>reload_not_running</code>, and
+<code>reload_refused</code> for any <code>InvalidOperationException</code> that is not a database fault, before or after the stop, with its text,
+which answers 409 exactly as a local reload does; it is also the answer to a second forwarded reload of an instance that is
+already reloading at the host, including while the first holds the instance stopped. The host does not place a reload by
+the incarnation the sender saw: the reload target itself answers, in order, <code>reload_refused</code> for an instance already
+reloading, <code>gone</code> for one that does not run, then <code>not-host</code> and <code>not-admitted</code> as for any forwarded call, so a forwarded
+reload is not pinned to an incarnation. The sender throws the matching exception, and a code a nothing-ran outcome gave ends as a
+refused forward. The reload's answer carries <code>reloadCompletedAtUtc</code>, taken at the host after the reload returns, besides
+<code>reloadedAtUtc</code>, which is taken before the stop. The member is added to an answer that refuses unknown members: the
+host-side reload wire is private, and both ends of a relay are checked by <code>build_mismatch</code> first. The reload dialog
+compares the host's <code>reloadCompletedAtUtc</code> with the <code>reportedAtUtc</code> of the health it reads, and a report published
+before the reload ended neither confirms nor fails it; the filter assumes the replicas' clocks agree to well under the
+dialog's one-second poll. A host that loses the pool while it reloads answers <code>gone</code> after it has written the <code>requested</code> and
+<code>failed</code> audit entries. A Redis outage, a lost optimistic race or a data error at the host ends as a 500 for a forwarded
+reload, where a local reload answers 503, 409 or 400/422.</p>
+<p>The relay's outcomes end the call at the sender as follows. <code>TargetGone</code> or <code>gone</code> ends <code>gone</code>. A request nobody took ends
+<code>forward_not_taken</code>: nothing ran, because the host could not read the request, is stopping, runs another build without
+the handler, has its 64 inbound slots full, or the roster could not be read. A request taken and never answered ends in a <code>TimeoutException</code>, &quot;forward
+unconfirmed&quot;: the call may have run. A request the host could not answer ends <code>forward_failed</code>. The forward retries nothing.</p>
+<p>The answer budget is the call's own deadline plus the relay's send overhead (4 s), and the host's take bound is the
+smaller of that and 5 s. A forwarded call costs more time than the same call on the host, so a caller's own timeout, such as alert
+delivery's 30 s, fires earlier than it would locally. The host's 64 inbound slots are shared by every request kind: a forward
+that stays open (a commission, an endpoint request, a view build) holds one, and while all are held the flow submits, holder
+calls, redescribes, recovery restarts and replica logs sent to that host end as not taken. A forwarded reload of an instance
+holds one for as long as the host takes to reload the instance. The sender waits <code>PoolForwardBudget.Reload</code>, 90 s, for the
+answer and then ends in &quot;forward unconfirmed&quot;; the host finishes the reload anyway and the instance's state shows the result.
+The 90 s is a waiting bound and not a sum of stages, because the wait in the instance's queue and the evacuation of
+sessions are not bounded on the host either. The targets the host runs itself (the WebRTC session, the reload, the OAuth
+read and the reload preview) are not pool calls; the OAuth read and the preview carry the call deadline of 30 s. The wait
+is below the 120 s read timeout of the proxies the product ships; a proxy of the operator's own has to allow at least 100 s
+on the reload route and on the assignment route (<code>PUT /api/plugins/pools/{id}/types/{pluginTypeId}</code>, whose forward waits
+<code>PoolForwardBudget.Assign</code>, 90 s, and ends in <code>assignment_unconfirmed</code>), or the person sees the proxy's 504 while the host
+finishes: for an assignment that 504 has no <code>errorCode</code> and the host may still write, so the operator reads the pool list. The host takes one forwarded
+reload of an instance at a time: a second one that arrives while the first runs is refused with <code>reload_refused</code>, so a
+retry does not hold another inbound slot. A reload that hangs at the host refuses every later reload of that instance
+until it ends or the host restarts.</p>
+<p>A forwarded call carries less than the same call on the host. A local call may be 1 MiB after one layer of JSON (the pool
+frame); a forwarded call is the body inside the forward's JSON inside the relay envelope, and the sealed result has to fit
+1 MiB. A plain ASCII body of 512 KiB (the endpoint's own limit) seals to 524,965 bytes. The forward's own JSON is written with relaxed escaping too, so a non-ASCII character costs its UTF-8 bytes and not a six-byte escape. A body of characters that JSON
+escapes takes more: 512 KiB of quotation marks or control characters is over the limit, locally and forwarded. A request that
+does not fit is refused at the sender as <code>forward_too_large</code>, and an answer that does not fit, a failure answer included, is answered <code>forward_too_large</code>. A JSON null answer from the pool is a <code>malformed_response</code> failure, as it is for a call on the host.</p>
+<p>An adapter frame forwarded to the host carries less than the same frame that arrives at the host, and the host admits it
+only like any other call: an instance the host does not admit (its pinned generation does not admit it) answers
+<code>not-admitted</code>, and a frame that cannot be forwarded is dropped, never retried or buffered. The gateway accepts a message
+of up to 1 MiB. A frame whose payload is plain text forwards up to a payload within about 1 KiB of that limit. A frame
+whose JSON text is mostly quotation marks (a long array of short strings) forwards up to about 400,000 characters, 40 %
+of the limit, because each quotation mark is escaped once in the call and again in the relay envelope. A frame that does
+not fit ends as <code>forward_too_large</code> and is dropped with the sink's rate-limited error.</p>
+<p>A configuration write a pooled plugin makes during a forwarded call is not acknowledged before the call's answer, as it is not
+for a call on the host (<a href="../constraints/#a-configuration-write-is-answered-once-every-serving-replica-has-applied-it">the rule</a>).</p>
+<h3 id="a-call-for-a-type-of-a-pool-another-backend-hosts">A call for a type of a pool another backend hosts</h3>
+<p>A call that belongs to a plugin type and not to a running instance goes to the host of the type's pool as the member request
+kind <code>plugin.pool-type-forward</code>, process-addressed and sent without a roster read. The sender names the host from the pool's
+entry of the same cached roster read that serves the instance forward (<code>IRemotePlugins.HostOf</code>), which holds the host's
+process and the pool replica id of its session and applies the same staleness rule: a pool whose host the read does not
+name, or whose read is older than 45 s, has no host for the sender, and a call that finds none ends as <code>not_pool_host</code>. The request carries the sender's build, the pool, the pool replica, the plugin type, the operation, the body,
+the caller's deadline at send time and, for a block, the forwarding process and a call id. It is the answer of the instance
+forward that comes back, with the statuses <code>ok</code>, <code>failed</code>, <code>refused</code>, <code>not-host</code>, <code>host_fenced</code>, <code>build_mismatch</code>,
+<code>forward_too_large</code> and <code>unreadable</code>. The host answers in this order, and the first that applies ends the check:
+<code>build_mismatch</code>; <code>refused</code> for an operation outside its table; <code>not-host</code> when it does not publish that pool replica;
+<code>host_fenced</code>; then it runs the operation and answers <code>ok</code> with the body, or <code>failed</code> with the code, message and data of
+the failure. The operations are <code>block.execute</code>, <code>alert.deliver</code> and <code>pool.assign</code>. The body of <code>pool.assign</code> is the acting user's id
+and the caller (<code>Actor</code> or <code>System</code>) and its answer is an empty object; the host runs the assignment of the type to its
+pool under that user, within 90 s, and never forwards it again. The host stops an operation at the deadline the forward carried and answers <code>deadline_exceeded</code> when it
+does. A <code>failed</code> answer is turned back into the failure the pool call would have been, at the sender, by the rules of a local
+call.</p>
+<p>The type forward changes nothing of the instance forward: its payloads, its target table and its statuses stay as they are.
+It uses the instance forward's parts: the writer, the exact size of a request and of an answer, the send without a roster
+read, the budget arithmetic (the call's deadline plus the relay's send overhead, the host's take bound the smaller of that
+and 5 s) and the switch over the relay's outcomes. A request nobody took ends <code>forward_not_taken</code>, a request taken and never
+answered ends in &quot;forward unconfirmed&quot; and may have run, a request or an answer that does not fit the relay ends as too
+large, and the text says which of the two it was. Nothing is retried. The texts of a type forward name the pool and the
+host, never an instance.</p>
+<p>The call runs at the host as a whole, with services the host builds. Nothing of a type scope is split between two backends,
+and the only thing that crosses back during a call is the reveal of a block's secret input, which rides
+<code>plugin.pool-callback</code> (<a href="../plugins/#a-block-of-a-type-whose-pool-another-backend-hosts">the block</a>). The forward holds one
+of the host's 64 inbound slots while it runs, as an instance forward does. Like the other pool forwards, <code>plugin.pool-type-forward</code>
+is an ungated Ask kind: a build without its handler answers <code>NotTaken</code>, and the sender ends <code>forward_not_taken</code>.</p>
+<h3 id="a-webrtc-session-for-a-viewer-at-another-backend">A WebRTC session for a viewer at another backend</h3>
+<p>A viewer's signalling socket lives at the backend the viewer reached, and the camera's plugin at the host of its pool. The
+backend of the viewer holds a remote source for the instance. It chooses the session id and holds the session in a table
+under that id before it forwards the open, because the plugin may raise a signal before the open returns. The open carries
+the backend's own replica and process, the source id and the session id. The host opens the session in the pool as it does
+for its own viewers, under the id the forwarder chose, and holds it with the forwarder's process. <code>CanNegotiate</code> is a plain
+forward of the pool read. A viewer's signal is a forward of the send, and the end of the session a forward of the close; a
+close for a session the host does not hold is answered <code>failed</code> with the code <code>gone</code> (the status <code>gone</code> would make the sender forget the instance) and counts as done.
+A callback holds one of the forwarder's 64 inbound slots until it is answered, as a forward holds one at the host. The kind also carries the secret reveal of a forwarded block execute, with its own bound: the session is held for the length of the execute with the bound <code>RevealCallbackBudget</code> (20 s), and the host waits that plus the relay's send overhead for the answer.</p>
+<p>Each signal the plugin raises is sent to the forwarder as the member request kind <code>plugin.pool-callback</code>, process-addressed
+and sent without a roster read, one at a time and in the order the plugin raised them: the host's queue of 256 signals per
+session and its drop with a warning are the ones of a local viewer, and the next callback waits for the answer to the last.
+The request carries the sender's build, the forwarder's process, the session id, a sequence number that starts at 1 and the
+signal. The forwarder delivers a callback only when its sequence is the last one plus 1, and answers in this order:
+<code>build_mismatch</code>, <code>fenced</code> (this replica's eligibility is off), <code>unknown-session</code> (another process, or a session it does not
+hold), <code>out-of-order</code> for a gap or a repeat, then it hands the signal to the viewer's sink and answers <code>ok</code>. A delivery the
+viewer's sink does not take within the callback budget, 5 s (<code>PoolCallbackBudget.CallbackAnswerBudget</code>) less the relay's
+send overhead, answers <code>late</code>, and a sink that throws answers <code>failed</code>. The host's take bound is the smaller of the budget
+and 5 s.</p>
+<p>A session ends on either side by one of these, and a session that ended is held at neither end:</p>
+<ul>
+<li>Host side: any callback answer but <code>ok</code>, a relay outcome that is not an answer (the forwarder is gone, the request was not
+taken, no answer came, the relay failed), a signal that does not fit the relay, the end of the pool's binding (the viewer
+is first sent an <code>End</code> with the reason <code>Unknown</code>), an <code>End</code> signal of the plugin (delivered, then closed), a close of the
+forwarder, and a refresh of the host's roster that no longer lists the forwarder's process among the running members. The
+host then closes the session's handle and sends the close to the pool, outside the pump that delivers signals and without
+waiting for the pool in it. The <code>End</code> and the close of the pool session start together, so an ended session releases its
+handle without waiting for the <code>End</code>. Whenever the host ends a
+session on its own (any case above but an <code>End</code> signal of the plugin, delivered or not, which includes the binding's end), it sends
+the forwarder one <code>End</code> through the same kind, once, without a retry; a forwarder that cannot take it is logged at warning
+level. A forwarder that answers <code>fenced</code> ends its own session, so its viewer gets the <code>End</code>.</li>
+<li>Forwarder side: a gap, a late delivery or a failing sink, a send the host answers <code>gone</code> or <code>not-host</code> (or the relay
+reports <code>TargetGone</code>), and a refresh that names another host process for the pool or none. The viewer's sink is sent an
+<code>End</code>, the session is dropped from the table, so later callbacks for it answer <code>unknown-session</code>, and a close is forwarded
+to the host in the background; a close that fails is logged at warning level, because one of the instance's 48 session slots
+then stays held at the host until the plugin's binding ends. A table that is only too old to be known ends nothing.</li>
+</ul>
+<p>What remains: when the one <code>End</code> the host sends cannot be delivered (the forwarder's 64 inbound slots are full, the relay
+loses it), the viewer's picture stops without an end, and the forwarder learns of it at the viewer's next signal or close
+(the host answers <code>gone</code>), or when its own refresh names another host process for the pool or none. The callback budget is
+5 s: the forwarder's delivery bound is the budget less the relay's send overhead and has to be positive, and the <code>End</code>
+raised for a session that ended late has the close bound of a session, 10 s.</p>
+<p>An open that ends without an answer (the sender's timeout, a cancellation, <code>forward_failed</code>) may have opened the session,
+so the forwarder follows it with a close for the same session id in the background; one that ran nothing is not followed by
+a close, and what a close misses ends with the refresh of the host. A refresh counts a running member only when its report
+is fresh and names its process, so a member whose report is older than 45 s is treated as gone.</p>
 <h3 id="redescribe-walks-the-running-peers">Redescribe walks the running peers</h3>
-<p>A manual redescribe asks its local plugin instance first, then each running peer in turn over the member ask. Only the
+<p>A manual redescribe asks its local plugin instance first, then each running peer in turn over the member ask. A native
+instance runs only at the host of its pool, so on any other replica the walk is how the job reaches the host. Only the
 plugin knows which connection lease serves a device, so the host has no lease key to read a holder for. A peer that
 crashed inside its lease still reads as running, and the ask to it waits <code>DeviceModel:RedescribeCallTimeout</code> (120 s) plus
 2 s before the walk moves on. The job stays durable in the device-model job store. Its lease is at least that timeout and
@@ -710,7 +993,7 @@ count at <code>ApplicationStarted</code>, so the restart a startup probe causes 
 <a href="../../operations/troubleshooting/">troubleshooting</a>.</p>
 <h2 id="replica-status-and-alerting">Replica status and alerting</h2>
 <p>Each replica's status report is its <code>reeve</code> section of the library's status registry. It is written to PostgreSQL every
-<code>Cluster:StatusReportInterval</code> (refused above 22.5 s) and includes the unit kinds the replica holds and its process id. A
+<code>Cluster:StatusReportInterval</code> (refused above 22.5 s) and includes the unit kinds the replica holds, its process id and the pools it hosts with their running instances and the facts the other replicas call them by (<code>HostedPools</code>, described under <a href="../plugins/#which-replica-hosts-a-pool">which replica hosts a pool</a>). A
 replica the status page expects is Silent while its section is absent, unreadable or older than 45 s. A replica fenced for
 longer than <code>LeaseTtl</code> reads Silent, and so does one that exited while fenced, until the same id joins again.</p>
 <p><code>GET /api/admin/cluster/status</code> answers the library's whole read to <code>home.manage</code> only, on a fenced replica too. Using
@@ -746,7 +1029,8 @@ reaches safe mode, and a failure before the boot-state table exists on a first i
 <p><strong>Shutdown order.</strong> Hosted services stop in reverse registration order. The member-ask dispatcher stops first and keeps a
 quarter of the shutdown timeout to finish the requests it took. Then the library's drain starts. It waits out the requests
 running at its start (up to <code>ProxyReadTimeout</code>) and ends by writing <code>draining</code>, so requests a replica took finish before
-peers can adopt its work.</p>
+peers can adopt its work. The pool sessions stop after the library's services: <code>ExternalPoolSessions</code> releases the host slot
+of each pool then, bounded by 3 s, and a release that fails is a Warning and leaves the slot to its time to live.</p>
 <p>The chart sizes <code>Hosting:ShutdownTimeoutSeconds</code> (199 s, after a 5 s preStop sleep) and the termination grace period
 (214 s) for both drains: the library's <code>StopBudget</code> + <code>ProxyReadTimeout</code> + 2 × <code>RenewTimeout</code> (131 s) plus 5/16 of the
 timeout. Compose sets 204 s and 214 s. A values file that sets
@@ -787,9 +1071,14 @@ Changing them is a full-stop release
 <td>A crashed or draining holder's key; three renewals per time to live ride out a missed one</td>
 </tr>
 <tr>
-<td>Pooled connection lease: check, loss notice, exit wait, holder call</td>
-<td>5 s, 2 s, 5 s, 45 s</td>
-<td>The pool asks the backend every 5 s whether its leases hold; a pool that does not acknowledge a loss notice within 2 s is killed; the backend waits at most 5 s for a killed pool process to exit before it releases anything for it; a holder call from a pool waits at most 45 s (<a href="../constraints/#the-tenure-contract">constraint</a>)</td>
+<td>Pooled connection lease: check, loss notice, holder call</td>
+<td>5 s, 2 s, 45 s</td>
+<td>The pool asks the backend every 5 s whether its leases hold; a pool that does not acknowledge a loss notice within 2 s is abandoned, and the backend releases what it held for it when the grace of its session has ended; a holder call from a pool waits at most 45 s (<a href="../constraints/#the-tenure-contract">constraint</a>)</td>
+</tr>
+<tr>
+<td><code>Plugins:Pools:HeartbeatSeconds</code>, pool grace</td>
+<td>5 s, 30 s</td>
+<td>Not a cluster timing and not governed by the rule above: a replica's own setting, which both ends of each of its pool sessions take from the handshake, so replicas may differ and a change needs no full stop. A session ends after three silent heartbeats and the leases of a pool are freed one <a href="../plugins/#one-session-per-pool-the-slot-and-the-grace">grace</a> later, which must outlast <code>ClusterMutex:TimeToLive</code> minus <code>Cluster:SafetyMargin</code> or the host refuses to start (<a href="../constraints/#a-pooled-lease-is-released-only-when-its-pool-cannot-act-on-it">constraint</a>). The host slot of a pool lives for the grace plus <code>ClusterMutex:RenewInterval</code> plus <code>Cluster:SafetyMargin</code>, so it always outlasts the grace and no second refusal guards it</td>
 </tr>
 <tr>
 <td><code>Cluster:ReconcileTimeout</code></td>
@@ -838,11 +1127,13 @@ safe-mode state goes only to <code>home.manage</code> holders.</li>
 socket was down is re-read by the clients (<a href="../clients/">clients</a>, <a href="../../reference/signalr/">SignalR reference</a>).</li>
 </ul>
 <p><strong>Any replica answers for an installed type.</strong> Whether a plugin type is installed is read from its installation record,
-not from the serving replica's registry. A replica asked to create an instance of an installed type it has not loaded yet
-applies the install itself and answers once the type registers. After <code>Plugins:TypeCatchUpTimeout</code> it answers 503.
-Starting, resuming and submitting a flow resolve the type the same way and answer <code>503 PLUGIN_TYPE_NOT_LOADED</code>, leaving the
-flow as it was. Every replica runs every enabled instance. Creates, deletes, enables and disables reach each replica
-through the <code>plugin_instance</code> generation. See <a href="../plugins/">plugins</a>.</p>
+not from the serving replica's registry. A replica asked to create an instance of an installed type it has not loaded
+yet applies the install itself and answers once the type registers. After <code>Plugins:TypeCatchUpTimeout</code> it answers 503.
+Starting, resuming and submitting a flow resolve the type the same way and answer <code>503 PLUGIN_TYPE_NOT_LOADED</code>, leaving
+the flow as it was. Every replica applies every enabled instance: a WASM instance runs on each, and a native instance
+runs at the host of its pool and is a remote object on the others (<a href="../plugins/#the-instances-of-a-pool-another-backend-hosts">the instances of a pool another backend
+hosts</a>). Creates, deletes, enables and disables reach each
+replica through the <code>plugin_instance</code> generation. See <a href="../plugins/">plugins</a>.</p>
 <p><strong>Balancer resend rules.</strong> The chart's ingress and the Compose balancer resend a request to another replica after a
 connection error or a <code>503</code>, up to three tries, for idempotent methods only, and never after a read timeout
 (<a href="../constraints/#transport-and-proxies">constraint</a>). A refusal at admission means nothing ran. A request that timed out
@@ -851,12 +1142,13 @@ may have committed.</p>
 handlers do outside configuration must be idempotent. The web application and the companion retry an admission refusal once
 after <code>Retry-After</code> and never retry <code>write_refused</code>. The Compose balancer counts only connect errors and timeouts, so it
 does not take a replica out of rotation for a <code>503</code>.</p>
-<p><strong>The frontend re-resolves the backend.</strong> The frontend image proxies <code>/api/</code> and <code>/hubs/</code> to an upstream whose one server,
-<code>REEVE_BACKEND_UPSTREAM</code>, is re-resolved through every nameserver in the container's <code>/etc/resolv.conf</code> (<code>valid=5s</code>). A name
-in <code>proxy_pass</code> is otherwise resolved once at start, so a backend recreated on another address would answer 502 until the
-frontend restarts (<a href="../constraints/#web-and-mobile-client-rules">constraint</a>). Unless the nameserver answers the short name,
-<code>REEVE_BACKEND_UPSTREAM</code> must be fully qualified. The chart sets it from <code>clusterDomain</code>. An operator's own <code>default.conf</code>
-is served untouched and resolves once at start.</p>
+<p><strong>The frontend re-resolves the backend.</strong> The frontend image proxies <code>/api/</code>, <code>/hubs/</code> and <code>/ws/pools/</code> to an
+upstream whose one server, <code>REEVE_BACKEND_UPSTREAM</code>, is re-resolved through every nameserver in the container's
+<code>/etc/resolv.conf</code> (<code>valid=5s</code>). A name in <code>proxy_pass</code> is otherwise resolved once at start, so a backend recreated on
+another address would answer 502 until the frontend restarts
+(<a href="../constraints/#web-and-mobile-client-rules">constraint</a>). Unless the nameserver answers the short name,
+<code>REEVE_BACKEND_UPSTREAM</code> must be fully qualified. The chart sets it from <code>clusterDomain</code>. An operator's own
+<code>default.conf</code> is served untouched and resolves once at start.</p>
 <h2 id="plugin-roll">Plugin roll</h2>
 <p>A plugin update reloads one replica at a time, so a reconnecting adapter refused by the reloading replica connects to
 another one.</p>

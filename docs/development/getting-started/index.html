@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -242,6 +243,34 @@ database password and the initial admin password), and start the stack:</p>
 ./scripts/bootstrap-secrets.sh
 docker compose up -d     # TimescaleDB, Redis, backend, frontend
 </code></pre>
+<p>The stack runs no plugin pool, so no native plugin runs yet. Once per database, create a pool in Settings &gt; Plugins &gt;
+Pools, run its process with <code>docker-compose.plugin-pool.yml</code> (<a href="../../operations/plugin-pools/#run-it-beside-the-backends-compose-stack">plugin
+pools</a>), make it the default and assign the native
+types the backend's start lists. A pool is a process of its own, so <code>dotnet run</code> needs the second command
+below.</p>
+<h2 id="running-the-backend-from-source">Running the backend from source</h2>
+<p>From the repository root, the backend and its pool are two commands in two terminals. The <code>http</code> and <code>https</code> launch
+profiles of <code>Reeve.Api</code> declare the pool <code>default</code> in <code>Managed:Pools</code>, make it the default and give it the token
+<code>rpt_DEVELOPMENT_ONLY_POOL_TOKEN_NOT_A_SECRET_01</code>, which is no secret and is for the developer's own database only. The
+<code>pool</code> launch profile of <code>Reeve.PluginHost</code> dials the backend at <code>http://localhost:5299</code> as <code>default</code> with the same
+token. The pool's files directory has to be an absolute path that the pool may empty, so set it in the shell:</p>
+<pre><code class="language-bash">dotnet run --project backend/src/Reeve.Api
+</code></pre>
+<pre><code class="language-bash">REEVE_POOL_FILES_DIR=&lt;absolute-path-of-a-scratch-directory&gt; \
+    dotnet run --project backend/src/Reeve.PluginHost --launch-profile pool
+</code></pre>
+<p>Start the backend first; a pool started before it dials again with a growing delay until the backend answers. A pool
+whose session was accepted and then ended, because the backend restarted or stopped, exits (0 after the backend asked it
+to shut down, 4 after a lost session) and does not dial again: start it again by hand after every backend restart.
+Nothing starts the pool for you, and <code>Reeve.PluginHost</code> refuses any argument.</p>
+<p>The launch profile declares the pools of the run, so the panel refuses every pool write while it runs (creating,
+deleting, assigning a type, making a pool the default). On every start the backend removes the pools of that database
+that the profile does not declare, and refuses to start when such a pool holds an installed type: use a database of its
+own. A native plugin type runs only in the pool it is assigned to, so add the type id under
+<code>Managed__Pools__Pools__0__Types__0</code> of the first command. The profiles set the <code>Plugins:Pools:EgressProxy</code> section on
+loopback with a port the system chooses, so a plugin that holds <code>http.outbound</code> reaches its proxy (<a href="../../operations/plugin-pools/#network-egress-of-a-pool">plugin
+pools</a>). The pool runs plugin code with the privileges of your
+own user.</p>
 <p>That stack runs plugin workloads on the Manual provider. To have the backend run them on your Docker daemon, add
 <code>docker-compose.docker-workloads.yml</code> as <a href="../../operations/deployment/#the-docker-socket">the Docker socket</a>
 describes. <a href="../../operations/deployment/">Deployment</a> and <a href="../../operations/configuration/">configuration</a> describe
@@ -302,6 +331,9 @@ before a change that could affect one, for example
 counters, a static registry) joins a named non-parallel collection that states why, such as
 <code>ProcessGcStateCollection</code>. A failure only a parallel run shows is a test defect, never a reason to serialise the
 assembly.</li>
+<li>An allocation test goes through <code>backend/tests/Shared/ThreadAllocations.cs</code>: one unmeasured pass of the delegate,
+then the minimum of three measurement windows of the thread-local allocation counter. A path that allocates once
+per call still fails, and the assertion stays exactly zero.</li>
 <li>Every test project under <code>backend/</code> and <code>tools/</code> gets a private temporary directory, set up by
 <code>backend/tests/Shared/TestTempRoot.cs</code> and removed when the test process exits. <code>Path.GetTempPath()</code> and child
 processes write inside it, so a test needs no <code>Dispose</code> for hygiene and does not hard-code <code>/tmp</code>.</li>
@@ -332,13 +364,13 @@ Android application id) stay.</li>
 Types are <code>feat</code>, <code>fix</code>, <code>refactor</code>, <code>test</code>, <code>docs</code>, <code>chore</code>, <code>style</code> and <code>perf</code>. Scopes are <code>backend</code>, <code>frontend</code>,
 <code>mobile</code>, <code>plugin</code>, <code>docs</code> and <code>ci</code>. The first line stays under 72 characters, in the imperative mood. A breaking
 change carries <code>BREAKING CHANGE:</code> in the footer.</p>
-<p>Open a pull request against <code>main</code> when the branch is ready to merge: the implementation is finished, and the
-tests pass. Rebase onto the newest <code>main</code> first. CI (<code>.github/workflows/ci.yml</code>) builds
-the solution and runs the unit, integration, end-to-end, frontend, Matter bridge and chart checks, each job only when
-the pull request changes a path it depends on. Update the documentation the
-change affects: new behaviour in <a href="../../reference/requirements/">requirements</a>, a hard rule in
-<a href="../../architecture/constraints/">constraints</a>, component detail on the matching <a href="../../reference/">reference</a>
-page, an operator procedure under <a href="../../operations/">operations</a>.</p>
+<p>Open a pull request against <code>main</code> when the branch is ready to merge: the implementation is finished, and the tests
+pass. Rebase onto the newest <code>main</code> first. CI (<code>.github/workflows/ci.yml</code>) builds the solution and runs the unit,
+integration, end-to-end, frontend, Matter bridge, chart and Compose checks, each job only when the pull request changes
+a path it depends on. Update the documentation the change affects: new behaviour in
+<a href="../../reference/requirements/">requirements</a>, a hard rule in <a href="../../architecture/constraints/">constraints</a>, component
+detail on the matching <a href="../../reference/">reference</a> page, an operator procedure under
+<a href="../../operations/">operations</a>.</p>
 <h2 id="writing-a-plugin">Writing a plugin</h2>
 <p>Plugins live in their own repositories and compile against the released SDK packages, never against a local project
 reference. Start with the <a href="../plugin-contribution-kit/">plugin contribution kit</a>. The

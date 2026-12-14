@@ -66,6 +66,7 @@ GitHub
 <a href="../../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -170,12 +171,48 @@ these limitations sit in are described in <a href="../authentication/">authentic
 and <a href="../secrets-and-audit/">secrets and audit</a>.</p>
 <h2 id="code-that-runs-with-full-trust">Code that runs with full trust</h2>
 <h3 id="a-native-plugin-is-not-contained">A native plugin is not contained</h3>
-<p>A native plugin is a .NET assembly that runs in the default pool process, a child of the backend in its container. The
-process shares the backend's operating-system user, files and network, so the plugin can reach whatever that user can
-read or connect to, whatever its declared permissions say. The permission prompt is consent and an audit trail, not
-containment. Mitigation: install native plugins only from publishers you would let run any program on the server,
-prefer the sandboxed WASM lane for community code, and pin or trust signing keys. See
+<p>A native plugin is a .NET assembly that runs in the process of a
+<a href="../../plugins/#the-connection-of-a-pool">pool</a>, a process in a container of its own. The operator runs it, so
+the backend decides none of its user, files or network: they are those its operator gives its container, and the image's
+default user is <code>app</code>. An operator who places a pool in the backend's pod or network namespace gives it the backend's
+network, loopback included, though its vended client then reaches the proxy only through the proxy's listener, which
+needs the <code>Plugins:Pools:EgressProxy</code> section too; one who mounts the backend's data or the plugin volume gives it those
+files. A pool the chart runs is in a pod of its own: it has that pod's network, or the node's with <code>hostNetwork</code> on its
+entry of <code>pools</code>, and none of the backend's files, secrets, environment, loopback or ServiceAccount token (what a pool
+shares is <a href="../plugin-trust/#what-a-plugin-of-the-default-pool-shares-with-the-backend">stated in plugin trust</a>). The
+plugin can reach whatever its process can read or connect to, whatever its declared permissions say. The permission
+prompt is consent and an audit trail, not containment. Mitigation: install native plugins only from publishers you would
+let run any program on the server, prefer the sandboxed WASM lane for community code, and pin or trust signing keys. See
 <a href="../plugin-trust/#the-two-lanes">plugin trust</a>.</p>
+<p>A pool runs a plugin from its own copy of the build, which it fetches into
+<code>reeve-pool-files/{pool id}</code> below the directory <code>REEVE_POOL_FILES_DIR</code> names. Four limits follow
+(<a href="../../plugins/#the-pools-directory-for-plugin-files-and-its-fetch">the pool's directory</a>):</p>
+<ul>
+<li>The pool holds a copy of every build it has run until its process starts again, and it empties the directory only
+then. An uninstall, an update and a release leave what was fetched, so the files of an uninstalled type, and of
+every earlier version, stay on the pool's disk until the pool or the backend restarts, and the directory grows by
+one build per version the pool has run. Restart the pool to free the space and to remove the files of a type that must
+be gone.</li>
+<li>One pool process uses one directory, and nothing locks it. A second process started on the same directory empties
+it, and the first refuses its next load with a text that says to restart the pool. Containers share a files
+directory only through a volume; the case is two pool processes started by hand on one machine with one pool id, or
+one volume mounted into two containers of one pool.</li>
+<li>The operating system maps a native library as executable, so a library of such a plugin fails to load from a file
+system mounted <code>noexec</code>, which a temporary directory often is; the plugin's call that needs it fails. Point
+<code>REEVE_POOL_FILES_DIR</code> at a directory that allows it.</li>
+<li>A plugin writes nothing in the directory of its build, in any pool. A pool refuses the next
+load of a build whose copy holds a file that is not listed. The check runs when the pool loads the build: a start and
+a scope open that has to load it fail with a text that names the file and says to use a release that does not write
+there. A scope open that finds the build's context already loaded is not checked, and a file that the runtime reads
+after the build was loaded, a dependency or a native library it loads lazily, is not checked again; neither is
+detected, and the rule holds all the same. A restart of the pool does not end it, since the next start fetches a clean
+copy and the plugin writes the file again. The pool neither removes the file nor tolerates it, because an unlisted
+file beside the assembly could be loaded.</li>
+</ul>
+<p>A file written in the copy of a pool never reaches the backend's signature check, because the backend does not see the
+copy. The backend does not detect the file for a build whose signature it does not verify: a build that is not
+signed, a build whose signer no configured key accepts, or any build on a platform that cannot verify signatures; the
+rule holds all the same.</p>
 <h3 id="a-native-plugins-manifest-is-not-signed">A native plugin's manifest is not signed</h3>
 <p>A native plugin's <code>reeve-plugin.json</code> carries the <code>declared</code> section that the backend builds the plugin's type, its
 workflow blocks, triggers and alert subscribers from, and the manifest is not covered by the artifact's signature: a
@@ -196,29 +233,37 @@ before an upgrade when a WASM plugin is installed. A guest that gets past a deni
 <p>Only the HTTP client the host vends to a plugin is guarded. A native plugin that builds its own client
 reaches any address, and the call appears in neither the block log nor the call log. The host does not
 try to intercept such calls in the application. Mitigation: a Kubernetes network policy or an egress firewall around the backend.</p>
-<h3 id="a-plugin-in-the-default-pool-reaches-the-network-through-the-proxy-only-by-its-vended-client">A plugin in the default pool reaches the network through the proxy only by its vended client</h3>
-<p>A plugin that runs in the <a href="../../plugins/#the-default-pool-process">default pool process</a> sends its vended HTTP
-client's requests through the backend's SOCKS5 proxy, where the grant and the address rule apply. Its own sockets do
-not pass the proxy: the pool process is a child of the backend with the backend's network, so a raw socket or a client
-the plugin builds itself reaches any address the container reaches, and the backend sees nothing of it.
-Mitigation: a network policy or an egress firewall around the backend container.</p>
+<h3 id="a-plugin-reaches-the-network-through-the-proxy-only-by-its-vended-client">A plugin reaches the network through the proxy only by its vended client</h3>
+<p>A plugin sends its vended HTTP client's requests through the backend's SOCKS5 proxy, where the grant and the address
+rule apply: a plugin of a <a href="../../plugins/#the-connection-of-a-pool">pool</a> goes through the proxy's listener,
+which exists when <code>Plugins:Pools:EgressProxy</code> is set. Its own sockets do not pass the proxy. A pool has the network its
+operator gives its container, which the backend does not see, so a raw socket or a client the plugin builds itself
+reaches any address the container reaches, and the backend sees nothing of it. Mitigation: a network policy or an egress
+firewall around the backend container and around the pool containers.</p>
 <p>The unit of isolation is the pool process, not the instance or the scope. The backend authenticates the pool, not the
 binding, so a binding can name any binding its pool hosts on every <code>host.*</code> call. Within the grant of the binding it
 names, that includes reading its tokens and configuration, using its egress grant, taking its leases and setting its
 OAuth refresh context; it can also read the proxy credentials of every binding in the process from memory, so one
-binding can borrow another's egress and file certificate reports for it. Proxy credentials isolate a binding only from
-other local processes. The backend runs one pool, the default, and every native type
-shares that process; no configuration separates two pooled types from each other. See
-<a href="../../plugins/#the-pool-process-is-the-unit-of-isolation">the pool process is the unit of isolation</a>.</p>
-<p>The proxy credentials are valid on the replica that supervises the binding only. They are drawn at each start or
-scope open and kept in memory, and no other replica can check them, so the proxy listens on loopback and a pool process
-has to share the backend's loopback.</p>
+binding can borrow another's egress and file certificate reports for it. The password
+crosses the pools' network in clear, because SOCKS5 username and password authentication is not encrypted, and it
+protects one binding and its allowlist, not the backend. Every destination host name and port and the whole request and
+answer of a plain-HTTP target cross that hop in clear too, and TLS on <code>REEVE_POOL_URL</code> does not cover the proxy's port.
+When the URL is <code>http</code>, the session itself is unencrypted as well (<a href="../../../operations/plugin-pools/#run-it-on-another-machine-of-the-site">what crosses the
+network</a>). Every native type assigned to a pool
+shares that pool's process; no configuration separates two pooled types of one pool from each other. See <a href="../../plugins/#the-pool-process-is-the-unit-of-isolation">the pool
+process is the unit of isolation</a>.</p>
+<p>The proxy credentials are valid on the replica that holds the pool's session only. They are drawn at each start or scope
+open and kept in memory, and no other replica can check them, so a pool has to dial the proxy of the replica it is
+connected to; presented to another replica's proxy, a credential is answered as wrong credentials.</p>
 <p>Further consequences an operator should know:</p>
 <ul>
-<li>The 128 handshakes that may be pending are one pool for every binding and are counted before authentication. Any
-local process that holds 128 silent connections to the proxy delays the new connections of every binding until
-its connections time out (10 s each); established relays and dials in progress are unaffected. The backend warns once
-per saturation and names the session when authenticated connections hold the places.</li>
+<li>The 128 handshakes that may be pending are one pool for every binding of the listener and are counted before
+authentication. The listener also counts the places per source address, so one address holds at most 64 of them, and
+the refusing Warning is throttled (<a href="../network-egress/#limits">the limits</a>, <a href="../network-egress/#what-the-log-holds">the
+log</a>). Established relays and dials in progress are unaffected. The listener has
+no limit on authentication attempts, since a password is 32 random bytes.</li>
+<li>The listener is open to whoever can reach its port. Who can reach the port is the operator's network setting.</li>
+<li>The listener is not started in safe mode, so no listener is open for a pool that cannot use it.</li>
 <li>Nothing bounds the total number of relays across bindings: each binding has at most 256, and every relay holds two
 sockets on the backend. An idle relay holds no buffer; a buffer is rented only while a chunk is being copied.</li>
 <li>The host in a refused admission is whatever the pool names, checked for syntax only, so a pool process can create
@@ -235,6 +280,37 @@ request to any further pair asks the backend every time.</li>
 that host raises no <code>tls.certificate_rejected</code> alert. The request is refused.</li>
 </ul>
 <p>See <a href="../network-egress/#egress-of-a-pooled-plugin">egress of a pooled plugin</a>.</p>
+<h3 id="a-pool-frozen-for-longer-than-the-grace-runs-old-copies">A pool frozen for longer than the grace runs old copies</h3>
+<p>The backend cannot kill a pool. When its session ends, the backend unpublishes the replica at
+once and releases its instances, bindings and leases only after a grace, the pool's liveness timeout plus the
+bound on its exit (30 s with the default heartbeat), counting on the pool to have exited by then
+(<a href="../../plugins/#one-session-per-pool-the-slot-and-the-grace">the grace</a>). A pool that is frozen for longer than the
+grace, such as a paused container, can run its old copies of the instances for a moment after the backend released them
+and started them again. Their calls to the backend fail, because their session is gone, but what they do on their own,
+over a device connection of the plugin's own, the backend does not see. It is accepted because a process in another
+container cannot be ended from the backend, and a frozen process that thaws finds its session ended and exits within its
+bound. Mitigation: do not pause a pool container, and give it a restart policy.</p>
+<h3 id="the-mirrored-meters-of-a-pool-grow-until-its-session-ends">The mirrored meters of a pool grow until its session ends</h3>
+<p>The backend mirrors the meters a pool declares and caps them at 256 meters and 1024 instruments, counting an instrument
+that the pool completed as gone. A completed instrument keeps its .NET instrument in a meter that holds another one, so
+a pool that completes and recreates instruments grows the backend's meters until its session ends. It is accepted
+because a plugin in any pool can do the same, the token of a pool admits only a process the operator started from the
+backend's image, and the mirror is released with the session. Mitigation: restart the pool that does it. See <a href="../plugin-trust/#what-the-backend-takes-on-trust-from-a-pool">what the
+backend takes on trust from a pool</a>.</p>
+<h3 id="two-pool-hosts-of-one-version-can-be-different-builds">Two pool hosts of one version can be different builds</h3>
+<p>A pool host and the backend must be the same build, and the build identity is the informational version and the
+source identity described in <a href="../../plugins/#both-sides-are-one-build">both sides are one build</a>. The sources of
+<code>Reeve.PluginHost</code> are not in it, so two pool hosts of one version that differ only there are admitted as one build, and
+a hand-built pool host with stale host code runs against a backend of the same version string. It is accepted because a
+released image has its own version, and hashing the host's sources into a project the host references would change the
+build order. Mitigation: run a pool from the image of the release, never from a hand-built host.</p>
+<h3 id="a-plugins-own-processexit-handler-is-not-covered-by-the-exit-bound">A plugin's own <code>ProcessExit</code> handler is not covered by the exit bound</h3>
+<p>After its session ends, a pool process ends within 15 s whatever its plugins do, through <code>Environment.Exit</code>. A
+<code>ProcessExit</code> handler of a plugin runs inside <code>Environment.Exit</code> and is not covered: a handler that never returns keeps
+the process alive: nothing asks it to stop and it does not exit, so no restart policy fires either. It is accepted
+because a handler that never returns is a defect of the plugin, and the case is rare. Mitigation: none that acts by
+itself; an operator who finds a pool container still running after its session ended restarts it by hand, and the
+container's stop timeout then ends the process.</p>
 <h3 id="workflow-scripts-run-with-full-trust">Workflow scripts run with full trust</h3>
 <p>The C# scripting block compiles and runs user code in the backend process with the host's privileges. A
 sandbox is not achievable in process, because reflection defeats any allowlist. The whole safeguard is the
@@ -463,8 +539,9 @@ position, or a file or device the remux container can read) and extra ffmpeg arg
 which can also make ffmpeg write files the container may write. go2rtc refuses <code>exec:</code>, <code>echo:</code> and <code>expr:</code>
 sources and any source containing whitespace from its API, so a caller cannot start another program. The source
 URLs it lists carry no password: the remux reads the plane anonymously from loopback.
-Mitigation: on Kubernetes set <code>networkPolicy.enabled</code> (off by default; needs a CNI that enforces NetworkPolicy),
-which admits only the backend to the control, signalling and remux ports; under Compose keep untrusted containers
+Mitigation: on Kubernetes add a network policy of your own (the chart creates none; it takes effect only on a CNI that
+enforces NetworkPolicy) that admits only the backend to the control, signalling and remux ports, see
+<a href="../../../operations/deployment/#network-policy">Network policy</a>; under Compose keep untrusted containers
 off the stack's network.</p>
 <h2 id="mobile-client">Mobile client</h2>
 <h3 id="some-surfaces-keep-the-previous-users-labels-after-sign-out">Some surfaces keep the previous user's labels after sign-out</h3>
@@ -528,6 +605,13 @@ not return holds one of the 16 call places the instance has from the backend
 until the deadline, and the next update of that subscription takes the place again. The 8 subscriptions an instance
 may have cannot take all 16, but hung handlers of several instances can fill the 48 places of the pool replica's
 direction and delay the other instances' commands until the deadlines pass.</li>
+<li><strong>A refusal kept for a pool outlives that pool's restart.</strong> A native type that the pool
+refused at its first use stays refused after the pool's process restarts, though the operator may have repaired the
+pool's image or files directory. A refusal of the pool the type is assigned to withdraws the type's blocks, triggers
+and alert subscribers, and only a registration or the backend's boot adds them again, so dropping it with the pool's
+replica would bring the instances back without their parts. The refusal's text says what ends it: the type installed
+again or the backend's restart. Install the
+type again, the same version included, or restart the backend.</li>
 </ul>
 </article>
 </main>

@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -245,7 +246,18 @@ out-of-process .NET workload can use <code>Reeve.Discovery.Contracts</code>, <co
 packages under <code>PublishAot</code>. So can it use <code>Reeve.Contracts</code>: its dependency <code>ReeveWorkflow.Abstractions</code> is
 <code>IsAotCompatible</code> in its own repository.</p>
 <p>In this repository, a project that sets <code>IsAotCompatible</code> adds <code>$(ReeveAotAnalyzerErrors)</code> from the root
-<code>Directory.Build.props</code> to its <code>WarningsAsErrors</code>.</p>
+<code>Directory.Build.props</code> to its <code>WarningsAsErrors</code>. <code>Reeve.Api.Contracts</code>, <code>Reeve.Domain</code>, <code>Reeve.Application</code> and
+<code>Reeve.Egress</code> do, so a reflection-based <code>System.Text.Json</code> call in them fails the build.</p>
+<p>Those projects serialize through source-generated contexts in a <code>Serialization/</code> folder. Each context carries the
+options its JSON was written with before: <code>Reeve.Application</code> keeps one context for the canonical wire options
+(camelCase names, case-insensitive reads, numbers accepted from strings), one that writes the exposure annotation's
+enum in camel case, one that writes the config-flow end envelope's enum by name and one with default options for
+the rest. A new stored shape gets a named <code>internal</code> record in the context's project, with <code>[JsonPropertyName]</code> on
+every member whose name differs from its C# name. A test beside it pins the JSON as a literal, so a change of options
+shows up as a failing test before it reaches a database or a replica running the previous release.</p>
+<p>An enum that needs a naming policy takes a <code>JsonStringEnumConverter&lt;TEnum&gt;</code> subclass listed in the context's
+<code>Converters</code>, and a value typed <code>object</code> is written through the context's <code>object</code> metadata, which knows the scalar
+types and <code>TimeRangeValue</code> and refuses any other runtime type.</p>
 <h2 id="validation-attributes-on-contracts">Validation attributes on contracts</h2>
 <p><code>[MaxLength]</code> and <code>[MinLength]</code> bind by reflection, which the trim analyzer reports. Contracts in an
 <code>IsAotCompatible</code> package bound a string with <code>[StringLength(max)]</code>, or with <code>[StringLength(max, MinimumLength = min)]</code>

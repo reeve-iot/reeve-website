@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -399,7 +400,9 @@ restated as a gateway error in the shared media wording. The workload behaved co
 it; this is accepted.</p>
 <h2 id="the-plugin-decides-how-narrow-its-own-surface-is">The plugin decides how narrow its own surface is</h2>
 <p>A camera plugin returns a media origin (base URI, per-transport rooted paths and request headers) and the host
-proxies exactly that. The restreamer's own configuration API is never published: it can add stream sources, and
+proxies exactly that. The base URI is the camera's own address, one every backend of a cluster can reach: a backend
+that does not host the plugin's pool reads the origin through the host and dials it itself, so a loopback or link-local
+address, which only the host reaches, is refused there with <code>camera_origin_local</code>. The restreamer's own configuration API is never published: it can add stream sources, and
 a source can be an arbitrary command line. Reeve renders no network policy between workloads, so a port on the
 pod network is a port every co-resident workload can reach.</p>
 <p>The workload instead serves a couple of read-only media routes behind a token it received over the session

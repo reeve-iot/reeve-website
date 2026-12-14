@@ -66,6 +66,7 @@ GitHub
 <a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -183,7 +184,7 @@ GitHub
 <tr>
 <td>Frontend</td>
 <td>yes</td>
-<td>Static single-page application served by nginx, which also proxies <code>/api/</code> and <code>/hubs/</code> to the backend</td>
+<td>Static single-page application served by nginx, which also proxies <code>/api/</code>, <code>/hubs/</code> and <code>/ws/pools/</code> to the backend</td>
 </tr>
 <tr>
 <td>PostgreSQL 18 or newer with TimescaleDB</td>
@@ -214,6 +215,11 @@ GitHub
 <td>Workload sidecars</td>
 <td>per plugin</td>
 <td>Plugin-declared containers run under the Kubernetes, Docker or manual provider</td>
+</tr>
+<tr>
+<td>Plugin pool</td>
+<td>optional</td>
+<td>A container of the backend's own image that runs plugin types apart from the backend, on the network of the site; see <a href="../plugin-pools/">plugin pools</a></td>
 </tr>
 </tbody>
 </table></div>
@@ -334,16 +340,19 @@ its start-up just in time, raise <code>Bootstrap:MaxStartupSeconds</code> (60 s)
 </tr>
 </tbody>
 </table></div>
-<p>The chart requests 250m CPU and 512 MiB for each backend replica, limited to 1 CPU and 1 GiB. Plugins run in
-the pool process, a child of the backend in the same container, so their memory counts against that limit, and an
-install or update holds its new artifact beside what is already resident. Raise the backend's limit with the number of
-plugins. In one measurement with 17 plugin types installed and 15 instances running, none of them attached to a real
-device, the pool process held about 160 MiB, flat over two hours, and the container's memory, which is what the limit
-counts, was between 434 and 552 MiB in the samples, about half of the chart's 1 GiB limit; the measured stack set no
-limit. Devices and their traffic add to that, and this is one measurement, not a guarantee. The cluster library's
-default timings are sized for a small node of the Raspberry Pi 4 class; see <a href="../running-multiple-replicas/#timings">Running multiple
-replicas</a>. Disk use is dominated by telemetry history and its retention; see
-<a href="../configuration/#history-and-retention">History and retention</a>.</p>
+<p>The chart requests 250m CPU and 512 MiB for each backend replica, limited to 1 CPU and 1 GiB. Plugins run in a
+pool, a container of its own that by default requests 100m CPU and
+256 MiB and has no limit (the <code>resources</code> of its entry of <code>pools</code>), so the backend and one pool request 350m CPU and
+768 MiB between them; the Compose service has a memory limit of its own. A <a href="../plugin-pools/">pool</a> has the limit of its
+own container too; an
+install or update holds its new artifact beside what is already resident. Raise the limit of the container the pool runs
+in with the number of plugins. In one measurement of a pool with 17 plugin types installed and 15 instances
+running, none of them attached to a real device, the pool process held about 160 MiB, flat over two hours, and the
+container's memory, which is what the limit counts, was between 434 and 552 MiB in the samples, about half of the
+chart's 1 GiB limit; the measured stack set no limit. Devices and their traffic add to that, and this is one
+measurement, not a guarantee. The cluster library's default timings are sized for a small node of the Raspberry Pi 4
+class; see <a href="../running-multiple-replicas/#timings">Running multiple replicas</a>. Disk use is dominated by telemetry history
+and its retention; see <a href="../configuration/#history-and-retention">History and retention</a>.</p>
 <h2 id="database">Database</h2>
 <ul>
 <li>PostgreSQL 18 or newer with the TimescaleDB extension.</li>
@@ -362,9 +371,9 @@ default list is classical only, so the backend, which offers the hybrid, otherwi
 <h2 id="network">Network</h2>
 <ul>
 <li><strong>One origin.</strong> Browsers reach the frontend, which proxies the API; the backend is not published on its
-own. A reverse proxy in front must pass WebSocket upgrades on <code>/hubs</code> and <code>/ws/workloads</code>, keep read
+own. A reverse proxy in front must pass WebSocket upgrades on <code>/hubs</code>, <code>/ws/workloads</code> and <code>/ws/pools</code>, keep read
 timeouts above the 25-second workload heartbeat, and must not compress the API or hub paths; see
-<a href="../deployment/#network-policy-and-ingress">Network policy and ingress</a>.</li>
+<a href="../deployment/#ingress">Ingress</a>.</li>
 <li><strong>A hybrid key exchange at your TLS edge.</strong> The edge should offer X25519MLKEM768 (X25519 combined with ML-KEM-768),
 so that recorded traffic stays unreadable to a future quantum computer; current Chrome, Firefox and Safari offer it.
 nginx built with OpenSSL 3.5 or newer does by default, and so do Traefik and Caddy built with Go 1.24 or newer, unless

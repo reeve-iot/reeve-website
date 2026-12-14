@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -209,10 +210,11 @@ does not stop the instance.</p>
 <h2 id="connection-behaviour">Connection behaviour</h2>
 <p>The plugin pings each node and drops a connection that has been silent for 60 seconds. It reconnects with
 exponential backoff from one second to a 60-second cap.</p>
-<p>Every replica loads the plugin, and the replica that holds a node's connection-ownership lease is the one that
-connects. A command that reaches another replica is forwarded to the lease holder. If no replica holds the node,
-the command fails and can safely be sent again. If the holder does not confirm in time, the command is recorded as
-timed out and may have run, and the plugin never retries it by itself.</p>
+<p>The plugin has one copy, in its pool at the pool's host, and the process that holds a node's connection-ownership lease
+is the one that connects. A command that reaches another replica is forwarded to the host of the pool, and one that
+reaches a process that does not hold the lease, while a replaced or moved pool runs two, is forwarded to the lease
+holder. If no process holds the node, the command fails and can safely be sent again. If the holder does not confirm in
+time, the command is recorded as timed out and may have run, and the plugin never retries it by itself.</p>
 <h2 id="api-encryption">API encryption</h2>
 <p>A node configured with <code>api: encryption: key:</code> accepts only encrypted connections. Give the plugin the node's
 key with the <em>Set node API encryption key</em> instance action: the node id as shown in the <em>Observed devices</em> view

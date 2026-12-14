@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -197,7 +198,7 @@ GitHub
 <h2 id="canonical-vocabulary">Canonical vocabulary</h2>
 <p>Device types, capabilities, value kinds, enum tokens and units are a closed set owned by the host: one strongly typed record per device type, with nested typed members for multi-component devices. A plugin maps its vendor vocabulary onto that set and cannot extend it. Persisted references in scenes, automations and workflow blocks need a contract that stays stable, so adding a type or capability is a change to Reeve itself.</p>
 <p>A capability key is a dotted path rooted at the lowercase device-type name, for example <code>light.isOn</code>. A channel member is <code>&lt;type&gt;.channels[&lt;number&gt;].&lt;leaf&gt;</code>, for example <code>outlet.channels[2].isOn</code>. The plugin assigns each channel an opaque number and a stable <code>SourceId</code>. State never defines channel membership. Keys are persisted by scenes, automations and workflow blocks, so they are stable identifiers. The bare channel-list key is never settable; command a specific member.</p>
-<p>Sensors are one record with named binary capabilities (<code>contactOpen</code>, <code>leakDetected</code>, <code>occupancyDetected</code>, <code>presenceDetected</code>, <code>motionDetected</code>, <code>vibrationDetected</code>, <code>tamperDetected</code>, <code>batteryLow</code> and others). Occupancy, presence and motion are separate and are never collapsed. Smoke/CO and gas detection are dedicated device types with <code>endOfLife</code>, <code>faultDetected</code>, <code>muted</code>, <code>sensitivity</code> and a unified <code>alarmState</code>. Detector notifications go there, not to a generic sensor.</p>
+<p>Sensors are one record with named binary capabilities (<code>contactOpen</code>, <code>leakDetected</code>, <code>rainDetected</code>, <code>freezeDetected</code>, <code>occupancyDetected</code>, <code>presenceDetected</code>, <code>motionDetected</code>, <code>vibrationDetected</code>, <code>tamperDetected</code>, <code>batteryLow</code> and others). Occupancy, presence and motion are separate and are never collapsed. A <code>Chime</code> has a write-only <code>chime.command</code> (token <code>play</code>) plus the <code>chime.sound</code> and <code>chime.enabled</code> settings. Smoke/CO and gas detection are dedicated device types with <code>endOfLife</code>, <code>faultDetected</code>, <code>muted</code>, <code>sensitivity</code> and a unified <code>alarmState</code>. Detector notifications go there, not to a generic sensor.</p>
 <p>Vendor properties with no canonical home stay in the unmapped-property set (see <a href="#writing-to-a-device">Writing to a device</a>).</p>
 <h2 id="per-instance-capability-availability">Per-instance capability availability</h2>
 <p>The canonical record says what a device of a kind could have. The availability descriptor says what this instance does have: which capabilities exist, whether they are controllable, their labels, and their value domain (narrowed enum tokens, or unit, min, max and step, or channel declarations). The UI, the pickers and command validation read only from the descriptor.</p>
@@ -657,7 +658,10 @@ GitHub
 </tr>
 </tbody>
 </table></div>
-<p>The job has a <code>state</code> and a failure <code>reason</code>. Its <code>revalidation</code> is <code>pending</code> until the scan that follows the applied model event is <code>done</code>, and absent when no event was applied. The deadline is <code>DeviceModel:RedescribeCallTimeout</code> (2 minutes), plus <code>Cluster:LeaseTtl</code> when clustered. A plugin instance this replica does not run is asked through a peer replica.</p>
+<p>The job has a <code>state</code> and a failure <code>reason</code>. Its <code>revalidation</code> is <code>pending</code> until the scan that follows the applied
+model event is <code>done</code>, and absent when no event was applied. The deadline is <code>DeviceModel:RedescribeCallTimeout</code> (2
+minutes), plus <code>Cluster:LeaseTtl</code> when clustered. A plugin instance this replica does not run is asked through a peer
+replica; a native instance runs only at the host of its pool.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>

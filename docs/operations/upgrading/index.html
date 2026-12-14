@@ -66,6 +66,7 @@ GitHub
 <a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -187,6 +188,10 @@ GitHub
 <li>Back up retained workload volumes. Mark the claims worth keeping with the storage-retention annotation before the chart upgrade, or a pruning sync deletes them.</li>
 <li>Pin the release with a chart version from the registry, which fixes the chart and its images together, or with an image tag. Do not use <code>latest</code>. On a mutable tag with <code>imagePullPolicy: Always</code>, a pod re-created during the upgrade pulls whatever the tag points to by then.</li>
 <li>Check that no plugin update or install is running. While host builds are split, an install or update answers <code>409 host_builds_mixed</code>. One already running finishes or halts first (<a href="#a-plugin-update-that-halts">a plugin update that halts</a>).</li>
+<li>Plan to update the image of every <a href="../plugin-pools/#stops-upgrades-and-the-way-back">pool</a> together with the
+backend's. The pool Deployments of the chart and the Compose pool services run the image of the backend, <a href="#the-pools-of-the-chart">the chart
+roll</a> replaces them with the backends, and <a href="#compose">the Compose roll</a> recreates them before
+the backends.</li>
 <li>Know which of your plugins have a release built on the Reeve SDK 1.4.0 or later, and what each plugin's publisher has
 released. This release <a href="#the-plugin-sdk-comes-from-its-own-repository">takes the plugin SDK as packages</a>: a plugin
 built before it is refused with <code>sdk_floor_missing</code> or <code>signature_retired</code> until you update it, and the upgrade is a
@@ -212,6 +217,7 @@ releases takes no release of a higher minor, so a plugin whose release raises th
 <h2 id="what-happens-on-its-own">What happens on its own</h2>
 <p>The backend applies pending migrations at boot, then runs the reference-data seeders, the bootstrap administrator and repository seeds. In a fleet, one replica takes the boot lock and initialises while the others wait and retry. Nothing has to be run by hand.</p>
 <p><strong>Migration order.</strong> Under the boot lock, the migrators run in this order: the cluster library, the workflow library, the host, the workload engine.</p>
+<p><strong>Plugin type ids.</strong> The migration step (the migration Job, <code>--migrate-only</code>, or a replica that migrates on startup) checks, after the host and workload migrations, that every plugin type id stored for installations, instances, grants, auto-update subscriptions, workload modules and workload instances is lower case with no surrounding whitespace. Otherwise it refuses and names each table and id; serving replicas that do not migrate do not run this check. An installation, instance or workload instance in another form comes from a plugin whose manifest declared upper case and that an earlier release installed, possibly an older replica still serving during a roll: delete its instances and uninstall the type with that release, then install a release that declares the lower-case id. Do not rewrite those values, because plugin secrets and workloads are keyed by them. A grant, an auto-update subscription or a workload module in another form can also come from an API call that spelled the id differently, or outlive an uninstall: rewrite it to the lower-case id the installed plugin declares, or delete it when no such plugin is installed.</p>
 <p><strong>Separating migration from serving.</strong> <code>dotnet Reeve.Api.dll --migrate-only</code> initialises and exits. On a fleet, pair it with <code>Database:Startup:RunMigrationsOnStartup=false</code> on the serving replicas. The chart's migration Job (<code>databaseMigration.enabled</code>, on by default) runs it as a <code>pre-install,pre-upgrade</code> hook and an Argo CD <code>PreSync</code> hook, under the <code>&lt;fullname&gt;-db-migrate</code> ServiceAccount. <code>--migrate-only</code> takes no lock around the workflow library's migrator, so run one migrate Job at a time. A serving replica that does not migrate checks the workflow schema and exits with code 75 when it is not migrated, so run the Job first.</p>
 <p><strong>Start-up waits.</strong> The host waits for PostgreSQL up to <code>Database:StartupWaitSeconds</code> (0 to 600, and an invalid value is refused naming the key) and for Redis up to <code>Redis:StartupWaitSeconds</code>. Neither wait counts as a failed boot. A transient PostgreSQL error is a refused connection, or a pooler or server code <code>08xxx</code>, <code>53300</code> (too many connections) or <code>57P01</code> to <code>57P03</code>. The whole start is bounded by <code>Hosting:StartupTimeoutSeconds</code> (300 s, range 30 to 3600), after which the process exits with code 75. Raise it together with the chart's <code>startupProbe</code> if a large installation needs longer.</p>
 <p><strong>Exit codes.</strong></p>
@@ -244,7 +250,7 @@ releases takes no release of a higher minor, so a plugin whose release raises th
 <h3 id="the-plugin-sdk-comes-from-its-own-repository">The plugin SDK comes from its own repository</h3>
 <p>The plugin SDK (<code>Reeve.PluginAbstractions</code>, <code>Reeve.PluginAuthoring</code>, <code>Reeve.Contracts</code> and the adapter protocol,
 packaging, deployment and observation libraries) is released from <a href="https://github.com/reeve-iot/reeve-sdk">its own
-repository</a>, and this release takes it as the 1.4.0 packages. Reeve provides one
+repository</a>, and this release takes it as the 1.5.1 packages. Reeve provides one
 SDK version, which the system status shows beside the application version. Adopting it changes what an installation
 accepts and what it stores:</p>
 <ul>
@@ -320,6 +326,51 @@ and the new ones take <code>required init</code> members, so <code>new CreateWor
 exist on the records. Anything else in a record keeps its name.</p>
 </li>
 </ul>
+<h3 id="the-ingress-sends-the-pool-gateway-to-the-backend">The ingress sends the pool gateway to the backend</h3>
+<p>The chart's Ingress sends <code>/ws/pools</code>, the gateway a <a href="../plugin-pools/">plugin pool</a> connects to, to the backend
+with the one-hour timeouts of <code>/hubs</code> and <code>/ws/workloads</code>, and its default paths and <code>values.example.yaml</code> list it. An
+install whose values carry their own <code>ingress.hosts[].paths</code> has a copy of the old list, which does not: add <code>/ws/pools</code>
+with the path type <code>Prefix</code> beside <code>/ws/workloads</code>. Without it the path goes to the frontend Service, so a pool's
+connection still reaches the backend through the frontend's nginx, which proxies <code>/ws/pools/</code> with the long timeouts,
+but one hop further and under the ordinary timeouts of the first Ingress object in front of the frontend. An install
+that runs no pool needs nothing.</p>
+<h3 id="pools-are-created-in-the-panel">Pools are created in the panel</h3>
+<p>Every pool is a row of the panel, the default one included, and the backend takes no pool token from its own
+configuration. It refuses to start while <code>Plugins:Pools:Default:Token</code> (also as <code>Plugins__Pools__Default__Token_FILE</code>) or
+<code>Plugins:Pools:Default:RequiredProcesses</code> is set, and says so in the log. An install that ran with those settings:</p>
+<ol>
+<li>Remove the settings (and the secret file or Secret that held the token), and remove <code>default-pool-token</code> from the
+Compose secrets you pass. <code>docker-compose.yml</code> runs no pool: run one with <code>docker-compose.plugin-pool.yml</code>.</li>
+<li>Start the backend. The log lists the native plugin types that are not in a pool, with one Warning. They do not run.</li>
+<li>In Settings &gt; Plugins &gt; Pools create a pool, copy its token into the pool's Secret or into
+<code>secrets/plugin-pool-token</code>, run its process (Compose: <code>docker-compose.plugin-pool.yml</code> with the id in
+<code>REEVE_POOL_ID</code>; chart: an entry of <code>pools</code>) and make the pool the default.</li>
+<li>Assign the types the start listed to the pool. Each one starts without a restart.</li>
+</ol>
+<p>With no pool, installing and updating a plugin from a repository is refused (<code>no_plugin_pool</code>). With pools and no default, a
+native install names its pool (<code>install_pool_required</code>). A plugin type stays in the pool it was placed in whichever pool
+is the default later (<a href="../plugin-pools/#a-type-that-is-in-no-pool">plugin pools</a>).</p>
+<p>The chart's part of the move, the Deployment of the pool, is in <a href="../helm-values/#plugin-pools">the chart's plugin pools</a>.
+A network policy of your own has to admit the pods with the component <code>plugin-pool</code> to the backend pods on 8080 and on
+<code>backend.poolEgressProxy.port</code> (default 1080), because every native plugin runs in a pool pod; without that rule every
+native plugin reads as not connected (<a href="../deployment/#network-policy">Network policy</a>).
+For Compose, take <code>docker-compose.default-pool.yml</code> out of <code>-f</code> and <code>COMPOSE_FILE</code> if you still name it: the file does not
+exist.</p>
+<h3 id="a-clustered-install-accepts-plugin-pools">A clustered install accepts plugin pools</h3>
+<p>A clustered install (<code>Coordination:Clustered</code>) accepts <a href="../plugin-pools/">plugin pools</a> from this
+release on: the replica that admits a pool's session hosts it (<a href="../plugin-pools/#a-pool-on-a-clustered-backend">a pool on a clustered
+backend</a>). Three things follow:</p>
+<ul>
+<li>Create or assign no pool until every replica runs this build. A replica of an earlier build of this release refuses
+the dial of every pool and does not start while the database holds a pool row. The roll has no mechanism that tells
+the builds apart.</li>
+<li>The alert <code>plugin.pool_not_connected</code> is raised while no replica hosts the pool, whether or
+not an instance waits. A change of host whose gap spans a run of the alert job (30 seconds) raises the alert until the
+new host reports, one or two status intervals after the pool connected, and it clears itself.</li>
+</ul>
+<p>The migration adds the column <code>plugin_pools.required_processes</code>, 1 for every pool; an earlier build of this release
+ignores it. A clustered install takes <a href="../configuration/"><code>Plugins:Pools:EgressProxy</code></a> on every replica, each advertising
+its own address, so a type that holds <code>http.outbound</code> runs in a pool there.</p>
 <h3 id="migrations-that-refuse">Migrations that refuse</h3>
 <p>A migration that meets data it cannot resolve stops rather than guess, and applies nothing. The changelog names a release whose migration can do that, with the query that finds the offending rows beforehand.</p>
 <p>A database outside the recognised schema states of the cluster library is refused at boot with <code>ClusterConfigurationException</code> (<code>UnknownSchemaState</code>). Restore a backup taken by a Reeve release, or start from an empty database.</p>
@@ -374,7 +425,11 @@ exist on the records. Anything else in a record keeps its name.</p>
 <p>The chart's <code>cluster.fullStopUpgrade</code> defaults to <code>false</code>, which renders the rolling strategies. A plugin roll waits for a fixed fleet size, so <code>replicaCount</code> (or an explicit <code>workloads.pluginRoll.fleetSize</code>) is the fleet. <code>coordination.clustered</code> derives from it and is true above one replica.</p>
 <p>In this page <code>&lt;fullname&gt;</code> is the release name, or <code>&lt;release&gt;-reeve</code> when the release name does not contain <code>reeve</code>.</p>
 <h3 id="helm-statefulset-persistencepluginsmode-perreplica">Helm, StatefulSet (<code>persistence.plugins.mode: perReplica</code>)</h3>
-<p>The StatefulSet renders <code>updateStrategy: RollingUpdate</code>. Apply the new chart version, or set the image tag, and the controller replaces the pods from the highest ordinal down, one at a time. It replaces the next pod only after the new one is ready. Readiness is the cluster library's serving state, so the new replica has joined and been admitted by then.</p>
+<p>The StatefulSet renders <code>updateStrategy: RollingUpdate</code>. Apply the new chart version, or set the image tag, and the
+controller replaces the pods from the highest ordinal down, one at a time. It replaces the next pod only after the new
+one is ready. Readiness is the cluster library's serving state, so the new replica has joined and been admitted by then.
+The roll waits on the readiness of the backend pods only: a pool pod is not part of it
+(<a href="../helm-values/#plugin-pools">plugin pools</a>).</p>
 <pre><code class="language-bash">helm upgrade &lt;release&gt; oci://ghcr.io/reeve-iot/charts/reeve --version &lt;version&gt; -f values.yaml
 kubectl rollout status statefulset/&lt;fullname&gt;-backend --timeout=30m
 </code></pre>
@@ -383,19 +438,33 @@ kubectl rollout status statefulset/&lt;fullname&gt;-backend --timeout=30m
 <h3 id="helm-deployment">Helm, Deployment</h3>
 <p>A clustered Deployment (<code>persistence.plugins.mode</code> not <code>perReplica</code>, <code>replicaCount</code> above 1) renders <code>RollingUpdate</code> with <code>maxSurge: 0</code> and <code>maxUnavailable: 1</code>. One pod is stopped, its replacement starts and must be ready, then the next pod follows. No spare pod starts, so the fleet never exceeds <code>replicaCount</code>. A single replica renders <code>Recreate</code>.</p>
 <p>The PodDisruptionBudget is rendered when <code>replicaCount</code> is above 1 (<code>podDisruptionBudget.enabled</code> overrides). It guards evictions only. Scaling to 0 and deleting pods, which the full stop does, ignore it.</p>
+<h3 id="the-pools-of-the-chart">The pools of the chart</h3>
+<p>An image change replaces the pool Deployments (<code>&lt;fullname&gt;-pool-&lt;id&gt;</code>) while the backends
+roll, because every pool runs the backend's image and tag. The chart orders nothing between them. A pool of the new build
+is refused with <code>build_mismatch</code> and dials again until the first backend of the new build serves, and a pool is admitted
+from then on; a type that runs in a pool is unavailable on the replicas of the other build until the roll ends. The roll
+waits on backend readiness only, so no pool holds it. With a token in an <code>existingSecret</code> the chart sees no change: after
+a rotation run <code>kubectl rollout restart deployment/&lt;fullname&gt;-pool-&lt;id&gt;</code>.</p>
 <h3 id="gitops-argo-cd">GitOps (Argo CD)</h3>
 <p>Each release publishes its chart. A deploy is a change in your GitOps repository that moves the application's chart version (<code>targetRevision</code>) to it, as in the <a href="../deployment/#argo-cd">Argo CD example</a>. With <code>cluster.fullStopUpgrade</code> unset or <code>false</code>, the sync rolls the StatefulSet or the Deployment as above.</p>
 <p>Pin the next release only once every backend pod runs the previous one and is ready. A pin over an unfinished roll halts at its first new pod if the old build is below the new window. A rollback is a revert of that change. Leave self-heal on, and pause automated sync only for <a href="#the-full-stop">the full stop</a>, which scales to 0.</p>
 <h3 id="compose">Compose</h3>
 <p>Compose has no controller, so replace the backends yourself, one at a time. Pass the same <code>-f</code> files the stack runs with (<code>docker-compose.yml</code>, plus <code>docker-compose.multi.yml</code> and your overlays).</p>
+<p>The pool services come first. Each runs the image the backend builds, so they are recreated on the new image before any
+backend, and a pool of the new build is refused with <code>build_mismatch</code> and dials again until the first backend of the new
+build serves. A type that runs in a pool is then unavailable on the replicas of the other build until the roll ends.
+With <code>docker-compose.multi.yml</code> the pools must dial the balancer (<code>REEVE_POOL_GATEWAY_URL=http://balancer:8080</code> in
+<code>deploy/.env</code>, set before the roll): a pool that dials <code>backend</code> only meets the old build there, which refuses it until
+<code>backend</code>, the last replica of the loop, is replaced, while the balancer hands it to the first backend of the new build.</p>
 <pre><code class="language-bash">docker compose -f … build            # builds the new release from your checkout
+docker compose -f … up -d --no-deps plugin-pool   # and every other pool service you added
 for svc in backend3 backend2 backend; do
   docker compose -f … up -d --no-deps &quot;$svc&quot;
   read -r -p &quot;wait until $svc is active on the Cluster tab, then press Enter &quot; _
 done
 docker compose -f … up -d            # the frontend, the balancer and anything else whose image changed
 </code></pre>
-<p><code>--no-deps</code> leaves the database and Redis running and replaces only that container. A clean stop takes up to 214 s, so the requests it was serving finish first. Replace the next replica only once the new one is <code>active</code>, which means it has joined, passed the start-up window check and serves.</p>
+<p><code>--no-deps</code> leaves the database, Redis and the other services running and replaces only that container. A clean stop takes up to 214 s, so the requests it was serving finish first. No roll with pools has been run: 1.4.0 is a full-stop release and no earlier release has a pool that dials the backend, so the first roll with pools is the one between 1.4.0 and the release after it. Replace the next replica only once the new one is <code>active</code>, which means it has joined, passed the start-up window check and serves.</p>
 <p>The final <code>up -d</code> also replaces the database container when a release moves the pinned TimescaleDB image. The database keeps the extension version it was created with, because the image still carries the libraries of older versions. After a backup, bring it to the image's version with <code>ALTER EXTENSION timescaledb UPDATE;</code> as the first command of a fresh session:</p>
 <pre><code class="language-bash">docker exec -it &lt;container&gt; psql -X -U &lt;user&gt; -d &lt;database&gt; -c 'ALTER EXTENSION timescaledb UPDATE;'
 </code></pre>
@@ -471,6 +540,9 @@ rolls forwards and back between the release a build's <code>ReeveRollFrom</code>
 <p>On a mutable image tag with <code>imagePullPolicy: Always</code>, any backend pod re-created after a full-stop image is pushed (an eviction, a crash) refuses to start while an old one still holds a lease. It is restarted until the full stop has happened. A published chart version or a pinned image removes the surprise.</p>
 <h3 id="full-stop-per-deployment">Full stop per deployment</h3>
 <p><strong>Helm Deployment.</strong> Set <code>cluster.fullStopUpgrade: true</code>, and the chart renders <code>strategy: Recreate</code>. On an unchanged tag an upgrade changes no pod template, so run <code>kubectl rollout restart deploy/&lt;fullname&gt;-backend</code>, which honours <code>Recreate</code>.</p>
+<p><strong>Helm pools.</strong> The pool Deployments are replaced at once by the apply, whatever the strategy of the backends, and with
+no backend of the new build serving they stay away and dial again for the whole stop; they are admitted when the first
+backend of the new build serves. The chart orders nothing.</p>
 <p><strong>Helm StatefulSet (<code>persistence.plugins.mode: perReplica</code>).</strong> With <code>cluster.fullStopUpgrade: true</code> the chart renders <code>updateStrategy: OnDelete</code>. A new chart or image then changes no pod by itself, and neither does <code>kubectl rollout restart</code>. A pod takes the new template whenever it is re-created, one that crashed or was evicted included. The full stop is:</p>
 <pre><code class="language-bash">kubectl scale statefulset/&lt;fullname&gt;-backend --replicas=0
 kubectl wait --for=delete pod -l app.kubernetes.io/instance=&lt;release&gt;,app.kubernetes.io/component=backend --timeout=240s
@@ -493,9 +565,9 @@ kubectl scale statefulset/&lt;fullname&gt;-backend --replicas=&lt;replicaCount&g
 <p>A GitOps application that ignores <code>.spec.updateStrategy</code> hides the StatefulSet's strategy from its diff. A change to <code>OnDelete</code> then reaches the cluster only when something else on the StatefulSet syncs. Remove that ignore entry.</p>
 <p><strong>Compose.</strong> Pass every command the <code>-f</code> files the stack runs with.</p>
 <ol>
-<li>Build and pull the release's images (<code>docker compose -f … build</code>, then <code>docker compose -f … pull --ignore-buildable</code>).</li>
-<li>Stop only the backends, leaving the database and Redis running: <code>docker compose -f … stop backend</code>, adding <code>backend2 backend3</code> with the multi-replica overlay.</li>
-<li>Run <code>docker compose -f … up -d</code>, which recreates every service whose image changed. The overlay's peers run the image <code>backend</code> builds.</li>
+<li>Build and pull the release's images (<code>docker compose -f … build</code>, then <code>docker compose -f … pull --ignore-buildable</code>). The pool services and the multi-replica peers run the image <code>backend</code> builds and are never pulled.</li>
+<li>Stop only the backends and the pools, leaving the database and Redis running: <code>docker compose -f … stop backend plugin-pool</code>, adding <code>backend2 backend3</code> with the multi-replica overlay. The backends depend on the pools, so Compose ends the pools after the backends.</li>
+<li>Run <code>docker compose -f … up -d</code>, which recreates every service whose image changed, the pools before the backends that depend on them.</li>
 </ol>
 <h3 id="shutdown-windows">Shutdown windows</h3>
 <div class="table-wrap"><table>

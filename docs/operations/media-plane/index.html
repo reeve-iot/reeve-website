@@ -66,6 +66,7 @@ GitHub
 <a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -196,10 +197,10 @@ backend does per viewer, costs nothing.</p>
 </li>
 <li>
 <p><strong>The control API and the signalling API are backend-only.</strong> Both sit on a ClusterIP Service no ingress
-reaches, both are behind an account whose password only the backend has, and the chart's network
-policy names the backend's pods as the only source for either port. The password is required at render
-time, because a ClusterIP is reachable from every pod in the namespace, the workloads Reeve
-orchestrates included. A firewall inside the cluster still has to name these ports.</p>
+reaches, both are behind an account whose password only the backend has. The password is required at
+render time, because a ClusterIP is reachable from every pod in the namespace, the workloads Reeve
+orchestrates included. The chart creates no network policy. A policy of your own inside the cluster has to name
+these ports; see <a href="../deployment/#network-policy">Network policy</a>.</p>
 </li>
 <li>
 <p><strong>The credential has a character set.</strong> MediaMTX accepts only letters, digits and
@@ -312,9 +313,9 @@ ends live sessions.</p>
 <li><strong>Use two servers from different providers.</strong> The plane's answer waits for all of them, up to the gather
 timeout, so one dead server costs the timeout and not the address. That wait also reaches viewers on the
 local network.</li>
-<li><strong>A default-deny network policy needs two rules for the plane.</strong> The chart's policy for the plane
-restricts ingress only, so it blocks nothing here. A cluster-wide default-deny policy does: let the
-plane's pod send UDP to the internet and receive on its media port.</li>
+<li><strong>A default-deny network policy needs two rules for the plane.</strong> The chart creates no policy, so it
+blocks nothing here. A cluster-wide default-deny policy does: let the plane's pod send UDP to the internet
+and receive on its media port.</li>
 <li><strong>Behind a node's source NAT, STUN can fail for some viewers.</strong> When the node maps the pod's traffic
 differently per destination, the port STUN learned for the plane is not the port its packets to the
 viewer use, and a viewer behind a port-restricted NAT falls back to fMP4. Where the public port is
@@ -354,10 +355,9 @@ interfaces, so a viewer on that segment is also offered the attachment's address
 on the route the plane pulls those cameras from, on the backend itself. It is a second switch with its own
 secret (<code>openssl rand -base64 32</code>), because that route negotiates with a camera on behalf of whoever
 presents the credential, and enabling it without a secret is refused at render.</p>
-<p>It opens one more path through the cluster: a NetworkPolicy rule letting the plane's pod reach the
-backend's port, in the direction the other rule does not cover. A denied hop is not an error anywhere (the
-registration succeeds, the pull never connects, the tile stays dark), so a policy of your own must name it
-too. The address the plane is given is the pod's own IP, not the Service's, because a negotiation lives on
+<p>It opens one more path through the cluster: the plane's pod reaches the backend's port, in the direction
+the backend's own calls to the plane do not cover. A denied hop is not an error anywhere (the registration
+succeeds, the pull never connects, the tile stays dark), so a policy of your own must name it. The address the plane is given is the pod's own IP, not the Service's, because a negotiation lives on
 the replica that answered and the teardown has to find it there.</p>
 <p><code>cameras.mediaPlane.readTimeout</code> is the deadline that route works against, and the only number in the
 plane's ladder an operator sets. The chart renders it into the server three times (read timeout, WebRTC
@@ -459,7 +459,7 @@ every camera keeps the transport it already had. A half-configured plane is trea
 <tr>
 <td><code>RemuxAddress</code></td>
 <td>none</td>
-<td>The remux's API, which turns a plane path into progressive fMP4 and a JPEG still. Reeve sends it <strong>no credential</strong>: go2rtc 1.9.15 does enforce <code>api.username</code> and <code>api.password</code> on callers outside loopback, but the chart and Compose configure none and the backend has no setting for one. Any pod that reaches the plane's ClusterIP (any container on the Compose network) can call it unless the chart's NetworkPolicy is on (see <a href="../../architecture/security/known-limitations/#the-remux-api-takes-no-credential">known limitations</a>). A relative address is treated as off</td>
+<td>The remux's API, which turns a plane path into progressive fMP4 and a JPEG still. Reeve sends it <strong>no credential</strong>: go2rtc 1.9.15 does enforce <code>api.username</code> and <code>api.password</code> on callers outside loopback, but the chart and Compose configure none and the backend has no setting for one. Any pod that reaches the plane's ClusterIP (any container on the Compose network) can call it unless a network policy of your own narrows it (see <a href="../../architecture/security/known-limitations/#the-remux-api-takes-no-credential">known limitations</a>). A relative address is treated as off</td>
 </tr>
 <tr>
 <td><code>RtspAddress</code></td>
@@ -488,8 +488,8 @@ way: its own workload is closer to the camera than the plane is.</p>
 the credential and <code>PlaneReadTimeout</code> when the plane is enabled: the addresses from the Services it renders, the
 credential from the Secret the plane itself reads, and the timeout from <code>cameras.mediaPlane.readTimeout</code>, the same
 value the server's own configuration carries. With <code>cameras.mediaPlane.ingest.enabled</code> it writes <code>IngestAddress</code> from
-the pod's own IP and <code>IngestSecret</code> from a second key in the same Secret, and opens the one NetworkPolicy rule that
-lets the plane back in to that port. Neither budget is written: the backend derives both from <code>PlaneReadTimeout</code>.</p>
+the pod's own IP and <code>IngestSecret</code> from a second key in the same Secret, and expects the plane's pod to be able to reach
+that port. Neither budget is written: the backend derives both from <code>PlaneReadTimeout</code>.</p>
 <p><strong>Setting the plane's read timeout.</strong> One value moves the plane and the backend together; there is no second knob. In
 the chart it is <code>cameras.mediaPlane.readTimeout</code>, whole seconds from <code>10s</code> to <code>16s</code>, default <code>14s</code>; the chart renders
 it into the server's <code>readTimeout</code>, <code>webrtcHandshakeTimeout</code> and <code>pathDefaults.sourceOnDemandStartTimeout</code> and into
@@ -836,7 +836,7 @@ runtime.</p>
 <tr>
 <td><code>cameras.mediaPlane.remux.apiPort</code></td>
 <td><code>1984</code></td>
-<td>API the backend registers streams on, on the plane's ClusterIP <code>-control</code> Service. Reeve gives it no credential, so any pod that reaches the Service can register and read streams; <code>networkPolicy.enabled</code> (operator hardening, off by default) limits it to the backend. The remux reads the plane anonymously and read-only from loopback, because go2rtc returns each source URL verbatim from <code>GET /api/streams</code>.</td>
+<td>API the backend registers streams on, on the plane's ClusterIP <code>-control</code> Service. Reeve gives it no credential, so any pod that reaches the Service can register and read streams; a network policy of your own can limit it to the backend (see <a href="../deployment/#network-policy">Network policy</a>). The remux reads the plane anonymously and read-only from loopback, because go2rtc returns each source URL verbatim from <code>GET /api/streams</code>.</td>
 </tr>
 <tr>
 <td><code>cameras.mediaPlane.remux.gpu.enabled</code></td>

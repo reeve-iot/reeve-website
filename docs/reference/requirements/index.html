@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -184,13 +185,16 @@ Health, renewal and unresolved-reference diagnostics are per replica, and a page
 <h3 id="the-canonical-model">The canonical model</h3>
 <p>Device types, capabilities, value kinds, enum tokens and units are a closed set owned by Reeve. Every integration maps
 its vendor vocabulary onto that set in both directions, so no vendor field name reaches the core.</p>
-<p>There are 21 device types: <code>Switch</code>, <code>Light</code>, <code>Outlet</code>, <code>Sensor</code>, <code>Climate</code>, <code>Cover</code>, <code>Lock</code>, <code>Fan</code>,
+<p>There are 22 device types: <code>Switch</code>, <code>Light</code>, <code>Outlet</code>, <code>Sensor</code>, <code>Climate</code>, <code>Cover</code>, <code>Lock</code>, <code>Fan</code>,
 <code>SmokeCoDetector</code>, <code>GasDetector</code>, <code>Valve</code>, <code>Coordinator</code>, <code>Siren</code>, <code>Humidifier</code>, <code>WaterHeater</code>, <code>Vacuum</code>,
-<code>SceneController</code>, <code>MediaPlayer</code>, <code>AlarmControlPanel</code>, <code>Unknown</code> and <code>Camera</code>.</p>
+<code>SceneController</code>, <code>MediaPlayer</code>, <code>AlarmControlPanel</code>, <code>Unknown</code>, <code>Camera</code> and <code>Chime</code>.</p>
 <p>Smoke and carbon monoxide detection share one type, and gas detection has its own. Each carries end-of-life, fault,
 muted, sensitivity and a unified alarm state. A <code>Sensor</code> carries home-relevant measurements and one named toggle per
-binary meaning: contact, leak, occupancy, presence, motion, vibration, tamper and low battery. Occupancy, presence and
-motion stay separate.</p>
+binary meaning: contact, leak, rain, freeze, occupancy, presence, motion, vibration, tamper and low battery. Occupancy,
+presence and motion stay separate. A freeze reading raises a room's safety alarm; rain is weather and does not.</p>
+<p>A <code>Chime</code> plays a sound once on command and keeps no on/off state, which is why it is not a <code>Siren</code>. It carries a
+write-only <code>chime.command</code> (the token <code>play</code>), a selectable <code>chime.sound</code> and a <code>chime.enabled</code> switch. A scene never
+captures the command.</p>
 <h3 id="logical-devices-and-sources">Logical devices and sources</h3>
 <p>A logical device is the thing your household owns and automates. It has one or more sources, and each source is one
 integration's view of it. Automations, scenes, dashboards, access grants, favourites, telemetry and bridges all address
@@ -358,10 +362,10 @@ resolved condition returns. A snoozed or silenced alert is not sent while the su
 send is tried five times in all, after 30 seconds, 2, 10 and 30 minutes, then dropped. A notification can arrive twice if
 the replica fails before recording the send.</p>
 <p>Each replica reports its status every 3 seconds, and every 30 seconds Reeve raises <code>plugin.load_fault</code>,
-<code>secrets.provider_unhealthy</code>, <code>secrets.references_unresolved</code> and <code>cluster.safe_mode</code> from those reports, naming the
-replicas. They clear only when reports show the condition has gone. A replica refused at start by the build window raises
-the warning <code>cluster.start_refused</code> for 10 minutes. A release inside the running build's window upgrades a multi-replica
-installation by a rolling update. A full-stop release keeps the full stop; see
+<code>plugin.pool_not_connected</code>, <code>secrets.provider_unhealthy</code>, <code>secrets.references_unresolved</code> and <code>cluster.safe_mode</code> from
+those reports, naming the replicas. They clear only when reports show the condition has gone. A replica refused at start
+by the build window raises the warning <code>cluster.start_refused</code> for 10 minutes. A release inside the running build's
+window upgrades a multi-replica installation by a rolling update. A full-stop release keeps the full stop; see
 <a href="../../operations/upgrading/#upgrading-a-release-rolls-replica-by-replica">upgrading</a>. The chart's
 <code>cluster.fullStopUpgrade</code> is off by default.</p>
 <p>The maintenance pass also raises <code>cluster.boot_failing</code> and <code>workload.volumes_awaiting_decision</code> (retained volumes no
@@ -484,7 +488,8 @@ that does not report is not on the map. Deleting a user deletes their geofences,
 <p>Schedule and solar triggers use the household clock and coordinates. While the home has no location a <code>Sun</code> trigger does
 not fire, the editor and the home settings page say so, and System status shows <code>home.location_missing</code>. A trigger that
 cannot be armed for at least 30 seconds raises one warning alert per automation, <code>automation.trigger_unarmed</code>, which
-clears once the trigger arms.</p>
+clears once the trigger arms. On a clustered backend a trigger of a pooled plugin raises
+<code>automation.pooled_trigger_unarmed</code> instead, one per automation and pool.</p>
 <p>A <code>Webhook</code> trigger is only a signal. The body of an accepted call is stored for inspection and replay but never mapped
 into workflow inputs. A call refused for its secret is not stored.</p>
 <p>A <code>StateChange</code> trigger fires on the first real change after it is armed (created, edited, enabled, restarted or failed
@@ -682,8 +687,10 @@ the instance stopped and faulted until the recovery sweep retries.</p>
 index lists resources, versions, digests and yanked flags. It takes precedence over standalone registrations and
 may advertise a signing key, which verifies nothing until an operator compares the fingerprint and accepts it. The
 official publisher's key is built in and trusted from first boot. The operator can revoke it. Repository
-credentials are encrypted, never returned by an API, sent only to that repository's hosts and dropped on a
-cross-host redirect. See <a href="../plugin-distribution/">Plugin distribution</a>.</p>
+credentials are encrypted, never returned by an API, attachable only to a repository or index on the credential's own
+host and port (the GitHub hosts count as one), sent only to requests inside that repository's scope and not sent on a
+redirect hop outside it. See
+<a href="../plugin-distribution/">Plugin distribution</a>.</p>
 <p>Every plugin declares the minimum Reeve SDK it needs (<code>minSdkVersion</code>), and Reeve provides one SDK version. The floor is
 checked at install, reload and cold start: the plugin runs when the SDK is in the same major and at least the floor. By
 default an incompatible plugin is refused. A warning mode, for an operator's own install only, logs and loads one whose
@@ -945,7 +952,8 @@ itself instead of serving stale configuration.</li>
 while a replica outside its build window holds a lease. The migration job does the same.</li>
 <li>Admin hub membership is rechecked when an access change is applied and every 5 seconds, so a revoked user
 leaves the broadcast group within one interval.</li>
-<li>Any replica serves a request for an installed plugin type, and every replica runs every enabled instance.
+<li>Any replica serves a request for an installed plugin type. A WASM instance runs on every replica, and a native
+instance runs at the host of its pool.
 Enabling, disabling, editing or deleting an instance, or changing its grant, takes effect on every replica once
 the write is acknowledged. For a moment the instance can read &quot;not running&quot;, and the plugins page refetches
 while an enabled instance starts. A disabled instance's workloads run only after it is enabled and consent
@@ -954,7 +962,7 @@ allows. The install wizard enables the new instance by default and lets the oper
 <h2 id="exposing-devices-to-other-ecosystems">Exposing devices to other ecosystems</h2>
 <p>Reeve publishes its devices as a local Matter bridge node: a root node, an aggregator and one bridged endpoint
 per exposed device. Any Matter controller can commission it over the LAN, such as Apple Home, Google Home, Alexa
-or Home Assistant. Nineteen of the twenty-one canonical device types are covered. Commissioning uses IP and mDNS
+or Home Assistant. Twenty of the twenty-two canonical device types are covered. Commissioning uses IP and mDNS
 only. The full description is in <a href="../matter-bridge/">Matter bridge</a>.</p>
 <h3 id="what-is-exposed">What is exposed</h3>
 <ul>
