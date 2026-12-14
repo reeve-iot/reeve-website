@@ -66,6 +66,7 @@ GitHub
 <a href="../../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -177,12 +178,12 @@ what it does not. How plugins are built, distributed and loaded is in <a href=".
 <tbody>
 <tr>
 <td>What runs</td>
-<td>A .NET assembly in the pool process, a child of the backend in its container</td>
+<td>A .NET assembly in a pool process: a process the operator runs in a container of its own (the Helm chart runs it as a Deployment of its own, <code>docker-compose.yml</code> as a service)</td>
 <td>A WebAssembly guest behind a host-function ABI</td>
 </tr>
 <tr>
 <td>Isolation</td>
-<td><strong>None.</strong> The pool process shares the backend's operating-system user, container and network; its load contexts are for reload, not containment</td>
+<td><strong>None.</strong> A <a href="../../plugins/#the-connection-of-a-pool">pool</a> has the user, files and network its operator gives its container, none of which the backend decides (the image's default user is <code>app</code>); load contexts are for reload, not containment. What a pool shares with the backend is <a href="#what-a-plugin-of-the-default-pool-shares-with-the-backend">stated below</a></td>
 <td>Real. A memory cap and a per-call time limit on every module</td>
 </tr>
 <tr>
@@ -192,7 +193,7 @@ what it does not. How plugins are built, distributed and loaded is in <a href=".
 </tr>
 <tr>
 <td>Reach</td>
-<td>What the backend's operating-system user can read or connect to in the container, and every binding of the pool by name</td>
+<td>What the pool process's operating-system user can read or connect to (what its operator gave its container, which in the backend's pod or network namespace includes the backend's loopback, and its vended client reaches the proxy only through the listener configured for pools), and every binding of the pool by name</td>
 <td>Only what was granted</td>
 </tr>
 <tr>
@@ -207,19 +208,198 @@ what it does not. How plugins are built, distributed and loaded is in <a href=".
 </tr>
 </tbody>
 </table></div>
-<p><code>Reeve.Application</code>, <code>Reeve.Infrastructure</code> and <code>Reeve.Domain</code> are deliberately absent from the
-shared-assembly list, so a native plugin cannot bind their types through the normal assembly resolution. Plugins
-are also never handed a raw cache connection, HTTP client factory, data-protection provider or service
-provider, and the facades they do get are built from their grant. For a native plugin all of that narrows
-accidental coupling and closes the obvious paths. <strong>It is not a security boundary</strong>: the pool process holds none of the
-backend's objects, but it runs as the same operating-system user with the backend's network, and code that wants more
-than its facades give it can reach it by files, sockets and the host calls of every binding in its pool. The facades
-are a real boundary only for the WASM lane.
-Neither is the SDK's <code>internal</code> surface: the published <code>Reeve.PluginAbstractions</code> grants internal access to the
-host's assembly names, which any plugin assembly can take.</p>
+<p><code>Reeve.Application</code>, <code>Reeve.Infrastructure</code> and <code>Reeve.Domain</code> are deliberately absent from the shared-assembly list, so
+a native plugin cannot bind their types through the normal assembly resolution. Plugins are also never handed a raw
+cache connection, HTTP client factory, data-protection provider or service provider, and the facades they do get are
+built from their grant. For a native plugin all of that narrows accidental coupling and closes the obvious paths. <strong>It
+is not a security boundary</strong>: the pool process holds none of the backend's objects, but it runs with the user and
+network its operator gives its container (for a pool of the chart, the pod's), and code that wants more than its facades
+give it can reach it by files, sockets and the host calls of every binding in its pool. The facades are a real boundary
+only for the WASM lane. Neither is the SDK's <code>internal</code> surface: the published <code>Reeve.PluginAbstractions</code> grants
+internal access to the host's assembly names, which any plugin assembly can take.</p>
 <p>Native plugins are not isolated from each other either.</p>
 <p><strong>For a native plugin, the permission model is consent and audit, not
 containment</strong> (<a href="../../constraints/#a-native-plugin-is-trusted-code-not-a-sandbox">constraint</a>).</p>
+<h2 id="what-a-plugin-of-the-default-pool-shares-with-the-backend">What a plugin of the default pool shares with the backend</h2>
+<p>A pool runs in a container of its own, and every native plugin type runs in the pool it is assigned to. The two shipped
+ways differ in what a plugin of the pool reaches of the backend:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>A Deployment of the chart</th>
+<th>A service of the Compose stack (<code>docker-compose.yml</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Container, files</td>
+<td>Its own container, with a Secret volume that holds the pool token only, an <code>emptyDir</code> for the plugin files and an <code>emptyDir</code> for <code>/tmp</code>; none of the backend's volumes</td>
+<td>Its own container: the token secret, a volume for the plugin files and a <code>tmpfs</code> for <code>/tmp</code></td>
+</tr>
+<tr>
+<td>Processes and environment</td>
+<td>Its own <code>/proc</code>, in a pod of its own. Its environment is its own, the chart's and the <code>extraEnv</code> of its entry of <code>pools</code>, and none of <code>backend.extraEnv</code></td>
+<td>Its own <code>/proc</code> and environment</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>Its own container's resources (the <code>resources</code> of its entry of <code>pools</code>, by default a request and no limit)</td>
+<td>Its own limit of 1G</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>The network namespace of its own pod (the node's with <code>hostNetwork</code> on its entry of <code>pools</code>), not the backend's loopback: what the cluster's network lets a pod reach, the database and Redis included unless a network policy of your own stops it</td>
+<td>The stack's default network: the backend and every other service of it, the database and Redis included by network, whose passwords only the backend mounts</td>
+</tr>
+<tr>
+<td>IPC namespace, user id</td>
+<td>Its own pod's namespace, and the user id of the backend's security context</td>
+<td>Its own IPC namespace; the image's user, the same as the backend's</td>
+</tr>
+<tr>
+<td>ServiceAccount token</td>
+<td>None: the pod mounts no token</td>
+<td>Not applicable</td>
+</tr>
+</tbody>
+</table></div>
+<p>A pool holds the token of its pool, and what its plugins reach through the session is what <a href="#who-holds-a-pool-token-and-what-it-allows">a pool token
+allows</a>. A clustered install runs the same pools (<a href="../../../operations/helm-values/#plugin-pools">the chart's plugin
+pools</a>). In safe mode the pool gateway answers 503 and the pool keeps
+dialling (<a href="../../plugins/#the-route-and-the-order-of-its-refusals">the route and the order of its refusals</a>). Neither is
+a boundary between the plugin types of the pool: they share its process.</p>
+<h2 id="who-holds-a-pool-token-and-what-it-allows">Who holds a pool token and what it allows</h2>
+<p>A pool presents a token to <code>/ws/pools/{pool id}</code>: <code>rpt_</code> and 32 random bytes in the URL-safe
+base64 alphabet. The backend stores only its hash, the panel shows the token once, at the creation of the pool or at a
+rotation, and <code>Managed:Pools</code> takes it from the operator's own file, secret or environment. Whoever holds it can start a
+pool of that id from the backend's build, and the backend then treats that process as the pool: it serves it the files
+of every build of the types assigned to the pool, hands it the configuration and the host calls of every binding the
+pool holds, and trusts what the pool says within the bounds below. The token opens no other pool, no API route and no
+session of a user, and the pool holds one session at a time, so a second holder is refused with <code>pool_already_connected</code>
+while the first is connected.</p>
+<p>The holders are the operator, whoever can read the container's environment or the secret file, whoever can read the
+network between a pool and a backend dialled over <code>http</code>, and every plugin in the pool, because a plugin runs as the
+pool's user and reads the same variable or file. A plugin that takes the token can dial as its own pool and as no
+other. Keep the token in a file in a directory only the operator can read, never in a variable, and rotate it when it
+may have left the pool: a rotation ends the live session, so the old holder is refused. See <a href="../../../operations/plugin-pools/#the-token-and-its-rotation">plugin
+pools</a>.</p>
+<h2 id="what-the-backend-takes-on-trust-from-a-pool">What the backend takes on trust from a pool</h2>
+<p>A pool speaks a private protocol to the backend, as a peer on the network. Its token admits a process the operator
+started from the backend's image, and a plugin in a pool can do everything a pool process can do over the same protocol,
+so the backend bounds what it can and names what it cannot. What the backend takes on trust from a pool that was
+admitted:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>What the pool names</th>
+<th>Bound</th>
+<th>Held in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Its build, pool id and replica id in the hello</td>
+<td>The build is compared ordinally; the pool id must be the route's, the replica id must not be published now, and the pool presents its token</td>
+<td><code>PoolHandshake</code>, <code>ExternalPoolSessions</code>, <code>PoolGatewayEndpoint</code></td>
+</tr>
+<tr>
+<td>The binding and the subject of a <code>host.*</code> call</td>
+<td>The binding must be one of the calling replica's, as a <code>Guid</code> in <code>N</code> format, and its subject the request's, else <code>instance_unknown</code>; a binding of the wrong kind is <code>facade_not_granted</code>. The pool holds every binding of its process, so a plugin can name any of them</td>
+<td><code>HostEndpoints</code></td>
+</tr>
+<tr>
+<td>The text of a log entry and its event name</td>
+<td>Cut at 4096 and 256 characters; the level must be a defined one</td>
+<td><code>BaselineHostEndpoints</code>, <code>LogWireLimits</code></td>
+</tr>
+<tr>
+<td>A reported certificate rejection</td>
+<td>A host of at most 255 characters that reads as a host, a certificate text of 1024, a thumbprint of 128, at most 16 chain statuses of 64</td>
+<td><code>EgressHostEndpoints</code>, <code>TlsReportLimits</code></td>
+</tr>
+<tr>
+<td>The leases an instance holds</td>
+<td>At most 256 per instance</td>
+<td><code>PooledLeases</code>, <code>LeaseWireLimits</code></td>
+</tr>
+<tr>
+<td>The columns of an audit entry a plugin writes</td>
+<td>Cut at 100 characters</td>
+<td><code>PluginAuditSink</code></td>
+</tr>
+<tr>
+<td>An issue a plugin raises</td>
+<td>Metadata up to 32 KiB, a subject of at most 256 characters, a code of at most 128, texts of at most 2000</td>
+<td><code>PluginIssueRegistry</code></td>
+</tr>
+<tr>
+<td>A text the pool answers the backend with (a health report, a view, a menu, a discovery item, an onboarding answer, a block's failure)</td>
+<td>Cut at 2048 characters</td>
+<td><code>PoolCallLimits.CutMessage</code></td>
+</tr>
+<tr>
+<td>The type id, digest, path and offset of a plugin file call</td>
+<td>A type id of at most 512 characters, a digest of 64 lowercase hexadecimal characters, a path of at most 512 characters that is one of the offered list's, an offset within the listed size; a read returns at most 256 KiB; the build must have been offered to this replica in this session, else <code>plugin_files_not_offered</code>; neither call names or answers a directory of the host</td>
+<td><code>PluginFilesHostEndpoints</code>, <code>PoolFileOffers</code>, <code>PluginFilesLimits</code></td>
+</tr>
+<tr>
+<td>The meters a pool declares</td>
+<td>At most 256 meters net of the emptied ones and at most 1024 instruments net of the completed ones, names, units, descriptions, tags, series and buckets within the limits of <code>MetricsWireLimits</code>; a mirror lives until its session ends</td>
+<td><code>MirroredMeters</code>, <code>PooledPluginMeters</code></td>
+</tr>
+<tr>
+<td>The size of a frame</td>
+<td>At most 1 MiB, else the session ends with <code>frame_too_large</code></td>
+<td><code>PoolFrameCodec</code></td>
+</tr>
+<tr>
+<td>The host calls it makes at once</td>
+<td>At most 64 are handled, the next is answered <code>busy</code></td>
+<td><code>PoolSession</code>, <code>PoolSessionOptions</code></td>
+</tr>
+<tr>
+<td>That it is alive</td>
+<td>A frame of any kind within three heartbeat intervals, else the session ends</td>
+<td><code>PoolSession</code></td>
+</tr>
+<tr>
+<td>The shape of a payload</td>
+<td>A record that does not match its type is answered <code>malformed_request</code> and no handler runs</td>
+<td><code>PoolSession</code>, the serializer contexts of the protocol library</td>
+</tr>
+</tbody>
+</table></div>
+<p>Six things the backend takes on trust without a bound:</p>
+<ul>
+<li>The count of log entries in a frame. Each entry is cut, and the frame is at most 1 MiB, but the backend writes every
+entry to the log of the instance's binding, so a pool can fill that log at the speed of the session.</li>
+<li>The mirrored meters' cap is net of completions. The backend counts an instrument that the pool completed as gone, and
+completing it clears its observed values only: the meter keeps the instrument, and a meter is disposed only with its
+last one. A pool that completes and recreates instruments in a meter that keeps another grows the backend's meters
+until its session ends, and the 768 KiB of <code>MetricsWireLimits.MaxReportBytes</code>
+is the pool's own cap on the report it builds, not one the backend enforces; the backend's bound is the frame.</li>
+<li>A peer that sends heartbeats and does not read. Any frame received counts as liveness and a write has no time limit of
+its own, so nothing ends such a session: the backend's calls through it end at their own deadlines, and the operator
+ends it by rotating the token or deleting the pool.</li>
+<li>The budget of a plugin. The limits on outstanding and queued calls per owner are kept by the side that sends the call,
+which for a host call is the pool. The backend bounds the host calls of a pool as a whole, at most 64 at a time as
+the table above says, and holds no budget of outstanding or queued calls per plugin or per binding, because a pool
+can name any binding it holds.</li>
+<li>The deadline of a host call. It is the one the pool sends: a request without one ends with its handler, a cancel frame
+or the session, and a deadline of zero or less ends the session. A handler that runs another party, such as a pooled
+peer, carries a bound of its own.</li>
+<li>The depth of a peer call. The backend takes the depth <code>host.peers.invoke</code> carries as given within 0 to 8 and refuses
+another with <code>malformed_request</code>; a pool that sends a lower depth lifts the limit of 8 for its calls.</li>
+</ul>
+<p>The trust runs the other way for one item: a request that names an assembly (<code>ScopeGrant</code>, <code>DescribeTypeRequest</code>)
+carries a files digest and the path of the entry within the build. A pool has no access to the backend's file system:
+the backend serves it the files of a build only through the two calls in the table above, and the pool loads its own
+fetched copy. The pool checks each fetched file against the size and the SHA-256 of the list the same backend sent, and
+checks the copy again before a load, which detects a damaged transfer or a copy that changed on the pool's disk, not a
+backend that names another build. The architecture of a pool is in
+<a href="../../plugins/#the-connection-of-a-pool">plugins</a>, and the copies a pool keeps are in
+<a href="../known-limitations/#a-native-plugin-is-not-contained">known limitations</a>.</p>
 <h2 id="signing">Signing</h2>
 <p>Releases are signed with ML-DSA-65 (FIPS 204, verified through the platform's <code>MLDsa</code>): a native build over the digest of its file listing, a single file over its SHA-256,
 each together with the digest of the manifest (<a href="../../../reference/plugin-distribution/#signing">the exact payloads</a>). Verification runs <strong>before</strong> the
@@ -337,10 +517,11 @@ provider works through a namespaced Role. The overlay refuses an unset <code>DOC
 <p><strong>What the socket grants.</strong> The socket is the daemon's full API with no authorisation of its own. Whoever can
 open it can create a container that is privileged, runs in the host's PID and network namespaces, and
 bind-mounts the host's root filesystem. That is root on the host, not a narrower Docker permission.</p>
-<p><strong>Who holds it.</strong> Everything that runs in the backend process or in a pool process, its child: the host itself, every
-native plugin (see <a href="#the-two-lanes">the two lanes</a>) and every workflow script. A native plugin needs no permission to
-reach the socket; it opens the same file the provider does. A remote-code-execution bug in the backend, or in any
-library it loads, is root on the host too.</p>
+<p><strong>Who holds it.</strong> Everything that runs in the backend process: the host itself and every workflow script. A pool, the
+default pool of the chart's Deployment and of the Compose service included, runs in a container of its own and holds the
+socket only where the operator mounted it, and so does every native plugin of it (see <a href="#the-two-lanes">the two lanes</a>).
+A native plugin needs no permission to reach the socket; it opens the same file the provider does. A
+remote-code-execution bug in the backend, or in any library it loads, is root on the host too.</p>
 <p><strong>A read-only mount restricts nothing.</strong> <code>:ro</code> on the socket's bind mount stops the container from replacing
 or removing the socket file. Connecting to a Unix socket is not a write to the filesystem, so every API call,
 container creation included, still goes through.</p>

@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -367,7 +368,8 @@ the window's codes, so rotating changes the stored passcode and discriminator an
 open, rotate changes nothing and goes unconfirmed.</li>
 <li>The base passcode is rotated on full decommission, before re-advertising. Removing the last ecosystem therefore
 resets the bridge's codes, so a code that leaked earlier is dead.</li>
-<li>Operator fabric removal goes through the fabric manager. Fabrics are retained on shutdown. Commissioning state is
+<li>Operator fabric removal goes through the fabric manager, which closes the fabric's camera sessions first (see
+<a href="#cameras">Cameras</a>). Fabrics are retained on shutdown. Commissioning state is
 recomputed from the fabric table, never from event payloads.</li>
 <li>Setup passcodes, pairing codes and private keys are never logged. The commissioning code never rides health metadata.
 It is published non-retained, on demand, only while a window is open, and is discarded after rendering.</li>
@@ -449,6 +451,12 @@ session uses one host candidate on one pinned UDP port (<code>MATTER_BRIDGE_MEDI
 operator opens does not grow with viewers.</li>
 <li>A pull that ends on its own is logged as <code>media.stream_ended_early</code>. A pull that fails is logged as
 <code>media.stream_failed</code>.</li>
+<li>Removing a fabric closes every camera session its controllers hold and releases the
+streams those sessions allocated. The close starts when the fabric begins leaving and finishes before its deletion
+completes. From then on a controller of that fabric that offers a new session is refused with <code>UNSUPPORTED_ACCESS</code>.
+A session whose camera media is still being opened is refused the same way once the media handle arrives: the handle
+is closed and the session never becomes active, so deletion does not wait for that open. Sessions of other fabrics
+are not touched.</li>
 <li>The bridge image builds node-datachannel from source against the image's OpenSSL 3. The prebuilt platform packages
 statically link an end-of-life OpenSSL 1.1.1 in the DTLS/SRTP path, so the image deletes them, and a failed build
 fails closed.</li>
@@ -551,8 +559,12 @@ labels rebuilds the endpoint with the same endpoint ids.</p>
 <td>A plug by default (overrides: light or mounted switch), with metering on the first gang only.</td>
 </tr>
 <tr>
+<td>Chime</td>
+<td>A Matter Chime whose installed sounds are the <code>chime.sound</code> tokens, or a single <code>Default</code> sound when none are declared. The selected chime and the enabled flag are two-way; a selected chime or PlayChimeSound index outside the installed sounds is refused with a constraint error. PlayChimeSound publishes <code>chime.sound</code> for the requested index followed by <code>chime.command</code> <code>play</code>, because the play command carries no sound. When <code>chime.sound</code> is not controllable, or none is declared, the requested index is accepted but the sound is not changed and the current sound plays. The Chime started-playing event is not emitted.</td>
+</tr>
+<tr>
 <td>Sensor</td>
-<td>One primary endpoint (the highest-priority type, with the others composed) plus one BooleanState endpoint per device-class boolean, in stable order. A battery alone never justifies a primary measurement endpoint.</td>
+<td>One primary endpoint (the highest-priority type, with the others composed) plus one BooleanState endpoint per device-class boolean, in stable order (a leak is a Water Leak Detector, rain a Rain Sensor, a freeze a Water Freeze Detector, the rest Contact Sensors). A battery alone never justifies a primary measurement endpoint.</td>
 </tr>
 <tr>
 <td>Scene controller</td>

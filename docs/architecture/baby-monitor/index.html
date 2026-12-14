@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -319,14 +320,15 @@ thread pool and is cut at its budget even when the callee blocks or ignores its 
 until it really ends, so at most one such call per camera and step is outstanding. A verdict belongs to the route it was
 probed on and is lost when the camera changes source.</p>
 <h3 id="the-probe-asks-the-owners-replica-only">The probe asks the owner's replica only</h3>
-<p>The probe asks the plugin and media path the owner's replica holds. <code>CanNegotiateAsync</code> answers for the replica that asks,
-and a plugin holding its workload on another replica answers false there, so a false answer, a throw or a timeout is no
-observation: a camera without a snapshot is healthy when <code>CanNegotiateAsync</code> answers true, and a WebRTC-only camera never
-raises <code>no-picture</code> and is judged by its availability alone. A WebRTC-only camera whose stream died while it still reports
-itself online goes unnoticed until it reports offline. Treating a false answer as <code>no-picture</code> would ring falsely whenever
-the owner is not the replica holding the camera.</p>
+<p>The probe asks the plugin and media path the owner's replica holds; for a native plugin whose pool another replica
+hosts, the question is forwarded to the host. A false answer from <code>CanNegotiateAsync</code>, a throw or a timeout is no
+observation: a camera without a snapshot is healthy when <code>CanNegotiateAsync</code> answers true, and a WebRTC-only camera
+never raises <code>no-picture</code> and is judged by its availability alone. A WebRTC-only camera whose stream died while it still
+reports itself online goes unnoticed until it reports offline. Treating a false answer as <code>no-picture</code> would ring
+falsely whenever the plugin cannot negotiate for a camera that is healthy.</p>
 <h3 id="a-plugin-not-running-on-the-owners-replica-is-a-fault-after-a-warm-up">A plugin not running on the owner's replica is a fault after a warm-up</h3>
-<p>Every replica loads every plugin, so an enabled plugin that is not running is still starting or broken. The probe gives
+<p>A replica holds every enabled instance, running or as a remote object of the host of its pool, so an enabled plugin that
+is not running is still starting or broken. The probe gives
 no verdict for it until <code>PictureProbeWarmupSeconds</code> (180) have passed since the probe loop started or the plugin was last
 re-enabled, and <code>Failing</code> after that; in safe mode it never gives one. The warm-up keeps a rollout from posting a notice
 to every parent, and a crashed plugin that never reports its own health is otherwise silent. A camera whose plugin stays

@@ -66,6 +66,7 @@ GitHub
 <a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Configuration</a>
+<a href="../plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -189,11 +190,10 @@ instead of counting toward safe mode.</p>
 <p>These settings accept exactly one operator source: the value itself (<code>X</code>), a file (<code>X_FILE</code>), or a secret
 reference (<code>X_REF</code>):</p>
 <p><code>Database:Password</code>, <code>Redis:Password</code>, <code>Authentication:Jwt:SigningKey</code>, <code>Authentication:Oidc:StateSigningKey</code>,
-<code>BootstrapAdmin:InitialPassword</code>, <code>Metrics:BearerToken</code>,
-<code>Plugins:GitHubToken</code>, <code>MatterBridge:WorkloadToken</code>, <code>Cameras:MediaPlane:Password</code>, <code>Cameras:MediaPlane:IngestSecret</code>,
-<code>DataProtection:Kek</code> and <code>DataProtection:KekPrevious</code>, the <code>Token</code> of every index in <code>Managed:Indexes:Indexes</code>, the
-<code>ClientSecret</code> of every provider in <code>Managed:Oidc:Providers</code> and the <code>SecretKey</code> of every provider in
-<code>Managed:ObjectStorage:Providers</code>.</p>
+<code>BootstrapAdmin:InitialPassword</code>, <code>Metrics:BearerToken</code>, <code>Plugins:GitHubToken</code>, <code>MatterBridge:WorkloadToken</code>,
+<code>Plugins:Pools:Default:Token</code> (refused at start while set, <a href="#the-pool-processes">see below</a>), <code>Cameras:MediaPlane:Password</code>, <code>Cameras:MediaPlane:IngestSecret</code>, <code>DataProtection:Kek</code>
+and <code>DataProtection:KekPrevious</code>, the <code>Token</code> of every index in <code>Managed:Indexes:Indexes</code>, the <code>ClientSecret</code> of every
+provider in <code>Managed:Oidc:Providers</code> and the <code>SecretKey</code> of every provider in <code>Managed:ObjectStorage:Providers</code>.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -568,10 +568,11 @@ whose clock is far off reads a fresh key as expired.</p>
 administrator password for presence only. No example values ship, so choose all of them yourself.</p>
 <p><strong>Open requests spend the shutdown budget first.</strong> The budget starts at the stop, and Kestrel waits for
 every open request before any hosted service stops. The unbounded endpoints (the workload gateway
-<code>/ws/workloads</code>, the camera sockets, the progressive camera stream and the Matter bridge's media stream)
-therefore end the moment the host begins stopping: a WebSocket gets a going-away close (1001) and the adapter
-or viewer reconnects to a peer. A bounded download (a snapshot, an event clip) runs to its own deadline; an
-event clip's is 60 s, so a slow clip in flight can spend the whole budget before a service stops. Kestrel
+<code>/ws/workloads</code>, the pool gateway <code>/ws/pools</code>, the camera sockets, the progressive camera stream and the Matter
+bridge's media stream) therefore end the moment the host begins stopping: a WebSocket gets a going-away close (1001)
+and the adapter or viewer reconnects to a peer, and a pool is asked to shut down, ends with
+exit code 0 and starts again with its container. A bounded download (a snapshot, an event clip) runs to its own
+deadline; an event clip's is 60 s, so a slow clip in flight can spend the whole budget before a service stops. Kestrel
 then cuts it, and the connection is aborted rather than closed as complete. Any endpoint that holds a
 request open until its client leaves has to end on the stop too, or every rollout spends the whole budget on
 it and the ownership leases are never released.</p>
@@ -778,12 +779,12 @@ because a host started with another content root has no <code>appsettings.json</
 <tr>
 <td><code>ClusterMutex:TimeToLive</code></td>
 <td><code>00:00:30</code></td>
-<td>Lease of a cluster mutex, and so the bound on how long a crashed holder's key stays taken</td>
+<td>Lease of a cluster mutex, and so the bound on how long a crashed holder's key stays taken. <code>TimeToLive</code> minus the cluster <code>SafetyMargin</code> must also be below <a href="../../architecture/plugins/#one-session-per-pool-the-slot-and-the-grace">the pool grace</a>, or the host refuses to start: with the default heartbeat and safety margin a time to live of 33 s or more is refused (<a href="#plugin-pools">why</a>)</td>
 </tr>
 <tr>
 <td><code>ClusterMutex:RenewInterval</code></td>
 <td><code>00:00:10</code></td>
-<td>Its renewal cadence. <code>TimeToLive</code> minus the cluster <code>SafetyMargin</code> must allow two renewals, and <code>TimeToLive</code> minus <code>SafetyMargin</code> minus <code>RenewInterval</code> must be at least 12 s, or the host refuses to start (<a href="#the-default-pool-process">why</a>)</td>
+<td>Its renewal cadence. <code>TimeToLive</code> minus the cluster <code>SafetyMargin</code> must allow two renewals, and <code>TimeToLive</code> minus <code>SafetyMargin</code> minus <code>RenewInterval</code> must be at least 12 s, or the host refuses to start (<a href="#plugin-pools">why</a>)</td>
 </tr>
 </tbody>
 </table></div>
@@ -1518,7 +1519,7 @@ it; on the Manual provider, render the artifacts again and deploy them.
 <tr>
 <td><code>Plugins:InstanceSweepInterval</code></td>
 <td><code>00:01:00</code></td>
-<td>How often each replica re-attempts the start of an enabled instance that is not running here. The sweep requests its starts from each instance's lane and does not wait for them, so a slow start delays neither the sweep nor another instance; each outcome is logged when it ends. It is the floor for a start that failed or was refused, and for an instance a failed restart or reload left stopped; it does not retry a reload that was refused before the instance stopped. A start that met no pool (<code>pool_not_running</code>) is the exception: it is tried at every sweep until the pool is back, and logged at Error only for the first of a stretch of such starts. 1 s to 1 h</td>
+<td>How often each replica re-attempts the start of an enabled instance that is not running here. The sweep requests its starts from each instance's lane and does not wait for them, so a slow start delays neither the sweep nor another instance; each outcome is logged when it ends. It is the floor for a start that failed or was refused, and for an instance a failed restart or reload left stopped; it does not retry a reload that was refused before the instance stopped. A start that met no pool (<code>pool_not_running</code>) is the exception: it is tried at every sweep until the pool is back, started when the pool is published (every publication starts the waiting instances of its pool, also inside the boot), and logged at Information for the first of a stretch of such starts (&quot;Plugin instance … waits for the pool …, which is not connected.&quot;), the later ones at Debug. A start waits for no pool, so each such attempt fails at once while the pool is away; the <code>plugin.pool_not_connected</code> alert is what tells an operator (<a href="../plugin-pools/#what-not-connected-means">plugin pools</a>). 1 s to 1 h</td>
 </tr>
 <tr>
 <td><code>Plugins:InstallLockWaitSeconds</code></td>
@@ -1582,26 +1583,8 @@ repository added again gets a new id and does not adopt the old record.</li>
 background, not at boot, so readiness does not wait for downloads. An offline source is a normal condition of
 an old install.</li>
 </ul>
-<h3 id="the-default-pool-process">The default pool process</h3>
-<p>Each replica starts one <code>Reeve.PluginHost</code> child process and restarts it when it dies; see
-<a href="../../architecture/plugins/#the-default-pool-process">the default pool process</a>. A value outside its range, or a
-missing host file, stops the backend at start with a message that names the key. On Helm, set these through
-<code>backend.extraEnv</code> as <code>Plugins__Pools__Default__&lt;Setting&gt;</code>.</p>
-<p>The pool process receives only these environment variables of the backend: <code>PATH</code>, <code>HOME</code>, <code>USER</code>, <code>TMPDIR</code>, <code>TMP</code>,
-<code>TEMP</code>, <code>LANG</code>, <code>LC_ALL</code>, <code>TZ</code>, <code>SSL_CERT_FILE</code>, <code>SSL_CERT_DIR</code>, <code>XDG_CACHE_HOME</code> and <code>SystemRoot</code>, plus every variable
-whose name starts with <code>DOTNET_</code>. A setting supplied to the backend under a <code>DOTNET_</code>-prefixed name therefore reaches
-the pool process. A relative <code>HostPath</code> is resolved against the backend's working directory. The pool process shares the
-memory limit of the backend's container and cannot be bounded separately: every <code>DOTNET_GC*</code> setting reaches both
-processes, and a pooled plugin that leaks memory can end the container and with it the replica
-(<a href="../requirements/#sizing">sizing</a>). Every native plugin type shares that one process, and the process is the unit of
-isolation: the backend authenticates the pool, not the instance or the scope, so one pooled plugin can reach
-another's tokens, configuration, egress grant and leases, and set its OAuth refresh context
-(<a href="../../architecture/plugins/#the-pool-process-is-the-unit-of-isolation">why</a>).</p>
-<p>No health check reads the pool process: a replica whose pool does not start stays ready
-(<a href="../observability/#what-to-alert-on">what to alert on</a>).</p>
-<p>Each replica runs the egress proxy of the pool. It listens on <code>127.0.0.1</code> on a free port,
-and the pool process shares the backend's network namespace, so it reaches the proxy there. A failure to bind the
-proxy fails the start of the host. See <a href="../../architecture/security/network-egress/#egress-of-a-pooled-plugin">egress of a pooled plugin</a>.</p>
+<h3 id="plugin-pools">Plugin pools</h3>
+<p>One setting holds for every pool.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -1612,42 +1595,84 @@ proxy fails the start of the host. See <a href="../../architecture/security/netw
 </thead>
 <tbody>
 <tr>
-<td><code>Plugins:Pools:Default:HostPath</code></td>
-<td>unset; <code>Reeve.PluginHost.dll</code> beside the backend</td>
-<td>The pool executable. The file must exist. The image ships it, so leave it unset unless the backend runs from a custom layout</td>
-</tr>
-<tr>
-<td><code>Plugins:Pools:Default:StartTimeout</code></td>
-<td><code>00:00:30</code></td>
-<td>How long a launched process may take to say hello before it is killed and counted as a failed start. 1 s to 5 min</td>
-</tr>
-<tr>
-<td><code>Plugins:Pools:Default:RestartDelay</code></td>
-<td><code>00:00:01</code></td>
-<td>The wait before the first restart. 100 ms up to <code>RestartDelayMax</code></td>
-</tr>
-<tr>
-<td><code>Plugins:Pools:Default:RestartDelayMax</code></td>
-<td><code>00:00:30</code></td>
-<td>The ceiling the restart wait doubles up to after each consecutive failed start or early end. At most 5 min</td>
-</tr>
-<tr>
-<td><code>Plugins:Pools:Default:StableAfter</code></td>
-<td><code>00:01:00</code></td>
-<td>How long a pool must have been running before its end resets the restart wait to <code>RestartDelay</code>. At least <code>RestartDelayMax</code></td>
-</tr>
-<tr>
-<td><code>Plugins:Pools:Default:ShutdownTimeout</code></td>
-<td><code>00:00:15</code></td>
-<td>At shutdown, both the deadline of the shutdown request and how long the backend then waits for the process to exit before it kills it. The pool ends its own work within 5 s of its session ending, and the session then drains for up to 5 s: a value of 10 s or less leaves no margin and can kill the pool in the middle of that teardown. 1 s to 60 s</td>
-</tr>
-<tr>
-<td><code>Plugins:Pools:Default:HeartbeatSeconds</code></td>
+<td><code>Plugins:Pools:HeartbeatSeconds</code></td>
 <td><code>5</code></td>
-<td>The heartbeat interval of the session. The session ends after three silent intervals. 1 to 30</td>
+<td>The heartbeat interval of every pool session: both sides send a heartbeat this often, and the session ends when no whole frame arrives for three intervals. The backend gives the value to the pool in the handshake. A value outside 1 to 30 stops the backend at start with a message that names the key. A pool that has lost its session stays in its grace, 30 s with the default heartbeat; see <a href="../../architecture/plugins/#one-session-per-pool-the-slot-and-the-grace">one session per pool, the slot and the grace</a>. The grace must be longer than <code>ClusterMutex:TimeToLive</code> minus <code>Cluster:SafetyMargin</code>, or the host refuses to start; with the default mutex (30 s, margin 3 s) the usable range is 5 to 30</td>
 </tr>
 </tbody>
 </table></div>
+<h3 id="the-pool-processes">The pool processes</h3>
+<p>Every pool is a process that dials the backend with the token the panel showed
+it: the chart runs it as a Deployment, <code>docker-compose.plugin-pool.yml</code> runs it as the service <code>plugin-pool</code> (<a href="../plugin-pools/#the-pool-of-the-compose-stack">plugin
+pools</a>), and a developer runs it as a second command
+(<a href="../../development/getting-started/#running-the-backend-from-source">getting started</a>). The chart's pools are set up as
+described in <a href="../helm-values/#plugin-pools">the chart's plugin pools</a>; a pool you run yourself is described in <a href="../plugin-pools/">plugin
+pools</a>, and of these settings only <code>Plugins:Pools:EgressProxy</code> concerns it. What a plugin of a pool
+shares with the backend is in
+<a href="../../architecture/security/plugin-trust/#what-a-plugin-of-the-default-pool-shares-with-the-backend">plugin trust</a>.</p>
+<p>The pool process runs in a container of its own, so its memory is bounded by that container, and a pooled plugin that
+leaks memory ends the pool and not the replica (<a href="../requirements/#sizing">sizing</a>). Every native plugin type placed in a
+pool shares its process, and the process is the unit of isolation: the backend authenticates the pool, not the instance
+or the scope, so one pooled plugin can reach another's tokens, configuration, egress grant and leases, and set its OAuth
+refresh context (<a href="../../architecture/plugins/#the-pool-process-is-the-unit-of-isolation">why</a>).</p>
+<p>No health check reads the pool process: a replica whose pool is not connected stays ready
+(<a href="../observability/#health-checks">the signals to watch instead</a>). A pool can keep a file that says its handshake was
+accepted (<a href="../plugin-pools/#settings-of-the-pool"><code>REEVE_POOL_READY_FILE</code></a>); the backend does not read it.</p>
+<p>Each replica runs the egress proxy of its pools. Every pool dials the proxy's one listener, so a plugin of a pool that
+holds <code>http.outbound</code> needs <code>Plugins:Pools:EgressProxy</code>. The listener exists only when <code>Plugins:Pools:EgressProxy</code> is
+set (below). A failure to bind it fails the start of the host. See <a href="../../architecture/security/network-egress/#egress-of-a-pooled-plugin">egress of a pooled
+plugin</a>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Plugins:Pools:Default:Token</code></td>
+<td>not read</td>
+<td>Refused at start while set, also as <code>_FILE</code> or <code>_REF</code>: the backend takes no pool token from configuration. Every pool is created in the panel, which shows its token once, and <code>Plugins:Pools:Default:RequiredProcesses</code> is refused in the same way (<a href="../upgrading/#pools-are-created-in-the-panel">upgrading</a>)</td>
+</tr>
+<tr>
+<td><code>Plugins:Pools:EgressProxy:ListenAddress</code></td>
+<td>unset</td>
+<td>The address of the listener: an IP address literal such as <code>0.0.0.0</code>, with no brackets and no port. An IPv4 address is four decimal numbers without leading zeros. Use an address of this host that only the pools' network can reach</td>
+</tr>
+<tr>
+<td><code>Plugins:Pools:EgressProxy:Port</code></td>
+<td>unset</td>
+<td>The port of the listener, 1 to 65535, and the port the pools are told to dial. It must be free on <code>ListenAddress</code> and must not be the backend's own port, and a Compose port mapping or a Kubernetes Service has to map it to the same number. The value 0 lets the system choose the port and is accepted only with a loopback <code>ListenAddress</code> such as <code>127.0.0.1</code>, for a pool that runs on the backend's own host, as in a developer's run; the pools are told the port that was bound</td>
+</tr>
+<tr>
+<td><code>Plugins:Pools:EgressProxy:AdvertisedHost</code></td>
+<td>unset</td>
+<td>The host the pools are told to dial: a host name or an IP address literal of at most 253 characters, a bracketed IPv6 literal such as <code>[::1]</code> included. Each pool resolves a host name itself, so it has to resolve in the pool's network</td>
+</tr>
+</tbody>
+</table></div>
+<p>The three <code>EgressProxy</code> keys are set together or not at all, because a listener on a wildcard address cannot name itself
+and a port the system chooses cannot be published; the port 0 is accepted for that reason only with a loopback
+<code>ListenAddress</code>. A partial section, an address that is not a literal, a port outside its range or a host that is neither
+a name nor a literal stops the backend at start with a message that names the key. When the listener cannot be bound
+(the address is not one of this host, or the port is in use) the start of the host fails with one message that names
+<code>Plugins:Pools:EgressProxy:ListenAddress</code>, <code>Plugins:Pools:EgressProxy:Port</code>, the address and the socket error, and
+counts as a failed boot toward safe mode. The options are read once, so a change needs a restart. Without the section, a
+pool gets no proxy: a plugin of a pool that holds <code>http.outbound</code> fails its start with <code>egress_proxy_not_configured</code>;
+the backend's log and the instance's health show the text, which names the section, and not the code (<a href="../troubleshooting/#a-pool-or-assignment-refusal">what to
+do</a>); the request that assigns such a type to the pool is refused with
+the same code before anything changes (a type declared under <code>Managed:Pools</code> is written without that request, and its
+starts fail with the code until the section is set and the backend restarts), and this holds for a pool placed in the
+backend's own network namespace too, which needs the section with a loopback <code>ListenAddress</code> and <code>AdvertisedHost</code>. In
+safe mode the listener is not started. A clustered host takes the section on every replica, each advertising its own
+address. The listener has no authentication of its own beyond the per-binding password, so the port must be reachable
+from the pools' network only. The hop is not encrypted: the binding's credentials, every destination host name and port
+and the whole request and answer of a plain-HTTP target cross it in clear, and TLS on <code>REEVE_POOL_URL</code> does not cover
+this port. See the limitation on reaching the network through the proxy in <a href="../../architecture/security/known-limitations/">known
+limitations</a>, and <a href="../plugin-pools/#network-egress-of-a-pool">plugin
+pools</a>.</p>
 <p><strong>What a pooled plugin carries.</strong> Every native plugin type runs in the pool. A pooled plugin has the baseline host
 services and the gated facades its grant holds, including object storage, the device state feeds, <code>IHostTlsTrust</code>
 whatever the grant and, when the grant holds <code>http.outbound</code>, the vended HTTP client, whose requests go through the
@@ -1663,12 +1688,15 @@ types and alert subscribers from that section when it starts, whether or not the
 pool every 5 s and a check can wait its whole 5 s deadline, so the mutex must still be valid for at least 12 s after a
 renewal interval (the check interval, the check deadline and 2 s of margin). The host refuses to start, when
 <code>ClusterMutex:TimeToLive</code> minus the cluster <code>SafetyMargin</code> minus <code>ClusterMutex:RenewInterval</code> is below that, whether or
-not a plugin is installed, with <code>ClusterMutex leaves {seconds} s of validity after a renewal interval; pooled plugins check their connection leases every 5 s and need at least 12 s.</code> The defaults leave 17 s. A pool that does not
-acknowledge a lost lease within 2 s is killed and restarted, and every instance in it restarts. The backend logs at
-Warning <code>The pool did not acknowledge that a connection lease of the plugin instance &lt;id&gt; is lost; its replica is abandoned.</code> and at Error <code>Pool default replica &lt;id&gt; is abandoned: it did not acknowledge a lost connection lease</code>. The
-backend logs at Error <code>Pool default process &lt;pid&gt; did not exit within 00:00:05 after it was killed.</code> when a killed pool
-process has not exited after 5 s. The instances are restarted and the pool's leases are released after that anyway, the
-one case in which a release can come while the process could still run.</p>
+not a plugin is installed, with <code>ClusterMutex leaves {seconds} s of validity after a renewal interval; pooled plugins check their connection leases every 5 s and need at least 12 s.</code> The defaults leave 17 s. The host also refuses to
+start, with every pool configuration, when <code>ClusterMutex:TimeToLive</code>
+minus <code>SafetyMargin</code> is not below <a href="../../architecture/plugins/#one-session-per-pool-the-slot-and-the-grace">the pool grace</a>: the backend frees the
+leases of a pool at the end of that grace without knowing whether its process has exited, and a pool
+treats a lease as valid for at most that validity. The refusal says <code>A pool's grace is {seconds} s (3 × Plugins:Pools:HeartbeatSeconds + 15 s) and ClusterMutex gives a holder {seconds} s (ClusterMutex:TimeToLive minus Cluster:SafetyMargin); the grace must be the longer one. Raise Plugins:Pools:HeartbeatSeconds or lower ClusterMutex:TimeToLive.</code> With the defaults the grace is 30 s
+and the validity 27 s. A pool that does not
+acknowledge a lost lease within 2 s is abandoned: its session ends and every instance in it restarts. The backend logs
+at Warning <code>The pool did not acknowledge that a connection lease of the plugin instance &lt;id&gt; is lost; its replica is abandoned.</code> and at Error <code>Pool &lt;id&gt; replica &lt;id&gt; is abandoned: it did not acknowledge a lost connection lease</code>. The
+pool's leases are released when no check from the pool has listed them for <code>ClusterMutex:TimeToLive</code>.</p>
 <h3 id="plugin-configuration-flows">Plugin configuration flows</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -2823,6 +2851,24 @@ default may be left out.</p>
 <td></td>
 </tr>
 <tr>
+<td><code>REEVE_POOL_ID</code></td>
+<td>none; required by <code>docker-compose.plugin-pool.yml</code></td>
+<td>the pool container's <code>REEVE_POOL_ID</code></td>
+<td>The id of the plugin pool the overlay runs, as created in the panel. The token is never set here: it is the file <code>secrets/plugin-pool-token</code> (<a href="../plugin-pools/#run-it-beside-the-backends-compose-stack">plugin pools</a>)</td>
+</tr>
+<tr>
+<td><code>REEVE_POOL_GATEWAY_URL</code></td>
+<td><code>http://backend:8080</code></td>
+<td>the pools' <code>REEVE_POOL_URL</code></td>
+<td>The address the pool of the Compose files dials. With <code>docker-compose.multi.yml</code> set it to <code>http://balancer:8080</code> so a pool reaches any backend (<a href="../running-multiple-replicas/#plugin-pools">running multiple replicas</a>)</td>
+</tr>
+<tr>
+<td><code>REEVE_POOL_EGRESS_PORT</code></td>
+<td><code>1080</code></td>
+<td><code>Plugins__Pools__EgressProxy__Port</code></td>
+<td>The port of each backend's egress proxy for the pools, in <code>docker-compose.yml</code>, <code>docker-compose.multi.yml</code> and so for the pool of <code>docker-compose.plugin-pool.yml</code>. The port is published on no host interface. The pool host's own variables (<code>REEVE_POOL_URL</code>, <code>REEVE_POOL_TOKEN_FILE</code>, <code>REEVE_POOL_FILES_DIR</code>) are in <a href="../plugin-pools/#settings-of-the-pool">plugin pools</a></td>
+</tr>
+<tr>
 <td><code>DATABASE__POOL__MAXSIZE</code></td>
 <td><code>20</code></td>
 <td><code>Database__Pool__MaxSize</code></td>
@@ -2947,8 +2993,12 @@ on port 5433, Redis on 6380 and the test broker fixture on 1884. <code>deploy/de
 <td>Reads the plane password and ingest secret from files (<code>Cameras__MediaPlane__Password_FILE</code>, <code>IngestSecret_FILE</code>). MediaMTX itself takes no <code>_FILE</code> form, so the plane's own copy stays an environment value</td>
 </tr>
 <tr>
+<td><code>docker-compose.plugin-pool.yml</code></td>
+<td>Opt-in. The plugin pool of the stack (the service <code>plugin-pool</code>), beside the backend, on the stack's default network, which the backend waits for when it stops. Reads <code>REEVE_POOL_ID</code> from <code>.env</code> and the pool's token from <code>secrets/plugin-pool-token</code>. Combines with the multi-replica overlay; set <code>REEVE_POOL_GATEWAY_URL</code> then</td>
+</tr>
+<tr>
 <td><code>docker-compose.multi.yml</code></td>
-<td>Three backend replicas behind a balancer; see <a href="../running-multiple-replicas/">running multiple replicas</a></td>
+<td>Three backend replicas behind a balancer. Each has its own egress proxy address and holds no pool token; see <a href="../running-multiple-replicas/">running multiple replicas</a></td>
 </tr>
 <tr>
 <td><code>docker-compose.multi.profile-secrets.yml</code></td>
@@ -2988,7 +3038,7 @@ own replica ids, plugin volumes and ports (8081, 8082) and the Manual workload p
 <code>WORKLOADS_OBSERVATION_POLL_MS</code>, <code>WORKLOADS_OBSERVATION_FOLLOWER_POLL_MS</code> (100 ms) and checkpoint interval (5 s) are
 test values; the product defaults are 250 ms and 60 s.</p>
 <h3 id="secret-files">Secret files</h3>
-<p><code>scripts/bootstrap-secrets.sh</code> creates the first six files below in a directory only its owner can enter and never
+<p><code>scripts/bootstrap-secrets.sh</code> creates the first seven files below in a directory only its owner can enter and never
 replaces an existing file. You create the Matter bridge and media-plane files yourself.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -3324,7 +3374,7 @@ list item.</p>
 <tr>
 <td><code>resources.backend.limits.{cpu,memory}</code></td>
 <td><code>1000m</code>, <code>1Gi</code></td>
-<td>Backend limits, shared with the pool process.</td>
+<td>Backend limits. A pool of <code>pools</code> has the <code>resources</code> of its own entry, not these.</td>
 </tr>
 <tr>
 <td><code>resources.backend.requests.{cpu,memory}</code></td>
@@ -3481,7 +3531,7 @@ process at once with a message naming the setting, the provider and the failure 
 <tr>
 <td><code>postgresql.external.{port,username,database}</code></td>
 <td><code>5432</code>, <code>reeve</code>, <code>reeve</code></td>
-<td>Connection details, ignored while <code>useCnpgSecret</code> is on. <code>port</code> is also the port the NetworkPolicy egress rule opens, in both modes, so with <code>useCnpgSecret</code> it must equal the port in the CNPG secret.</td>
+<td>Connection details, ignored while <code>useCnpgSecret</code> is on; the CNPG secret's own values are used instead, and <code>wait-for-postgres</code> probes the host and port from that secret. With <code>useCnpgSecret</code> off, <code>port</code> is the port <code>wait-for-postgres</code> probes.</td>
 </tr>
 <tr>
 <td><code>postgresql.external.existingSecret</code></td>
@@ -3649,12 +3699,10 @@ Redis that restarts during an upgrade, the backend itself retries <code>PING</co
 default), which the chart's <code>abortConnect=false</code> on the connection string makes possible. The chart has no Redis
 TLS setting.</p>
 <p>The built-in Redis holds the session store, and plugin workloads run in the release namespace by default. To keep
-them away from it, set <code>redis.builtin.passwordSource</code> and <code>networkPolicy.enabled</code>; both are off by default. With
-<code>networkPolicy.enabled</code> and the built-in Redis, the chart renders a <code>&lt;fullname&gt;-redis</code> policy that admits ingress only
-from the backend pods, on 6379. Host-network pods are not governed by a pod selector, and most CNIs admit traffic
-from a node to its own pods, so a host-network workload on the Redis node can still connect; the password is what
-covers it. Anything else that connects to the built-in Redis (an exporter, a debugging pod) needs a NetworkPolicy of
-your own selecting <code>app.kubernetes.io/component: redis</code>.</p>
+them away from it, set <code>redis.builtin.passwordSource</code> and add a network policy of your own that admits only the backend
+pods; the chart ships none (see <a href="../deployment/#network-policy">Network policy</a>, which has an example). Host-network pods
+are not governed by a pod selector, and most CNIs admit traffic from a node to its own pods, so a host-network workload on
+the Redis node can still connect; the password is what covers it.</p>
 <p>Turning the password on or off over a running release restarts Redis while older backend pods still use the previous
 setting, so expect a short outage until the backend has rolled. The server reads the password once, when it starts,
 and its probes authenticate with that same copy, so a Secret that changes under a running Redis changes nothing
@@ -3670,8 +3718,8 @@ plugin volumes). New pods hold in <code>wait-for-redis</code> until Redis answer
 window short.</p>
 <h3 id="mqtt">MQTT</h3>
 <p>The chart deploys no MQTT broker and has no <code>mqtt</code> values.
-MQTT integrations connect to the broker named in their plugin instance's configuration. With <code>networkPolicy.enabled</code>
-the backend reaches a broker on TCP 1883 and 8883 inside <code>networkPolicy.egressExternalServicesCidr</code>.</p>
+MQTT integrations connect to the broker named in their plugin instance's configuration. Under a network policy of your
+own, the backend pods need egress to its port; see <a href="../deployment/#network-policy">Network policy</a>.</p>
 <h3 id="service-ingress-and-client-addresses">Service, ingress and client addresses</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -3719,8 +3767,8 @@ the backend reaches a broker on TCP 1883 and 8883 inside <code>networkPolicy.egr
 </tr>
 <tr>
 <td><code>ingress.hosts[].paths[].path</code></td>
-<td><code>/</code>, <code>/api</code>, <code>/hubs</code>, <code>/ws/workloads</code></td>
-<td>Paths starting with <code>/api</code>, <code>/hubs</code> (SignalR hubs) or <code>/ws/workloads</code> (the raw-WebSocket workload gateway, <code>wss://&lt;host&gt;/ws/workloads/&lt;instanceId&gt;</code>) go to the backend Service; everything else goes to the frontend. Without <code>/hubs</code>, the hubs go through the frontend and lose the one-hour timeouts of the second Ingress.</td>
+<td><code>/</code>, <code>/api</code>, <code>/hubs</code>, <code>/ws/workloads</code>, <code>/ws/pools</code></td>
+<td>Paths starting with <code>/api</code>, <code>/hubs</code> (SignalR hubs), <code>/ws/workloads</code> (the raw-WebSocket workload gateway, <code>wss://&lt;host&gt;/ws/workloads/&lt;instanceId&gt;</code>) or <code>/ws/pools</code> (the gateway of the extra plugin pools) go to the backend Service; everything else goes to the frontend. Without <code>/hubs</code>, the hubs go through the frontend and lose the one-hour timeouts of the second Ingress. Without <code>/ws/pools</code>, which an install with its own paths adds itself, a pool's connection reaches the backend through the frontend's nginx, one hop more.</td>
 </tr>
 <tr>
 <td><code>ingress.hosts[].paths[].pathType</code></td>
@@ -3787,8 +3835,8 @@ the backend reaches a broker on TCP 1883 and 8883 inside <code>networkPolicy.egr
 <p>The first Ingress carries <code>/</code> and <code>/api</code> with <code>proxy-next-upstream: error http_503</code>,
 <code>proxy-next-upstream-tries: &quot;3&quot;</code> and <code>proxy-read-timeout</code> from <code>cluster.proxyReadTimeoutSeconds</code> (the controller
 default would also retry on a timeout, which the cluster library forbids; ingress-nginx never retries <code>POST</code> or
-<code>PATCH</code>). The second, <code>&lt;fullname&gt;-long</code>, carries <code>/hubs</code> and <code>/ws/workloads</code> with the same retry settings and a
-3600 s read and send timeout; the workload gateway pings about every 25 s.</p>
+<code>PATCH</code>). The second, <code>&lt;fullname&gt;-long</code>, carries <code>/hubs</code>, <code>/ws/workloads</code> and <code>/ws/pools</code> with the same retry settings
+and a 3600 s read and send timeout; the workload gateway pings about every 25 s.</p>
 <p>To check which client address is counted, read the blocked address in the <code>auth.login.blocked</code> audit entry or
 the backend's &quot;Password sign-ins from {address} are blocked&quot; log line. If it is a proxy or a node, a hop is
 uncounted, untrusted or hiding the client. A TCP proxy or load balancer in front of the ingress hides the client
@@ -3858,6 +3906,16 @@ unless it speaks PROXY protocol to the controller, and so does a cloud load bala
 <td><code>backend.shutdown.preStopSleepSeconds</code></td>
 <td><code>5</code></td>
 <td>A native <code>preStop</code> sleep (0-60, the chart's bound; 0 renders none) before the backend gets SIGTERM. The native sleep action needs Kubernetes 1.30, the chart's minimum. The endpoint removal and the signal start together and the gateway learns of the removal later, so without it new requests reach a pod that has stopped accepting. The kubelet counts it inside the grace period.</td>
+</tr>
+<tr>
+<td><code>backend.poolEgressProxy.port</code></td>
+<td><code>1080</code></td>
+<td>The port of the proxy a pool reaches the network through (<code>Plugins__Pools__EgressProxy__Port</code>). Every backend pod listens on it on every address and advertises its own pod address; the backend Service does not carry it. It must not be 8080.</td>
+</tr>
+<tr>
+<td><code>pools</code></td>
+<td><code>[]</code></td>
+<td>The plugin pools the chart runs: one Deployment of one replica per entry and, for <code>token</code>, a Secret. An entry is <code>id</code> (the id of a pool created in the panel or in managed configuration) and exactly one of <code>token</code> (the token the panel showed; the backend reads no pool token from its configuration) and <code>existingSecret</code> (<code>name</code> and <code>key</code>), and may set <code>extraEnv</code> (the pool container's environment, rendered last so it wins; the pool gets none of <code>backend.extraEnv</code>, so a <code>DOTNET_*</code> setting goes here), <code>resources</code> (a request of <code>100m</code> and <code>256Mi</code> and no limit when absent; never taken from <code>resources.backend</code>), <code>hostNetwork</code> (which also sets <code>dnsPolicy: ClusterFirstWithHostNet</code>), <code>nodeSelector</code>, <code>tolerations</code> and <code>affinity</code>. The panel chooses the default pool; the chart has no setting for it, and <code>defaultPool</code> fails the render. Pools render with any number of backend replicas. See <a href="../helm-values/#plugin-pools">Plugin pools</a>.</td>
 </tr>
 </tbody>
 </table></div>
@@ -4016,7 +4074,7 @@ see <a href="../upgrading/#full-stop-per-deployment">the full stop</a>.</p>
 <tr>
 <td><code>workloads.kubernetes.enabled</code></td>
 <td><code>false</code></td>
-<td>The workloads orchestrator: the backend deploys, updates and removes plugin adapter workloads through the Kubernetes API with its own ServiceAccount. Off by default because it widens cluster access. Renders the workloads Role and RoleBinding, an API-server egress rule (443/6443 to any destination) in the NetworkPolicy, and an always-on <code>-workloads-nodes</code> ClusterRole with <code>nodes</code> get/list.</td>
+<td>The workloads orchestrator: the backend deploys, updates and removes plugin adapter workloads through the Kubernetes API with its own ServiceAccount. Off by default because it widens cluster access. Renders the workloads Role and RoleBinding and an always-on <code>-workloads-nodes</code> ClusterRole with <code>nodes</code> get/list.</td>
 </tr>
 <tr>
 <td><code>workloads.kubernetes.namespace</code></td>
@@ -4316,7 +4374,7 @@ values are in <a href="../media-plane/#helm-chart-values-camerasmediaplane">Medi
 <tr>
 <td><code>errorReporting.backend.enabled</code></td>
 <td><code>false</code></td>
-<td>Sends backend errors to a Sentry-protocol service (Sentry, Bugsink, GlitchTip). Needs <code>dsn</code>. With the NetworkPolicy on, egress to the DSN's port is allowed.</td>
+<td>Sends backend errors to a Sentry-protocol service (Sentry, Bugsink, GlitchTip). Needs <code>dsn</code>. The chart creates no network policy, so a policy of your own has to allow egress to the DSN's port.</td>
 </tr>
 <tr>
 <td><code>errorReporting.backend.dsn</code></td>
@@ -4400,50 +4458,6 @@ values are in <a href="../media-plane/#helm-chart-values-camerasmediaplane">Medi
 <p>The bridge exposes Reeve's own devices to Apple Home, Google Home, Alexa and Home Assistant as one LAN Matter
 node, so it runs as exactly one instance. It owns no radio. Every <code>adapters.matterBridge</code> value is in
 <a href="../matter-bridge/#helm-chart-values-adaptersmatterbridge">Matter bridge</a>.</p>
-<h3 id="network-policy-networkpolicy">Network policy (<code>networkPolicy</code>)</h3>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Key</th>
-<th>Default</th>
-<th>Effect</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>networkPolicy.enabled</code></td>
-<td><code>false</code></td>
-<td>Renders a NetworkPolicy for the backend and the migration Job (component <code>backend</code> or <code>db-migration</code>), one for the media plane when it is enabled, and, with the built-in Redis, one that admits only backend pods to Redis on 6379; every other pod of the release needs its own. Requires a CNI that enforces NetworkPolicy.</td>
-</tr>
-<tr>
-<td><code>networkPolicy.ingressNamespaceSelector.matchLabels.name</code></td>
-<td><code>ingress-nginx</code></td>
-<td>Namespace label of the ingress controller allowed in. Namespace and pod selectors must both match.</td>
-</tr>
-<tr>
-<td><code>networkPolicy.ingressPodSelector.matchLabels.app.kubernetes.io/name</code></td>
-<td><code>ingress-nginx</code></td>
-<td>Pod label of the ingress controller.</td>
-</tr>
-<tr>
-<td><code>networkPolicy.egressAllowOidc</code></td>
-<td><code>false</code></td>
-<td>Allows egress to 443 for an external OIDC authority.</td>
-</tr>
-<tr>
-<td><code>networkPolicy.egressExternalServicesCidr</code></td>
-<td><code>&quot;0.0.0.0/0&quot;</code></td>
-<td>CIDR for external PostgreSQL and Redis on <code>postgresql.external.port</code> and <code>redis.external.port</code> (<code>ipBlock</code> rules; for Redis they replace the pod selector when <code>redis.external.enabled</code>) and for an operator's MQTT broker on TCP 1883 and 8883. A broker on another port, or inside the cluster on a CNI whose <code>ipBlock</code> rules do not match pod traffic, needs a NetworkPolicy of your own. The default allows private ranges too, so external services on a private network are reachable; narrow it where you can.</td>
-</tr>
-<tr>
-<td><code>networkPolicy.egressSecretProviders</code></td>
-<td><code>[]</code></td>
-<td><code>{cidr, port}</code> entries for secret providers whose address is a DNS name (a NetworkPolicy cannot target a name). Providers at literal IP addresses are allowed automatically. Helm prints a reminder, because a DNS change can make a CIDR stale.</td>
-</tr>
-</tbody>
-</table></div>
-<p>DNS egress (53 TCP and UDP) to <code>kube-system</code> is always allowed. See <a href="../deployment/">deployment</a> for what the
-policy permits in full.</p>
 <h3 id="gitops-argocd">GitOps (<code>argocd</code>)</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -4457,7 +4471,7 @@ policy permits in full.</p>
 <tr>
 <td><code>argocd.enabled</code></td>
 <td><code>false</code></td>
-<td>Declares that the chart is rendered by <code>helm template</code> (Argo CD), where <code>lookup</code> returns nothing and every generated secret would be minted anew on each sync. With it on, the Matter bridge needs <code>workloadTokenSource</code>; the render fails without it.</td>
+<td>Declares that the chart is rendered by <code>helm template</code> (Argo CD), where <code>lookup</code> returns nothing and every generated secret would be minted anew on each sync. With it on, the render fails without <code>workloadTokenSource</code> (with the Matter bridge) and <code>cluster.ask.keySource</code>.</td>
 </tr>
 </tbody>
 </table></div>
@@ -4476,8 +4490,8 @@ password the same except the two <code>your-jwt-signing-key</code> strings, and 
 <code>your-secret-here</code>, <code>your-secure-password</code>, <code>placeholder</code>, <code>replace-me</code>, <code>todo</code>, <code>&lt;changeme&gt;</code> and <code>&lt;placeholder&gt;</code>.
 The other secrets are not compared with these lists, and the chart does not judge strength.</li>
 <li>a <code>ref</code> is given where it is refused, or <code>dataProtection.*</code> uses <code>value</code> or <code>externalSecret</code>;</li>
-<li>a <code>secretProviders</code> entry is malformed (see its row), or an <code>egressSecretProviders</code> entry lacks a CIDR or has a
-port outside 1-65535;</li>
+<li>a <code>secretProviders</code> entry is malformed (see its row), or any <code>networkPolicy</code> value is set: the chart ships no
+network policies (see <a href="../deployment/#network-policy">Network policy</a>);</li>
 <li><code>backend.extraEnv</code> sets <code>SecretProviders__*</code>, <code>REEVE_SECRET_REF_TIMEOUT_SECONDS</code> or <code>Database__StartupWaitSeconds</code>;</li>
 <li>the startup budgets do not fit (see <a href="#probes-start-up-and-shutdown">Probes, start-up and shutdown</a>), or
 <code>startupProbe</code> is off while startup secret references exist;</li>
@@ -4523,7 +4537,7 @@ host that is not publicly resolvable, or an ingress annotation rewrites or redir
 <ul>
 <li><code>deploy/helm/reeve/values.example.yaml</code> is a three-replica example: the default CloudNativePG cluster
 <code>reeve-db</code>, the built-in Redis with a 2 GiB volume and a 1 GiB observation-replication Redis budget, an ingress
-for <code>reeve.example.com</code> with <code>/</code>, <code>/api</code>, <code>/hubs</code> and <code>/ws/workloads</code> and no <code>rewrite-target</code> annotation,
+for <code>reeve.example.com</code> with <code>/</code>, <code>/api</code>, <code>/hubs</code>, <code>/ws/workloads</code> and <code>/ws/pools</code> and no <code>rewrite-target</code> annotation,
 <code>callbackBaseUrl: &quot;https://reeve.example.com&quot;</code>, and the JWT key, the bootstrap password and the OIDC state signing
 key taken from the <code>reeve-secrets</code> Secret. It sets no image tags.</li>
 <li><code>Chart.yaml</code>'s <code>appVersion</code> equals the host version in <code>backend/Directory.Build.props</code>. It also feeds the Matter bridge's default spec hash, so a version change restarts the

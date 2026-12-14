@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -240,6 +241,12 @@ See <a href="../device-drivers/#source-removal-notices">device-drivers.md</a>.</
 not Offline as Offline and sets <code>OfflineByHost</code> on it. The instance's next successful start returns exactly the marked
 sources to Online. Any health report, discovery or state update from the driver clears the mark first, so the host never
 overwrites what the driver itself reported. A source held over a Degraded comes back Online.</p>
+<p>A state report from a running owner records the source Online, clears the mark and, when that changes the device's
+availability, sends the same availability change as a driver's availability report, so open browsers and phones leave
+the Offline reading without a refetch. The outage's own writes send theirs when they commit. The runtime service sends
+the availability change with the device change, once, when a health write moves the availability it read before the
+write. A rehome of one source sends it for the old device and for a target it returns to when the move changed their
+availability; a collapse sends none.</p>
 <ul>
 <li><strong>Session plugins.</strong> For a plugin whose workload declares <code>health.mode: adapter-session</code>, the presence sweep marks the
 sources once the session has read absent on every tick for 180 s (<code>InstallFenceMaxHoldSeconds</code> + 30 s +
@@ -247,7 +254,11 @@ sources once the session has read absent on every tick for 180 s (<code>InstallF
 starts the grace afresh. A start lifts marks only while the session is up, and only for sources reported on at or after
 the live session connected. The reconnect snapshot lifts the rest, so a session plugin must report every device it knows
 when it connects. A device goes Offline within 210 s of a clean stop and 300 s of a crash.</li>
-<li><strong>Clustered fleets</strong> record an outage on a disable only. A peer may still run an instance whose start failed here, so an
+<li><strong>Clustered fleets</strong> record an outage on a disable only, with one exception: an instance of a type that runs in a pool
+that connects exists on the pool's host only, so a start of such an instance that fails there records the outage, and so
+does the restart after a lost pool that finds this replica no longer hosts the pool (the instance's sources go Offline
+at the replica that held the pool). The start of the instance on whichever replica admits the pool lifts it, unless the outage record the host queued lands after that lift: then the sources read Offline while the instance runs, until the plugin's next report or the instance's next start. For any
+other instance a peer may still run an instance whose start failed here, so an
 instance that fails to start on every replica keeps its sources' last health. Several replicas with
 <code>Coordination:Clustered</code> unset or false is a misconfiguration the peer monitor reports. There, one replica's failed start
 takes the sources Offline for every replica.</li>
@@ -322,14 +333,16 @@ vendor vocabulary onto that set and cannot invent a capability or a token. Addin
 <h3 id="device-types">Device types</h3>
 <p><code>Switch</code>, <code>Light</code>, <code>Outlet</code>, <code>Sensor</code>, <code>Climate</code>, <code>Cover</code>, <code>Lock</code>, <code>Fan</code>, <code>SmokeCoDetector</code>, <code>GasDetector</code>, <code>Valve</code>,
 <code>Coordinator</code>, <code>Siren</code>, <code>Humidifier</code>, <code>WaterHeater</code>, <code>Vacuum</code>, <code>SceneController</code>, <code>MediaPlayer</code>, <code>AlarmControlPanel</code>,
-<code>Unknown</code>, <code>Camera</code>, in ordinal order.</p>
+<code>Unknown</code>, <code>Camera</code>, <code>Chime</code>, in ordinal order.</p>
 <ul>
 <li><code>SceneController</code> is stateless. <code>Unknown</code> is the absence of a classification.</li>
 <li>Smoke and carbon monoxide share one record.</li>
+<li>A <code>Chime</code> plays a sound once and keeps no on/off state. <code>chime.command</code> is a write-only command with the single token
+<code>play</code>, so it has no state to restore and a scene never captures it; <code>chime.sound</code> and <code>chime.enabled</code> are settings.</li>
 <li>A water heater reports its tank, not the room, so it starts excluded from room and home temperature averages.</li>
 </ul>
 <p><code>Sensor</code> is deliberately wide: one record with the curated set of home-relevant measurements plus one named typed toggle
-per binary meaning (<code>contactOpen</code>, <code>leakDetected</code>, <code>occupancyDetected</code>, <code>presenceDetected</code>, <code>motionDetected</code>,
+per binary meaning (<code>contactOpen</code>, <code>leakDetected</code>, <code>rainDetected</code>, <code>freezeDetected</code>, <code>occupancyDetected</code>, <code>presenceDetected</code>, <code>motionDetected</code>,
 <code>vibrationDetected</code>, <code>tamperDetected</code>, <code>batteryLow</code> and the rest). Occupancy, presence and motion are separate slots and are
 never collapsed. A new binary meaning is a contract change, not a free-form string. The long tail stays in
 <a href="#unmapped-properties">unmapped properties</a>.</p>

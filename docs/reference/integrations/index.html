@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -367,7 +368,7 @@ Discovery metadata is allowlisted for privacy, and raw Bluetooth addresses are h
 <h2 id="replica-aware-integrations">Replica-aware integrations</h2>
 <ul>
 <li>Any plugin holding a long-lived per-device connection must take the connection-ownership lease
-before connecting, or every replica opens its own socket to the same device.</li>
+before connecting, or a second process opens its own socket to the same device.</li>
 <li>A correlated request/response stream must never be sharded across replicas — the response has
 to return to the replica that issued the request. A stream that mixes a correlated response with
 ongoing events on one channel cannot be classified per channel; route by deserialised message type.</li>
@@ -375,10 +376,14 @@ ongoing events on one channel cannot be classified per channel; route by deseria
 session, while individual commands stay available from every replica. If session locality cannot be
 determined, sweeping fails <strong>open</strong> (every replica sweeps, wastefully) rather than closed (nobody
 sweeps and devices never settle). Locality must follow shared presence, never a lingering local
-socket handle.</li>
+socket handle. A pooled plugin on a cluster has one copy, which the session counts as its own
+whenever any backend holds it, so that copy sweeps once.</li>
 <li>A synchronous command await is honest or absent: when the owning socket is not local, return
 &quot;no session&quot; rather than fabricating a client-side timeout for a delivery that never awaited a
 response.</li>
+<li>A pooled plugin on a cluster has one copy, and the telemetry, discovery and data frames of every
+adapter session reach it, whichever backend holds the session: the backend that holds it forwards each frame to the host
+of the pool. A frame that cannot be forwarded is dropped and not retried, and the adapter's next snapshot re-asserts it.</li>
 <li>Locality-aware plugin APIs are added as default-implemented members on an existing facade —
 never as a new positional record parameter, which is binary-incompatible and kills every plugin
 built against the old constructor at load, and never as a new sub-facade interface, because each

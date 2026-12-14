@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -651,6 +652,17 @@ prompts.</li>
 <li>One shared sheet serves first-passkey enrolment and regeneration.</li>
 <li>The clipboard API is undefined outside a secure context (plain-http LAN installs are supported), so report a copy failure.</li>
 <li>A raw API token is cleared on dismiss. S3 secret keys are write-only.</li>
+<li>A plugin pool's token is shown once in a sheet of the same kind (no close by Escape or backdrop, Done after an
+acknowledgement). The mutation's function hands the token to the dialog's state and returns at most the pool, so
+neither the query cache nor the mutation cache holds it; the sheet's own copy controls report a failed copy.
+The token is shown in the sheet's token field and in the Helm values, and in no other snippet; neither Compose road
+puts it in a variable. The two roads name the pool's id as the <code>.env</code> line <code>REEVE_POOL_ID</code> (beside the backend's
+Compose stack, with the token pasted into <code>deploy/secrets/plugin-pool-token</code>, the file the overlay reads) or as the
+one-service snippet (with the token pasted into <code>secrets/reeve-pool-token-&lt;id&gt;</code> beside it). Compose refuses an
+environment-sourced secret in a read-only service, so both read the token as a file-sourced secret.</li>
+<li>A plugin pool's card on a clustered backend says &quot;Hosted by replica X&quot; when the list names a host (<code>hostReplicaId</code>)
+and says nothing about a host when the field is absent or null. The list's <code>requiredProcesses</code> has no control on the
+card.</li>
 <li>The low-codes interstitial offers &quot;Later&quot;.</li>
 <li>Setting a first password drops every session including the current one, and unlinking an identity revokes the target's sessions. The UI says so first.</li>
 </ul>
@@ -830,7 +842,8 @@ prompts.</li>
 <li>Drive user interaction through the shared <code>setupUser()</code> helper (<code>src/test/userEvent.ts</code>), which works under a fake clock. Reach a control that stays disabled until its query loads through <code>findEnabled()</code>.</li>
 <li>A wait the code under test schedules (a backoff, a Retry-After, a poll) runs on fake timers. Prove &quot;nothing happened&quot; by advancing the fake clock past the deadline.</li>
 <li>Select options render into portals inside hidden trees, so role queries miss them. Query the DOM directly. Set textarea values containing curly or square brackets with a change event, because user-event reads them as keyboard modifiers.</li>
-<li><code>findBy*</code> and <code>waitFor</code> time out after 5000 ms. The shared render helper also waits for the lazy route chunk.</li>
+<li><code>findBy*</code> and <code>waitFor</code> time out after 5000 ms. The shared render helper also waits for the lazy route chunk, which is not the page: a page behind a data query still shows its spinner when <code>renderApp</code> returns.</li>
+<li>A test file that renders a route warms it up once in <code>beforeAll</code> with <code>warmUpRoute(options, ready)</code> from <code>src/test/render.tsx</code>, so that no test pays the cold render of the page inside its 5000 ms wait. Put the <code>beforeAll</code> at the top of the file, not inside a later <code>describe</code>, so that it runs before any test and does not depend on state an earlier test left behind. The warm-up serves the data that makes the page render its data-driven content, a populated list even where the file's first test serves an empty one, waits for that content (for a page behind a data query not its spinner, its static title or subtitle, or any other element that renders without data; the shell only where the shell is the page under test) for at most 240 s, then cleans up. Each warm-up has its own <code>beforeAll</code>, so that its wait sits inside that hook's 300 s timeout. A warm-up that stops at the route chunk leaves the first test to pay the cold render of the content, which fails on a loaded machine. The one file that renders a route without a warm-up is <code>src/test/renderApp.test.tsx</code>, which tests the helper's own wait for the cold route chunk and would prove nothing on a warm one.</li>
 </ul>
 <h2 id="failure-modes-a-user-will-meet">Failure modes a user will meet</h2>
 <div class="table-wrap"><table>

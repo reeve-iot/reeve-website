@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -291,7 +292,8 @@ placeholder data so an author can check layout without hardware.</p>
 <p>Widgets come only from repositories. There is no URL-paste import and no in-app widget authoring. A custom widget on
 a dashboard always points at an installation, and a stored widget that names none renders as not set up.</p>
 <p>A repository may reference a stored credential for a private source. The token is encrypted at rest, never returned by
-any API, and attached only to requests whose host belongs to that repository; cross-host redirects drop the header.</p>
+any API, attachable only to a repository on the credential's own host and port (the GitHub hosts count as one), and sent only to requests that belong to that
+repository; a redirect that leaves it drops the header.</p>
 <p>On sync the bundle is pulled, extracted in memory with path-traversal and decompressed-size guards, and materialised
 into object storage. On install the bundle files, the manifest and the bundle list are copied into the installation, and the installed
 runtime and its configuration form are served from that copy, so a later sync of the repository never changes a widget
@@ -426,7 +428,7 @@ a caller never returns, and a per-user cap evicts the oldest session when it is 
 </tr>
 </tbody>
 </table></div>
-<p>The credential header of a repository is sent only to the provider's own host.</p>
+<p>The credential header of a repository is sent only to the repository's own host and, for a GitHub repository, the GitHub hosts. A repository on plain http never receives it, and a credential cannot be attached to one.</p>
 </article>
 </main>
 </div>

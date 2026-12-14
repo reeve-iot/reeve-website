@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -445,9 +446,15 @@ unarmed until the process restarts, and System status shows <code>automation.tri
 in the pool, and the next sync after a pool is published again stops the lost trigger and starts a new one in the same
 pass. A start while no pool is published fails at once instead of waiting for one, so a restart that outlasts a pass
 leaves the trigger unarmed until the pass after the pool is back, and System status shows <code>automation.trigger_unarmed</code>
-only under the same bound as any failed start (30 s and two passes). A pooled trigger whose <code>StartAsync</code> never returns
-is retried at every pass instead: each try leaves its hung start in the pool until the pool restarts, and the alert
-names the trigger after 30 s and two passes.</p>
+(for a pooled trigger on a clustered backend, <code>automation.pooled_trigger_unarmed</code>) only under the same bound as any
+failed start (30 s and two passes). On a clustered backend a trigger of a pooled type is armed at the replica that holds
+the pool's session, not at the trigger host (<a href="../../architecture/automation/#triggers-lie-in-three-lanes-feed-host-and-leader">the
+lanes</a>). While a pool is not connected,
+the triggers of its types are not armed, the log holds one Information line per trigger for the stretch and no Error,
+and they arm again when the pool connects or runs again (<a href="../../operations/plugin-pools/#what-not-connected-means">what &quot;not connected&quot;
+means</a>). A pooled trigger whose <code>StartAsync</code> never returns is
+retried at every pass instead: each try leaves its hung start in the pool until the pool restarts, and the alert names
+the trigger after 30 s and two passes.</p>
 <h3 id="trigger-types">Trigger types</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -1221,8 +1228,8 @@ run itself did not cause. Anything else fails on the first attempt. <code>HttpRe
 sent again wherever that node's retry is on. A retry repeats the block three times after the first attempt unless the
 node stores another count. The backoff starts from <code>retryBackoffSeconds</code> (one second when unset) and grows exponentially
 with jitter. A workflow's own <code>retryPolicy</code> is separate: it re-runs the whole graph on an ordinary failure, blocks that
-said <code>false</code> included. A block of a pooled plugin whose pool is lost while it runs, or is not running when its type is
-verified at the block's first use, fails with the code <code>plugin-pool-lost</code>, an <code>HttpRequestException</code>, so a node that
+said <code>false</code> included. A block of a pooled plugin whose pool is lost while it runs, or is lost before or while its type
+is verified at the block's first use, fails with the code <code>plugin-pool-lost</code>, an <code>HttpRequestException</code>, so a node that
 retries runs it again in a fresh pool scope once the pool is back, and a node that does not goes through its error
 policy. The codes <code>plugin-block-input-too-large</code> and <code>plugin-block-input-not-carried</code> are not retried: the first means
 the inputs do not fit into one pool call of 1 MiB, the second that an input holds a value that cannot be written as
@@ -1239,8 +1246,10 @@ downstream handler or a plugin:</p>
 lost while it ran, <code>plugin-block-input-too-large</code> and <code>plugin-block-input-not-carried</code> when its inputs cannot cross to
 the pool, and <code>block-output-too-large</code> and <code>block-output-type-mismatch</code> when its outputs cannot cross back or do not
 read as the port type. A failure of such a block that carries no code, is not an <code>HttpRequestException</code> and is not a
-<code>TaskCanceledException</code> has the type <code>PooledBlockException</code>, and its message starts with the type name of the
-exception the block threw.</p>
+<code>TaskCanceledException</code> has the type <code>PooledBlockException</code>, and its message starts with the type name of the exception
+the block threw. A block that meets <code>plugin_files_unavailable</code>, because a pool could not
+fetch or check the build's files, ends as <code>block-failed</code> with a message that starts with the call's code, and a retry
+node does not retry it. A build the backend cannot list fails the block with that exception's type and no code.</p>
 <p>Execution status is one of <code>Running</code>, <code>Succeeded</code>, <code>Failed</code>, <code>Cancelled</code>, <code>TimedOut</code>. &quot;Skipped&quot; is not an execution
 status (a single-mode skip is an audit event), but steps use <code>Succeeded</code>, <code>Failed</code> or <code>Skipped</code>. <code>Cancelled</code> covers
 host shutdown, restart supersession and operator cancel, and a cancelled row without an operator request carries a
@@ -1568,7 +1577,7 @@ a fire through uncounted.</p>
 <td><code>webhookId</code></td>
 <td>Text</td>
 <td>yes</td>
-<td>Becomes the path segment. Re-registering an id in use overwrites the previous callback.</td>
+<td>Becomes the path segment. Re-registering an id in use overwrites the previous callback. An id with leading or trailing whitespace is refused when the trigger is saved.</td>
 </tr>
 <tr>
 <td><code>secret</code></td>
@@ -1580,8 +1589,11 @@ a fire through uncounted.</p>
 </table></div>
 <p><strong>A webhook is a fire signal, not a data channel.</strong> The body is <strong>not</strong> mapped into workflow input ports, and the
 workflow runs with its own defaults. For an accepted call, the body, headers (minus the secret) and source address are
-stored as an invocation record for inspection and replay only. The records are kept under the id and shown only to
-the user whose trigger holds it. When an id that no trigger holds is claimed again (its owner deleted the trigger, the
+stored as an invocation record for inspection and replay only. Each record carries the user whose trigger held the id
+when the call arrived, and the history, the counters and the replay cover only that user's records for the exact id. A
+record without an owner (stored before owners were recorded, or by a replica that has not been upgraded yet) is never
+shown or replayed; the upgrade deletes the ones that exist when it runs. A replay is refused when the trigger that now
+holds the id belongs to another user. When an id that no trigger holds is claimed again (its owner deleted the trigger, the
 automation or the account), the history recorded under it is deleted first, so the next owner never sees the previous
 owner's calls.</p>
 <p>There is no body-signature scheme. The header secret is the whole auth model, and <strong>an unconfigured secret leaves that
@@ -1752,6 +1764,10 @@ dashboards and automations that have a missing reference, replacing the user's e
 <tr>
 <td>An automation never fires and System status shows <code>automation.trigger_unarmed</code></td>
 <td>The trigger host cannot arm a trigger: its type is not installed, or its start failed or timed out, for at least 30 seconds and two syncs. The message names the type and the reason.</td>
+</tr>
+<tr>
+<td>An automation with a trigger of a pooled plugin never fires and System status shows <code>automation.pooled_trigger_unarmed</code></td>
+<td>The replica that hosts the plugin's pool cannot arm the trigger, for at least 30 seconds and two syncs: its type is not registered at the pool's host, or its start failed or timed out. The message names the pool, the type and the reason.</td>
 </tr>
 <tr>
 <td>A sun-triggered automation never fires</td>

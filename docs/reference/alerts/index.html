@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -207,6 +208,14 @@ GitHub
 <td>condition</td>
 <td><code>integrations.manage</code></td>
 <td>The instance failed to start on one or more replicas. Open its diagnostics page.</td>
+</tr>
+<tr>
+<td><code>plugin.pool_not_connected</code></td>
+<td>plugins</td>
+<td>Error</td>
+<td>condition</td>
+<td><code>integrations.manage</code></td>
+<td>A <a href="../../architecture/plugins/#the-connection-of-a-pool">plugin pool</a> is not available and at least one plugin instance waits for it; after a backend start, only once the first-dial window has passed. On a clustered backend it is raised while no replica hosts the pool, whether or not an instance waits, and the text says &quot;any replica&quot;; a pool whose required process count is 0 raises none. Start the pool and read its own log (for a pool the chart runs, the pod of the Deployment <code>&lt;fullname&gt;-pool-&lt;id&gt;</code>, for Compose the service <code>plugin-pool</code> of <code>docker-compose.plugin-pool.yml</code>) and the backend's Warning <code>Pool … is not connected: its session ended</code>. See <a href="../../operations/plugin-pools/#what-not-connected-means">plugin pools</a>.</td>
 </tr>
 <tr>
 <td><code>plugin.roll_incomplete</code></td>
@@ -351,6 +360,14 @@ GitHub
 <td>condition</td>
 <td><code>automations.manage</code></td>
 <td>An enabled trigger cannot be armed and never fires. Install the plugin that provides it or fix its configuration.</td>
+</tr>
+<tr>
+<td><code>automation.pooled_trigger_unarmed</code></td>
+<td>automations</td>
+<td>Warning</td>
+<td>condition</td>
+<td><code>automations.manage</code></td>
+<td>An enabled trigger of a pooled plugin cannot be armed at the replica that hosts its pool and never fires. Fix or update the plugin.</td>
 </tr>
 <tr>
 <td><code>home.location_missing</code></td>
@@ -557,12 +574,28 @@ GitHub
 <li>Automation alerts follow the automation owner rule. Scene alerts follow the scene's own read rule (hidden overrides and time windows), so a hidden scene's name never reaches System status.</li>
 </ul>
 <h3 id="automationtrigger_unarmed"><code>automation.trigger_unarmed</code></h3>
-<p>A Warning condition for each enabled automation with an enabled trigger the trigger host cannot arm: its type is not installed, or its start threw or did not finish within five seconds.</p>
+<p>A Warning condition for each enabled automation with an enabled trigger that the trigger host, or for a feed-driven type
+the replica that arms it, cannot arm: its type is not installed, or its start threw or did not finish within five
+seconds. It covers the leader and feed lanes; a trigger of a pooled plugin on a clustered backend is covered by
+<code>automation.pooled_trigger_unarmed</code>.</p>
 <ul>
-<li>The replica that hosts the trigger lane checks after each sync. The alert is raised once a failure has been recorded across two syncs and the first failed arm is at least 30 seconds old.</li>
+<li>The replica that holds the trigger host checks after each sync. The alert is raised once a failure has been recorded across two syncs and the first failed arm is at least 30 seconds old.</li>
 <li>The message and metadata hold the count of such triggers and the reasons.</li>
 <li>It clears once every trigger of the automation arms, or the trigger or automation is removed or disabled.</li>
 <li>A replica that takes over the trigger host keeps an open alert whose trigger still fails there and clears the others on its first sync.</li>
+<li>The alert is shown to holders of <code>automations.manage</code> under the owner rule and links to the automation.</li>
+</ul>
+<h3 id="automationpooled_trigger_unarmed"><code>automation.pooled_trigger_unarmed</code></h3>
+<p>On a clustered backend, a Warning condition for each enabled automation and pool with an enabled trigger that the
+replica hosting the pool cannot arm: its type is not registered at the pool's host (refused or withdrawn), or its start
+threw or did not finish within five seconds. The message names the pool.</p>
+<ul>
+<li>Every replica of a clustered backend checks after each sync of its every-replica loop, and an unclustered backend never raises it. The alert is raised once a failure has been recorded across two syncs and the first failed arm is at least 30 seconds old.</li>
+<li>A replica reads and clears only the open alerts of pools whose session it holds. A pool that moved is cleared by its new host on its next pass after the pool's session is published there, and the old host leaves the alert alone.</li>
+<li>A pool that has no host leaves its open alert open, also when the trigger's type was assigned to another pool meanwhile. It clears when a replica hosts the pool again, or when the trigger is disabled and a host passes. A pool with no host, with <code>requiredProcesses</code> 0, or inside its first dial window raises no alert of this kind.</li>
+<li>An open alert also stays open when the backend runs unclustered, because no replica hosts the pool then and the
+trigger arms in the leader lane. No replica clears it. Silence it, or restore <code>Coordination:Clustered</code> so that a host
+passes and clears it.</li>
 <li>The alert is shown to holders of <code>automations.manage</code> under the owner rule and links to the automation.</li>
 </ul>
 <h3 id="homelocation_missing"><code>home.location_missing</code></h3>
@@ -581,11 +614,17 @@ GitHub
 <li>the unit kinds the replica holds, and the report time (the database's clock)</li>
 </ul>
 <p>It carries no secret value and no configuration, and reasons are cut to 300 characters. A plugin waiting for a secret is listed as waiting only, never also as faulted.</p>
-<p>Four kinds are derived from these reports, not raised where the problem happens: <code>plugin.load_fault</code>, <code>secrets.provider_unhealthy</code>, <code>secrets.references_unresolved</code> and <code>cluster.safe_mode</code>. There is one alert per plugin instance, per provider and per safe-mode replica, and one for unresolved references, with the count of the latest scan. The message names every replica that reports the condition and joins distinct reasons.</p>
+<p>Five kinds are derived from these reports, not raised where the problem happens: <code>plugin.load_fault</code>,
+<code>plugin.pool_not_connected</code>, <code>secrets.provider_unhealthy</code>, <code>secrets.references_unresolved</code> and <code>cluster.safe_mode</code>.
+There is one alert per plugin instance, per pool, per provider and per safe-mode replica, and one for unresolved
+references, with the count of the latest scan. The message names every replica that reports the condition and joins
+distinct reasons.</p>
 <h3 id="known-and-unknown">Known and unknown</h3>
 <p>For each condition a report can show, a replica is in one of three states: known present (it lists it), known absent (it says it knows and lists nothing) or unknown. A report is evidence only for what it marks as known.</p>
 <ul>
 <li>Plugin faults are known once the replica's boot pass has finished starting its enabled plugin instances. The pass waits at most 30 seconds for each. An instance whose start is still running after that is listed as faulted (&quot;The start has not completed after 30 s.&quot;) until the start ends.</li>
+<li>A pool that is not connected is known with the plugin faults, from a report member that older builds lack: a report
+without it raises nothing, and while one is present no pool alert clears.</li>
 <li>Secret providers are known once every registered provider has been health-checked once.</li>
 <li>The unresolved reference count is unknown until a scan has completed. Startup and refresh scans cover every stored reference (plugin instances and workloads) and the deployment settings. A failed startup scan is retried every 30 seconds.</li>
 <li>Safe mode is always known.</li>
@@ -594,7 +633,11 @@ GitHub
 <h3 id="when-an-alert-clears">When an alert clears</h3>
 <p>An alert is raised on known-present evidence from any live report. It is cleared only on positive evidence of absence, never on missing data.</p>
 <ul>
-<li>A fault or provider alert clears when no live report lists it and every live report knows that condition.</li>
+<li>A fault, provider or pool alert clears when no live report lists it and every live report knows that condition. A
+pool alert clears at the first pass of the check after the pool is back (it connects), which runs every 30 seconds.
+While a pool crash-loops, the alert can clear and return
+(<a href="../../architecture/plugins/#a-pool-that-is-not-connected-raises-one-alert">why</a>), and <code>PluginPoolRestarting</code> is the
+steady signal.</li>
 <li>The reference alert follows the most recent completed scan among the reports that know a count. It clears only when every live report knows its count and one shows zero from a scan newer than the moment the alert was raised.</li>
 <li>A safe-mode alert clears when its replica's report no longer shows safe mode.</li>
 <li>Every clear also needs every expected replica to have reported. Expected replicas are the reading replica, the running cluster members and any replica last seen live within <code>Coordination:MissingReplicaWindow</code> (default 24 hours).</li>
@@ -656,7 +699,7 @@ GitHub
 <p>The checked connections are:</p>
 <ul>
 <li>the guarded outbound handler (subsystems such as <code>core:oci</code>, <code>core:webhook</code> and <code>plugin:{type}:{instance id}</code>)</li>
-<li>the client of a plugin in the default pool, which reports its verdicts to the backend
+<li>the client of a plugin in a pool, which reports its verdicts to the backend
 (subsystem <code>plugin:{type}:{id}:pool</code>, so it never clears an alert the backend raised under <code>plugin:{type}:{id}</code>)</li>
 <li>every other HTTP client without a validation callback of its own (the subsystem is the client name)</li>
 <li>Vault secret providers (<code>secret-provider:{id}</code>)</li>
@@ -832,7 +875,10 @@ GitHub
 <li>A box that does not already ask for attention does so while an alert filed under it needs attention. A viewer who may see the kind may see the box, which is how <code>home.manage</code> opens the Certificates box for <code>tls.certificate_rejected</code>.</li>
 <li>A box in <code>Unavailable</code> keeps its own state and fact and still shows the alerts filed under it.</li>
 <li>Every box in <code>Attention</code> or <code>Unavailable</code> shows its alerts above its body, with a link to the area's alerts, so the certificate list stays under the alert. A new kind needs only a box in the catalogue. The roll box lists its own alerts.</li>
-<li>A line of a box that stands for a kind (a replica, a provider, a plugin fault or secret wait, the unresolved secret references, the detached volumes awaiting a decision) is marked with the worst severity and a link to Alerts, and the alert is left out of the rows. An alert no line on screen claims is shown as a row.</li>
+<li>A line of a box that stands for a kind (a replica, a provider, a plugin fault, a secret wait, the unresolved secret
+references, the detached volumes awaiting a decision) is marked with the worst severity and a link to Alerts, and the
+alert is left out of the rows. An alert no line on screen claims, such as <code>plugin.pool_not_connected</code>, is shown as a
+row.</li>
 </ul>
 <h3 id="bubble-and-banner">Bubble and banner</h3>
 <p>The bell reads <code>GET api/alerts/bubble</code> and dismisses through <code>POST api/alerts/{id}/bubble-dismiss</code> (this user only). &quot;Dismiss forever&quot; is the ordinary silence, after a confirmation.</p>

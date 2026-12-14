@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -213,8 +214,8 @@ GitHub
 </tbody>
 </table></div>
 <p>Continuous integration (<code>.github/workflows/ci.yml</code>) runs the unit tiers, the integration tiers and the full Playwright
-suite (<code>.github/workflows/e2e.yml</code>) every night on the newest <code>main</code>, and on every pull request and push to <code>main</code>
-that changes a path the tier depends on.
+suite (<code>.github/workflows/e2e.yml</code>) every night on the newest <code>main</code>, and on every pull request and push to <code>main</code> or a
+<code>release/</code> branch that changes a path the tier depends on.
 The Playwright suite can also be started by hand from the Actions tab. Locally, run the tests your change can reach;
 <a href="../getting-started/#test">getting started</a> has the commands.</p>
 <h2 id="testing-rules">Testing rules</h2>
@@ -321,7 +322,12 @@ npm run e2e:debug             # step-through
 <p><code>up.sh</code> exists because two things must happen before compose starts. The virtual-devices plugin artifact and its
 simulator image are mirrored into a local registry, and that mirror is the tier's device source. The remaining
 bind-mounted plugin binary is fetched. Skipping either leaves a stack that reports every container healthy and fails
-every device-bound spec in setup. <code>up.sh</code> then waits for <code>/api/auth/login-options</code> to answer.</p>
+every device-bound spec in setup. <code>up.sh</code> then waits for <code>/api/auth/login-options</code> to answer, seeds the row of the pool <code>default</code> through the test-only
+endpoint <code>POST /api/test/plugins/pools/default</code> (the row holds the hash of the stack's pool token, is the default pool
+and holds every native type the backend loaded), and waits for the healthcheck of the <code>default-pool</code> service, which is the
+file the pool writes once the backend has accepted its session. Every native plugin type runs in that pool, and a start
+fails at once while it is away. A reset of the database keeps the pool rows and their placements, and <code>resetDatabase</code> of
+the specs calls the seed endpoint after every reset, so a reset of every table gets the pool back.</p>
 <p>Stop the stack with <code>docker compose -f deploy/docker-compose.e2e.yml down</code>, and read the backend's log with the same
 file and <code>logs backend</code>.</p>
 <p>The workload specs attach to the compose network and call the backend by container name, so the compose project name
@@ -385,9 +391,41 @@ without further setup.</p>
 </tbody>
 </table></div>
 <p>With <code>CI</code> set, <code>forbidOnly</code> is on. The browsers need their system libraries. <code>npm run e2e:install</code> runs <code>playwright install --with-deps</code>.</p>
+<h3 id="the-pool-spec">The pool spec</h3>
+<p><code>frontend/e2e/plugin-pools.spec.ts</code> creates a pool in the panel, reads the token from the dialog that shows it once, and
+starts a container of the stack's own backend image as that pool with <code>docker run</code> from
+<code>frontend/e2e/support/pool-container.ts</code>. It proves each step at the API, polling for the state a session's end or a
+move's walk produces. The spec needs from the stack:</p>
+<ul>
+<li>the Docker CLI and a daemon the runner reaches, as the other specs that run <code>docker</code>;</li>
+<li>the backend image, <code>E2E_BACKEND_IMAGE</code> (default <code>reeve-e2e-backend:local</code>), which holds <code>Reeve.PluginHost.dll</code>; the
+container runs <code>dotnet /app/Reeve.PluginHost.dll</code> with <code>--init</code>;</li>
+<li>the stack's network, <code>E2E_COMPOSE_NETWORK</code> (default <code>reeve-e2e_default</code>; a project name other than <code>reeve-e2e</code> makes
+it <code>&lt;project&gt;_default</code>), on which the pool dials the backend by its container name, <code>E2E_BACKEND_CONTAINER</code> (default
+<code>&lt;E2E_STACK_PREFIX&gt;-backend</code>), on port 8080;</li>
+<li>the stack prefix, <code>E2E_STACK_PREFIX</code> (default <code>reeve-e2e</code>): a pool container is named <code>&lt;prefix&gt;-pool-&lt;pool id&gt;</code> and
+carries the label <code>reeve.e2e.pool=&lt;prefix&gt;</code>.</li>
+</ul>
+<p>The token is never an argument of <code>docker run</code>: the command names the variable and the spawned process carries the
+value. It is a throwaway of the suite's own stack: in CI the stack and its volumes are removed after the run, locally
+<code>down</code> keeps the database volume, and each test's reset deletes the pools a run left. The pool it opens
+serves nothing else. The spec switches off the trace, the screenshot and the video. From the click on <code>Add</code>
+until the dialog that shows the token is gone, it waits and clicks the token dialog by its role and name, which carries
+no token in the description Playwright prints of it, and reads the token field only for its value. An error thrown in
+that window leaves the page for <code>about:blank</code>, and is rethrown as a new error, without the original as its cause, whose
+message and stack have every value starting <code>rpt_</code> replaced; the teardown also leaves the page first. So the thrown
+error, its ARIA snapshot and <code>error-context.md</code> hold no token. The step record that Playwright writes for a failing
+call is Playwright's own: it describes the element the call met and is not redacted. Each test removes the containers
+that carry the label before it resets the database and after it ends, because a reset does not end the session of a
+pool that is still connected; the suite's global setup removes the ones a run that died left behind. Such a container
+is attached to the stack's network and carries no Compose label, so <code>docker compose down</code> leaves it and cannot remove
+the network until the next suite's global setup or a <code>docker rm</code> removes it. Each test sets its own timeout, and every
+poll, every response wait and every click in the spec's own code but <code>Add pool</code> and <code>Cancel</code> have a bound below that;
+<code>Add pool</code>, <code>Cancel</code>, the fills and the clicks of the shared <code>loginThroughUi</code> have none of their own. The spec moves
+<code>virtual-devices</code>, the pooled type the stack installs.</p>
 <h3 id="in-github-actions">In GitHub Actions</h3>
-<p><code>.github/workflows/e2e.yml</code> runs the same steps. CI calls it every night, and on a pull request or a push to <code>main</code>
-that changes the backend, the frontend, <code>services/adapter-protocol/</code> or the E2E stack in <code>deploy/</code>; it can also be
+<p><code>.github/workflows/e2e.yml</code> runs the same steps. CI calls it every night, and on a pull request or a push to <code>main</code> or a
+<code>release/</code> branch that changes the backend, the frontend, <code>services/adapter-protocol/</code> or the E2E stack in <code>deploy/</code>; it can also be
 started by hand from the Actions tab (<code>workflow_dispatch</code>). It pulls the
 virtual-devices simulator image, runs <code>deploy/e2e/up.sh</code>, which builds the images, starts the stack and waits for
 <code>/api/auth/login-options</code>, installs the frontend and a Chromium build, and runs the Playwright suite.</p>
@@ -439,11 +477,14 @@ screen's <code>heights</code> cuts the picture to the viewport, and <code>'conte
 harness compares against are in <code>frontend/e2e/visual/mockups/</code>. Runs are bounded by <code>VISUAL_TIMEOUT_MIN</code> (default 60).</p>
 <h2 id="host-roll-harness">Host roll harness</h2>
 <p><code>tools/roll-harness/roll.py</code> rolls the three-replica stack (<code>deploy/docker-compose.yml</code>, <code>docker-compose.multi.yml</code>
-and <code>docker-compose.roll.yml</code>) from an old release to the candidate, one replica at a time, and runs six checks on
-every step. No CI job runs it. A contributor starts it by hand before changing anything that has to survive a rolling
+and <code>docker-compose.roll.yml</code>) from an old release to the candidate, one replica at a time, and runs seven checks on
+every step. The stack's <code>plugin-pool</code> service runs the old build until the first replacement of each leg and is then
+recreated on the leg's target build before any backend, because a pool of a new build is refused <code>build_mismatch</code> and
+dials again until the first backend of its build serves. No CI job runs it. A contributor starts it by hand before changing anything that has to survive a rolling
 upgrade. It takes about 35 minutes forwards only and 55 as a round trip.</p>
-<p><strong>Running it.</strong> It needs Docker with Compose and Buildx, <code>oras</code>, a full clone with the release tags, and the WASM
-fixtures under <code>backend/tests/Fixtures/wasm/</code>. <code>BACKEND_IMAGE</code> is the registry path of the
+<p><strong>Running it.</strong> It needs Docker with Compose and Buildx, <code>oras</code>, the .NET SDK, a full clone with the release tags, and the WASM
+fixtures under <code>backend/tests/Fixtures/wasm/</code>. The native fixture is <code>HelloWorldPlugin</code>, published by the harness and
+declared with <code>reeve-plugindev</code>, which <code>dotnet tool install</code> fetches from NuGet. <code>BACKEND_IMAGE</code> is the registry path of the
 backend image without a tag, <code>ghcr.io/reeve-iot/reeve-backend</code> for the published releases. The old side is pulled as
 <code>BACKEND_IMAGE:&lt;version&gt;</code>, the release's version without the <code>v</code>, and <code>--check-image</code> refuses when that reference is not
 in the registry. The harness reads Redis inside the Redis container with the password of the stack's secret, never from
@@ -534,11 +575,20 @@ polls for an absence.</p>
 <td>outsider refused</td>
 <td>a candidate process started with <code>--roll-from-for-testing 99.0.0</code> exits 76 and records a <code>[window] </code> reason with no consecutive failure and no member row. <code>/api/system/status</code> shows the replica as <code>Refused</code> with its <code>refusalReason</code></td>
 </tr>
+<tr>
+<td>7</td>
+<td>native type in the default pool</td>
+<td>on every replica that runs the build of the pool, <code>GET /api/plugins/pools</code> shows the pool that is the default connected with that build and an instance of the native fixture type running in it. A replica of the other build is not asked, because a native type is unavailable there while the builds are mixed</td>
+</tr>
 </tbody>
 </table></div>
 <p>The driver exits 1 when a check fails and 2 on an infrastructure fault or an incomplete step. A check that did not run
 is a failure.</p>
-<p>The fixtures are offline. A <code>registry:2</code> service serves WASM plugins: a switch endpoint (<code>switch-endpoint.wasm</code>) and
+<p>The harness has not run a roll with pools: 1.4.0 is a full-stop release, so the driver finds mode <code>none</code> and starts no
+stack, and no earlier release has a pool that dials the backend. The first roll with pools is the one between 1.4.0 and
+the release after it. The self-test (<code>roll.py --self-test</code>, run by CI) covers what needs no stack: the pool's token
+file, the environment that carries the pool's image and token to Compose, and the command that recreates the pool alone.</p>
+<p>The WASM fixtures are offline. A <code>registry:2</code> service serves WASM plugins: a switch endpoint (<code>switch-endpoint.wasm</code>) and
 three copies of the peer-service module that declare a deployment. Two copies are updated by check 4, and the third
 is never updated, so check 5's parameter write is not refused by a pending update. The only simulated input is a
 <code>POST</code> of <code>ON</code> or <code>OFF</code> to the switch endpoint, which reports the switch through <code>device-emit-*</code>. The

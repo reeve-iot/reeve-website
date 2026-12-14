@@ -66,6 +66,7 @@ GitHub
 <a href="../" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Workloads configuration</a>
 <a href="../helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -251,13 +252,13 @@ is in <a href="../../architecture/workloads/">workloads</a>. The rest of the con
 <td><code>HandshakeRateLimitPermits</code></td>
 <td><code>20</code></td>
 <td>1-10000</td>
-<td>Handshakes one source may attempt per window</td>
+<td>Handshakes one source may attempt per window, at this gateway and, in a budget of its own, at the pool gateway <code>/ws/pools</code></td>
 </tr>
 <tr>
 <td><code>HandshakeRateLimitWindowSeconds</code></td>
 <td><code>60</code></td>
 <td>1-3600</td>
-<td>The window</td>
+<td>The window, for both gateways</td>
 </tr>
 <tr>
 <td><code>ReauthWindowSeconds</code></td>
@@ -309,6 +310,9 @@ is in <a href="../../architecture/workloads/">workloads</a>. The rest of the con
 </tr>
 </tbody>
 </table></div>
+<p>The gateway of the <a href="../plugin-pools/">plugin pools</a>, <code>/ws/pools/{pool id}</code>, reads the two handshake settings above
+and counts them in a table of its own, so a pool that redials does not use up a sidecar's attempts. It is checked before
+the pool's credential, and an accepted handshake gives its attempt back.</p>
 <h3 id="sidecar-environment">Sidecar environment</h3>
 <p>Every sidecar reads these variables:</p>
 <div class="table-wrap"><table>

@@ -66,6 +66,7 @@ GitHub
 <a href="../../operations/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/deployment/" style="padding: 7px 12px; color: #475569">Deployment</a>
 <a href="../../operations/configuration/" style="padding: 7px 12px; color: #475569">Configuration</a>
+<a href="../../operations/plugin-pools/" style="padding: 7px 12px; color: #475569">Plugin pools</a>
 <a href="../../operations/managed-configuration/" style="padding: 7px 12px; color: #475569">Managed configuration</a>
 <a href="../../operations/workloads-configuration/" style="padding: 7px 12px; color: #475569">Workloads configuration</a>
 <a href="../../operations/helm-values/" style="padding: 7px 12px; color: #475569">Helm chart settings</a>
@@ -166,11 +167,11 @@ GitHub
 <p>How a plugin is packaged and published, how an operator installs, updates and rolls one back, and
 what the operator is actually deciding when they do.</p>
 <h2 id="what-the-operator-is-trusting">What the operator is trusting</h2>
-<p>Installing a native plugin means running someone else's code in a pool process, a child of the backend, with full trust.
-There is no sandbox, and the permission grants are <strong>consent and audit, not containment</strong> — see
-<a href="../plugins/#nothing-sandboxes-a-native-plugin">nothing sandboxes a native plugin</a>. Everything on this
-page therefore answers one question: <em>is this artifact the one the publisher I already decided to
-trust actually shipped?</em> It answers nothing about what the code does.</p>
+<p>Installing a native plugin means running someone else's code in a pool process, as that process's operating-system user,
+with full trust. There is no sandbox, and the permission grants are <strong>consent and audit, not containment</strong> — see
+<a href="../plugins/#nothing-sandboxes-a-native-plugin">nothing sandboxes a native plugin</a>. Everything on this page therefore
+answers one question: <em>is this artifact the one the publisher I already decided to trust actually shipped?</em> It answers
+nothing about what the code does.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -280,9 +281,31 @@ anchored only in the registry's manifest.</p>
 indexes themselves are not signed.</p>
 <h3 id="repository-credentials">Repository credentials</h3>
 <p>Per-repository access tokens live encrypted in a credential vault. They are never returned by any API
-and never logged, travel only over https, attach only to requests whose host belongs to that repository
-(for GitLab, also to its own port and project), and are dropped on a redirect that leaves that scope. An
-index credential is sent only to an https index URL. Logs may carry only a short hash prefix as a drift fingerprint.</p>
+and never logged. One decision answers whether a token may go to a URL, and it is asked for the first request of every
+client:</p>
+<ul>
+<li>a token travels only over https;</li>
+<li>the token of a repository on a GitHub host reaches github.com, <code>api.github.com</code>, <code>raw.githubusercontent.com</code> and
+<code>codeload.github.com</code>;</li>
+<li>a GitLab repository's token reaches the repository's own host, port and project path. A GitLab plugin repository is
+GitLab whatever its host is called; a blueprint or widget repository is GitLab when its host name contains
+<code>gitlab</code>;</li>
+<li>the token of a repository on any other host reaches only that host and port;</li>
+<li>an index token reaches the index URL's own host and port, whatever the host is called;</li>
+<li>an OCI token reaches its https registry, and an https token realm named by the registry's challenge. For a registry
+on plain http the registry itself never receives the token, and a realm receives it only on the registry's own host
+or a host on <code>Repositories:AllowedHosts</code>.</li>
+</ul>
+<p>The clients for blueprints, release widgets, GitLab plugins and indexes do not follow redirects on their own. They ask
+the decision again at every hop and follow a refused hop without the token. The GitHub plugin client and the OCI
+client let the runtime follow redirects, which removes the <code>Authorization</code> header on every hop, and neither ever
+sends <code>PRIVATE-TOKEN</code>. In every client the token is never sent to a URL outside its scope. Logs may carry only a short
+hash prefix as a drift fingerprint.</p>
+<p>A credential's host is validated when it is created (a host, a host and port, or an http(s) URL with no path) and
+stored as a lower-case host and port. Attaching a credential to a repository or an index is refused unless that host
+is the repository's host and port, or the OCI repository's registry; the GitHub hosts count as one, and a credential for
+them may also be attached to an OCI repository on <code>ghcr.io</code>. Editing an index checks again only when its credential or
+its URL changes. Index children are not checked: they inherit the index credential as described above.</p>
 <p>Self-hosted repositories often sit on private addresses. The private-address guard is lifted only for hosts an
 operator has approved by name. The built-in repository host allowlist is <code>github.com</code>, <code>gitlab.com</code>,
 <code>raw.githubusercontent.com</code> and <code>ghcr.io</code>. Any other host, such as a self-hosted registry, is added with
@@ -298,7 +321,8 @@ dialog.</p>
 regular file below the build directory (<code>netN.0/</code> in a list, the layer's top for a flat release), in the format
 <code>sha256sum</code> prints (<code>&lt;hex&gt;  &lt;relative path&gt;</code>, <code>/</code>-separated, each line ending in <code>\n</code>), ordered by the path's bytes.
 <code>reeve-plugin.json</code> and <code>.artifact-sha256</code> at the top are left out, because the host writes them. A build holding
-a symbolic link, or a path with a backslash or a line break, cannot be listed and fails verification.
+a symbolic link, a path with a backslash or a line break, or two paths with the same UTF-8 bytes cannot be listed
+and fails verification.
 Debug symbols are not part of a build: the host does not extract a <code>.pdb</code> file, so it hashes a layer that carries
 one without it, and a signature that covers the <code>.pdb</code> reads <code>VerificationFailed</code>. <code>reeve-plugindev pack</code> deletes
 the <code>.pdb</code> files a publish writes before it signs and writes the layer.
@@ -473,13 +497,13 @@ header plus CLR metadata), checked at install and defensively again at load.</p>
 HTTP client that performs the download.</p>
 <p>The validated manifest is persisted next to the artifact, and the backend resolves the entry assembly from its
 <code>dllAssetName</code>, never from a filename glob.</p>
-<p>The backend builds a native type from the manifest's <code>declared</code> section and loads no assembly to do so. Before the
-first use of the type on a pool process, the pool describes the assembly beside the manifest and the backend compares
-the answer with the section: an assembly that exports no plugin of the manifest's type id is refused <code>type_not_found</code>,
-one that differs anywhere is refused <code>declaration_mismatch</code> naming the member path, and either refusal is audited as
-<code>plugin.load.rejected</code>. A hand-edited on-disk manifest is obeyed as far as it matches its assembly, which is inside the
-trust model; a swapped artifact is still caught by the assembly watcher's hash (within an hour when its length and
-timestamp are preserved) and, on a pool process that has not described it, by that comparison.</p>
+<p>The backend builds a native type from the manifest's <code>declared</code> section and loads no assembly to do so. Before the first
+use of the type in a pool, the pool describes the assembly in its fetched copy of the build, which holds no manifest,
+and the backend compares the answer with the section: an assembly that exports no plugin of the manifest's type id is
+refused <code>type_not_found</code>, one that differs anywhere is refused <code>declaration_mismatch</code> naming the member path, and either
+refusal is audited as <code>plugin.load.rejected</code>. A hand-edited on-disk manifest is obeyed as far as it matches its
+assembly, which is inside the trust model; a swapped artifact is still caught by the assembly watcher's hash (within an
+hour when its length and timestamp are preserved) and, in a pool that has not described it, by that comparison.</p>
 <h3 id="one-artefact-several-builds">One artefact, several builds</h3>
 <p>A release is either flat (one entry assembly at the top of the layer, with top-level <code>sha256</code>, <code>signature</code> and
 <code>minSdkVersion</code>) or a list, written by <code>reeve-plugindev pack</code> (the <code>Reeve.PluginDev</code> dotnet tool, released with <a href="https://github.com/reeve-iot/reeve-sdk">the SDK</a>). A list's OCI layer holds one directory per target framework plus the manifest at
@@ -784,6 +808,10 @@ it flags the instance for re-authorisation (<code>plugin.oauth.reauth_required</
 <td><code>pluginTypeId</code> was declared with leading or trailing whitespace. Storage trims it, so admitting it would file the plugin under a different identity. Readers still parse such a manifest — only the install refuses.</td>
 </tr>
 <tr>
+<td><code>non_canonical_plugin_type_id</code></td>
+<td><code>pluginTypeId</code> has an upper-case letter. A plugin type id is lower case, and the host compares it exactly everywhere; the detail names the lower-case form to declare.</td>
+</tr>
+<tr>
 <td><code>reserved_storage_namespace</code></td>
 <td><code>pluginTypeId</code> contains <code>:</code> or is <code>.</code> or <code>..</code>. The type id is the plugin's object-storage namespace, and <code>:</code> belongs to the host's <code>core:</code> namespaces; WASM registration refuses such an id as well.</td>
 </tr>
@@ -855,9 +883,25 @@ it flags the instance for re-authorisation (<code>plugin.oauth.reauth_required</
 <td><code>rate_limited</code></td>
 <td>The upstream provider returned a rate-limit response outside the retry budget.</td>
 </tr>
+<tr>
+<td><code>no_plugin_pool</code></td>
+<td>No plugin pool exists. Every install and update, a WASM plugin's included, is refused until a pool exists.</td>
+</tr>
+<tr>
+<td><code>install_pool_required</code></td>
+<td>A native type with no placement was installed while no pool is the default and the request named none.</td>
+</tr>
+<tr>
+<td><code>install_pool_differs</code></td>
+<td>The request named a pool other than the one the native type already runs in.</td>
+</tr>
+<tr>
+<td><code>install_pool_unknown</code></td>
+<td>The pool the request named does not exist.</td>
+</tr>
 </tbody>
 </table></div>
-<p>The reason also sets the HTTP status of an install. <code>release_not_found</code> and <code>repository_not_found</code> answer 404. <code>install_in_progress</code>, <code>host_builds_mixed</code>, <code>fleet_size_unset</code> and <code>instance_deleted</code> answer 409. <code>instance_not_named</code> answers 400. <code>host_membership_unconfirmed</code> and <code>artifact_store_migrating</code> answer 503. Every other reason answers 422. A manual repository sync answers 404 for <code>repository_not_found</code>, 409 for <code>install_in_progress</code>, 503 for <code>replica_not_serving</code> and 422 otherwise.</p>
+<p>The reason also sets the HTTP status of an install. <code>release_not_found</code> and <code>repository_not_found</code> answer 404. <code>install_in_progress</code>, <code>host_builds_mixed</code>, <code>fleet_size_unset</code>, <code>instance_deleted</code>, <code>no_plugin_pool</code>, <code>install_pool_required</code> and <code>install_pool_differs</code> answer 409. <code>instance_not_named</code> answers 400. <code>host_membership_unconfirmed</code> and <code>artifact_store_migrating</code> answer 503. Every other reason answers 422. A manual repository sync answers 404 for <code>repository_not_found</code>, 409 for <code>install_in_progress</code>, 503 for <code>replica_not_serving</code> and 422 otherwise.</p>
 <h2 id="what-an-operator-will-meet">What an operator will meet</h2>
 <div class="table-wrap"><table>
 <thead>
