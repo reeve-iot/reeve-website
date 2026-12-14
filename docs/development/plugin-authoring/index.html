@@ -743,7 +743,8 @@ are registered in the backend from the pool's description, under the rule that t
 own (see <a href="../../reference/automation-and-workflows/#triggers">Triggers</a>), and its triggers (see <a href="#triggers-of-a-pooled-type">triggers of a pooled
 type</a>), workflow blocks (see <a href="#blocks-of-a-pooled-type">blocks of a pooled type</a>),
 configuration flows, repair flows and instance action flows run in the pool. A flow step sees the host
-services of the plugin except the ones that belong to an instance (see &quot;Multi-step configuration&quot;). Keep long-lived
+services of the plugin except the ones that belong to an instance (see &quot;Multi-step configuration&quot;); an action step's
+audit sink, logger, issue registry, data protector and own-device event sink are its instance's. Keep long-lived
 connections in the instance.</p>
 <h3 id="reporting-plugin-issues">Reporting plugin issues</h3>
 <p><code>RaiseIssueAsync(code, severity, message, ...)</code> and <code>ClearIssueAsync(code, ...)</code> report one issue per plugin instance and code. Use <code>IssueReport</code> to scope an issue to a device or node and attach a documentation link. The subject becomes part of the alert's identity, so clear the same subject with <code>ClearIssueAsync(code, subject, cancellationToken)</code>. A code the host maps to a core alert kind (such as <code>plugin.secret_unreadable</code>, <code>plugin.roll_incomplete</code> or <code>workload.diagnostic</code>) has a fixed identity: a non-blank subject on it, raised or cleared, throws <code>ArgumentException</code>. A <code>DocsUrl</code> must be an absolute HTTPS URL, and other links are rejected with <code>ArgumentException</code>.</p>
@@ -768,7 +769,15 @@ across moves, such as a shared-subscription group name.</p>
 cache separately: an instance has one, and a plugin that runs in a pool also has one per open scope of its type. An
 entry that states no <code>Size</code> counts as 1. Set <code>Size</code> to count an entry as more, in the same unit. A <code>Set</code> past the limit
 stores nothing and a later read is a miss, so treat the cache as a hint, never as the only copy.</p>
-<p>The host releases the cache, the HTTP handler behind the clients you were vended, MQTT connections and device-state feed subscriptions when the instance stops and when a config-flow or action-flow step's <code>SubmitAsync</code> returns. Never keep any of those past that call, including from a background task you start. The audit sink, logger, issue registry, data protector and own-device event sink hold nothing to release and stay usable, so a background run may keep writing audit rows through <code>context.HostServices.AuditSink</code>. A client you were vended also stops working once its facade is released, for instance after a grant change rebuilds it.</p>
+<p>The host releases the cache, the HTTP handler behind the clients you were vended, MQTT connections and device-state feed
+subscriptions when the instance stops and when a config-flow or action-flow step's <code>SubmitAsync</code> returns. Never keep any
+of those past that call, including from a background task you start. The audit sink, logger, issue registry, data
+protector and own-device event sink hold nothing to release and stay usable, so a background run may keep writing audit
+rows through <code>context.HostServices.AuditSink</code>. In a <a href="../../operations/plugin-pools/">plugin pool</a> these five come from
+the running instance for an action-flow step, so they last as long as the instance. A config-flow step there has no
+instance behind it, so all of its host services end when its <code>SubmitAsync</code> returns: write the audit rows and logs of a
+config flow before the step returns. A client you were vended also stops working once its facade is released, for
+instance after a grant change rebuilds it.</p>
 <p>The facade has no service provider, scope factory, raw data-protection provider, raw HTTP client factory or raw distributed-cache connection. Outbound HTTP goes through the vended, allowlisted client. The distributed cache is a narrow surface with a per-instance key namespace, string values and bounded expiry, and no compare-and-swap, so do not build a leader election on it.</p>
 <h3 id="reporting-device-state">Reporting device state</h3>
 <p>The framework stamps every write with its own clock, so you do not have to order or space out calls. Two things are worth knowing.</p>
