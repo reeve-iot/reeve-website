@@ -42,6 +42,7 @@ NAV = [
         ("operations/README.md", "Overview"),
         ("operations/deployment.md", "Deployment"),
         ("operations/configuration.md", "Configuration"),
+        ("operations/plugin-pools.md", "Plugin pools"),
         ("operations/managed-configuration.md", "Managed configuration"),
         ("operations/workloads-configuration.md", "Workloads configuration"),
         ("operations/helm-values.md", "Helm chart settings"),
@@ -135,7 +136,12 @@ NAV = [
 # sentences a dropped link would leave broken are rewritten here. Each source text must match exactly, so
 # a reworded page is reported instead of silently publishing the reference.
 INTERNAL_DIRS = ("adr/",)
-SOURCE_EDITS = {}
+SOURCE_EDITS = {
+    CHANGELOG: [
+        ("docs/operations/configuration.md#the-default-pool-process",
+         "docs/operations/configuration.md#the-pool-processes"),
+    ],
+}
 MARK = ""
 BLOCK = re.compile(r"<(p|li|td|th)\b[^>]*>((?:(?!<(?:p|li|td|th)\b).)*?)</\1>\n?", re.S)
 LIST_ITEM_HEAD = re.compile(r"<li>((?:(?!<(?:p|li|ul|ol)\b).)*?)(?=<(?:ul|ol)\b)", re.S)
