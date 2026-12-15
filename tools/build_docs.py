@@ -62,6 +62,7 @@ NAV = [
         ("architecture/plugins.md", "Plugins"),
         ("architecture/integrations.md", "Integrations"),
         ("architecture/workloads.md", "Workloads"),
+        ("architecture/applications.md", "Applications"),
         ("architecture/clients.md", "Clients"),
         ("architecture/cluster.md", "Cluster"),
         ("architecture/applied-snapshots.md", "Applied snapshots"),

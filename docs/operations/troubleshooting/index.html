@@ -87,6 +87,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -1246,8 +1247,8 @@ dialog that sent the request, which stays open.</p>
 <tr>
 <td><code>not_pool_host</code></td>
 <td>409</td>
-<td>The host is clustered, the pool connects and this replica holds no session of it, and the request for an assignment could not be forwarded: the text says that no replica hosts the pool now, that its host is not known now, or names a host that has no process to forward to or is this replica. The host itself answers it when it lost the pool's session before the verification</td>
-<td>Check that the pool is connected on the Pools tab and send the request again; &quot;not known&quot; means the replicas' status reports cannot be read. A call for a running instance is forwarded to the host and is refused with this code only when this replica names no host or no entry for it</td>
+<td>The host is clustered, the pool connects and this replica holds no session of it, and the request for an assignment could not be forwarded: the text says that no replica reports the pool now and to check that the pool's host is running with its token before trying again, that whether it is connected cannot be told now and to try again shortly, or names a host that has no process to forward to or is this replica. The host itself answers it when it lost the pool's session before the verification</td>
+<td>Check that the pool's host is running with its token and send the request again; &quot;cannot be told now&quot; means the replicas' status reports cannot be read, so wait a moment and try again. A call for a running instance is forwarded to the host and is refused with this code only when this replica names no host or no entry for it</td>
 </tr>
 <tr>
 <td><code>not-host</code>, <code>host_fenced</code>, <code>build_mismatch</code>, <code>forward_not_taken</code>, <code>forward_refused</code>, <code>forward_request_too_large</code> at the assignment of a type</td>
@@ -1697,8 +1698,9 @@ replica that never serves starts no instance.</li>
 </tbody>
 </table></div>
 <h3 id="workload-rows-without-a-plugin-instance">Workload rows without a plugin instance</h3>
-<p>The orphaned-workload sweep removes workload rows whose plugin instance is gone; the workloads schema has no foreign
-key back to plugin instances, so nothing else notices one. It runs on the leader only, every
+<p>The orphaned-workload sweep removes workload rows whose owner, a plugin instance or an application, is gone; the
+workloads schema has no foreign key back to either, so nothing else notices one. A pass is refused while there is
+no plugin instance and no application at all, since every row would then read as orphaned. It runs on the leader only, every
 <code>Workloads:OrphanSweep:Interval</code> (5 minutes), and tears a row down only when it sees the same row on two consecutive
 passes, so an orphan survives about two intervals and a restore caught mid-flight is not mistaken for a leak. When
 more than <code>Workloads:OrphanSweep:MaxOrphansPerPass</code> (5) rows qualify in one pass, it reports them and acts on none:

@@ -87,6 +87,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -184,14 +185,10 @@ contain <code>reeve</code>. <code>fullnameOverride</code> replaces it. The backe
     repository: ghcr.io/reeve-iot/reeve-frontend
     tag: &quot;&quot;
     pullPolicy: IfNotPresent
-adapters:
-  matterBridge:
-    image:
-      repository: ghcr.io/reeve-iot/reeve-matter-bridge
 </code></pre>
 <p>An empty tag runs the release the chart belongs to (the chart's <code>appVersion</code>). Do not run <code>latest</code>: it is the newest
-release, which can move past the chart. <code>image.backend.digest</code>, <code>image.frontend.digest</code> and
-<code>adapters.matterBridge.image.digest</code> (<code>sha256:&lt;64 hex&gt;</code>) name an image by digest instead of by tag. The pod image, and
+release, which can move past the chart. <code>image.backend.digest</code> and <code>image.frontend.digest</code>
+(<code>sha256:&lt;64 hex&gt;</code>) name an image by digest instead of by tag. The pod image, and
 the migration Job's, is then <code>repository@digest</code>, and a digest wins over a tag that is also set. A malformed digest
 fails the render.</p>
 <p>Installing or upgrading the chart does not roll anything you did not ask for. You move to a release by moving your
@@ -628,22 +625,17 @@ database:
 <p>Secret-backed sources are mounted read-only and passed to Reeve as <code>&lt;NAME&gt;_FILE</code>. The chart never puts these values in
 container environment variables. Two configured sources for one setting fail the render.</p>
 <p>The auxiliary secrets take the same four non-reference sources (<code>value</code>, <code>existingSecret</code>, <code>externalSecret</code>, <code>file</code>):
-<code>adapters.matterBridge.workloadTokenSource</code>, <code>adapters.matterBridge.dacKeySource</code>,
-<code>cameras.mediaPlane.auth.passwordSource</code> and <code>cameras.mediaPlane.ingest.secretSource</code>. A <code>file</code> source for the Matter
-bridge or the media plane must also be mounted into that pod through its <code>extraVolumes</code> and <code>extraVolumeMounts</code>, and
+<code>cameras.mediaPlane.auth.passwordSource</code> and <code>cameras.mediaPlane.ingest.secretSource</code>. A <code>file</code> source for the media
+plane must also be mounted into that pod through its <code>extraVolumes</code> and <code>extraVolumeMounts</code>, and
 the backend needs it too where it reads the same value (<code>backend.extraVolumes</code>, <code>backend.extraVolumeMounts</code>).</p>
 <ul>
-<li>The Matter bridge and the backend receive the workload token as <code>REEVE_WORKLOAD_TOKEN_FILE</code> and
-<code>MatterBridge__WorkloadToken_FILE</code>.</li>
-<li>The bridge's DAC key is delivered as <code>MATTER_DAC_KEY_FILE</code>. <code>dacKeySource.file</code> names a path already mounted into the
-sidecar.</li>
 <li>MediaMTX's password is read from a mounted file by an init container that writes the runtime configuration into an
 <code>emptyDir</code>. It is never set in the MediaMTX environment.</li>
 <li>The media plane's ingest secret is read only by the backend. MediaMTX receives a per-camera credential derived from
 it.</li>
 </ul>
-<p><code>ref</code> is refused for <code>redis.external.password</code>, <code>metrics.bearerToken</code>, the Matter bridge workload token and DAC key,
-and the media plane's password and ingest secret. The Matter bridge and MediaMTX do not resolve provider references,
+<p><code>ref</code> is refused for <code>redis.external.password</code>, <code>metrics.bearerToken</code> and the media plane's password and ingest
+secret. MediaMTX does not resolve provider references,
 and the other values have no consumer that does. With the ServiceMonitor enabled, Prometheus reads the metrics bearer
 token from a Kubernetes Secret, so the chart rejects a <code>file</code> source there.</p>
 <h3 id="placeholders-the-chart-rejects">Placeholders the chart rejects</h3>

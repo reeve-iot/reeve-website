@@ -87,6 +87,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -372,6 +373,56 @@ new host reports, one or two status intervals after the pool connected, and it c
 <p>The migration adds the column <code>plugin_pools.required_processes</code>, 1 for every pool; an earlier build of this release
 ignores it. A clustered install takes <a href="../configuration/"><code>Plugins:Pools:EgressProxy</code></a> on every replica, each advertising
 its own address, so a type that holds <code>http.outbound</code> runs in a pool there.</p>
+<h3 id="the-matter-bridge-is-a-reeve-application">The Matter bridge is a Reeve application</h3>
+<p>The chart and the Compose files no longer run the Matter bridge: Reeve deploys it as an
+<a href="../matter-bridge/#deploying-it">application</a> through its workload provider. An install that ran the chart's bridge
+(<code>adapters.matterBridge</code>) or the Compose <code>matter-bridge</code> profile:</p>
+<p>An install upgraded with <code>--reuse-values</code> carries the previous chart's default <code>adapters</code> block even if it never
+enabled the bridge, and the new chart refuses it: upgrade with <code>-f values.yaml</code>, or with
+<code>--reset-then-reuse-values</code>.</p>
+<ol>
+<li>To keep the ecosystems' pairings, stop the old bridge first and keep it stopped: on the chart
+<code>kubectl scale deployment &lt;fullname&gt;-matter-bridge --replicas=0</code>, on Compose <code>docker compose stop matter-bridge</code>.
+Once it has exited, copy its <code>/data/matter-bridge</code> out before the upgrade (on the chart, the PersistentVolumeClaim
+<code>&lt;fullname&gt;-matter-bridge-fabric</code>; on Compose, the <code>matter-bridge-fabric</code> volume). A pairing made while the bridge
+still ran after the copy would be missing from it. A bridge that ran with a production attestation identity keeps
+no pairings this way: the application announces the test identity, and controllers pin a fabric's vendor identity,
+so commission it again in every ecosystem instead.</li>
+<li>Chart: remove the <code>adapters</code> block from your values. The chart refuses any <code>adapters</code> value and says so. The
+upgrade then deletes the bridge's Deployment, its token Secret and its PersistentVolumeClaim.</li>
+<li>Compose: remove <code>MATTER_BRIDGE_WORKLOAD_TOKEN</code>, <code>FEATURES_MATTER_BRIDGE</code> and the other <code>MATTER_BRIDGE_*</code> variables
+from <code>.env</code>, take <code>docker-compose.matter-bridge-secrets.yml</code> and <code>docker-compose.matter-dac-key-secrets.yml</code> out of
+<code>-f</code> and <code>COMPOSE_FILE</code>, and delete <code>secrets/matter-bridge-workload-token</code> and <code>secrets/matter-dac-key</code>. Run
+<code>docker compose up -d --remove-orphans</code> once to remove the old <code>matter-bridge</code> container. The <code>matter-bridge-fabric</code>
+volume stays until you remove it with <code>docker volume rm</code>.</li>
+<li>Deploy the bridge from <strong>Admin, Matter Bridge, Overview</strong>. It keeps its fabric on a volume of its own, the
+workload's <code>fabric</code> volume. To keep the pairings, stop it from the same card, put the copied contents on that
+volume and start it; otherwise commission it again in every ecosystem. What Reeve stored, such as which devices are
+exposed and their names, stays either way.</li>
+</ol>
+<p>The backend no longer reads <code>MatterBridge:WorkloadToken</code> or <code>Features:MatterBridge</code>. A
+<code>MatterBridge__WorkloadToken_FILE</code> left in the environment is named in the start-up warning about unknown secret files.
+The panel and the app show the bridge as deployed while its application exists. The application runs the test
+attestation chain only, so an install whose bridge ran with a production attestation identity cannot keep it.</p>
+<h3 id="the-workloads-library-is-180">The workloads library is 1.8.0</h3>
+<p>A workload asks its provider for features, and a feature the provider lacks no longer blocks it: it runs with a
+fallback that the workload panel and the preflight report (<a href="../../architecture/workloads/#three-providers-one-manifest">workloads</a>).
+Some workloads are applied once after the upgrade:</p>
+<ul>
+<li>A workload under <code>health.mode: http</code> gets its HTTP probes on Kubernetes and on the Manual provider's Kubernetes
+manifest and Helm values; a Manual install gets them when you render the artifact again and redeploy it. A
+workload whose declared paths do not answer is restarted by its liveness probe and never becomes ready: fix the
+paths in the manifest.</li>
+<li>On Docker, a per-node workload runs as one instance, operator config-map mounts and an <code>unsupportedPodPatch</code> are
+skipped, and <code>http</code> health follows the container's state. A <code>scan-per-node</code> workload creates nothing and is
+<code>Healthy</code> with a message that the scan is skipped.</li>
+</ul>
+<p>A manifest that declares <code>health.mode: http</code> without a path, a health path that does not start with <code>/</code>, or <code>http</code>
+health on a <code>scan-per-node</code> workload is refused at install and update. An <code>unsupportedPodPatch</code> that sets a DaemonSet
+<code>updateStrategy.type</code> other than <code>RollingUpdate</code> is refused at its next apply, a rollback included: remove the
+strategy from the patch. Kubernetes reports a workload ready only once the applied revision has rolled out, so an
+update's health gate waits for the new pods.</p>
+<p>The migration adds a nullable column to the workload instances, which a build one release back ignores.</p>
 <h3 id="migrations-that-refuse">Migrations that refuse</h3>
 <p>A migration that meets data it cannot resolve stops rather than guess, and applies nothing. The changelog names a release whose migration can do that, with the query that finds the offending rows beforehand.</p>
 <p>A database outside the recognised schema states of the cluster library is refused at boot with <code>ClusterConfigurationException</code> (<code>UnknownSchemaState</code>). Restore a backup taken by a Reeve release, or start from an empty database.</p>
@@ -591,7 +642,7 @@ kubectl scale statefulset/&lt;fullname&gt;-backend --replicas=&lt;replicaCount&g
 </table></div>
 <p>A stopping replica first finishes the requests it took from peers (5/16 of the timeout), then the cluster library drains. A custom manifest needs a grace period above the sum of 5/16 of the timeout plus <code>StopBudget</code> + <code>ProxyReadTimeout</code> + 2 x <code>RenewTimeout</code> (131 s with the defaults), and a shutdown timeout of at least that sum. The compiled default is 204 s, so only the grace period needs setting. A chart <code>backend.shutdown</code> pair below the sum does not render. With the defaults, 191 and 206 are the least that render, and the grace period is checked less the preStop sleep.</p>
 <h3 id="the-published-chart">The published chart</h3>
-<p>Every release tag publishes the chart as an OCI artifact, <code>oci://ghcr.io/reeve-iot/charts/reeve</code>, at a version equal to the tag without its <code>v</code> (<code>1.0.0</code>, or <code>1.1.0-rc.1</code> for a release candidate). Its default image tags are the tag's images, so pinning the chart version pins the images too. Only a release moves <code>latest</code>, never a candidate. <code>image.backend.digest</code>, <code>image.frontend.digest</code> and <code>adapters.matterBridge.image.digest</code> name an image by digest instead of by tag. A registry without TLS, such as a mirror you run, needs <code>--plain-http</code> (<code>helm pull oci://… --plain-http</code>, or an insecure OCI repository in Argo CD).</p>
+<p>Every release tag publishes the chart as an OCI artifact, <code>oci://ghcr.io/reeve-iot/charts/reeve</code>, at a version equal to the tag without its <code>v</code> (<code>1.0.0</code>, or <code>1.1.0-rc.1</code> for a release candidate). Its default image tags are the tag's images, so pinning the chart version pins the images too. Only a release moves <code>latest</code>, never a candidate. <code>image.backend.digest</code> and <code>image.frontend.digest</code> name an image by digest instead of by tag. A registry without TLS, such as a mirror you run, needs <code>--plain-http</code> (<code>helm pull oci://… --plain-http</code>, or an insecure OCI repository in Argo CD).</p>
 <h3 id="rolling-back-after-a-floor-raise">Rolling back after a floor raise</h3>
 <p>A release that gates a change raises the cluster's version floor above the build before it, and a release with a <code>ReeveRollFrom</code> raises it at start-up. An older replica then stays <code>joining</code> with the readiness reason <code>activation.version-floor</code> and never serves (<code>reeve_cluster_activation_refusals_total{reason=&quot;activation.version-floor&quot;}</code> rises).</p>
 <p>If the old build is below the release's <code>ReeveRollFrom</code>, there is no rollback: <a href="../backup-and-restore/#restoring">restore the backup taken before the upgrade</a>. Otherwise rolling forward is preferred, and going back is a full stop:</p>

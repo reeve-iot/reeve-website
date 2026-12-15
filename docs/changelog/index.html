@@ -87,6 +87,7 @@ GitHub
 <a href="../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -170,15 +171,43 @@ Versioning</a>. The SDK a Reeve provides is what a plugin manifest's SDK floor i
 checked against. The WebAssembly plugin ABI carries its own version, see
 <a href="https://github.com/reeve-iot/reeve-sdk/blob/main/wit/README.md">wit/README.md</a> in the SDK repository.</p>
 <h2 id="unreleased"><a href="https://github.com/reeve-iot/reeve/compare/v1.1.0...HEAD">Unreleased</a></h2>
-<h2 id="140---2026-12-15">[1.4.0] - 2026-12-15</h2>
-<p>Upgrading from 1.3.0:</p>
+<p>Upgrading:</p>
 <ul>
 <li>
-<p>The upgrade is a full stop: stop the fleet and start it on this release. <code>ReeveRollFrom</code> is 1.4.0, so no 1.3.0
-replica serves beside it. Coming from a 1.4.0 prerelease is a full stop as well.</p>
+<p><strong>The Matter bridge is a Reeve application.</strong> The backend deploys it through its workload provider from
+<code>api/applications</code> (<a href="../architecture/applications/">applications</a>, <a href="../operations/matter-bridge/#deploying-it">Matter
+bridge</a>), and recognizes its gateway session by the application's
+workload row. The chart no longer has <code>adapters.matterBridge</code> and refuses any <code>adapters</code> value, and Compose has no
+<code>matter-bridge</code> profile and no bridge secret overlays: stop the old bridge, deploy the application and move the old
+fabric volume's contents onto its <code>fabric</code> volume, or commission the ecosystems again, which a bridge that ran with
+a production attestation identity must do
+(<a href="../operations/upgrading/#the-matter-bridge-is-a-reeve-application">upgrading</a>).
+<code>MatterBridge:WorkloadToken</code> and <code>Features:MatterBridge</code> are no longer read: a seeded workload token no longer
+exists, and the clients show the bridge as deployed while its application exists. The application runs the test
+attestation chain only, and its <code>healthPort</code> parameter (8090) keeps the health endpoint off the backend's ports on
+the host network.</p>
 </li>
 <li>
-<p>The images carry the tags <code>1.4.0</code>, <code>1.4</code> and <code>1</code>, and <code>latest</code> moves to 1.4.0.</p>
+<p>The workloads library is 1.8.0 (<a href="../operations/upgrading/#the-workloads-library-is-180">upgrading</a>). A
+workload that asks for a feature its provider lacks deploys with a reported fallback instead of being refused: the
+workload panel lists each degradation, the preflight carries a non-blocking <code>feature-degraded:&lt;feature&gt;</code> check per
+degradation, and the orchestrator settings list each provider's feature support. Kubernetes renders <code>http</code> health
+as kubelet probes and reports a workload ready only once the applied revision has rolled out, so workloads under
+<code>http</code> health and per-node, config-map, pod-patch and <code>http</code> workloads on Docker are applied once after the
+upgrade. <code>http</code> health needs a path that starts with <code>/</code>. The library's <code>workload.replicas</code> parameter is not
+offered: the forms do not show it, and every workload runs one replica.</p>
+</li>
+<li>
+<p>The workloads library is 1.7.0. Every workload is applied once more after the upgrade: Docker containers are
+recreated, Kubernetes pods roll, and Manual workloads show an update to redeploy.</p>
+<ul>
+<li>The user a workload container runs as is the operator's choice. A container with no <code>security.runAsUser</code> runs as
+the user its image names, which may be root. Docker no longer falls back to <code>65532:65532</code> or refuses an image with
+a named <code>USER</code>, and Kubernetes sets <code>runAsNonRoot</code> only together with a non-zero <code>security.runAsUser</code>. Set
+<code>security.runAsUser</code> (and <code>security.runAsGroup</code>, <code>security.fsGroup</code>) on a plugin's workload to keep it off root.</li>
+<li><code>security.readOnlyRootFilesystem</code> makes a workload's root filesystem read-only, and a manifest may declare
+bounded in-memory <code>scratch</code> directories for the places it writes.</li>
+</ul>
 </li>
 <li>
 <p>The heartbeat of a pool session moved from <code>Plugins:Pools:Default:HeartbeatSeconds</code> to
@@ -420,6 +449,17 @@ dropped.</li>
 </ul>
 <h3 id="added">Added</h3>
 <ul>
+<li><strong>Applications.</strong> Workload groups Reeve ships and deploys itself, apart from plugins, with their own consent, start
+and stop, removal that keeps the data by default, and boot-time enforcement. A type may be single per installation,
+and a plugin with an application type's id gets no instance (<a href="../architecture/applications/">applications</a>).</li>
+<li><strong>Deploying the Matter bridge from its tab.</strong> While the bridge is not deployed, the Matter Bridge Overview tab offers
+its settings, a review of what it needs and the deploy. Once it is deployed, the same card stops, starts, removes and
+reconfigures it (<a href="../operations/matter-bridge/#deploying-it">Matter bridge</a>).</li>
+<li><strong>Updating an application.</strong> An application keeps the manifest it was deployed with until the operator updates it.
+When a Reeve upgrade ships another version of its type, the Matter Bridge Overview card offers a review of the new
+version's settings and requirements and starts the update, which the workload update walk applies and rolls back
+when the bridge does not become healthy (<a href="../architecture/applications/#updating">applications</a>, <a href="../operations/matter-bridge/#updating-the-bridge">Matter
+bridge</a>).</li>
 <li><strong>Reeve SDK 1.6.0.</strong> The host provides SDK 1.6.0, so a plugin whose manifest requires it installs. The SDK adds the
 <code>Chime</code> device type and the sensor readings <code>rainDetected</code> and <code>freezeDetected</code>.</li>
 <li><strong>Chimes.</strong> A <code>Chime</code> device (<code>chime.command</code> with the token <code>play</code>, <code>chime.sound</code>, <code>chime.enabled</code>) plays a sound once
@@ -693,6 +733,10 @@ copy</a>. For such a plugin
 </ul>
 <h3 id="fixed">Fixed</h3>
 <ul>
+<li>The mobile app's Devices tab has &quot;+ Add device&quot;, which opens pairing. No screen of the app led to pairing,
+so a Matter device could be paired from the phone only through the launcher shortcut.</li>
+<li>A workload parameter form shows a manifest's integer and boolean defaults. It showed only text defaults, so an
+integer parameter started empty.</li>
 <li>Adding a blueprint, widget or resource index repository whose host is refused names the host and the list that
 refuses it: the egress allowlist (the panel, or <code>Managed:Egress</code>) or <code>Repositories:AllowedHosts</code>. A blueprint or
 widget repository said to use github.com or gitlab.com instead, and a resource index gave no reason.</li>
@@ -718,26 +762,35 @@ sink after the step returns, as the SDK promises, so a background run started by
 device with the Matter plugin in a pool failed at once with <code>The host services of type:matter are disposed</code>. These
 are now the instance's, so the device events and issues of an action step in a pool reach the instance, where they
 were dropped.</li>
-</ul>
-<h2 id="140-rc4---2026-12-14">[1.4.0-rc.4] - 2026-12-14</h2>
-<p>The fourth prerelease of 1.4.0, for testing. It is not meant for production.</p>
-<ul>
-<li>This build carries what the <a href="https://github.com/reeve-iot/reeve/blob/v1.4.0-rc.4/CHANGELOG.md#unreleased">Unreleased section at its tag</a>
-lists. Against 1.4.0-rc.3 a refused blueprint, widget or resource index repository names the host and the list that
-refuses it, and a refused repository credential host lists the forms a host takes.</li>
-<li>Everything the 1.4.0-rc.1 section below says holds for this build. Moving from 1.4.0-rc.3 to it is a full stop: stop
-the fleet and start it on this build.</li>
-<li>The images carry only the tag <code>1.4.0-rc.4</code>, and <code>latest</code> stays on 1.3.0.</li>
-</ul>
-<h2 id="140-rc3---2026-12-14">[1.4.0-rc.3] - 2026-12-14</h2>
-<p>The third prerelease of 1.4.0, for testing. It is not meant for production.</p>
-<ul>
-<li>This build carries what the <a href="https://github.com/reeve-iot/reeve/blob/v1.4.0-rc.3/CHANGELOG.md#unreleased">Unreleased section at its tag</a>
-lists. Against 1.4.0-rc.2 it fixes a host that is stopped again after it was disposed: the publisher that forwards
-device state changes to plugin pools on other replicas failed that stop with <code>ObjectDisposedException</code>.</li>
-<li>Everything the 1.4.0-rc.1 section below says holds for this build. Moving from 1.4.0-rc.2 to it is a full stop: stop
-the fleet and start it on this build.</li>
-<li>The images carry only the tag <code>1.4.0-rc.3</code>, and <code>latest</code> stays on 1.3.0.</li>
+<li>Creating, editing, enabling, disabling and deleting an automation, and adding, changing or removing its triggers,
+are audited as <code>automation.created</code>, <code>automation.updated</code>, <code>automation.enabled_changed</code>, <code>automation.deleted</code> and
+<code>automation.trigger.added</code>, <code>automation.trigger.updated</code>, <code>automation.trigger.removed</code>. They were not. A trigger
+entry names the trigger type and never its configuration, so a webhook secret does not reach the audit trail.</li>
+<li>Syncing a resource index by hand carries on when the operator leaves the page. It ran on the request, so leaving
+cancelled the child repository syncs and the marketplace kept showing stale versions. It now runs until it finishes,
+the ten-minute limit passes or the backend stops, as a plugin repository sync does. An audit entry for an action
+that was carried out is written even when the request that caused it was aborted, within a ten-second limit.</li>
+<li>Moving a plugin type to a pool that no replica reports is refused with <code>not_pool_host</code> and a text that says so and
+to check that the pool's host is running with its token and try again. When the replicas' reports cannot be read it
+says that whether the pool is connected cannot be told now and to try again shortly. The text talked of replicas twice
+and named no next step.</li>
+<li>A device command a plugin in a pool refuses reads &quot;The command was not carried out: &quot; and the plugin's message, where it
+began the message with the plugin's exception class name. The class name stays in the backend log. The status stays 502
+with <code>device.command.failed</code>, as a plugin's refusal is not told apart from other failures.</li>
+<li>Updating a plugin keeps an optional permission the operator declined declined. The update listed every requested
+permission that was not granted as new and ticked it, so clicking through granted it. Only what the new version asks
+for and the installed one did not is listed as new, an optional ask starts unticked, and a declined optional
+permission is named as staying off. Newly requested device types and hosts start unticked as well. A grant of all
+hosts or all device types covers every named host or type the new version requests: it is no new ask and the update
+keeps those entries granted. An update whose current grant could not be read is blocked with a retry, where it would
+have replaced the grant by the required permissions alone.</li>
+<li>The device pickers of the scene editor, the chart widget's series editor, the utility meter dialog and the audit log
+actor filter tell entries with the same name apart, and a filter lists only the matching ones. The scene editor's
+picker also shows each device's type and room. Same-named entries showed as repeated or wrong options, and picking
+one could select another device.</li>
+<li>Deleting or exporting a workflow that the server refuses shows the server's reason, such as a workflow a blueprint
+installed. The dialog closed without a word.</li>
+<li>A required field of a plugin form or a workload parameter shows one asterisk, not two.</li>
 </ul>
 <h2 id="140-rc2---2026-12-14">[1.4.0-rc.2] - 2026-12-14</h2>
 <p>The second prerelease of 1.4.0, for testing. It is not meant for production.</p>

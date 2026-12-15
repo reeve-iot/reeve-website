@@ -87,6 +87,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -217,7 +218,7 @@ GitHub
 <p>A navigation item is visible when the user holds at least one of its <code>requiredPermissions</code> and, if it has <code>requiredFeature</code>, the backend reports that feature enabled in <code>CurrentUser.features</code>.</p>
 <ul>
 <li>List both the view and the manage permission when either should reach the item.</li>
-<li>The Matter Bridge page and the workload-plane documentation page are not feature-gated, because the flag is set by the same Helm value that deploys the sidecar.</li>
+<li>The Matter Bridge page and the workload-plane documentation page are not feature-gated. The Matter Bridge page is where the bridge is deployed, and <code>features.matterBridge</code> is true only once its application exists.</li>
 <li>Groups are keyed by label. Reuse the label to join an existing group. A group left with no items is dropped.</li>
 <li>Route-to-tab matching takes the longest matching prefix. Start matches by equality.</li>
 </ul>
@@ -529,6 +530,9 @@ dotnet run --project backend/contracts-codegen -- check      # CI: fails when a 
 <li>Never edit a generated file.</li>
 <li>Member names, nullability and conditional omission follow the types as the host serialises them. A response object is a plain <code>z.object</code>, so an unknown key is stripped.</li>
 <li>A request schema carries the DataAnnotations bounds of its C# type.</li>
+<li>A type belongs to the area that registers it as a root, and so does every type reached only through it. A type
+reached from the roots of two areas belongs to the first of them by name, and the other imports it. Areas that would
+import each other fail the generator.</li>
 <li>Tolerances are per-member overrides in the area file, each with its reason: <code>Optional</code>, <code>LooseEnum</code>, <code>Default</code> and <code>DefaultEmpty</code>.</li>
 <li>A schema the frontend narrows (a C# string the UI keys on as an enum, a check across members) lives in the area's hand-written module, which extends the generated schema and says why.</li>
 </ul>
@@ -613,6 +617,8 @@ dotnet run --project backend/contracts-codegen -- check      # CI: fails when a 
 <ul>
 <li>Re-send the instance's display name and enabled state. Omitting the name renames the live instance.</li>
 <li>Omit <code>config</code> until the operator edits a field. Prefill only declared parameter names.</li>
+<li>The update consent lists only what the new version requests and the installed version did not (permissions, device types, hosts). The installed version's requests come from <code>GET api/plugins/types/{id}/permissions</code>.</li>
+<li>A new optional ask starts unticked. A required ask that is not granted is ticked and locked. The grant sent is the grants the operator holds, plus the ticked asks, limited to what the new version requests. An optional permission the operator declined stays declined and is named as &quot;not granted&quot;.</li>
 </ul>
 <p>Other rules:</p>
 <ul>
@@ -727,6 +733,7 @@ card.</li>
 <li>A stored value no longer advertised keeps its chip and is named stale.</li>
 <li>&quot;Scene activated&quot; appears only when every action ran. Skips are counted per action for operators and per device for residents.</li>
 <li>Disabled scenes are listed in Basic and cannot be activated.</li>
+<li>The action editor's device picker keys options by device id and shows device type and room under the name, because the endpoints of one Matter node share the node's name. Any picker over devices keys by id, never by label.</li>
 </ul>
 <h2 id="basic-start-screen">Basic Start screen</h2>
 <h3 id="tiles-and-optimistic-commands">Tiles and optimistic commands</h3>
