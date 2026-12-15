@@ -1265,8 +1265,12 @@ input (webhook bodies, device payloads) into a script without strict validation.
 recompiling, so a full cache never fails a run. Each compilation's code lives in a collectible load context that is
 released once nothing references it, so a rarely run script costs compile time, not permanent memory.</p>
 <p><code>#r</code> is refused at compile time. A script can use only the assemblies in
-<a href="https://github.com/reeve-iot/reeve/blob/main/backend/src/Reeve.Infrastructure/Automations/Scripting/CSharpScriptEnvironment.cs"><code>CSharpScriptEnvironment</code></a>
-(the editor's cheatsheet lists them) and the host assemblies those depend on.</p>
+the SDK's <code>Reeve.PluginAbstractions.CSharpScriptEnvironment</code> (the editor's
+cheatsheet lists them) and the host assemblies those depend on.</p>
+<p>A script reads its inputs from <code>Input</code> and writes its results to <code>Output</code>, both keyed by port name. A <code>Device</code> or
+<code>Room</code> port, a device subtype port included, carries a <code>DeviceRef</code> (<code>Reeve.Contracts.Devices</code>) or a <code>RoomRef</code>
+(<code>Reeve.Contracts.Household</code>), both imported, whose <code>Id</code> is the device's or room's id:
+<code>var lamp = (DeviceRef)Input[&quot;Lamp&quot;]!;</code> and then <code>await Host.GetDeviceAsync(lamp.Id)</code>.</p>
 <h2 id="concurrency">Concurrency</h2>
 <p>One coordinator per workflow decides what happens when a trigger fires while a run is in progress. <strong>The budget is per
 workflow, not per trigger</strong>: several triggers on one workflow share it. Trigger fires reach it through the replica's
