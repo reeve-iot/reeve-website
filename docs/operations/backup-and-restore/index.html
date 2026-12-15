@@ -341,8 +341,8 @@ entries left for a fabric that no longer exists and logs each one.</p>
 <p>Every value encrypted with ASP.NET Data Protection is bound to the key ring in PostgreSQL's
 <code>integration.data_protection_keys</code> table and to the application's Data Protection discriminator, which
 defaults to the content root. That covers plugin configuration secrets, automation trigger secrets,
-repository credentials, plugin OAuth tokens, encrypted integration and runtime settings, and workload
-password parameters (stored as <code>enc:v1:</code> values). Back up the database and restore the key table with those
+repository credentials, plugin OAuth tokens, encrypted integration and runtime settings, workload
+password parameters (stored as <code>enc:v1:</code> values) and the token of every plugin pool. Back up the database and restore the key table with those
 rows. A table-level restore that omits the key table, or rows moved to an installation with another
 discriminator, makes the encrypted values unreadable: restore the matching key rows and the application
 identity together, or enter the affected credentials again. With a KEK configured, the key ring is wrapped
@@ -354,6 +354,9 @@ secret again, then save.</li>
 <code>plugin.secret_unreadable</code> alert, which names the field. Enter the secret again and save: in the instance
 settings for a schema field, or through the instance's options flow for a field only a flow recorded (the
 settings form shows schema fields only). Or restore the matching key ring.</li>
+<li>A plugin pool whose token cannot be read is refused when Reeve applies its workload, with a text that says to give
+the pool a new token in the Pools tab. The new token restarts the pool's workload with it; with the Manual provider
+apply the pool's artifact again (<a href="../plugin-pools/#the-token-and-its-rotation">plugin pools</a>).</li>
 </ul>
 <h2 id="sharing-workflows-and-automations">Sharing workflows and automations</h2>
 <p>To copy workflows to another installation, export a workflow, or several together as a bundle, and import

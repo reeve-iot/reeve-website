@@ -179,7 +179,7 @@ GitHub
 <p>A single replica with the setting unset or <code>false</code> takes the direct path for these. Host-build comparison, owned work, held mutexes, <a href="#requests-between-replicas">requests between replicas</a> and <a href="#how-configuration-reaches-every-replica">how configuration reaches every replica</a> do not depend on the setting. The cluster library runs them at every replica count.</p>
 <h2 id="scaling-out">Scaling out</h2>
 <p><strong>Helm.</strong> Scale out in two upgrades. First set <code>coordination.clustered=true</code> while <code>replicaCount=1</code> and let that rollout finish. Then raise <code>replicaCount</code> to N, so the existing replica already runs with coordination before peers join.</p>
-<p><strong>Compose.</strong> Set <code>COORDINATION_CLUSTERED=true</code> and <code>REPLICA_ID=reeve-backend</code> in <code>.env</code> and run <code>docker compose up -d backend</code>. When it is healthy, apply <code>docker-compose.multi.yml</code> to start the peers. The base file defaults the id to <code>reeve-backend</code> and passes <code>COORDINATION_CLUSTERED=false</code> when the variable is unset. The overlay sets it to true and gives each peer its own id. Set <code>REEVE_POOL_GATEWAY_URL=http://balancer:8080</code> in <code>.env</code> when you apply it, so the pools dial the balancer (<a href="#plugin-pools">plugin pools</a>).</p>
+<p><strong>Compose.</strong> Set <code>COORDINATION_CLUSTERED=true</code> and <code>REPLICA_ID=reeve-backend</code> in <code>.env</code> and run <code>docker compose up -d backend</code>. When it is healthy, apply <code>docker-compose.multi.yml</code> to start the peers. The base file defaults the id to <code>reeve-backend</code> and passes <code>COORDINATION_CLUSTERED=false</code> when the variable is unset. The overlay sets it to true and gives each peer its own id.</p>
 <p><strong>Move Docker workloads first.</strong> The Docker workload provider is supported on a single backend only. Before either step, move every workload off Docker (switch it to Manual, or reinstall it on Kubernetes), set the workload provider to Automatic and drop <code>docker-compose.docker-workloads.yml</code>. A clustered backend refuses to start otherwise (see <a href="#the-docker-workload-provider">the Docker workload provider</a>).</p>
 <p><strong>Frontend fleet.</strong> The chart's <code>replicaCount</code> sizes the backend fleet and, unless overridden, the frontend fleet. Set <code>frontend.replicaCount</code> to scale the stateless SPA independently. Frontend pods prefer separate nodes by default, and <code>frontend.affinity</code> replaces that preference. The top-level <code>affinity</code> applies to backend pods only.</p>
 <h2 id="what-becomes-mandatory">What becomes mandatory</h2>
@@ -486,6 +486,10 @@ installed (<a href="../configuration/#the-pool-processes">configuration</a>).</p
 <td>the Matter bridge link (<code>matter-bridge-link</code>)</td>
 </tr>
 <tr>
+<td>Applications</td>
+<td><code>plugin-pool-follower</code>, which starts the plugin pools' update (<a href="../plugin-pools/#updating-the-pools">updating the pools</a>)</td>
+</tr>
+<tr>
 <td>Alerts and status (leader jobs)</td>
 <td><code>alert-maintenance</code>, <code>alert-delivery</code>, <code>cluster-workload-alert</code>, <code>replica-status-alert</code>, <code>replica-id-conflict-alert</code></td>
 </tr>
@@ -558,6 +562,10 @@ installed (<a href="../configuration/#the-pool-processes">configuration</a>).</p
 <tr>
 <td><code>blueprint-validation</code></td>
 <td>At its configured hour of the day, so a hand-over does not repeat it</td>
+</tr>
+<tr>
+<td><code>plugin-pool-follower</code></td>
+<td>Once at the start of the tenure, then every minute. It starts the plugin pools' update when it widens nothing (<a href="../plugin-pools/#updating-the-pools">updating the pools</a>)</td>
 </tr>
 <tr>
 <td><code>workload-storage-class-seed</code></td>
@@ -1181,7 +1189,7 @@ running.</p>
 <li>It does not take the workloads-engine mutex. It advertises the <code>safe-mode</code> capability before it joins, and the placer
 gives it no kind that forbids it. The trigger host, alert delivery, the OAuth refresh, the secret rotation, the
 blueprint, widget and resource-index syncs, the artifact-store repair, the Matter bridge link, the config-flow
-reconciliation and the baby monitor run on a peer. A lone replica in safe mode leaves those unowned and keeps running
+reconciliation, the baby monitor and <code>plugin-pool-follower</code> run on a peer. A lone replica in safe mode leaves those unowned and keeps running
 the database-only kinds.</li>
 <li>It runs no plugins, so a request that needs a plugin type loaded (starting a flow, creating an instance) is refused.</li>
 <li>OIDC answers 503 on the sign-in routes it still serves, so a federated sign-in whose challenge or callback lands there (Compose) fails and has to be retried. A login page loaded from it shows the password form and no provider button until a reload lands elsewhere. With local login disabled it accepts a password only from an account holding the Administrator role.</li>
@@ -1286,34 +1294,36 @@ dotnet Reeve.Api.dll --cluster-floor lower-protocol --protocol &lt;N&gt; --by &l
 <p>Reeve ships no broker, and scaling the backend scales none. Every replica's MQTT integrations connect to the broker named in the plugin instance's settings, so a highly available MQTT setup is a clustered broker of your own.</p>
 <h2 id="plugin-pools">Plugin pools</h2>
 <p>A <a href="../plugin-pools/">plugin pool</a> keeps one session with one backend, and on a clustered host the replica that
-admits the session hosts the pool. The pool dials the backend's address, so the load balancer chooses the replica and a
+admits the session hosts the pool. The pool dials the workload provider's gateway URL, so the load balancer chooses the
+replica and a
 second dial of the pool is refused with <code>pool_hosted_elsewhere</code> while the first host holds the pool's host slot. A
 clustered host accepts every part of a pool's life:</p>
 <ul>
-<li>A pool can be created, declared in <code>Managed:Pools</code> and assigned a type.</li>
+<li>A pool can be deployed and assigned a type. The Docker workload provider serves one backend only, so a clustered
+host deploys its pools with Kubernetes or the Manual provider (<a href="../plugin-pools/#where-reeve-runs-a-pool">where Reeve runs a
+pool</a>).</li>
 <li>The plugin instances of a pool's types start on the pool's host only. A replica that is not the host forwards a call
 for one of them, such as a device command, a plugin's HTTP endpoint or a view, to the host, and refuses with
 <code>not_pool_host</code> and the host's name what is not about a running instance (the assignment of a type, the flows, the submit
 of an action); the Pools tab shows the host. The replicas learn the host and its instances from each other's status
 reports, so one is available one or two status intervals after a pool connected
 (<a href="../plugin-pools/#a-pool-on-a-clustered-backend">a pool on a clustered backend</a>).</li>
-<li>No pool is created or assigned on a cluster until every replica runs this build: an older replica refuses the dial of a
+<li>No pool is deployed or assigned on a cluster until every replica runs this build: an older replica refuses the dial of a
 pool and does not boot with a pool row in the database.</li>
 <li>Every backend takes <code>Plugins:Pools:EgressProxy</code> and advertises its own address: a binding's credentials live in the
 memory of the replica that hosts the pool, so a pool is told the address of its host's listener and no other. A type
 whose effective grant includes <code>http.outbound</code> runs in a pool on a clustered host.</li>
 </ul>
-<p>The Compose files run no pool in the default stack and give <code>backend</code>, <code>backend2</code> and <code>backend3</code> no pool token and an
-egress proxy section of their own, advertised as the service's own name. Set
-<code>REEVE_POOL_GATEWAY_URL=http://balancer:8080</code> in <code>deploy/.env</code> so every pool, the pool of
-<code>docker-compose.plugin-pool.yml</code> included, dials the balancer. The balancer needs no setting for it: it passes
+<p>The Compose files run no pool and give <code>backend</code>, <code>backend2</code> and <code>backend3</code> an egress proxy section of their own,
+advertised as the service's own name. A pool of the multi-replica stack, deployed with the Manual provider, dials the
+balancer: set the provider's external gateway URL to <code>http://balancer:8080</code> for a pool on the stack's network. The
+balancer needs no setting for it: it passes
 <code>Authorization</code> and the upgrade, and a refusal such as <code>pool_hosted_elsewhere</code> or <code>build_mismatch</code> is answered inside
 the accepted WebSocket session, so the pool redials and the balancer picks the next replica. The handshake limit counts
-each pool under its own address behind this balancer (<a href="../plugin-pools/#settings-of-the-pool">plugin pools</a>). The plugin
-pool overlay ties only <code>backend</code> to the pool, so a stop ends the pool after <code>backend</code>, and <code>backend2</code> and <code>backend3</code> may
-stop after it. The chart renders its pools as Deployments of one replica that dial the backend Service, with any number
-of backend replicas, and sets the egress proxy section, advertised as the pod's own address, on every backend pod (<a href="../helm-values/#plugin-pools">the
-chart's pools</a>).</p>
+each pool under its own address behind this balancer (<a href="../plugin-pools/#the-session-and-the-gateways-limits">plugin pools</a>).
+On the chart the Kubernetes provider deploys the pools, which dial the backend Service with any number of backend
+replicas, and the chart sets the egress proxy section, advertised as the pod's own address, on every backend pod (<a href="../helm-values/#plugin-pools">the
+chart's plugin pools</a>).</p>
 <h2 id="the-docker-workload-provider">The Docker workload provider</h2>
 <p>The Docker workload provider is bound to one backend replica's daemon, so it runs on a single backend only. A clustered host refuses to start while Docker is the stored provider or a live workload is managed on it (exit code 75, with a message naming the rule), and refuses a save that selects it. A workload row frozen by the operator's switch to Manual, or by the host's hold of one, counts as the operator's own runtime, which the engine never touches. A switch in progress still counts as Docker in use. Automatic provider selection never picks Docker in a cluster, because Docker's probe is per replica and would resolve differently on each. The provider stays registered for preview, orphan handling and an explicit test. Use Kubernetes or Manual for several replicas.</p>
 </article>

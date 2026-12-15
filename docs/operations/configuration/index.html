@@ -1603,13 +1603,12 @@ an old install.</li>
 </tbody>
 </table></div>
 <h3 id="the-pool-processes">The pool processes</h3>
-<p>Every pool is a process that dials the backend with the token the panel showed
-it: the chart runs it as a Deployment, <code>docker-compose.plugin-pool.yml</code> runs it as the service <code>plugin-pool</code> (<a href="../plugin-pools/#the-pool-of-the-compose-stack">plugin
-pools</a>), and a developer runs it as a second command
-(<a href="../../development/getting-started/#running-the-backend-from-source">getting started</a>). The chart's pools are set up as
-described in <a href="../helm-values/#plugin-pools">the chart's plugin pools</a>; a pool you run yourself is described in <a href="../plugin-pools/">plugin
-pools</a>, and of these settings only <code>Plugins:Pools:EgressProxy</code> concerns it. What a plugin of a pool
-shares with the backend is in
+<p>Every pool is a Reeve application that the workload provider runs and that dials the backend with the token Reeve
+generated for it (<a href="../plugin-pools/#where-reeve-runs-a-pool">where Reeve runs a pool</a>). Its image is the product image
+<code>plugin-pool</code> (<code>Workloads:ProductImages:Components:plugin-pool</code>, <a href="../workloads-configuration/">workloads
+configuration</a>), and of the settings below only <code>Plugins:Pools:EgressProxy</code> concerns where
+it runs. <code>Managed:Pools</code> is refused at start: a pool is deployed only in the Pools tab. What a plugin of a pool shares
+with the backend is in
 <a href="../../architecture/security/plugin-trust/#what-a-plugin-of-the-default-pool-shares-with-the-backend">plugin trust</a>.</p>
 <p>The pool process runs in a container of its own, so its memory is bounded by that container, and a pooled plugin that
 leaks memory ends the pool and not the replica (<a href="../requirements/#sizing">sizing</a>). Every native plugin type placed in a
@@ -1617,8 +1616,7 @@ pool shares its process, and the process is the unit of isolation: the backend a
 or the scope, so one pooled plugin can reach another's tokens, configuration, egress grant and leases, and set its OAuth
 refresh context (<a href="../../architecture/plugins/#the-pool-process-is-the-unit-of-isolation">why</a>).</p>
 <p>No health check reads the pool process: a replica whose pool is not connected stays ready
-(<a href="../observability/#health-checks">the signals to watch instead</a>). A pool can keep a file that says its handshake was
-accepted (<a href="../plugin-pools/#settings-of-the-pool"><code>REEVE_POOL_READY_FILE</code></a>); the backend does not read it.</p>
+(<a href="../observability/#health-checks">the signals to watch instead</a>).</p>
 <p>Each replica runs the egress proxy of its pools. Every pool dials the proxy's one listener, so a plugin of a pool that
 holds <code>http.outbound</code> needs <code>Plugins:Pools:EgressProxy</code>. The listener exists only when <code>Plugins:Pools:EgressProxy</code> is
 set (below). A failure to bind it fails the start of the host. See <a href="../../architecture/security/network-egress/#egress-of-a-pooled-plugin">egress of a pooled
@@ -1635,7 +1633,7 @@ plugin</a>.</p>
 <tr>
 <td><code>Plugins:Pools:Default:Token</code></td>
 <td>not read</td>
-<td>Refused at start while set, also as <code>_FILE</code> or <code>_REF</code>: the backend takes no pool token from configuration. Every pool is created in the panel, which shows its token once, and <code>Plugins:Pools:Default:RequiredProcesses</code> is refused in the same way (<a href="../upgrading/#pools-are-created-in-the-panel">upgrading</a>)</td>
+<td>Refused at start while set, also as <code>_FILE</code> or <code>_REF</code>: the backend takes no pool token from configuration. Every pool is deployed in the panel, and Reeve generates and keeps its token. <code>Plugins:Pools:Default:RequiredProcesses</code> is refused in the same way (<a href="../upgrading/#plugin-pools-are-reeve-applications">upgrading</a>)</td>
 </tr>
 <tr>
 <td><code>Plugins:Pools:EgressProxy:ListenAddress</code></td>
@@ -1645,7 +1643,7 @@ plugin</a>.</p>
 <tr>
 <td><code>Plugins:Pools:EgressProxy:Port</code></td>
 <td>unset</td>
-<td>The port of the listener, 1 to 65535, and the port the pools are told to dial. It must be free on <code>ListenAddress</code> and must not be the backend's own port, and a Compose port mapping or a Kubernetes Service has to map it to the same number. The value 0 lets the system choose the port and is accepted only with a loopback <code>ListenAddress</code> such as <code>127.0.0.1</code>, for a pool that runs on the backend's own host, as in a developer's run; the pools are told the port that was bound</td>
+<td>The port of the listener, 1 to 65535, and the port the pools are told to dial. It must be free on <code>ListenAddress</code> and must not be the backend's own port, and a Compose port mapping or a Kubernetes Service has to map it to the same number. The value 0 lets the system choose the port and is accepted only with a loopback <code>ListenAddress</code> such as <code>127.0.0.1</code>, which no pool container reaches; the pools are told the port that was bound</td>
 </tr>
 <tr>
 <td><code>Plugins:Pools:EgressProxy:AdvertisedHost</code></td>
@@ -1664,14 +1662,12 @@ counts as a failed boot toward safe mode. The options are read once, so a change
 pool gets no proxy: a plugin of a pool that holds <code>http.outbound</code> fails its start with <code>egress_proxy_not_configured</code>;
 the backend's log and the instance's health show the text, which names the section, and not the code (<a href="../troubleshooting/#a-pool-or-assignment-refusal">what to
 do</a>); the request that assigns such a type to the pool is refused with
-the same code before anything changes (a type declared under <code>Managed:Pools</code> is written without that request, and its
-starts fail with the code until the section is set and the backend restarts), and this holds for a pool placed in the
-backend's own network namespace too, which needs the section with a loopback <code>ListenAddress</code> and <code>AdvertisedHost</code>. In
+the same code before anything changes. In
 safe mode the listener is not started. A clustered host takes the section on every replica, each advertising its own
 address. The listener has no authentication of its own beyond the per-binding password, so the port must be reachable
 from the pools' network only. The hop is not encrypted: the binding's credentials, every destination host name and port
-and the whole request and answer of a plain-HTTP target cross it in clear, and TLS on <code>REEVE_POOL_URL</code> does not cover
-this port. See the limitation on reaching the network through the proxy in <a href="../../architecture/security/known-limitations/">known
+and the whole request and answer of a plain-HTTP target cross it in clear, and TLS on the pool's gateway URL does not
+cover this port. See the limitation on reaching the network through the proxy in <a href="../../architecture/security/known-limitations/">known
 limitations</a>, and <a href="../plugin-pools/#network-egress-of-a-pool">plugin
 pools</a>.</p>
 <p><strong>What a pooled plugin carries.</strong> Every native plugin type runs in the pool. A pooled plugin has the baseline host
@@ -2835,22 +2831,10 @@ default may be left out.</p>
 <td></td>
 </tr>
 <tr>
-<td><code>REEVE_POOL_ID</code></td>
-<td>none; required by <code>docker-compose.plugin-pool.yml</code></td>
-<td>the pool container's <code>REEVE_POOL_ID</code></td>
-<td>The id of the plugin pool the overlay runs, as created in the panel. The token is never set here: it is the file <code>secrets/plugin-pool-token</code> (<a href="../plugin-pools/#run-it-beside-the-backends-compose-stack">plugin pools</a>)</td>
-</tr>
-<tr>
-<td><code>REEVE_POOL_GATEWAY_URL</code></td>
-<td><code>http://backend:8080</code></td>
-<td>the pools' <code>REEVE_POOL_URL</code></td>
-<td>The address the pool of the Compose files dials. With <code>docker-compose.multi.yml</code> set it to <code>http://balancer:8080</code> so a pool reaches any backend (<a href="../running-multiple-replicas/#plugin-pools">running multiple replicas</a>)</td>
-</tr>
-<tr>
 <td><code>REEVE_POOL_EGRESS_PORT</code></td>
 <td><code>1080</code></td>
 <td><code>Plugins__Pools__EgressProxy__Port</code></td>
-<td>The port of each backend's egress proxy for the pools, in <code>docker-compose.yml</code>, <code>docker-compose.multi.yml</code> and so for the pool of <code>docker-compose.plugin-pool.yml</code>. The port is published on no host interface. The pool host's own variables (<code>REEVE_POOL_URL</code>, <code>REEVE_POOL_TOKEN_FILE</code>, <code>REEVE_POOL_FILES_DIR</code>) are in <a href="../plugin-pools/#settings-of-the-pool">plugin pools</a></td>
+<td>The port of each backend's egress proxy for the pools, in <code>docker-compose.yml</code> and <code>docker-compose.multi.yml</code>. The port is published on no host interface. What Reeve gives a pool's workload is in <a href="../plugin-pools/#settings-of-the-pool">plugin pools</a></td>
 </tr>
 <tr>
 <td><code>DATABASE__POOL__MAXSIZE</code></td>
@@ -2926,19 +2910,15 @@ on port 5433, Redis on 6380 and the test broker fixture on 1884. <code>deploy/de
 </tr>
 <tr>
 <td><code>docker-compose.docker-workloads.yml</code></td>
-<td>Opt-in. Gives the backend the Docker socket, the socket's group (<code>DOCKER_GID</code>) and the <code>reeve-workloads</code> network, so the Docker workload provider can run sidecars. Root on the host; single backend only. See <a href="../deployment/#the-docker-socket">the Docker socket</a></td>
+<td>Opt-in. Gives the backend the Docker socket, the socket's group (<code>DOCKER_GID</code>) and the <code>reeve-workloads</code> network, so the Docker workload provider can run sidecars and plugin pools, and advertises the egress proxy there as <code>reeve-backend</code>. Root on the host; single backend only. See <a href="../deployment/#the-docker-socket">the Docker socket</a></td>
 </tr>
 <tr>
 <td><code>docker-compose.media-plane-secrets.yml</code></td>
 <td>Reads the plane password and ingest secret from files (<code>Cameras__MediaPlane__Password_FILE</code>, <code>IngestSecret_FILE</code>). MediaMTX itself takes no <code>_FILE</code> form, so the plane's own copy stays an environment value</td>
 </tr>
 <tr>
-<td><code>docker-compose.plugin-pool.yml</code></td>
-<td>Opt-in. The plugin pool of the stack (the service <code>plugin-pool</code>), beside the backend, on the stack's default network, which the backend waits for when it stops. Reads <code>REEVE_POOL_ID</code> from <code>.env</code> and the pool's token from <code>secrets/plugin-pool-token</code>. Combines with the multi-replica overlay; set <code>REEVE_POOL_GATEWAY_URL</code> then</td>
-</tr>
-<tr>
 <td><code>docker-compose.multi.yml</code></td>
-<td>Three backend replicas behind a balancer. Each has its own egress proxy address and holds no pool token; see <a href="../running-multiple-replicas/">running multiple replicas</a></td>
+<td>Three backend replicas behind a balancer. Each has its own egress proxy address; see <a href="../running-multiple-replicas/">running multiple replicas</a></td>
 </tr>
 <tr>
 <td><code>docker-compose.multi.profile-secrets.yml</code></td>
@@ -3844,8 +3824,8 @@ unless it speaks PROXY protocol to the controller, and so does a cloud load bala
 </tr>
 <tr>
 <td><code>pools</code></td>
-<td><code>[]</code></td>
-<td>The plugin pools the chart runs: one Deployment of one replica per entry and, for <code>token</code>, a Secret. An entry is <code>id</code> (the id of a pool created in the panel or in managed configuration) and exactly one of <code>token</code> (the token the panel showed; the backend reads no pool token from its configuration) and <code>existingSecret</code> (<code>name</code> and <code>key</code>), and may set <code>extraEnv</code> (the pool container's environment, rendered last so it wins; the pool gets none of <code>backend.extraEnv</code>, so a <code>DOTNET_*</code> setting goes here), <code>resources</code> (a request of <code>100m</code> and <code>256Mi</code> and no limit when absent; never taken from <code>resources.backend</code>), <code>hostNetwork</code> (which also sets <code>dnsPolicy: ClusterFirstWithHostNet</code>), <code>nodeSelector</code>, <code>tolerations</code> and <code>affinity</code>. The panel chooses the default pool; the chart has no setting for it, and <code>defaultPool</code> fails the render. Pools render with any number of backend replicas. See <a href="../helm-values/#plugin-pools">Plugin pools</a>.</td>
+<td>unset</td>
+<td>Refused: the chart runs no plugin pool. Reeve deploys each pool through the Kubernetes workload provider from the Pools tab; any <code>pools</code> value, an empty list included, and <code>defaultPool</code> fail the render. See <a href="../helm-values/#plugin-pools">Plugin pools</a>.</td>
 </tr>
 </tbody>
 </table></div>
@@ -4449,6 +4429,7 @@ an unquoted numeric password, a host with a scheme, port or path, a non-numeric 
 <code>hostPath</code> and no extended resource in <code>remux.resources.limits</code>), <code>hostPath</code> without <code>privileged: true</code> or
 <code>renderGroupId</code>, or an encoder other than <code>vaapi</code> with no <code>gpu.ffmpeg</code> entry;</li>
 <li>any <code>adapters</code> value is set: the chart no longer deploys the Matter bridge;</li>
+<li>any <code>pools</code> value is set, an empty list included, or <code>defaultPool</code>: the chart runs no plugin pool;</li>
 <li><code>assetlinks.releaseFingerprint</code> is not 32 uppercase colon-separated hex pairs (lowercase <code>apksigner</code> output is
 refused too), <code>extraFingerprints</code> is set without <code>acknowledgeExtraSigningKeys</code>, without <code>ingress.tls</code>, or with a
 host that is not publicly resolvable, or an ingress annotation rewrites or redirects the request URI;</li>

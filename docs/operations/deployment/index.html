@@ -382,8 +382,8 @@ secrets:
 send each other through Redis; every backend reads the same file, and the upgrade that introduces it on a running
 multi-replica stack is in <a href="../upgrading/#introducing-the-cluster-ask-key">upgrading</a>. The database password file is
 shared by PostgreSQL and the backend; the backend receives a non-secret connection string plus
-<code>Database__Password_FILE</code>. The script creates no pool token: the panel shows each pool's token once, and you put it in
-<code>secrets/plugin-pool-token</code> (<a href="../plugin-pools/#the-pool-of-the-compose-stack">plugin pools</a>).</li>
+<code>Database__Password_FILE</code>. The script creates no pool token: Reeve generates each pool's token and keeps it
+(<a href="../plugin-pools/#the-token-and-its-rotation">plugin pools</a>).</li>
 <li><code>bootstrap-secrets.sh</code> keeps <code>deploy/secrets/</code> at mode 0700 and the files at 0644, so the non-root
 backend user can read the bind-mounted secrets while other host users cannot enter the directory. It
 corrects the modes of an existing directory without changing contents. <code>deploy/secrets/</code> is ignored by
@@ -435,17 +435,12 @@ in <a href="../secrets/">Secrets</a>.</p>
 </table></div>
 <p><code>--profile '*'</code> enables both.</p>
 <h3 id="the-plugin-pool">The plugin pool</h3>
-<p><code>docker-compose.yml</code> runs no pool, and no native plugin runs until you have created a pool in the panel, run its process
-with <code>docker-compose.plugin-pool.yml</code>, made it the default and assigned the types. <a href="../plugin-pools/#the-pool-of-the-compose-stack">Plugin
-pools</a> says what the service sets and what it shares with the backend. With <code>docker-compose.docker-workloads.yml</code> the backend joins the
-network <code>reeve-workloads</code> and the pool does not.</p>
-<h3 id="the-plugin-pool-overlay">The plugin pool overlay</h3>
-<p><code>docker-compose.plugin-pool.yml</code> is an overlay, not a profile: it adds one pool that runs plugin types in a container of
-its own, on the stack's default network. It needs the line
-<code>REEVE_POOL_ID</code> in <code>.env</code> and the pool's token in <code>secrets/plugin-pool-token</code>, which you create yourself because
-<code>bootstrap-secrets.sh</code> does not. Run it with the base file and the overlay (<code>docker compose -f docker-compose.yml -f docker-compose.plugin-pool.yml up -d</code>); with the multi-replica overlay set <code>REEVE_POOL_GATEWAY_URL</code>. <a href="../plugin-pools/">Plugin
-pools</a> describes the panel's dialog that makes the pool's id and token, what the overlay sets and why,
-and how to run a pool on another machine of the site.</p>
+<p><code>docker-compose.yml</code> runs no pool, and no native plugin runs until you have deployed a pool in the panel, made it the
+default and assigned the types. Reeve runs the pool through the Docker workload provider, so the stack needs
+<code>docker-compose.docker-workloads.yml</code> (<a href="#the-docker-socket">the Docker socket</a>); the pool's container is on the network
+<code>reeve-workloads</code> and not on the stack's default network. <a href="../plugin-pools/#the-pool-of-the-compose-stack">Plugin pools</a>
+says how to configure the provider for it and what the pool's workload runs with. A multi-replica stack deploys its
+pools with the Manual provider (<a href="../plugin-pools/#with-the-manual-provider">plugin pools</a>).</p>
 <h3 id="stopping-the-stack">Stopping the stack</h3>
 <p>The backend's <code>stop_grace_period</code> is 214 s, 10 s past <code>Hosting:ShutdownTimeoutSeconds</code> (204 s, set beside
 it). Docker's default of 10 s is shorter than the host's stop window, so a stack without it is killed
@@ -639,8 +634,9 @@ policy.</p>
 <p>Every pod the chart ships wears the same <code>app.kubernetes.io/name</code> and <code>app.kubernetes.io/instance</code> labels (the
 instance is the release name), and a label selector matches any superset of the labels it lists. Select by
 <code>app.kubernetes.io/component</code> as well, or a policy captures every pod of the release. The components are
-<code>backend</code> (the backend pods), <code>db-migration</code> (the migration Job), <code>redis</code> (the built-in Redis), <code>plugin-pool</code> (every
-pool), <code>media-plane</code>, <code>matter-bridge</code> and <code>frontend</code>.</p>
+<code>backend</code> (the backend pods), <code>db-migration</code> (the migration Job), <code>redis</code> (the built-in Redis), <code>media-plane</code>,
+<code>matter-bridge</code> and <code>frontend</code>. A plugin pool is not a pod of the chart: the Kubernetes workload provider runs it, like
+every workload, in the workloads namespace (<code>workloads.kubernetes.namespace</code>, the release namespace by default).</p>
 <h4 id="who-dials-whom">Who dials whom</h4>
 <p>The ports follow the chart's values; the defaults are shown. A policy that selects a pod for ingress or egress
 refuses everything it does not list, so each row below is a hop your policy has to keep if it selects the pods on
@@ -782,22 +778,22 @@ either end.</p>
 <td><code>cameras.mediaPlane.enabled</code></td>
 </tr>
 <tr>
-<td>Pool pods</td>
+<td>Pool workload pods</td>
 <td>Backend pods</td>
 <td>TCP 8080 on the Service's target, and <code>backend.poolEgressProxy.port</code> (default TCP 1080) on the pod address of the backend that holds the pool's session</td>
-<td>Always</td>
+<td>A pool is deployed</td>
 </tr>
 <tr>
-<td>Pool pods</td>
+<td>Pool workload pods</td>
 <td>Cluster DNS</td>
 <td>UDP and TCP 53</td>
-<td>Always</td>
+<td>A pool is deployed</td>
 </tr>
 <tr>
-<td>Pool pods</td>
+<td>Pool workload pods</td>
 <td>Devices and services a plugin dials directly</td>
 <td>Whatever the plugin uses on the site network</td>
-<td>Always</td>
+<td>A pool is deployed</td>
 </tr>
 <tr>
 <td>Sidecar workload pods</td>
@@ -809,10 +805,8 @@ either end.</p>
 </table></div>
 <p>Nothing dials the pool pods. The proxy listens on every address of each backend pod and a pool dials the pod address of
 the backend that holds its session, so the pool hop is to a backend pod's address on the proxy port, not to the backend
-Service, which does not carry the port. A host-network pod (the Matter bridge, a host-network adapter, a pool with
-<code>hostNetwork</code>) egresses from the node's own namespace, and pod-selector rules do not cover it. Which ports a pool on the
-host network listens on, where its pod runs and how its network is kept apart are yours to arrange; the chart ships no
-policy and sets none.</p>
+Service, which does not carry the port. A host-network pod (the Matter bridge, a host-network adapter) egresses from the
+node's own namespace, and pod-selector rules do not cover it. The chart ships no policy and sets none.</p>
 <h4 id="examples-to-adapt">Examples to adapt</h4>
 <p>The three policies below are examples, not a recommended configuration. Each one cuts off traffic that your
 installation may need, as stated with it. Replace <code>my-release</code> with your release name and check the namespace.</p>
@@ -842,27 +836,27 @@ spec:
         - protocol: TCP
           port: 6379
 </code></pre>
-<p>Allow the pool pods to reach only the backend and DNS, and nothing to reach them. It selects every pod with the
-component <code>plugin-pool</code>, so every native plugin runs under it, and it does not match a pool with <code>hostNetwork</code>, whose
-pod egresses from the node's network. It cuts off every socket a plugin opens itself to a device or service on the site
+<p>Allow the workload pods to reach only the backend and DNS, and nothing to reach them. It assumes a workloads namespace
+of its own, <code>reeve-workloads</code> here, with the release in <code>my-namespace</code>, and selects every pod in it: the pools, so every native plugin runs under it, and
+the sidecar workloads. It cuts off every socket a plugin or a sidecar opens itself to a device or service on the site
 network, and any name server other than the cluster's: what such a plugin needs has to go through the backend's egress
 proxy or be added as a rule.</p>
 <pre><code class="language-yaml">apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: my-release-pool
+  name: my-release-workloads
+  namespace: reeve-workloads
 spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: reeve
-      app.kubernetes.io/instance: my-release
-      app.kubernetes.io/component: plugin-pool
+  podSelector: {}
   policyTypes:
     - Ingress
     - Egress
   egress:
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: my-namespace
+          podSelector:
             matchLabels:
               app.kubernetes.io/name: reeve
               app.kubernetes.io/instance: my-release
@@ -883,7 +877,7 @@ spec:
           port: 53
 </code></pre>
 <p>Accept traffic to the backend pods from the ingress controller only. This cuts off everything else that dials the
-backend: the frontend, the Matter bridge, the pool pods (add rules for the
+backend: the frontend, the Matter bridge, the pool workload pods (add rules for the
 ports in the table), the media plane when it ingests from the backend, sidecar workloads and a Prometheus scrape.
 Add the frontend and the Matter bridge as sources when they run. Adjust the namespace and pod labels
 to your controller's.</p>

@@ -830,7 +830,7 @@ mode.</p>
 <tr>
 <td>A plugin cannot reach a service on the local network or in the cluster</td>
 <td>The address is always closed to plugins (loopback, link-local, carrier-grade NAT, multicast), or <code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code> is on and the host is a fixed manifest name, or a plugin that dials without the proxy was moved to a pool on a closed network</td>
-<td>An always-closed address opens only through an exact <code>IpAddress</code> entry of the egress allowlist. Under the tightening, type the address into the instance's configuration or add the host as a <code>PrivateHost</code> entry of the egress allowlist. A LAN address is otherwise open for any granted host. For a pool on a closed network, remove <code>internal</code> or add a network to the pool's service, as <a href="../plugin-pools/#run-it-beside-the-backends-compose-stack">run it beside the backend's Compose stack</a> describes</td>
+<td>An always-closed address opens only through an exact <code>IpAddress</code> entry of the egress allowlist. Under the tightening, type the address into the instance's configuration or add the host as a <code>PrivateHost</code> entry of the egress allowlist. A LAN address is otherwise open for any granted host. For a pool on a closed network, give the workload provider a network that reaches the site (<a href="../plugin-pools/#where-reeve-runs-a-pool">where Reeve runs a pool</a>)</td>
 </tr>
 <tr>
 <td>A plugin instance cannot reach the address typed into its settings</td>
@@ -889,8 +889,8 @@ mode.</p>
 </tr>
 <tr>
 <td>Plugins of a <a href="../../architecture/plugins/#the-connection-of-a-pool">pool</a> read <code>Faulted</code> with &quot;The pool '…' that runs this plugin is not connected.&quot; followed by &quot;Its last session ended at …&quot; or &quot;It has not connected since the backend started.&quot; (on a clustered backend: &quot;No replica hosts it now.&quot;), with the cause <code>Pool</code>, and the alert <code>plugin.pool_not_connected</code> is open</td>
-<td>The pool's container is not running, cannot dial the backend, or its session ended. The backend neither starts, supervises nor kills a pool, and only its container starts it again: the container's runtime for a pool that runs in a container of its own and for the Compose service <code>plugin-pool</code>, and for the pools the chart runs the loop in the pool's container, which starts the process again within seconds and ends the container only when the process exits with code 2 (bad arguments)</td>
-<td>Read the pool's own log, in its container (for a pool the chart runs, the pod of the Deployment <code>&lt;fullname&gt;-pool-&lt;id&gt;</code>): it logs a Warning for every failed dial with its reason and an Information line when the backend accepts it, and match the reason with <a href="#a-pool-does-not-connect">a pool does not connect</a>. When the pool connects its instances start at once, or at the first sweep after, and the alert clears at the first pass of its check (every 30 s); after a start of the backend neither the alert nor the cause <code>Pool</code> names a pool that has not connected since until the first-dial window has passed (<a href="../plugin-pools/#what-not-connected-means">what &quot;not connected&quot; means</a>). A pool no instance waits for raises no alert, so an idle pool that fell away shows on the Pools tab only, except on a clustered backend, where a pool whose <a href="../plugin-pools/#a-pools-required-process-count">required process count</a> is 1 raises it while no replica hosts the pool. The backend's Warning &quot;Pool … is not connected: its session ended&quot; says a session was lost, and <code>PluginPoolRestarting</code> fires when one pool loses its session three times in 15 minutes. An instance whose type was moved while its old pool was away may be in neither the alert nor <code>plugin.load_fault</code> until its next start attempt, up to one sweep</td>
+<td>The pool's container is not running, cannot dial the backend, or its session ended. The pool is a Reeve application: the workload provider starts it again after every exit, and a pool stopped on its card stays stopped</td>
+<td>Read the pool's own log, on its workload's page or in its container: it logs a Warning for every failed dial with its reason and an Information line when the backend accepts it, and match the reason with <a href="#a-pool-does-not-connect">a pool does not connect</a>. When the pool connects its instances start at once, or at the first sweep after, and the alert clears at the first pass of its check (every 30 s); after a start of the backend neither the alert nor the cause <code>Pool</code> names a pool that has not connected since until the first-dial window has passed (<a href="../plugin-pools/#what-not-connected-means">what &quot;not connected&quot; means</a>). A pool no instance waits for raises no alert, so an idle pool that fell away shows on the Pools tab only, except on a clustered backend, where a pool whose <a href="../plugin-pools/#a-pools-required-process-count">required process count</a> is 1 raises it while no replica hosts the pool. The backend's Warning &quot;Pool … is not connected: its session ended&quot; says a session was lost, and <code>PluginPoolRestarting</code> fires when one pool loses its session three times in 15 minutes. An instance whose type was moved while its old pool was away may be in neither the alert nor <code>plugin.load_fault</code> until its next start attempt, up to one sweep</td>
 </tr>
 <tr>
 <td>A pooled plugin instance stays <code>Faulted</code> with &quot;A lifecycle call of an earlier copy of the instance … is still running.&quot; or &quot;The instance … already exists in this pool.&quot;</td>
@@ -1096,8 +1096,8 @@ hold. Install the plugin again from its repository, or reinstall the pinned vers
 <li><code>reserved_plugin_type_id</code>: the manifest's type id is one the platform reserves. The publisher renames the type.</li>
 </ul>
 <h3 id="a-pool-does-not-connect">A pool does not connect</h3>
-<p>A <a href="../../architecture/plugins/#the-connection-of-a-pool">pool</a> logs every failed dial in its own
-container's log, as a Warning &quot;The pool did not get a session with the backend: &lt;reason&gt;. The next attempt is in &lt;n&gt;
+<p>A <a href="../../architecture/plugins/#the-connection-of-a-pool">pool</a> logs every failed dial in its workload's log
+(the workload's page, or the container's log), as a Warning &quot;The pool did not get a session with the backend: &lt;reason&gt;. The next attempt is in &lt;n&gt;
 ms.&quot;, and retries with a growing delay up to 30 seconds. The reason for an answer of the backend is &quot;the backend
 answered HTTP &lt;status&gt; to the upgrade&quot;. The backend logs only some of the refusals, so the pool's log is the place to
 read the others.</p>
@@ -1114,14 +1114,14 @@ read the others.</p>
 <tr>
 <td>&quot;the host name of <code>REEVE_POOL_URL</code> could not be resolved&quot;, or &quot;the connection failed with …&quot; other than <code>SecureConnectionError</code></td>
 <td>Nothing</td>
-<td>The URL names a host the pool's container cannot resolve or reach, a loopback address (a container cannot reach the host's loopback), or the backend is not running</td>
-<td>Set <code>REEVE_POOL_URL</code> to the origin the panel is published at (the Compose files use <code>http://backend:8080</code> on the stack's default network, and <code>REEVE_POOL_GATEWAY_URL</code>, <code>http://balancer:8080</code> with <code>docker-compose.multi.yml</code>)</td>
+<td>The provider's gateway URL names a host the pool's container cannot resolve or reach, a loopback address (a container cannot reach the host's loopback), or the backend is not running</td>
+<td>Set the provider's gateway URL to an address the pool reaches (<code>ws://reeve-backend:8080</code> with the Docker workloads overlay, the backend Service on Kubernetes, <code>http://balancer:8080</code> for a pool on the multi-replica stack's network) and redeploy the pool's workload (<a href="../plugin-pools/#where-reeve-runs-a-pool">where Reeve runs a pool</a>)</td>
 </tr>
 <tr>
 <td>&quot;The pool did not get a session with the backend: the connection failed with SecureConnectionError.&quot;</td>
 <td>Nothing</td>
 <td>The origin's certificate is not signed by a CA in the image's certificate store, for example a site's own CA</td>
-<td>Point <code>REEVE_POOL_URL</code> at the backend over <code>http</code> on the site's network: <a href="../plugin-pools/#run-it-on-another-machine-of-the-site">a site's own certificate authority</a></td>
+<td>Give the origin a certificate from a CA the image trusts, such as a public CA. Do not switch the URL to <code>http</code> or <code>ws</code>: the pool's token would cross the network in clear</td>
 </tr>
 <tr>
 <td>HTTP 400</td>
@@ -1132,8 +1132,8 @@ read the others.</p>
 <tr>
 <td>HTTP 404</td>
 <td>Nothing</td>
-<td>The URL's path reaches the backend outside <code>/ws/pools/&lt;id&gt;</code>, for example a path in <code>REEVE_POOL_URL</code> that the server does not route. A malformed id never gets here: the pool host refuses it at start with exit code 2 and does not dial.</td>
-<td>Correct the path of <code>REEVE_POOL_URL</code></td>
+<td>The URL's path reaches the backend outside <code>/ws/pools/&lt;id&gt;</code>, for example a path in the provider's gateway URL that the server does not route.</td>
+<td>Correct the path of the gateway URL</td>
 </tr>
 <tr>
 <td>HTTP 409</td>
@@ -1157,7 +1157,7 @@ read the others.</p>
 <td>HTTP 401</td>
 <td>Warning, one of &quot;No pool gateway credential was presented for '…'&quot;, &quot;A pool gateway credential for '…' is not valid.&quot; and &quot;The pool gateway credential presented for '…' belongs to another pool, '…'.&quot;</td>
 <td>No credential reached the backend (a proxy that drops the <code>Authorization</code> header), a token that is wrong, was rotated or belongs to a deleted pool, or the token of another pool. The answer never says which of the last two</td>
-<td>Give the container the token of this pool, from a new token if it is lost. The backend's log names the pool that owns a token presented for another</td>
+<td>Give the pool a new token in the Pools tab, which restarts its workload with it. The backend's log names the pool that owns a token presented for another</td>
 </tr>
 <tr>
 <td>HTTP 200</td>
@@ -1169,13 +1169,13 @@ read the others.</p>
 <td>&quot;the backend refused the handshake with <code>build_mismatch</code>: this pool is build …, the backend is build …&quot;</td>
 <td>Warning &quot;Pool … refused a session: build_mismatch. The pool is build …, this backend is build ….&quot;</td>
 <td>The pool does not run the backend's build</td>
-<td>Run exactly the backend's image and tag, and update the pool when the backend is upgraded</td>
+<td>Wait for the reconcile to move the pool's workload to the backend's image; a product image override in <code>Workloads:ProductImages:Components:plugin-pool</code> has to name the backend's own build (<a href="../plugin-pools/#updating-the-pools">updating the pools</a>)</td>
 </tr>
 <tr>
 <td>&quot;the backend refused the handshake with <code>pool_already_connected</code>&quot;</td>
 <td>Warning &quot;Pool … refused a session: pool_already_connected.&quot;</td>
 <td>Another process holds the pool's session, or the session that ended is still in its grace (30 seconds with the default heartbeat, <code>Plugins:Pools:HeartbeatSeconds</code>)</td>
-<td>Stop the second container that uses the id and the token, or wait for the grace</td>
+<td>Stop the second process that uses the id and the token, or wait for the grace</td>
 </tr>
 <tr>
 <td>&quot;the backend refused the handshake with <code>pool_hosted_elsewhere</code>&quot;</td>
@@ -1199,7 +1199,7 @@ read the others.</p>
 <td>&quot;the backend did not answer the connection or the upgrade within 10 s&quot;</td>
 <td>Nothing</td>
 <td>Nothing answered the connection or the upgrade: an address that drops the connection, or a proxy or a firewall in the path that holds it</td>
-<td>Check the address in <code>REEVE_POOL_URL</code> and what stands between the pool and the backend; the pool retries</td>
+<td>Check the provider's gateway URL and what stands between the pool and the backend; the pool retries</td>
 </tr>
 <tr>
 <td>&quot;the handshake failed with …&quot;, &quot;the backend refused the handshake with <code>replica_unexpected</code>&quot; or <code>pool_unexpected</code></td>
@@ -1211,23 +1211,23 @@ read the others.</p>
 </table></div>
 <p>The refusals before the limiter (400, 404, 503) are not logged by the backend, since anyone can reach them. After the first accepted session
 the pool does not dial again: it ends, with exit code 4 for a lost session and 0 when the backend asked, and the
-container's restart policy starts it, so a pool that never comes back has a restart policy that does not restart on
-every exit code (<a href="../plugin-pools/#exit-codes">exit codes</a>).</p>
-<p>A pool that starts without <code>REEVE_POOL_ID</code> says on its standard error that <code>REEVE_POOL_ID</code>, <code>REEVE_POOL_URL</code>,
-<code>REEVE_POOL_FILES_DIR</code> and a token select the mode that connects to a backend, and ends with exit code 2. One that
-starts without <code>REEVE_POOL_FILES_DIR</code> ends with exit code 2 and a text that names it (<a href="../plugin-pools/#settings-of-the-pool">the settings of the
-pool</a>).</p>
+workload provider starts it again (<a href="../plugin-pools/#exit-codes">exit codes</a>). A pool whose environment is wrong or
+missing ends with exit code 2 and a text that names the variable (<a href="../plugin-pools/#settings-of-the-pool">the settings of the
+pool</a>); Reeve sets that environment, so redeploy the pool's workload.</p>
+<p>A pool row that predates pools as applications has no workload, cannot connect, and its new token answers
+<code>pool_not_deployed</code>: deploy a pool, move its types there and then delete it (<a href="../upgrading/#plugin-pools-are-reeve-applications">upgrading</a>).
+A pool whose card says that its deployment is gone has a row whose application no longer exists, for example after a
+delete that removed the application and failed before it removed the row: deploy a pool, move its types there and then
+delete it. A token the Data Protection keys cannot read any longer, after a lost or replaced key ring, is refused with a text that
+says to give the pool a new token in the Pools tab (<a href="../plugin-pools/#the-token-and-its-rotation">the token</a>).</p>
 <h3 id="the-backend-refuses-to-start-over-a-pool-setting">The backend refuses to start over a pool setting</h3>
-<p>Three starts are refused before the first migration step, and the log says what to do:</p>
+<p>Two starts are refused before the first migration step, and the log says what to do:</p>
 <ul>
 <li><code>Plugins:Pools:Default:Token and Plugins:Pools:Default:RequiredProcesses are not read</code> names the leftover settings
-(and <code>Plugins__Pools__Default__Token_FILE</code>): remove them, start, then create a pool in the panel, make it the default,
-run its process with the token the panel shows and assign the native types the start lists
-(<a href="../upgrading/#pools-are-created-in-the-panel">upgrading</a>).</li>
-<li><code>Pools:N:Default repeats Pools:M:Default: at most one declared pool is the default</code> names two <code>Managed:Pools</code> entries
-that both declare <code>Default: true</code>.</li>
-<li><code>Managed:Pools no longer declares the pool '&lt;id&gt;', which holds the plugin types a, b</code> names a pool that the
-declaration dropped while it holds installed types: declare the pool again, or list the types under a declared pool.</li>
+(and <code>Plugins__Pools__Default__Token_FILE</code>): remove them, start, then deploy a pool in the panel, make it the default
+and assign the native types the start lists (<a href="../upgrading/#plugin-pools-are-reeve-applications">upgrading</a>).</li>
+<li><code>Managed:Pools is not read</code> names a leftover <code>Managed:Pools</code> section: remove it and every <code>Managed__Pools__</code>
+variable, start, then deploy the pools in Settings &gt; Plugins &gt; Pools.</li>
 </ul>
 <p>One Warning is logged and nothing is refused: <code>The native plugin types a, b are not assigned to a pool and do not run</code>.
 Assign each type in Settings &gt; Plugins &gt; Pools; the instances then start without a restart.</p>
@@ -1368,7 +1368,7 @@ dialog that sent the request, which stays open.</p>
 <td><code>no_plugin_pool</code></td>
 <td>409</td>
 <td>An install or an update from a repository was refused because no pool exists</td>
-<td>Create a pool, run its process and make it the default</td>
+<td>Deploy a pool in the Pools tab and make it the default</td>
 </tr>
 <tr>
 <td><code>install_pool_required</code></td>
@@ -1395,12 +1395,6 @@ dialog that sent the request, which stays open.</p>
 <td>Assign the type to a pool in the Pools tab; it starts without a restart</td>
 </tr>
 <tr>
-<td><code>feature_managed</code></td>
-<td>409</td>
-<td><code>Managed:Pools</code> declares the pools</td>
-<td>Change the declaration and restart the backend</td>
-</tr>
-<tr>
 <td><code>type_not_offered</code></td>
 <td>409</td>
 <td>The type is installed at a version this host does not offer</td>
@@ -1416,7 +1410,7 @@ dialog that sent the request, which stays open.</p>
 <td><code>pool_not_connected</code></td>
 <td>409</td>
 <td>The target pool has no live session; the text says the pool is &quot;not connected&quot;</td>
-<td>Start the pool, the chart's Deployment or the Compose service included, or wait for its container to start it again, and read its own log, see <a href="#a-pool-does-not-connect">a pool does not connect</a></td>
+<td>Start the pool on its card in the Pools tab, or wait for the workload provider to start it again, and read its own log, see <a href="#a-pool-does-not-connect">a pool does not connect</a></td>
 </tr>
 <tr>
 <td><code>pool_in_grace</code></td>
@@ -1476,14 +1470,14 @@ logged as a crash;</li>
 <li>an alert subscriber's refused open logs the code and not the text, so search the log for
 <code>egress_proxy_not_configured</code>;</li>
 <li>an update of an instance whose reload is refused for the missing section leaves the instance on the previous version,
-and the install reports no restart remedy and no badge, because the refusal is one of the version's own;</li>
-<li>a type declared in <code>Managed:Pools</code> is written without the check and its starts fail with the text.</li>
+and the install reports no restart remedy and no badge, because the refusal is one of the version's own.</li>
 </ul>
 <p>A pool that cannot reach the proxy, though the section is set, shows in the binding's log (the backend's log, under the
 plugin's category) as &quot;Plugin HTTP … failed (the egress proxy &lt;host&gt;:&lt;port&gt; cannot be reached: …)&quot;, or as &quot;timed out:
 the egress proxy … or the target did not answer&quot; for a connect that timed out. Check that the advertised host resolves
 and the port is open from the pool's network (<a href="../plugin-pools/#network-egress-of-a-pool">network egress of a pool</a>); a
-pool on another machine of the site cannot reach the address the Compose files and the chart advertise. A plugin of a
+pool that the Manual provider runs on another machine cannot reach the address the Compose files and the chart
+advertise. A plugin of a
 pool reports the failure as an <code>OperationCanceledException</code> with an inner <code>TimeoutException</code> when the
 connect timed out.</p>
 <h3 id="a-pool-refuses-a-plugins-files">A pool refuses a plugin's files</h3>
@@ -1523,7 +1517,7 @@ again.</p>
 <tr>
 <td>&quot;The files of the plugin '…' could not be written to this pool's files directory. Check the free space of the directory <code>REEVE_POOL_FILES_DIR</code> names. A restart of the pool empties that directory.&quot;</td>
 <td>The pool's own file system refused the write: the directory is full or not writable for the pool's user. The pool's Warning carries the exception</td>
-<td>Free space for the directory or make it writable, then restart the pool</td>
+<td>Raise the size of the pool's <code>files</code> volume in its workload's settings, or free it by stopping and starting the pool</td>
 </tr>
 <tr>
 <td>&quot;The file '…' of the plugin '…' does not match its listed size or hash as fetched from the backend.&quot;</td>
@@ -1550,7 +1544,8 @@ entry assembly '…' is not among the files of the plugin build.&quot; and &quot
 786432 bytes. Publish the plugin with fewer or shorter-named files.&quot; They fail the request with
 <code>plugin_files_unreadable</code> or the start with the text, and the publisher of the plugin fixes the build. A pool that
 cannot start because its files directory is a link or cannot be prepared ends with exit code 2 and a line on its
-standard error that names the directory; make <code>REEVE_POOL_FILES_DIR</code> a directory the pool's user may empty and write to.</p>
+standard error that names the directory; Reeve mounts the pool's <code>files</code> volume there for the user 1654, so a volume that user cannot write is one a hand-made
+change or a provider without <code>fsGroup</code> support left behind: redeploy the pool's workload.</p>
 <p>A workflow block that meets <code>plugin_files_unavailable</code> fails with <code>block-failed</code> and a message that starts with the
 call's code, and a retry node does not retry it; a build the backend cannot list fails the block with that exception's
 type and no code (<a href="../../reference/automation-and-workflows/">automation reference</a>).</p>

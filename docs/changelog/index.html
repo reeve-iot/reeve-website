@@ -188,6 +188,26 @@ attestation chain only, and its <code>healthPort</code> parameter (8090) keeps t
 the host network.</p>
 </li>
 <li>
+<p><strong>Plugin pools are Reeve applications.</strong> Reeve deploys each pool as an application of the built-in type
+<code>plugin-pool</code> through its workload provider, from Settings &gt; Plugins &gt; Pools (<code>POST api/plugins/pools</code> after
+<code>POST api/applications/types/plugin-pool/preview</code>), and generates its <code>rpt_</code> token, which it keeps as a hash and a
+copy protected with Data Protection and hands to the pool's workload; the panel never shows it, so back up the key
+ring with the database. A new token restarts the pool with it, and deleting a pool tears its workload down. A pool's
+image is tagged with the backend's version at every reconcile, so the pools follow an upgrade without an update. When
+the built-in <code>plugin-pool</code> manifest changes, Reeve updates every pool together as one cohort, on its own (the cluster
+unit <code>plugin-pool-follower</code>) when the update widens no consent or privilege and after a review in the Pools tab
+otherwise (<code>GET</code> and <code>POST api/plugins/pools/update</code>); until then a new pool's deploy is refused
+(<a href="../operations/plugin-pools/#updating-the-pools">plugin pools</a>). An update to a version whose last update did not
+complete is not started on its own again. A pool has only the parameters of the manifest: the chart's per-pool
+host network, node placement, tolerations, extra environment and resources are gone, and a native plugin that needs
+the node's network or hardware runs that part as a workload. The Compose overlay
+<code>docker-compose.plugin-pool.yml</code>, the chart's <code>pools</code> value and <code>Managed:Pools</code> are gone: the chart refuses <code>pools</code>,
+and the backend refuses to start while <code>Managed:Pools</code> is set. A pool created before this release has no workload and
+cannot connect, and its new token answers <code>pool_not_deployed</code>: deploy a pool, move the types to it and delete the old
+one (<a href="../operations/upgrading/#plugin-pools-are-reeve-applications">upgrading</a>). The pool image is
+<code>ghcr.io/reeve-iot/reeve-plugin-pool</code> at the Reeve version.</p>
+</li>
+<li>
 <p>The workloads library is 1.8.0 (<a href="../operations/upgrading/#the-workloads-library-is-180">upgrading</a>). A
 workload that asks for a feature its provider lacks deploys with a reported fallback instead of being refused: the
 workload panel lists each degradation, the preflight carries a non-blocking <code>feature-degraded:&lt;feature&gt;</code> check per
@@ -223,9 +243,8 @@ lower <code>ClusterMutex:TimeToLive</code>. The refusal holds for every host.</p
 </li>
 <li>
 <p><strong>The backend launches no pool process and speaks no pipes.</strong> A pool is a process that dials the backend with a token,
-in every deployment: the chart's Deployment, the Compose service <code>plugin-pool</code>, and the developer's second command
-(<code>dotnet run --project backend/src/Reeve.PluginHost --launch-profile pool</code>, <a href="../development/getting-started/#running-the-backend-from-source">getting
-started</a>).</p>
+in every deployment, and Reeve deploys it as an application through its workload provider (<a href="../operations/plugin-pools/">plugin
+pools</a>).</p>
 <ul>
 <li><code>Plugins:Pools:Default:Launch</code>, <code>HostPath</code>, <code>StartTimeout</code>, <code>RestartDelay</code>, <code>RestartDelayMax</code>, <code>StableAfter</code> and
 <code>ShutdownTimeout</code> are removed. A leftover one is ignored like any unknown key, <code>Launch=Child</code> included: the backend
@@ -339,7 +358,7 @@ keeps the pool it was placed in whatever pool is the default later. <code>deploy
 take it out of <code>-f</code> and <code>COMPOSE_FILE</code>. With <code>docker-compose.multi.yml</code> set
 <code>REEVE_POOL_GATEWAY_URL=http://balancer:8080</code> in <code>deploy/.env</code>. The first roll with pools is the one between this
 release and the next, as this release is a full stop.
-<a href="../operations/upgrading/#pools-are-created-in-the-panel">Upgrading</a> has the steps:</p>
+<a href="../operations/upgrading/#plugin-pools-are-reeve-applications">Upgrading</a> has the steps:</p>
 <ol>
 <li>Remove <code>Plugins:Pools:Default:Token</code> (and <code>Plugins__Pools__Default__Token_FILE</code>) and
 <code>Plugins:Pools:Default:RequiredProcesses</code>; the start is refused while they are set.</li>
@@ -469,6 +488,21 @@ Matter bridge exposes it as a Matter Chime.</li>
 <li><strong>Rain and freeze readings.</strong> A <code>Sensor</code> can report <code>sensor.rainDetected</code> and <code>sensor.freezeDetected</code>. They show on
 tiles like a leak does (&quot;Raining&quot; and &quot;Freezing&quot;), a freeze raises the room's safety alarm and rain does not, and the
 Matter bridge exposes them as a Rain Sensor and a Water Freeze Detector.</li>
+<li><strong>Reeve SDK 1.9.0.</strong> The host provides SDK 1.9.0, so a plugin whose manifest requires it installs. SDK 1.7.0 adds the
+<code>Appliance</code> device type and the sensor energy price; SDK 1.8.0 adds the <code>workflows.script-host</code> permission code,
+which the host parses; SDK 1.9.0 seals a secret a plugin sends to its adapter with X-Wing, the hybrid post-quantum
+KEM that combines ML-KEM-768 with X25519, when the adapter is built against SDK 1.9.0 or later, and still with X25519
+to an adapter built against SDK 1.8 or earlier. A plugin seals with the SDK the host provides, and a host older than
+SDK 1.9.0 refuses the key of a newer adapter, so its secrets do not reach it; a plugin's host floor follows only its
+<code>Reeve.PluginAbstractions</code> version, so build a plugin and its adapter against the same SDK.</li>
+<li><strong>Appliances.</strong> An <code>Appliance</code> device (a washer, dryer, dishwasher, oven, cooktop, microwave or refrigerator) reports
+its programme state, programme, phase, time left and error, and takes the write-only verbs <code>start</code>, <code>pause</code>,
+<code>resume</code> and <code>stop</code>. The web application shows it with the verbs its state accepts, its programme and power, and
+the mobile companion shows its state and time left on the tile. A scene does not capture the verbs. The Matter
+bridge exposes washers, dryers and dishwashers as their Matter device types with Operational State and programme
+modes.</li>
+<li><strong>Energy price.</strong> A <code>Sensor</code> can report <code>sensor.energyPrice</code> per kilowatt-hour with its currency in
+<code>sensor.energyPriceCurrency</code>; tiles and controls show it as &quot;0.273 /kWh&quot;.</li>
 <li><strong>Plugin pools.</strong> A pool is a process that runs plugin types and connects to the backend with a token. On a clustered
 backend the replica that admits a pool's session hosts it, the pool's plugin instances run there, and what a person,
 an automation or another plugin does with a running instance reaches it from every replica (see the next entry). The

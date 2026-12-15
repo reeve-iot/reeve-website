@@ -167,10 +167,12 @@ GitHub
 <h1 id="applications">Applications</h1>
 <p>An application is a workload group that Reeve itself ships and deploys, apart from any plugin. Its type is built
 into the Reeve build: the manifest is embedded in the backend and parsed with the same grammar and the same <code>reeve</code>
-extension rules as a plugin's (<a href="../workloads/#the-manifest">workloads</a>). The Matter bridge is the first type.</p>
+extension rules as a plugin's (<a href="../workloads/#the-manifest">workloads</a>). The types are the Matter bridge and the
+plugin pool.</p>
 <p>Applications and plugins do not mix. An application has its own table (<code>core.workload_applications</code>), its own
-consent, its own enforcement and its own API. A plugin never owns an application's workloads, and an application
-never runs plugin code.</p>
+consent, its own enforcement and its own API. A plugin never owns an application's workloads. The one application
+that runs plugin code is a plugin pool, whose process runs the native plugin types placed in it; it is still deployed,
+consented and updated as an application, and no plugin owns it.</p>
 <h2 id="types">Types</h2>
 <p>Each type has an id, a display name, its manifest and a version, which is the version of the running Reeve build.
 A type marked single may be deployed once per installation; the Matter bridge is one, because the installation has
@@ -189,12 +191,19 @@ one Matter bridge integration.</p>
 <td>yes</td>
 <td>the <a href="../../operations/matter-bridge/">Matter bridge</a> sidecar</td>
 </tr>
+<tr>
+<td><code>plugin-pool</code></td>
+<td>no</td>
+<td>a <a href="../../operations/plugin-pools/">plugin pool</a>, the process that runs native plugin types</td>
+</tr>
 </tbody>
 </table></div>
 <p>A plugin type whose id equals an application type id gets no instance: creating one is refused with <code>409</code> and the
 error code <code>invalid</code>. Both share the workload group id space, and the id names the application.</p>
 <h2 id="deploying">Deploying</h2>
-<p>The API lives under <code>api/applications</code> and needs <code>integrations.manage</code>.</p>
+<p>The API lives under <code>api/applications</code> and needs <code>integrations.manage</code>. A plugin pool is deployed, deleted and updated
+through <code>api/plugins/pools</code> only (<a href="#plugin-pools">plugin pools</a>); the routes below answer it in the list, preview it,
+and start and stop it, and refuse to deploy, update or remove it with <code>409 invalid</code>.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -306,7 +315,9 @@ another version of the type whose manifest differs from the recorded one, the ap
 <code>availableVersion</code>, and an update moves the application's
 workload group to it through the workload library's update walk, as a plugin update does: it applies each workload's
 new spec, waits for the health gate and goes back to the previous version when a workload does not become healthy.
-Nothing updates an application unattended.</p>
+Nothing updates an application unattended, except the plugin pools when their update widens nothing
+(<a href="#plugin-pools">plugin pools</a>). An application's image follows the running build without an update (see
+<a href="#images">images</a>).</p>
 <p>The update preview renders the consent of the new manifest for the values the application runs with, overridden by
 the ones given, on the provider its workloads are bound to. The update request is the operator's consent to it: for
 each workload whose recorded consent does not cover what the new version requires, the recorded consent is joined
@@ -324,7 +335,7 @@ After an update recorded its consent it starts no update and keeps that consent,
 well. After a removal began the teardown it leaves the application in place, and removing it again finishes it.</p>
 <p>The update is a workload update: <code>api/workloads/updates</code> reads its progress by the application's id and abandons it,
 which needs <code>workloads.approve</code> and, unlike a plugin update, not the <code>PluginInstall</code> switch. The plugin roll stage of
-the walk passes at once for an application, which loads no plugin code; like that stage for a plugin, it is the
+the walk passes at once for an application, which loads no plugin code into the backend; like that stage for a plugin, it is the
 update's point of no return.</p>
 <p>An update is refused, and starts nothing, when:</p>
 <div class="table-wrap"><table>
@@ -414,9 +425,12 @@ unreadable, which fails closed like a refused plugin manifest.</p>
 the running build, see below.</p>
 <h2 id="images">Images</h2>
 <p>An application's manifest names its image by <code>image.component</code>, which <code>Workloads:ProductImages</code> maps to a
-concrete image (<a href="../../operations/workloads-configuration/#settings">workloads configuration</a>). Reeve fills in the Matter bridge's entry when the
-configuration leaves it out: <code>Ref</code> defaults to <code>ghcr.io/reeve-iot/reeve-matter-bridge</code> and, with no <code>Digest</code>,
-<code>Tag</code> to the running Reeve version. A tag alone renders only with <code>allowUnpinnedImages</code>; set <code>Digest</code> to pin it.</p>
+concrete image (<a href="../../operations/workloads-configuration/#settings">workloads configuration</a>). Reeve fills in the
+entries of its own types when the configuration leaves them out: <code>Ref</code> defaults to
+<code>ghcr.io/reeve-iot/reeve-matter-bridge</code> for <code>matter-bridge</code> and <code>ghcr.io/reeve-iot/reeve-plugin-pool</code> for
+<code>plugin-pool</code> and, with no <code>Digest</code>, <code>Tag</code> to the running Reeve version. A tag alone renders only with
+<code>allowUnpinnedImages</code>; set <code>Digest</code> to pin it. A pool must be the backend's own build, so an override of
+<code>plugin-pool</code> names an image built from the same source as the backend.</p>
 <h2 id="the-gateway-session">The gateway session</h2>
 <p>An application's workload connects to the <a href="../workloads/#the-gateway-session">workload gateway</a> with the token Reeve
 issues for its workload row, like any other workload. Its frames are not device frames: the ingestion pipeline
@@ -426,6 +440,49 @@ of the type with no owner is not the bridge. Each replica remembers the bridge's
 frame comes from another row of the type or a command finds no session for it, so the remembered row stays the bridge
 on that replica while it is torn down, until its session ends; the integration keeps its own fixed id for
 the devices and media it owns, independent of the row.</p>
+<h2 id="plugin-pools">Plugin pools</h2>
+<p>A pool row of <code>plugin_pools</code> names its application (<code>ApplicationId</code>), and the type <code>plugin-pool</code> declares one workload,
+<code>plugin-pool</code>, which runs the pool process (<a href="../../operations/plugin-pools/#settings-of-the-pool">the pool's settings</a>).
+Reeve adds two things a manifest cannot say: the variable <code>REEVE_POOL_ID</code>, the pool's id, which the host sets on the
+pool's workload, and the provisioned credential <code>pool-token</code>, which the workload credential port reads from the pool
+row's copy of the token protected with Data Protection and hands to the workload as <code>REEVE_POOL_TOKEN</code>. A workload of
+the type whose pool row is gone is not started, with a text that says to remove the application.</p>
+<p><code>POST api/plugins/pools</code> writes the pool row with a new application id and then deploys the application through the
+same deploy as above, with the same preview, consent and refusals; a refused deploy removes the row again. Deleting the
+pool tears the application down, its files volume included, and then removes the row. A new token restarts the
+pool's workload, so the provider creates it again with the token; with the Manual provider the operator applies the
+artifact again. A new token is refused while the pools are being updated. A pool deploy and a pool delete hold the same
+change admission of the application, and a deploy whose pool row was deleted meanwhile is refused.</p>
+<p>A pool's image follows the backend without an update: the default of the product image <code>plugin-pool</code> is tagged with
+the running Reeve version, computed again at every reconcile. An update is needed only when the built-in manifest of
+<code>plugin-pool</code> differs between builds, and the pools are updated together. The workload group keeps one installed
+version per type, so the update of the type <code>plugin-pool</code> is one cohort of every pool's application, never one pool on
+its own.</p>
+<p>The cluster unit <code>plugin-pool-follower</code> (one replica, not in safe mode) checks at its start and every minute. With no
+update of the pools running, when every pool is enabled, its consent is in order and it has a requirements
+fingerprint, and nothing widens a pool's consent or needs a privileged install, it starts the cohort as the system
+administrator user; otherwise the update waits for a review.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET api/plugins/pools/update</code> (<code>integrations.manage</code>)</td>
+<td>200 with the preview (<code>fromVersion</code>, <code>toVersion</code>, <code>deploymentJson</code>, <code>automatic</code>, and <code>pools</code>, each with <code>applicationId</code>, <code>name</code>, <code>enabled</code>, <code>lastUpdateFailed</code>, <code>consent</code>, <code>requirementsFingerprint</code>, <code>widensConsent</code> and <code>requiresPrivilegedInstall</code>); 204 when there is nothing to update; 409 while the replicas run different builds</td>
+</tr>
+<tr>
+<td><code>POST api/plugins/pools/update</code> (also <code>workloads.approve</code>) with <code>{ pools: [{ applicationId, requirementsFingerprint }] }</code></td>
+<td>202 with the <code>cohortId</code>; 400 when a pool is named twice; 409 when a pool was deployed or removed since the review, a pool is stopped (named), a workload provider switch is pending, or a fingerprint does not match. A widening into a privileged install needs the <code>privileged-install</code> switch</td>
+</tr>
+</tbody>
+</table></div>
+<p>The generic <code>POST {id}/update</code> and <code>POST {id}/update/preview</code> refuse a pool. A new pool joins the deployed pools at
+their installed version while the manifest is the same; when it changed, deploying a pool is refused until the pools
+are updated (<a href="../../operations/plugin-pools/#updating-the-pools">updating the pools</a>).</p>
 </article>
 </main>
 </div>
