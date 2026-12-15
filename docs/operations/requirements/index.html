@@ -87,6 +87,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -341,12 +342,10 @@ its start-up just in time, raise <code>Bootstrap:MaxStartupSeconds</code> (60 s)
 </tbody>
 </table></div>
 <p>The chart requests 250m CPU and 512 MiB for each backend replica, limited to 1 CPU and 1 GiB. Plugins run in a
-pool, a container of its own that by default requests 100m CPU and
-256 MiB and has no limit (the <code>resources</code> of its entry of <code>pools</code>), so the backend and one pool request 350m CPU and
-768 MiB between them; the Compose service has a memory limit of its own. A <a href="../plugin-pools/">pool</a> has the limit of its
-own container too; an
-install or update holds its new artifact beside what is already resident. Raise the limit of the container the pool runs
-in with the number of plugins. In one measurement of a pool with 17 plugin types installed and 15 instances
+<a href="../plugin-pools/">pool</a>, a workload of its own that requests 100m CPU and 256 MiB and is limited to 2 CPU and 1 GiB
+(<a href="../plugin-pools/#settings-of-the-pool">its settings</a>), so the backend and one pool request 350m CPU and 768 MiB
+between them. A pool has the limit of its own container; an
+install or update holds its new artifact beside what is already resident. Raise the pool's resources in its workload's settings with the number of plugins. In one measurement of a pool with 17 plugin types installed and 15 instances
 running, none of them attached to a real device, the pool process held about 160 MiB, flat over two hours, and the
 container's memory, which is what the limit counts, was between 434 and 552 MiB in the samples, about half of the
 chart's 1 GiB limit; the measured stack set no limit. Devices and their traffic add to that, and this is one
