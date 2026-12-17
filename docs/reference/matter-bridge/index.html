@@ -40,6 +40,7 @@ a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
 <a href="../../../" style="padding: 12px 0">Home</a>
 <a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
 <a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="../../../changelog/" style="padding: 12px 0">Changelog</a>
 <a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
 GitHub
@@ -59,7 +60,7 @@ GitHub
 <a href="../when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
 <a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
-<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -87,6 +88,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -183,8 +185,8 @@ endpoint 2+  one Bridged Node per exposed device
 advertises: the node comes up, mints a pairing code that nothing can reach, and emits no mDNS packets and no log
 lines. The aggregator endpoint exists before the node starts, because at least one ecosystem refuses a node that has
 nothing beside the root endpoint. The root endpoint stays a Root Node.</p>
-<p>Exactly one bridge process runs per instance. The chart pins one replica with the <code>Recreate</code> strategy and one volume,
-the backend runs the link as a single-owner unit, and the gateway accepts one session per bridge.</p>
+<p>Exactly one bridge process runs per instance. The application is a singleton with one workload and one volume, the
+backend runs the link as a single-owner unit, and the gateway accepts one session per bridge.</p>
 <h2 id="one-identity-one-authority">One identity, one authority</h2>
 <p>The bridge acts as a single fixed household identity chosen by the operator. It projects the devices visible to that
 identity, intersected with the exposure flag and the eligible types, and runs every inbound command and scene
@@ -561,6 +563,10 @@ labels rebuilds the endpoint with the same endpoint ids.</p>
 <tr>
 <td>Chime</td>
 <td>A Matter Chime whose installed sounds are the <code>chime.sound</code> tokens, or a single <code>Default</code> sound when none are declared. The selected chime and the enabled flag are two-way; a selected chime or PlayChimeSound index outside the installed sounds is refused with a constraint error. PlayChimeSound publishes <code>chime.sound</code> for the requested index followed by <code>chime.command</code> <code>play</code>, because the play command carries no sound. When <code>chime.sound</code> is not controllable, or none is declared, the requested index is accepted but the sound is not changed and the current sound plays. The Chime started-playing event is not emitted.</td>
+</tr>
+<tr>
+<td>Appliance</td>
+<td>The class picks the device type: <code>laundry_washer</code> a Laundry Washer, <code>laundry_dryer</code> a Laundry Dryer, <code>dishwasher</code> a Dishwasher. The class is the single token the declaration names, so a rebuild follows a changed declaration and never a reported value. An oven, cooktop, microwave or refrigerator needs temperature-controlled cabinets, cook surfaces or microwave power the contract does not carry, so it, and an appliance that declares several classes, gets no endpoint and logs <code>bridge.appliance_class_not_bridged</code>. Operational State lists Stopped, Running, Paused and Error. Start, Stop, Pause and Resume are accepted only for the verbs the appliance declares and only in the pairs the cluster requires (Start with Stop, Pause with Resume); an unpaired verb logs <code>bridge.appliance_command_not_bridged</code>. Once the appliance has reported a known state, a command in the state it leads to answers NoError and does nothing, and a command the state does not accept answers CommandInvalidInState (Start answers UnableToStartOrResume). Until then, and after it reports a state it cannot name, every declared command reaches the appliance. The state follows what the appliance reports, never the command alone. A command the appliance refuses answers CommandInvalidInState for Pause and Stop and UnableToStartOrResume for Start and Resume. OperationCompletion fires when a running or paused programme stops. An error state carries UnableToCompleteOperation with the error text, cut to 64 bytes, as its details. <code>remainingTime</code> is the countdown. Two to 255 distinct programmes, each named in at most 64 UTF-8 bytes, become Laundry Washer or Dishwasher modes tagged from their names, with Normal on the first when no name says so; a list that breaks any of these limits gets no mode cluster. ChangeToMode publishes <code>appliance.mode</code> and answers InvalidInMode when the mode is read-only and GenericFailure when the appliance refuses. Without a mode cluster the current programme rides the raw cluster, as do the phase and the error text. <code>isOn</code> is an On/Off cluster with dead-front behaviour.</td>
 </tr>
 <tr>
 <td>Sensor</td>

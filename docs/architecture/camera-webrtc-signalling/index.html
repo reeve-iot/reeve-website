@@ -40,6 +40,7 @@ a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
 <a href="../../../" style="padding: 12px 0">Home</a>
 <a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
 <a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="../../../changelog/" style="padding: 12px 0">Changelog</a>
 <a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
 GitHub
@@ -59,7 +60,7 @@ GitHub
 <a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
 <a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
-<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -87,6 +88,7 @@ GitHub
 <a href="../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -289,12 +291,12 @@ the viewer offering gives the player one code path. It also settles who the peer
 own SDP on the wire, the backend cannot be a party to the connection, because it never holds a
 fingerprint.</p>
 <h2 id="the-third-path-a-camera-the-media-plane-pulls">The third path: a camera the media plane pulls</h2>
-<p>An operator may deploy a shared media server, and a plugin may say where that server can pull one of its
+<p>An operator may deploy a shared media server (the <code>media-plane</code> application), and a plugin may say where that server can pull one of its
 cameras from. When both are true the far peer is the plane rather than the camera, and the host answers
 the negotiation itself: it registers a path over the plane's control API, posts the viewer's offer to
 WHEP and relays the answer back. The socket, the vocabulary and the ladder are unchanged, and the viewer
 is never told the plane exists. The plane's ownership, path and switch rules, and how its own timers are
-rendered from the same number, are in <a href="../../reference/media-plane/">Media plane</a>.</p>
+set from the same number, are in <a href="../../reference/media-plane/">Media plane</a>.</p>
 <h3 id="a-viewers-candidates-go-nowhere-unless-viewer-stun-is-configured">A viewer's candidates go nowhere, unless viewer STUN is configured</h3>
 <p>The plane's answer carries every candidate it has, and where it has a public address the viewer's own
 connectivity checks reach its one muxed port, so the connection comes up from an offer that carried none
@@ -336,7 +338,7 @@ arriving. Everything below it is sized to fit:</p>
 </tr>
 <tr>
 <td>the plane's own source dial</td>
-<td><strong>14 s</strong> (<code>cameras.mediaPlane.readTimeout</code>)</td>
+<td><strong>14 s</strong> (the plane's <code>readTimeout</code> parameter)</td>
 <td>the one configured number</td>
 </tr>
 <tr>
@@ -351,10 +353,10 @@ arriving. Everything below it is sized to fit:</p>
 </tr>
 </tbody>
 </table></div>
-<p>Only the middle number is configured. The two either side are derived from it in
-<code>CameraMediaPlaneOptions</code>, one <code>LadderStep</code> (2 s) apart, so the three cannot be moved independently. The
-chart refuses a <code>readTimeout</code> outside 10 s to 16 s, because at seventeen the backend is still waiting for
-the plane after the browser has given up.</p>
+<p>Only the middle number is configured, on the deployed plane, and every replica reads it from there. The two
+either side are derived from it in <code>MediaPlaneSettings</code>, one <code>LadderStep</code> (2 s) apart, so the three cannot be
+moved independently. Reeve refuses a <code>readTimeout</code> outside 10 s to 16 s, because at seventeen the backend is
+still waiting for the plane after the browser has given up.</p>
 <p>The backend's sixteen seconds let the plane's own verdict arrive rather than being cut off. Typically, a
 viewer reaching a cold on-demand path is answered in about 2.5 s, a warm one in 0.1 s, and a path whose
 source is slow or absent is refused with 400 at the plane's <code>readTimeout</code>, not a hang. That refusal fires
@@ -397,8 +399,9 @@ always disposed on abandon, or an encoder keeps running on a device nobody watch
 </ul>
 <p>The route is authenticated by a credential derived per camera path from one configured secret and
 compared in fixed time, presented as HTTP Basic because that is what the plane sends when the address it
-was told to pull carries a userinfo. A credential that leaks opens that one camera's negotiation and no
-other; without the secret the host serves no ingest.</p>
+was told to pull carries a userinfo. The secret is the ingest secret Reeve generated for the deployed plane. A
+credential that leaks opens that one camera's negotiation and no other; a replica without an <code>IngestAddress</code>
+serves no ingest.</p>
 <p><code>ICameraPlaneIngestSource</code> is what a plugin implements to take part: one call answering how the plane may
 get a device (an address to dial, a negotiation to ask for, or null for neither). The plugin deploys
 nothing, holds no credential for the plane and never calls it.</p>
@@ -407,8 +410,8 @@ viewer directly: the plugin is the only party that knows whether its own peering
 declaring the ingest is how it says which it wants.</p>
 <p>A camera's path outlives its viewers. It is registered on the first negotiation and left there, because
 the plane dials the camera on demand and drops it when the last viewer goes; the host rewrites the path
-only when the camera's address has changed. See <a href="../../operations/deployment/">deployment</a> for what the
-operator deploys and <a href="../../operations/configuration/">configuration</a> for the settings.</p>
+only when the camera's address has changed. See <a href="../../operations/media-plane/">the media plane guide</a> for
+deploying the plane and <a href="../../reference/media-plane/#backend-settings">the reference</a> for the backend's settings.</p>
 <h2 id="remote-viewers-reach-the-plane-through-stun-first">Remote viewers reach the plane through STUN first</h2>
 <p>Without a forwarded port the plane's only off-LAN address is one it learned by STUN, and a viewer reaches
 it only if the plane sends to the viewer's own mapped address first. The offer carries no candidates and
@@ -427,7 +430,7 @@ from the node's address rather than the forwarded one, and remote viewers fall b
 servers connect.</p>
 <h3 id="a-configured-session-forwards-the-viewers-candidates">A configured session forwards the viewer's candidates</h3>
 <p>A session is <em>configured</em> when its <code>ice-servers</code> message carried servers, which is when
-<code>Cameras:MediaPlane:ViewerStunUrls</code> holds a valid entry, the plane is configured and the session is a
+<code>Cameras:MediaPlane:ViewerStunUrls</code> holds a valid entry, the plane is deployed and the session is a
 plane session. An unconfigured session, and every camera-direct one, drops viewer candidates bound for the
 plane; a fallen-back camera gets every candidate.</p>
 <ul>

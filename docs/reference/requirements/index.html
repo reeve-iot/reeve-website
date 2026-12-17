@@ -40,6 +40,7 @@ a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
 <a href="../../../" style="padding: 12px 0">Home</a>
 <a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
 <a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="../../../changelog/" style="padding: 12px 0">Changelog</a>
 <a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
 GitHub
@@ -59,7 +60,7 @@ GitHub
 <a href="../when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">What Reeve does</a>
 <a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
-<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -87,6 +88,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -185,9 +187,9 @@ Health, renewal and unresolved-reference diagnostics are per replica, and a page
 <h3 id="the-canonical-model">The canonical model</h3>
 <p>Device types, capabilities, value kinds, enum tokens and units are a closed set owned by Reeve. Every integration maps
 its vendor vocabulary onto that set in both directions, so no vendor field name reaches the core.</p>
-<p>There are 22 device types: <code>Switch</code>, <code>Light</code>, <code>Outlet</code>, <code>Sensor</code>, <code>Climate</code>, <code>Cover</code>, <code>Lock</code>, <code>Fan</code>,
+<p>There are 23 device types: <code>Switch</code>, <code>Light</code>, <code>Outlet</code>, <code>Sensor</code>, <code>Climate</code>, <code>Cover</code>, <code>Lock</code>, <code>Fan</code>,
 <code>SmokeCoDetector</code>, <code>GasDetector</code>, <code>Valve</code>, <code>Coordinator</code>, <code>Siren</code>, <code>Humidifier</code>, <code>WaterHeater</code>, <code>Vacuum</code>,
-<code>SceneController</code>, <code>MediaPlayer</code>, <code>AlarmControlPanel</code>, <code>Unknown</code>, <code>Camera</code> and <code>Chime</code>.</p>
+<code>SceneController</code>, <code>MediaPlayer</code>, <code>AlarmControlPanel</code>, <code>Unknown</code>, <code>Camera</code>, <code>Chime</code> and <code>Appliance</code>.</p>
 <p>Smoke and carbon monoxide detection share one type, and gas detection has its own. Each carries end-of-life, fault,
 muted, sensitivity and a unified alarm state. A <code>Sensor</code> carries home-relevant measurements and one named toggle per
 binary meaning: contact, leak, rain, freeze, occupancy, presence, motion, vibration, tamper and low battery. Occupancy,
@@ -195,6 +197,11 @@ presence and motion stay separate. A freeze reading raises a room's safety alarm
 <p>A <code>Chime</code> plays a sound once on command and keeps no on/off state, which is why it is not a <code>Siren</code>. It carries a
 write-only <code>chime.command</code> (the token <code>play</code>), a selectable <code>chime.sound</code> and a <code>chime.enabled</code> switch. A scene never
 captures the command.</p>
+<p>An <code>Appliance</code> is a washer, dryer, dishwasher, oven, cooktop, microwave or refrigerator that runs a programme. It
+reports its class, its programme state (stopped, running, paused or error), the programme, its phase, the time left and
+an error text, and it may have a power switch. Its start, pause, resume and stop verbs are a write-only command: the
+controls offer only the verbs the appliance declares and the state accepts, a scene never captures them and a
+state-change trigger refuses them. A <code>Sensor</code> can also report an energy price per kilowatt-hour and its currency.</p>
 <h3 id="logical-devices-and-sources">Logical devices and sources</h3>
 <p>A logical device is the thing your household owns and automates. It has one or more sources, and each source is one
 integration's view of it. Automations, scenes, dashboards, access grants, favourites, telemetry and bridges all address
@@ -450,7 +457,8 @@ that reaches it fails the node.</p>
 <h3 id="blocks-and-the-editor">Blocks and the editor</h3>
 <p>The block palette comes from the server: each block declares its configuration, ports and sub-canvases, and the editor
 builds its panel from that. Families include device reads and writes, raw properties, collections, string, number and
-maths, guarded outbound HTTP, sub-workflow calls, waits, try/catch/finally and C# scripting.</p>
+maths, guarded outbound HTTP, sub-workflow calls, waits and try/catch/finally. C# scripting comes from the plugin
+<code>csharp-script</code>; a workflow that holds its block does not start until the plugin is installed.</p>
 <p>A deployment can turn the scripting block off with <code>Managed:Capabilities:CSharpScripting</code>, read at start. Workflows that
 hold the block then cannot be saved, imported, published, restored or installed from a blueprint, and a start of one is
 refused with an alert. The workflow list marks them <em>Scripting off</em>.</p>
@@ -501,7 +509,7 @@ edit applies from the next run, including one already queued.</p>
 what the trigger type declares. Read it as <code>${trigger.&lt;field&gt;}</code> in expressions. A wait-for-trigger block returns the
 payload of the fire that released it, and the payload survives a wait. It is not visible inside a sub-canvas. A value
 that breaks the payload limits loses its own key, not the run. <code>Cron</code>, <code>Sun</code>, <code>Webhook</code>, <code>StateChange</code> and the two
-geofence triggers carry only <code>id</code> and <code>firedAt</code>, and so does any trigger from a WASM plugin.</p>
+geofence triggers carry only <code>id</code> and <code>firedAt</code>.</p>
 <p><strong>Camera triggers</strong> bind to the canonical <code>Camera</code> type, so any camera plugin can drive them.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -621,10 +629,9 @@ same way you recover from total loss.</p>
 <h2 id="integrations-and-plugins">Integrations and plugins</h2>
 <p>Integrations are plugins. The pages <a href="../plugins/">Plugins</a>, <a href="../plugin-distribution/">Plugin distribution</a> and
 <a href="../integrations/">Integrations</a> hold the detail. This section lists what an operator can rely on.</p>
-<h3 id="two-lanes-one-pipeline">Two lanes, one pipeline</h3>
-<p>A plugin uses one of two loaders: native (a .NET assembly in its own load context in a pool process) or WebAssembly (a
-capability sandbox). Both share one manifest, one permission and consent model and one install pipeline. What each lane
-guarantees is in <a href="../../architecture/security/plugin-trust/">plugin trust</a>.</p>
+<h3 id="one-manifest-one-pipeline">One manifest, one pipeline</h3>
+<p>A plugin is a .NET assembly in its own load context in a pool process. It has one manifest, one permission and consent
+model and one install pipeline. What that guarantees is in <a href="../../architecture/security/plugin-trust/">plugin trust</a>.</p>
 <p>A plugin ships no frontend code. It declares a configuration schema and server-driven views, which the web
 application renders generically. Text supplied by a plugin author is shown quarantined and attributed. A plugin
 can offer a multi-step configuration flow instead of a flat form, and per-instance diagnostics download as
@@ -649,7 +656,7 @@ multicast addresses are always refused for the plugin's HTTP client and its OAut
 entered in field <em>label</em>&quot;. Each instance may then reach only the host its own configuration holds in that field.
 A value that does not parse is refused on save. See <a href="../plugins/#config-host-tokens">config host tokens</a>.</li>
 <li>Deleting the last instance keeps the grant and consent. Uninstalling the type removes them.</li>
-<li>A change to the grant reaches running instances, armed WASM triggers and alert subscribers on every replica. A
+<li>A change to the grant reaches running instances and alert subscribers on every replica. A
 replica dispatches to a plugin only after it has applied the new grant.</li>
 </ul>
 <p>A required configuration field that the create request leaves out is filled with the default the plugin's factory
@@ -907,7 +914,7 @@ removed while the workload had not been <code>Healthy</code> since its last depl
 <code>Failed</code>, says that something else removes it and raises <code>workload.&lt;id&gt;.unavailable</code>.</p>
 <h3 id="updates">Updates</h3>
 <p>An update changes the plugin type's version and applies configuration and workload parameters to the selected
-instance. Without an instance id it targets the oldest one. Native reload and WASM activation cover all running
+instance. Without an instance id it targets the oldest one. A reload covers all running
 and enabled instances of the type, and siblings stay enabled.</p>
 <p>When several instances of a type have managed workloads, the update plans and health-gates all of them in one
 sequential cohort. The selected instance goes first with the submitted parameters. The others keep their stored
@@ -952,8 +959,7 @@ itself instead of serving stale configuration.</li>
 while a replica outside its build window holds a lease. The migration job does the same.</li>
 <li>Admin hub membership is rechecked when an access change is applied and every 5 seconds, so a revoked user
 leaves the broadcast group within one interval.</li>
-<li>Any replica serves a request for an installed plugin type. A WASM instance runs on every replica, and a native
-instance runs at the host of its pool.
+<li>Any replica serves a request for an installed plugin type. An instance runs at the host of its pool.
 Enabling, disabling, editing or deleting an instance, or changing its grant, takes effect on every replica once
 the write is acknowledged. For a moment the instance can read &quot;not running&quot;, and the plugins page refetches
 while an enabled instance starts. A disabled instance's workloads run only after it is enabled and consent
@@ -962,7 +968,7 @@ allows. The install wizard enables the new instance by default and lets the oper
 <h2 id="exposing-devices-to-other-ecosystems">Exposing devices to other ecosystems</h2>
 <p>Reeve publishes its devices as a local Matter bridge node: a root node, an aggregator and one bridged endpoint
 per exposed device. Any Matter controller can commission it over the LAN, such as Apple Home, Google Home, Alexa
-or Home Assistant. Twenty of the twenty-two canonical device types are covered. Commissioning uses IP and mDNS
+or Home Assistant. Twenty-one of the twenty-three canonical device types are covered, appliances only as washers, dryers and dishwashers. Commissioning uses IP and mDNS
 only. The full description is in <a href="../matter-bridge/">Matter bridge</a>.</p>
 <h3 id="what-is-exposed">What is exposed</h3>
 <ul>

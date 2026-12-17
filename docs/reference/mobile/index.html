@@ -40,6 +40,7 @@ a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
 <a href="../../../" style="padding: 12px 0">Home</a>
 <a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
 <a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="../../../changelog/" style="padding: 12px 0">Changelog</a>
 <a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
 GitHub
@@ -59,7 +60,7 @@ GitHub
 <a href="../when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
 <a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
-<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -87,6 +88,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -188,7 +190,7 @@ GitHub
 </ul>
 <p>Automation notifications arrive over this connection and become OS notifications whether or not the app is visible. They are not replayed: a notification sent to a frozen phone is lost, not delayed. That is why the process has to stay running.</p>
 <p><strong>Muting.</strong> When the app is hidden, the client calls the hub's <code>SetDeviceStream(false)</code>, which removes the connection from its user's device group. Automation notifications go to the user, not the group, so they still arrive. Every new server connection joins the group again, so the client applies the mute after every start and reconnect. Any other failure leaves the state uncertain, so the next change sends again. A failed unmute is also retried every five seconds, because a muted foreground app is the one state that must not persist. The controls feed holds the stream open while the panel shows.</p>
-<p><strong>Resync.</strong> The client raises <code>Resynchronised</code> when frames may have been missed: after an unmute, a reconnect or a restart, never on the first connection. The device sheet, controls feed and baby monitor reload on it at once. The home, devices and favourites tabs and the widgets reload on <code>ListRefreshDue</code>. After a resync caused by a hub reconnect, the client raises it once at a random moment within 5 seconds, as the web app does, so a server restart does not make every phone reload at the same instant. Any other resync raises it at once. While minimised, widgets fall back to their 15-minute refresh.</p>
+<p><strong>Resync.</strong> The client raises <code>Resynchronised</code> when frames may have been missed: after an unmute, a reconnect or a restart, never on the first connection. The device sheet, controls feed and baby monitor reload on it at once. The Home and Devices tabs and the widgets reload on <code>ListRefreshDue</code>. After a resync caused by a hub reconnect, the client raises it once at a random moment within 5 seconds, as the web app does, so a server restart does not make every phone reload at the same instant. Any other resync raises it at once. While minimised, widgets fall back to their 15-minute refresh.</p>
 <p><strong>Commands.</strong> A command re-reads the device it was sent to. A toggle sends the inverse of what it shows, so a missed push would make every later tap resend the same value. After a successful command the device sheet reads the device and its history, waits two seconds and reads the device again. The controls panel reads the household once right after the command and once two seconds later, and commands in quick succession share the later read. A device that reports its write more than about two seconds after the command answered stays stale until a push, a resync or a pull-to-refresh.</p>
 <p>A read and a push are ordered by when the phone saw them, never by their timestamps. A post-command read takes every field from the server, except one the phone took from a push or a later read after this read was sent. State, availability, the capability descriptor and each command's status are judged separately. A pull-to-refresh, a resync and opening the panel apply the server's answer whole. A failed post-command read keeps the last known state. A sheet that has left the screen applies nothing until it is shown and loaded again.</p>
 <h3 id="background-service">Background service</h3>
@@ -436,6 +438,10 @@ GitHub
 <td>&quot;Ready&quot;, or &quot;Disabled&quot; when its enabled switch is off; never &quot;Off&quot;</td>
 </tr>
 <tr>
+<td>Appliance</td>
+<td>Its programme state and the time left (&quot;Running · 31 min left&quot;), or &quot;On&quot; or &quot;Off&quot; from its power switch when it reports no state</td>
+</tr>
+<tr>
 <td>Sensor</td>
 <td>Its most important reading (temperature before humidity), then the next one (&quot;Humidity 24 %&quot;). It speaks its battery only when nothing else can. A battery is never the hero.</td>
 </tr>
@@ -443,7 +449,7 @@ GitHub
 </table></div>
 <p><strong>Offline</strong> is one verdict, decided in one place. A device is unavailable when its server availability is Offline or Orphaned, or when it is Silent (a sensor or presence reporter quiet past <code>Automations:Freshness:SilentAfterSeconds</code>; omitted on the wire when false, and a push frame that does not say keeps the earlier value). A camera aside, a device that declares no capability or carries no canonical state is unavailable as well. Such a tile reads &quot;Offline · 3 h ago&quot; when the server says Offline or Orphaned, and &quot;Unavailable · 3 h ago&quot; otherwise. The time is measured from the newer of the device's last contact and capture, with no clause when neither exists. Offline is never derived from age, so a lamp quiet for days is not offline, and not from the phone's cache, which a banner announces once.</p>
 <p><strong>Formatting.</strong> Tiles, the Home summary, sheets and chart axes format values the same way as the web: °C with one decimal, percent whole, degrees whole and written &quot;°&quot;, W whole, kWh with two decimals, lux whole with grouping. Halves round away from zero, a non-breaking space precedes the symbol, and separators follow the phone's current culture.</p>
-<p><strong>Basic visibility.</strong> The user's web view mode (<code>customProperties.viewMode</code> of the preferences) is read by each list screen's refresh. It is Basic when absent or unrecognised, and a failed read keeps the last mode. Infrastructure devices (Coordinator, which includes a hub or router, and Unknown, a type this build does not recognise) are hidden in both modes. Presence devices are hidden in Basic only. A device's Basic tile preference <code>shown</code> overrides the type rule, and <code>hidden</code> is honoured in Basic only. The app has no per-device hide toggle. The Devices list and its search, Home's rooms, favourites and tiles, the widget's favourites, the favourites screen and room chip counts list only what is shown. Device Controls publishes an allowlist of controllable types with no infrastructure. Home's summary strip covers every device the user can see, as on the web. Sign-out resets the mode, because the server preference is the only place it is stored.</p>
+<p><strong>Basic visibility.</strong> The user's web view mode (<code>customProperties.viewMode</code> of the preferences) is read by each list screen's refresh. It is Basic when absent or unrecognised, and a failed read keeps the last mode. Infrastructure devices (Coordinator, which includes a hub or router, and Unknown, a type this build does not recognise) are hidden in both modes. Presence devices are hidden in Basic only. A device's Basic tile preference <code>shown</code> overrides the type rule, and <code>hidden</code> is honoured in Basic only. The app has no per-device hide toggle. The Devices list and its search, Home's rooms, favourites and tiles, the widget's favourites and room chip counts list only what is shown. Device Controls publishes an allowlist of controllable types with no infrastructure. Home's summary strip covers every device the user can see, as on the web. Sign-out resets the mode, because the server preference is the only place it is stored.</p>
 <h2 id="home">Home</h2>
 <p>Home shows, top to bottom: a greeting by the hour with the date (in English whatever the phone's language), the summary strip, the baby monitor row, Scenes, Favourites and Rooms. The offline banner says once that the screen shows a saved copy.</p>
 <p><strong>Summary strip.</strong> Lights on, average inside temperature, power now and doors. A stat appears only when the household has a device for it, and the strip is not drawn when it has no stat.</p>
@@ -573,6 +579,7 @@ GitHub
 <p>Registering from the Android app would need a Firebase SDK and a <code>google-services.json</code> built into the APK. Reeve is self-hosted from one shared APK, so that single file would point every operator's phones at the Firebase project that built it, while the sending plugin is configured per operator. The two match only if each operator builds their own APK.</p>
 <p>Local Android notifications are unaffected: the automation presenter and the background service post them. They need <code>POST_NOTIFICATIONS</code> to have been requested, not only declared.</p>
 <h2 id="pairing">Pairing</h2>
+<p>Pairing starts from &quot;+ Add device&quot; at the top of the Devices tab or from the &quot;Add a device&quot; launcher shortcut. Both open a list of the integrations that offer pairing to this phone.</p>
 <p>The phone's platform commissioner does the Bluetooth pairing and network provisioning, then hands the home server a routable address plus a fresh passcode. The server joins the device as a second administrator over IP and never runs Bluetooth.</p>
 <ul>
 <li>Pairing requires platform services on the phone. Where they are absent, the offer is not shown.</li>

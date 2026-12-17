@@ -40,6 +40,7 @@ a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
 <a href="../../../" style="padding: 12px 0">Home</a>
 <a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
 <a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="../../../changelog/" style="padding: 12px 0">Changelog</a>
 <a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
 GitHub
@@ -59,7 +60,7 @@ GitHub
 <a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
 <a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
-<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -87,6 +88,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -319,15 +321,19 @@ npm run e2e:functional        # the outcome-proving suite
 npm run e2e:ui                # interactive
 npm run e2e:debug             # step-through
 </code></pre>
-<p><code>up.sh</code> exists because two things must happen before compose starts. The virtual-devices plugin artifact and its
+<p><code>up.sh</code> exists because three things must happen before compose starts. The virtual-devices plugin artifact and its
 simulator image are mirrored into a local registry, and that mirror is the tier's device source. The remaining
-bind-mounted plugin binary is fetched. Skipping either leaves a stack that reports every container healthy and fails
-every device-bound spec in setup. <code>up.sh</code> then waits for <code>/api/auth/login-options</code> to answer, seeds the row of the pool <code>default</code> through the test-only
+bind-mounted plugin binary is fetched. The plugin pool image is built from the checkout (unless <code>--no-build</code> is given,
+when <code>E2E_POOL_IMAGE</code> names an image built already), pushed to the mirror, and its digest exported as
+<code>E2E_POOL_IMAGE_DIGEST</code>, which the backend takes as the digest of the product image <code>plugin-pool</code>, so a pool the specs
+deploy runs the backend's own build. Skipping any of them leaves a stack that reports every container healthy and fails
+every device-bound or pool spec in setup. <code>up.sh</code> then waits for <code>/api/auth/login-options</code> to answer, seeds the row of the pool <code>default</code> through the test-only
 endpoint <code>POST /api/test/plugins/pools/default</code> (the row holds the hash of the stack's pool token, is the default pool
 and holds every native type the backend loaded), and waits for the healthcheck of the <code>default-pool</code> service, which is the
 file the pool writes once the backend has accepted its session. Every native plugin type runs in that pool, and a start
-fails at once while it is away. A reset of the database keeps the pool rows and their placements, and <code>resetDatabase</code> of
-the specs calls the seed endpoint after every reset, so a reset of every table gets the pool back.</p>
+fails at once while it is away. A reset of the database keeps the pool rows and their placements, the applications
+(<code>core.workload_applications</code> and <code>core.workload_application_releases</code>) and the workload rows they own, and
+<code>resetDatabase</code> of the specs calls the seed endpoint after every reset, so a reset of every table gets the pool back.</p>
 <p>Stop the stack with <code>docker compose -f deploy/docker-compose.e2e.yml down</code>, and read the backend's log with the same
 file and <code>logs backend</code>.</p>
 <p>The workload specs attach to the compose network and call the backend by container name, so the compose project name
@@ -392,37 +398,17 @@ without further setup.</p>
 </table></div>
 <p>With <code>CI</code> set, <code>forbidOnly</code> is on. The browsers need their system libraries. <code>npm run e2e:install</code> runs <code>playwright install --with-deps</code>.</p>
 <h3 id="the-pool-spec">The pool spec</h3>
-<p><code>frontend/e2e/plugin-pools.spec.ts</code> creates a pool in the panel, reads the token from the dialog that shows it once, and
-starts a container of the stack's own backend image as that pool with <code>docker run</code> from
-<code>frontend/e2e/support/pool-container.ts</code>. It proves each step at the API, polling for the state a session's end or a
-move's walk produces. The spec needs from the stack:</p>
-<ul>
-<li>the Docker CLI and a daemon the runner reaches, as the other specs that run <code>docker</code>;</li>
-<li>the backend image, <code>E2E_BACKEND_IMAGE</code> (default <code>reeve-e2e-backend:local</code>), which holds <code>Reeve.PluginHost.dll</code>; the
-container runs <code>dotnet /app/Reeve.PluginHost.dll</code> with <code>--init</code>;</li>
-<li>the stack's network, <code>E2E_COMPOSE_NETWORK</code> (default <code>reeve-e2e_default</code>; a project name other than <code>reeve-e2e</code> makes
-it <code>&lt;project&gt;_default</code>), on which the pool dials the backend by its container name, <code>E2E_BACKEND_CONTAINER</code> (default
-<code>&lt;E2E_STACK_PREFIX&gt;-backend</code>), on port 8080;</li>
-<li>the stack prefix, <code>E2E_STACK_PREFIX</code> (default <code>reeve-e2e</code>): a pool container is named <code>&lt;prefix&gt;-pool-&lt;pool id&gt;</code> and
-carries the label <code>reeve.e2e.pool=&lt;prefix&gt;</code>.</li>
-</ul>
-<p>The token is never an argument of <code>docker run</code>: the command names the variable and the spawned process carries the
-value. It is a throwaway of the suite's own stack: in CI the stack and its volumes are removed after the run, locally
-<code>down</code> keeps the database volume, and each test's reset deletes the pools a run left. The pool it opens
-serves nothing else. The spec switches off the trace, the screenshot and the video. From the click on <code>Add</code>
-until the dialog that shows the token is gone, it waits and clicks the token dialog by its role and name, which carries
-no token in the description Playwright prints of it, and reads the token field only for its value. An error thrown in
-that window leaves the page for <code>about:blank</code>, and is rethrown as a new error, without the original as its cause, whose
-message and stack have every value starting <code>rpt_</code> replaced; the teardown also leaves the page first. So the thrown
-error, its ARIA snapshot and <code>error-context.md</code> hold no token. The step record that Playwright writes for a failing
-call is Playwright's own: it describes the element the call met and is not redacted. Each test removes the containers
-that carry the label before it resets the database and after it ends, because a reset does not end the session of a
-pool that is still connected; the suite's global setup removes the ones a run that died left behind. Such a container
-is attached to the stack's network and carries no Compose label, so <code>docker compose down</code> leaves it and cannot remove
-the network until the next suite's global setup or a <code>docker rm</code> removes it. Each test sets its own timeout, and every
-poll, every response wait and every click in the spec's own code but <code>Add pool</code> and <code>Cancel</code> have a bound below that;
-<code>Add pool</code>, <code>Cancel</code>, the fills and the clicks of the shared <code>loginThroughUi</code> have none of their own. The spec moves
-<code>virtual-devices</code>, the pooled type the stack installs.</p>
+<p><code>frontend/e2e/plugin-pools.spec.ts</code> deploys pools as Reeve applications through the Docker workload provider. Before
+each test it resets the database, configures the Docker provider on the stack's network (<code>E2E_COMPOSE_NETWORK</code>, default
+<code>reeve-e2e_default</code>) with the gateway URL <code>E2E_WORKLOAD_GATEWAY_URL</code> (default <code>ws://reeve-e2e-backend:8080</code>) and the
+mirror of <code>ghcr.io</code> (<code>E2E_MIRROR_REGISTRY</code>, default <code>127.0.0.1:5010</code>), deletes every pool but <code>default</code>, moving its types
+back first, and waits until <code>virtual-devices</code>, the pooled type the stack installs, runs in <code>default</code>. Its tests deploy a
+pool in the panel and move the type to it, refuse its deletion while it holds the type, give it a new token and wait for
+it to connect again, make it the default, and assign a type again after a reset. Each step is proved at the API, by
+polling for the state a deploy, a session's end or a move's walk produces. A deploy waits up to three minutes, because
+the provider pulls the pool image from the mirror. No token is read: Reeve hands it to the pool's workload. The spec
+switches off the trace, the screenshot and the video, and each test sets its own timeout. A pool a test leaves is
+deleted after it and before the next one, which tears its workload down.</p>
 <h3 id="in-github-actions">In GitHub Actions</h3>
 <p><code>.github/workflows/e2e.yml</code> runs the same steps. CI calls it every night, and on a pull request or a push to <code>main</code> or a
 <code>release/</code> branch that changes the backend, the frontend, <code>services/adapter-protocol/</code> or the E2E stack in <code>deploy/</code>; it can also be
@@ -477,18 +463,15 @@ screen's <code>heights</code> cuts the picture to the viewport, and <code>'conte
 harness compares against are in <code>frontend/e2e/visual/mockups/</code>. Runs are bounded by <code>VISUAL_TIMEOUT_MIN</code> (default 60).</p>
 <h2 id="host-roll-harness">Host roll harness</h2>
 <p><code>tools/roll-harness/roll.py</code> rolls the three-replica stack (<code>deploy/docker-compose.yml</code>, <code>docker-compose.multi.yml</code>
-and <code>docker-compose.roll.yml</code>) from an old release to the candidate, one replica at a time, and runs seven checks on
-every step. The stack's <code>plugin-pool</code> service runs the old build until the first replacement of each leg and is then
-recreated on the leg's target build before any backend, because a pool of a new build is refused <code>build_mismatch</code> and
-dials again until the first backend of its build serves. No CI job runs it. A contributor starts it by hand before changing anything that has to survive a rolling
+and <code>docker-compose.roll.yml</code>) from an old release to the candidate, one replica at a time, and runs six checks on
+every step. No CI job runs it. A contributor starts it by hand before changing anything that has to survive a rolling
 upgrade. It takes about 35 minutes forwards only and 55 as a round trip.</p>
-<p><strong>Running it.</strong> It needs Docker with Compose and Buildx, <code>oras</code>, the .NET SDK, a full clone with the release tags, and the WASM
-fixtures under <code>backend/tests/Fixtures/wasm/</code>. The native fixture is <code>HelloWorldPlugin</code>, published by the harness and
-declared with <code>reeve-plugindev</code>, which <code>dotnet tool install</code> fetches from NuGet. <code>BACKEND_IMAGE</code> is the registry path of the
-backend image without a tag, <code>ghcr.io/reeve-iot/reeve-backend</code> for the published releases. The old side is pulled as
-<code>BACKEND_IMAGE:&lt;version&gt;</code>, the release's version without the <code>v</code>, and <code>--check-image</code> refuses when that reference is not
-in the registry. The harness reads Redis inside the Redis container with the password of the stack's secret, never from
-a command line of the host.</p>
+<p><strong>Running it.</strong> It needs Docker with Compose and Buildx, <code>oras</code>, and a full clone with the release tags.
+<code>BACKEND_IMAGE</code> is the registry path of the backend image without a tag, <code>ghcr.io/reeve-iot/reeve-backend</code> for the
+published releases. The old side is pulled as <code>BACKEND_IMAGE:&lt;version&gt;</code>, the release's version without the <code>v</code>, and
+<code>--check-image</code> refuses when that reference is not in the registry. The old side's pool is pulled the same way from
+<code>POOL_IMAGE</code>, <code>ghcr.io/reeve-iot/reeve-plugin-pool</code> unless it is set. The harness reads Redis inside the Redis container
+with the password of the stack's secret, never from a command line of the host.</p>
 <pre><code class="language-bash">export BACKEND_IMAGE=ghcr.io/reeve-iot/reeve-backend
 python3 tools/roll-pair.py --check-image | tee roll-pair.txt
 python3 tools/roll-harness/roll.py --project reeve-roll-local --pair-file roll-pair.txt --out roll-out
@@ -531,9 +514,27 @@ core is below the candidate's, or equal with the old commit a strict ancestor of
 </tbody>
 </table></div>
 <p>The driver builds the candidate from the commit (<code>tools/roll-harness/build-candidate.sh</code>, <code>REEVE_ROLL_FROM</code> build
-argument), so it is the same source and Dockerfile as the release image but not the release bytes. A candidate
+argument), so it is the same source and Dockerfile as the release image but not the release bytes. The same script
+builds the candidate's pool image (the <code>plugin-pool</code> target of that build) and the fixture plugins. A candidate
 stamped with a <code>ReeveRollFrom</code> above the old replicas' core is the refused path. The host's own tests cover that
 refusal, and the harness does not build it.</p>
+<p><strong>The pool and the fixtures.</strong> On the old release the harness selects the Manual workload provider with the gateway URL
+<code>http://balancer:8080</code>, deploys the pool <code>roll</code> (<code>POST /api/plugins/pools</code> after the <code>plugin-pool</code> preview) and applies
+its workload as an operator of the Manual provider does: it reveals the pool's env artifact
+(<code>POST /api/workloads/{id}/artifacts/reveal?format=env</code>), which holds its settings and its token, refuses one that does
+not hold exactly one <code>REEVE_POOL_TOKEN</code> of the token's form, writes its variables to an environment file only its user
+can read, and starts the stack's <code>roll-pool</code> service with that file and the pool image of the build that rendered it.
+The pool keeps its build while any replica runs it. Once no replica does, the harness reveals the env artifact again on a
+replica of the build every replica runs and starts the pool on that build's image. A pool is admitted only by replicas
+of its own build, so a type in the pool runs on its host, and the harness sends the fixture's endpoint call to the
+replica that hosts the pool.</p>
+<p>The fixtures are native plugins in <code>tools/roll-harness/plugins/</code>, built against the SDK packages of
+<code>Directory.Packages.props</code>, declared with <code>reeve-plugindev declare</code> and pushed unsigned with <code>oras</code> to the stack's
+<code>registry:3</code> service, all installed into the pool <code>roll</code>. <code>roll.switch-endpoint</code> reports the switch <code>endpoint-switch-1</code>
+when <code>ON</code> or <code>OFF</code> is posted to <code>/api/plugins/roll.switch-endpoint/switch</code>; that post is the only simulated input. Three
+builds of <code>RollEcho</code> (<code>roll.echo-1</code> to <code>roll.echo-3</code>) each declare one workload with a password parameter and run
+nothing. Check 5 updates the first on the forward leg and the second on the way back, and never the third, so the
+parameter write of check 6 is not refused by a pending update.</p>
 <p><strong>Checks.</strong> A check fails only on a fact that exists when the replica is active, or on the answer of a command. None
 polls for an absence.</p>
 <div class="table-wrap"><table>
@@ -552,48 +553,33 @@ polls for an absence.</p>
 </tr>
 <tr>
 <td>2</td>
-<td>an event fires once</td>
-<td>a StateChange trigger on the switch endpoint's switch. Per step the fire claim keys are cleared, OFF then ON is posted to the endpoint, and exactly one run and one <code>holder-claim:fire:*</code> key are expected. The stack widens <code>Workflow:Engine:FireDedupWindowSeconds</code> to 120 s so the key outlives the wait for the run</td>
-</tr>
-<tr>
-<td>3</td>
 <td>one owner per unit kind</td>
 <td>the candidate's <code>unit:</code> capabilities contain every baseline one except the kinds the harness lists as removed (<code>REMOVED_UNIT_KINDS</code>). Each <code>reeve_cluster.owned</code> row of a baseline kind has a live owner holding its capability; a row of a listed kind is not judged</td>
 </tr>
 <tr>
-<td>4</td>
-<td>plugin update</td>
-<td>on a mixed step an update of a deployment-bearing plugin answers 409 <code>host_builds_mixed</code> on a replica of each build. After the leg's last replacement the same call is accepted</td>
-</tr>
-<tr>
-<td>5</td>
-<td>parameter encryption</td>
-<td>a fresh sentinel written to a workload parameter is absent from the stored rows and <code>enc:v1:</code> is present (a direct read)</td>
-</tr>
-<tr>
-<td>6</td>
+<td>3</td>
 <td>outsider refused</td>
 <td>a candidate process started with <code>--roll-from-for-testing 99.0.0</code> exits 76 and records a <code>[window] </code> reason with no consecutive failure and no member row. <code>/api/system/status</code> shows the replica as <code>Refused</code> with its <code>refusalReason</code></td>
 </tr>
 <tr>
-<td>7</td>
-<td>native type in the default pool</td>
-<td>on every replica that runs the build of the pool, <code>GET /api/plugins/pools</code> shows the pool that is the default connected with that build and an instance of the native fixture type running in it. A replica of the other build is not asked, because a native type is unavailable there while the builds are mixed</td>
+<td>4</td>
+<td>an event fires once</td>
+<td>a StateChange trigger on the switch the fixture reports. Per step the fire claim keys are cleared, OFF then ON is posted to the endpoint on the pool's host, every replica shows each state, and exactly one run and one <code>holder-claim:fire:*</code> key are expected. The stack widens <code>Workflow:Engine:FireDedupWindowSeconds</code> to 120 s so the key outlives the wait for the run</td>
+</tr>
+<tr>
+<td>5</td>
+<td>plugin update</td>
+<td>on a mixed step an update of a deployment-bearing plugin answers 409 <code>host_builds_mixed</code> on a replica of each build. After the leg's last replacement the same call is accepted</td>
+</tr>
+<tr>
+<td>6</td>
+<td>parameter encryption</td>
+<td>a fresh sentinel written to a workload parameter is absent from <code>workloads.workload_instances</code> and <code>enc:v1:</code> is present (a direct read)</td>
 </tr>
 </tbody>
 </table></div>
 <p>The driver exits 1 when a check fails and 2 on an infrastructure fault or an incomplete step. A check that did not run
 is a failure.</p>
-<p>The harness has not run a roll with pools: 1.4.0 is a full-stop release, so the driver finds mode <code>none</code> and starts no
-stack, and no earlier release has a pool that dials the backend. The first roll with pools is the one between 1.4.0 and
-the release after it. The self-test (<code>roll.py --self-test</code>, run by CI) covers what needs no stack: the pool's token
-file, the environment that carries the pool's image and token to Compose, and the command that recreates the pool alone.</p>
-<p>The WASM fixtures are offline. A <code>registry:2</code> service serves WASM plugins: a switch endpoint (<code>switch-endpoint.wasm</code>) and
-three copies of the peer-service module that declare a deployment. Two copies are updated by check 4, and the third
-is never updated, so check 5's parameter write is not refused by a pending update. The only simulated input is a
-<code>POST</code> of <code>ON</code> or <code>OFF</code> to the switch endpoint, which reports the switch through <code>device-emit-*</code>. The
-deployment copies run peer-service because its <code>describe()</code> echoes no permissions, so a manifest declaring
-<code>workloads.deploy</code> is not refused by the echo cross-check.</p>
 <h2 id="test-only-endpoints">Test-only endpoints</h2>
 <p>These exist only on the E2E image under the end-to-end environment (see <a href="#running-the-end-to-end-suite">the E2E image</a>).
 The production image does not contain the controller, so no configuration maps them there. The E2E image booted under
@@ -628,6 +614,9 @@ automation-management permission, and defaults to debug mode so execution logs a
 <p>The workload gateway reads the same clock. Moving it forward past the 90-second heartbeat liveness window evicts the
 simulator's session from presence while its socket stays open. The next spec's plugin start asks that socket to
 reconnect, so that spec waits only for the simulator's reconnect.</p>
+<p>Workflow expressions read it too: <code>${now}</code> and its fields in a run and in the expression preview are the test clock,
+so a spec that depends on the hour sets the clock rather than reading the real time. A parked wait's condition is the
+exception: the waker evaluates it on the database's clock.</p>
 <h2 id="determinism">Determinism</h2>
 <ul>
 <li>One worker, no parallelism. The database is reset before each test.</li>

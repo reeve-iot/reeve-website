@@ -40,6 +40,7 @@ a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
 <a href="../../../../" style="padding: 12px 0">Home</a>
 <a href="../../../../#works-with" style="padding: 12px 0">Plugins</a>
 <a href="../../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="../../../../changelog/" style="padding: 12px 0">Changelog</a>
 <a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
 GitHub
@@ -59,7 +60,7 @@ GitHub
 <a href="../../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
 <a href="../../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
-<a href="../../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+<a href="../../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -87,6 +88,7 @@ GitHub
 <a href="../../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -195,9 +197,8 @@ rebinding, because the name that resolved publicly at validation can resolve pri
 <code>Repositories:PlainHttpRegistries</code> are exempt from the private-address block.</p>
 <p>With <code>HTTP_PROXY</code>/<code>HTTPS_PROXY</code> set, core egress (webhooks, workflow HTTP, OIDC, blueprints, error reporting)
 is checked against the proxy's address, not the target; the proxy then decides what is reachable, including
-link-local metadata. Plugin egress ignores that proxy: a native plugin's egress goes to the backend's own proxy
-(<a href="#egress-of-a-pooled-plugin">egress of a pooled plugin</a>), and a WASM plugin's client dials the checked address
-from the backend.</p>
+link-local metadata. Plugin egress ignores that proxy: a plugin's egress goes to the backend's own proxy
+(<a href="#egress-of-a-pooled-plugin">egress of a pooled plugin</a>).</p>
 <p>The OIDC back-channel (the discovery document, the signing keys and the token endpoint) is a guarded client
 attributed as <code>core:oidc</code>, so a <code>jwks_uri</code> or <code>token_endpoint</code> that the provider's discovery document names is
 checked at connect like the configured addresses. <code>Authentication:Oidc:AllowPrivateMetadata</code> opens LAN and loopback
@@ -294,9 +295,8 @@ addresses: a plugin granted <code>&quot;*&quot;</code>, or a granted name that r
 must stay out of plugins' reach needs its own authentication or a network policy. The tightening below keeps
 fixed manifest names off the LAN; it does not narrow a <code>&quot;*&quot;</code> grant.</p>
 <p>The vended HTTP client of a plugin ignores the system proxy (<code>HTTP_PROXY</code>, <code>HTTPS_PROXY</code>), so the check always sees
-the address that is actually dialled. A native plugin's client uses only the backend's proxy, which dials the address
-it checked; a WASM plugin's client is built in the backend and dials the checked address itself. Neither
-negotiates HTTP/3; a plugin request for HTTP/3 is sent over HTTP/2 or HTTP/1.1.</p>
+the address that is actually dialled. A plugin's client uses only the backend's proxy, which dials the address
+it checked. It does not negotiate HTTP/3; a plugin request for HTTP/3 is sent over HTTP/2 or HTTP/1.1.</p>
 <p>The host has no MQTT client. A plugin that talks to a broker opens its own socket, which neither the host list nor
 the address rule covers, like any raw socket.</p>
 <p><strong>Tightening.</strong> With <code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code> on (off by default), a LAN address is
@@ -352,7 +352,7 @@ lost session or an abandoned replica is after the grace of the session has ended
 are closed at that moment. A restart or an open draws a new password. The credentials are valid on the replica that
 holds the pool's session: another replica's proxy knows nothing of them. The password of a binding crosses the pools'
 network in clear, as SOCKS5 username and password authentication does, and so do every destination host name and port
-and the whole request and answer of a plain-HTTP target (TLS on <code>REEVE_POOL_URL</code> does not cover this port); it protects
+and the whole request and answer of a plain-HTTP target (TLS on the pool's gateway URL does not cover this port); it protects
 one binding and its allowlist, not the backend, and the port is to be reachable from the pools' network only (<a href="../known-limitations/#a-plugin-reaches-the-network-through-the-proxy-only-by-its-vended-client">known
 limitations</a>).</p>
 <p>The section has three keys, which are set together or not at all: <code>Plugins:Pools:EgressProxy:ListenAddress</code>,
@@ -515,7 +515,7 @@ recorded with <code>DnsUnresolvable</code>.</p>
 <p>The blocked-egress rows and the <code>egress.denied</code> alerts of a pooled plugin come from the backend's own checks: the
 <code>host.egress.admit</code> answer, the proxy's grant check and the guard. An alert is cleared by the next successful connect
 to that host and port through the proxy, once the success reply has been written.</p>
-<p>The plugin process reports the rest. The binding's log holds a line per request that completed or failed, none for one
+<p>The plugin process reports the rest. The binding's log, written in the pool's own log, holds a line per request that completed or failed, none for one
 that the plugin's own timeout or cancellation ended, and every such line ends with &quot;(reported by the plugin process)&quot;:
 the backend does not check them, and a plugin process that lies can write any of them. Nothing of the proxy's accounting
 depends on them. A request that completed is written as <code>Plugin HTTP {Method} {Host}{Path} -&gt; {Status} in {DurationMs}ms (reported by the plugin process)</code> at Information, with the redacted path, and one that failed as <code>Plugin HTTP {Method} {Host}{Path} failed ({Error}) after {DurationMs}ms (reported by the plugin process)</code> at Warning, where the error is the
@@ -581,8 +581,8 @@ does not; it only opens the connect-time private-address block.</p>
 <h2 id="clients-that-do-not-use-the-guard">Clients that do not use the guard</h2>
 <p>The camera proxy client and the media-plane control, WHEP and remux clients are built <strong>without</strong> the
 guard. The guard blocks RFC 1918 addresses at connect, and a Kubernetes ClusterIP is one; these clients
-exist to reach a plugin's workload or the operator's media plane, both in-cluster. The camera proxy's origin
-is named by the owning plugin; the media plane's address is the operator's own configuration. Each client
+exist to reach a plugin's workload or the media plane's workload, both on the provider's own network. The camera proxy's origin
+is named by the owning plugin; the media plane's address is derived from the workload Reeve deployed for it. Each client
 disables redirects, so the request goes only to the origin as named, and each has a bounded connect timeout.
 The residual risk, a plugin that controls its camera origin reaching internal addresses, is in
 <a href="../known-limitations/">known limitations</a>.</p>
@@ -590,7 +590,9 @@ The residual risk, a plugin that controls its camera origin reaching internal ad
 on the LAN or in the cluster: the S3 object-storage endpoint (from configuration or the storage administration
 page), a Vault or OpenBao address (from configuration), and the external gateway URL the workload gateway's upgrade
 probe dials. The GitHub repository client reaches GitHub's hosts only, through a host allowlist rather than the
-address check. A C# script block that sets <code>GuardEgress = false</code> on its client opts out of the guard on purpose.</p>
+address check. A C# script block that sets <code>GuardEgress = false</code> on its client opts out of the guard on purpose. A script that runs in
+the pool of the plugin <code>csharp-script</code> gets a client of that plugin's egress, where <code>GuardEgress</code> has no effect and the
+egress proxy guards every request.</p>
 <h2 id="addresses-supplied-by-other-callers">Addresses supplied by other callers</h2>
 <ul>
 <li><strong>Blueprint repositories.</strong> Repository URLs and the raw-URL template are SSRF-validated when they are
@@ -705,7 +707,7 @@ another's rejection. A pooled plugin's reports have a subsystem of their own, de
 neither blocked nor recorded. Containing it is an infrastructure concern (a Kubernetes network policy or an egress
 firewall; a plugin in a pool is no exception, because its own sockets do not pass the proxy), and
 interception in the application layer is deliberately not attempted, because a half-scoped version would create false
-confidence. The hard boundary for untrusted code is the sandboxed plugin lane; see <a href="../plugin-trust/">plugin trust</a> and
+confidence. See <a href="../plugin-trust/">plugin trust</a> and
 <a href="../../constraints/#only-the-vended-http-client-is-gated">the constraint</a>.</p>
 <h2 id="rules-for-contributors">Rules for contributors</h2>
 <ul>

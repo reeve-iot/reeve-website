@@ -40,6 +40,7 @@ a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
 <a href="../../../" style="padding: 12px 0">Home</a>
 <a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
 <a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="../../../changelog/" style="padding: 12px 0">Changelog</a>
 <a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
 GitHub
@@ -59,7 +60,7 @@ GitHub
 <a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
 <a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
-<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -87,6 +88,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -189,6 +191,10 @@ the same settings; <a href="../configuration/">Configuration</a> names every one
 <td><code>ghcr.io/reeve-iot/reeve-matter-bridge</code></td>
 </tr>
 <tr>
+<td>Media plane image</td>
+<td><code>ghcr.io/reeve-iot/reeve-media-plane</code></td>
+</tr>
+<tr>
 <td>Helm chart</td>
 <td><code>oci://ghcr.io/reeve-iot/charts/reeve</code></td>
 </tr>
@@ -274,7 +280,7 @@ docker compose up -d
 <p><code>bootstrap-secrets.sh</code> creates the missing files under <code>deploy/secrets/</code>, in a directory only its owner can enter,
 and never replaces an existing file. The stack brings up TimescaleDB, Redis, the backend
 and the frontend on <a href="http://localhost:5173">http://localhost:5173</a>, which proxies the API to the backend. The Swagger UI is served
-only by a backend in the Development environment, not by this stack. The default services bind their ports to loopback. The optional <code>media-plane</code> profile publishes port 8189 on all interfaces, and the <code>matter-bridge</code> profile runs on the host network, so its ports (5540, 5541 and 8090) are on every interface. Set <code>FRONTEND_BIND</code> in <code>.env</code> to publish
+only by a backend in the Development environment, not by this stack. The default services bind their ports to loopback. The media plane, when Reeve deploys it as an <a href="../media-plane/#deploying-it">application</a> with <code>network.externalService</code> set to <code>host</code>, publishes port 8189 on all interfaces. The Matter bridge, when Reeve deploys it as an <a href="../matter-bridge/#deploying-it">application</a>, runs on the host network, so its ports (5540, 5541 and 8090) are on every interface. Set <code>FRONTEND_BIND</code> in <code>.env</code> to publish
 the frontend on another interface for your reverse proxy. Publish the frontend, never the backend:
 embedded pages need one shared origin. Behind that proxy set <code>FORWARDEDHEADERS__FORWARDLIMIT=2</code> in <code>.env</code>
 (<code>3</code> with the multi-replica overlay), or the per-address sign-in lock counts every client as the proxy, and
@@ -381,8 +387,8 @@ secrets:
 send each other through Redis; every backend reads the same file, and the upgrade that introduces it on a running
 multi-replica stack is in <a href="../upgrading/#introducing-the-cluster-ask-key">upgrading</a>. The database password file is
 shared by PostgreSQL and the backend; the backend receives a non-secret connection string plus
-<code>Database__Password_FILE</code>. The script creates no pool token: the panel shows each pool's token once, and you put it in
-<code>secrets/plugin-pool-token</code> (<a href="../plugin-pools/#the-pool-of-the-compose-stack">plugin pools</a>).</li>
+<code>Database__Password_FILE</code>. The script creates no pool token: Reeve generates each pool's token and keeps it
+(<a href="../plugin-pools/#the-token-and-its-rotation">plugin pools</a>).</li>
 <li><code>bootstrap-secrets.sh</code> keeps <code>deploy/secrets/</code> at mode 0700 and the files at 0644, so the non-root
 backend user can read the bind-mounted secrets while other host users cannot enter the directory. It
 corrects the modes of an existing directory without changing contents. <code>deploy/secrets/</code> is ignored by
@@ -410,41 +416,17 @@ understand the recorded decryptor; read <a href="../secrets/#data-protection-kek
 <a href="../configuration/#data-protection-key-encryption-key">Configuration</a> before turning it on.</p>
 <p>Vault or OpenBao references, the OpenBao Agent variant and the optional profile credential overlays are
 in <a href="../secrets/">Secrets</a>.</p>
-<h3 id="optional-profiles">Optional profiles</h3>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Profile</th>
-<th>Service</th>
-<th>What else it needs</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>matter-bridge</code></td>
-<td>The Matter bridge sidecar</td>
-<td><code>docker-compose.matter-bridge-secrets.yml</code> for its workload token, and the client feature flag; see <a href="../matter-bridge/#running-it-on-compose">Matter bridge</a></td>
-</tr>
-<tr>
-<td><code>media-plane</code></td>
-<td>MediaMTX and the go2rtc remux</td>
-<td><code>docker-compose.media-plane-secrets.yml</code>, <code>CAMERAS_MEDIA_PLANE_PASSWORD</code>, and the backend flag; see <a href="../media-plane/">the camera media plane</a></td>
-</tr>
-</tbody>
-</table></div>
-<p><code>--profile '*'</code> enables both.</p>
+<h3 id="applications-instead-of-profiles">Applications instead of profiles</h3>
+<p>No Compose file has a profile. The Matter bridge and the camera media plane are applications Reeve deploys through its
+workload provider (<a href="../matter-bridge/#deploying-it">Matter bridge</a>, <a href="../media-plane/#deploying-it">media plane</a>); the
+media plane needs the Docker workloads overlay.</p>
 <h3 id="the-plugin-pool">The plugin pool</h3>
-<p><code>docker-compose.yml</code> runs no pool, and no native plugin runs until you have created a pool in the panel, run its process
-with <code>docker-compose.plugin-pool.yml</code>, made it the default and assigned the types. <a href="../plugin-pools/#the-pool-of-the-compose-stack">Plugin
-pools</a> says what the service sets and what it shares with the backend. With <code>docker-compose.docker-workloads.yml</code> the backend joins the
-network <code>reeve-workloads</code> and the pool does not.</p>
-<h3 id="the-plugin-pool-overlay">The plugin pool overlay</h3>
-<p><code>docker-compose.plugin-pool.yml</code> is an overlay, not a profile: it adds one pool that runs plugin types in a container of
-its own, on the stack's default network. It needs the line
-<code>REEVE_POOL_ID</code> in <code>.env</code> and the pool's token in <code>secrets/plugin-pool-token</code>, which you create yourself because
-<code>bootstrap-secrets.sh</code> does not. Run it with the base file and the overlay (<code>docker compose -f docker-compose.yml -f docker-compose.plugin-pool.yml up -d</code>); with the multi-replica overlay set <code>REEVE_POOL_GATEWAY_URL</code>. <a href="../plugin-pools/">Plugin
-pools</a> describes the panel's dialog that makes the pool's id and token, what the overlay sets and why,
-and how to run a pool on another machine of the site.</p>
+<p><code>docker-compose.yml</code> runs no pool, and no native plugin runs until you have deployed a pool in the panel, made it the
+default and assigned the types. Reeve runs the pool through the Docker workload provider, so the stack needs
+<code>docker-compose.docker-workloads.yml</code> (<a href="#the-docker-socket">the Docker socket</a>); the pool's container is on the network
+<code>reeve-workloads</code> and not on the stack's default network. <a href="../plugin-pools/#the-pool-of-the-compose-stack">Plugin pools</a>
+says how to configure the provider for it and what the pool's workload runs with. A multi-replica stack deploys its
+pools with the Manual provider (<a href="../plugin-pools/#with-the-manual-provider">plugin pools</a>).</p>
 <h3 id="stopping-the-stack">Stopping the stack</h3>
 <p>The backend's <code>stop_grace_period</code> is 214 s, 10 s past <code>Hosting:ShutdownTimeoutSeconds</code> (204 s, set beside
 it). Docker's default of 10 s is shorter than the host's stop window, so a stack without it is killed
@@ -638,8 +620,9 @@ policy.</p>
 <p>Every pod the chart ships wears the same <code>app.kubernetes.io/name</code> and <code>app.kubernetes.io/instance</code> labels (the
 instance is the release name), and a label selector matches any superset of the labels it lists. Select by
 <code>app.kubernetes.io/component</code> as well, or a policy captures every pod of the release. The components are
-<code>backend</code> (the backend pods), <code>db-migration</code> (the migration Job), <code>redis</code> (the built-in Redis), <code>plugin-pool</code> (every
-pool), <code>media-plane</code>, <code>matter-bridge</code> and <code>frontend</code>.</p>
+<code>backend</code> (the backend pods), <code>db-migration</code> (the migration Job), <code>redis</code> (the built-in Redis) and <code>frontend</code>. A
+plugin pool, the media plane and the Matter bridge are not pods of the chart: the Kubernetes workload provider runs it, like
+every workload, in the workloads namespace (<code>workloads.kubernetes.namespace</code>, the release namespace by default).</p>
 <h4 id="who-dials-whom">Who dials whom</h4>
 <p>The ports follow the chart's values; the defaults are shown. A policy that selects a pod for ingress or egress
 refuses everything it does not list, so each row below is a hop your policy has to keep if it selects the pods on
@@ -681,14 +664,14 @@ either end.</p>
 <tr>
 <td>Matter bridge</td>
 <td>Backend pods</td>
-<td>TCP 8080 (the bridge dials the backend Service; with <code>adapters.matterBridge.hostNetwork</code> the traffic leaves from the node, so pod-selector rules do not match it)</td>
-<td><code>adapters.matterBridge.enabled</code></td>
+<td>TCP 8080 (the bridge dials the backend; it runs on the host network, so the traffic leaves from the node and pod-selector rules do not match it)</td>
+<td>The bridge application is deployed</td>
 </tr>
 <tr>
 <td>Matter bridge</td>
 <td>Cluster DNS</td>
 <td>UDP and TCP 53</td>
-<td><code>adapters.matterBridge.enabled</code></td>
+<td>The bridge application is deployed</td>
 </tr>
 <tr>
 <td>Prometheus</td>
@@ -758,45 +741,51 @@ either end.</p>
 </tr>
 <tr>
 <td>Backend pods</td>
-<td>Media plane pods</td>
-<td><code>cameras.mediaPlane.controlPort</code> (default TCP 9997), <code>signallingPort</code> (8889) and, with the remux, <code>remux.apiPort</code> (1984)</td>
-<td><code>cameras.mediaPlane.enabled</code></td>
+<td>Media plane workload pod</td>
+<td>TCP 9997 (control), 8889 (signalling) and 1984 (remux)</td>
+<td>The media plane application is deployed</td>
 </tr>
 <tr>
-<td>Media plane pods</td>
+<td>Media plane workload pod</td>
 <td>Backend pods</td>
-<td>TCP 8080</td>
-<td><code>cameras.mediaPlane.ingest.enabled</code></td>
+<td>TCP 8080 on the pod address (<code>Cameras__MediaPlane__IngestAddress</code>)</td>
+<td>The media plane application is deployed</td>
+</tr>
+<tr>
+<td>Media plane workload pod</td>
+<td>Cluster DNS</td>
+<td>UDP and TCP 53</td>
+<td>The media plane application is deployed</td>
 </tr>
 <tr>
 <td>Viewers and cameras</td>
-<td>Media plane pods</td>
-<td><code>cameras.mediaPlane.mediaPort</code> (default 8189), UDP and TCP, from any source</td>
-<td><code>cameras.mediaPlane.enabled</code></td>
+<td>Media plane workload pod</td>
+<td>8189, UDP and TCP, from any source</td>
+<td>The media plane application is deployed and published</td>
 </tr>
 <tr>
-<td>Media plane pods</td>
+<td>Media plane workload pod</td>
 <td>Cameras and STUN servers</td>
-<td>Addresses and ports your plugins and <code>stunUrls</code> choose; STUN queries are UDP egress and the answers return on the media port</td>
-<td><code>cameras.mediaPlane.enabled</code></td>
+<td>Addresses and ports your plugins and the plane's <code>stunUrls</code> choose; STUN queries are UDP egress and the answers return on 8189</td>
+<td>The media plane application is deployed</td>
 </tr>
 <tr>
-<td>Pool pods</td>
+<td>Pool workload pods</td>
 <td>Backend pods</td>
 <td>TCP 8080 on the Service's target, and <code>backend.poolEgressProxy.port</code> (default TCP 1080) on the pod address of the backend that holds the pool's session</td>
-<td>Always</td>
+<td>A pool is deployed</td>
 </tr>
 <tr>
-<td>Pool pods</td>
+<td>Pool workload pods</td>
 <td>Cluster DNS</td>
 <td>UDP and TCP 53</td>
-<td>Always</td>
+<td>A pool is deployed</td>
 </tr>
 <tr>
-<td>Pool pods</td>
+<td>Pool workload pods</td>
 <td>Devices and services a plugin dials directly</td>
 <td>Whatever the plugin uses on the site network</td>
-<td>Always</td>
+<td>A pool is deployed</td>
 </tr>
 <tr>
 <td>Sidecar workload pods</td>
@@ -808,10 +797,8 @@ either end.</p>
 </table></div>
 <p>Nothing dials the pool pods. The proxy listens on every address of each backend pod and a pool dials the pod address of
 the backend that holds its session, so the pool hop is to a backend pod's address on the proxy port, not to the backend
-Service, which does not carry the port. A host-network pod (the Matter bridge, a host-network adapter, a pool with
-<code>hostNetwork</code>) egresses from the node's own namespace, and pod-selector rules do not cover it. Which ports a pool on the
-host network listens on, where its pod runs and how its network is kept apart are yours to arrange; the chart ships no
-policy and sets none.</p>
+Service, which does not carry the port. A host-network pod (the Matter bridge, a host-network adapter) egresses from the
+node's own namespace, and pod-selector rules do not cover it. The chart ships no policy and sets none.</p>
 <h4 id="examples-to-adapt">Examples to adapt</h4>
 <p>The three policies below are examples, not a recommended configuration. Each one cuts off traffic that your
 installation may need, as stated with it. Replace <code>my-release</code> with your release name and check the namespace.</p>
@@ -841,27 +828,28 @@ spec:
         - protocol: TCP
           port: 6379
 </code></pre>
-<p>Allow the pool pods to reach only the backend and DNS, and nothing to reach them. It selects every pod with the
-component <code>plugin-pool</code>, so every native plugin runs under it, and it does not match a pool with <code>hostNetwork</code>, whose
-pod egresses from the node's network. It cuts off every socket a plugin opens itself to a device or service on the site
+<p>Allow the workload pods to reach only the backend and DNS, and nothing to reach them. It assumes a workloads namespace
+of its own, <code>reeve-workloads</code> here, with the release in <code>my-namespace</code>, and selects every pod in it: the pools, so every native plugin runs under it, and
+the sidecar workloads. It cuts off every socket a plugin or a sidecar opens itself to a device or service on the site
 network, and any name server other than the cluster's: what such a plugin needs has to go through the backend's egress
-proxy or be added as a rule.</p>
+proxy or be added as a rule. It also cuts off the media plane, which the backend and viewers dial and which dials cameras
+and STUN servers: with the plane deployed, add its rows from the table above.</p>
 <pre><code class="language-yaml">apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: my-release-pool
+  name: my-release-workloads
+  namespace: reeve-workloads
 spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: reeve
-      app.kubernetes.io/instance: my-release
-      app.kubernetes.io/component: plugin-pool
+  podSelector: {}
   policyTypes:
     - Ingress
     - Egress
   egress:
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: my-namespace
+          podSelector:
             matchLabels:
               app.kubernetes.io/name: reeve
               app.kubernetes.io/instance: my-release
@@ -882,7 +870,7 @@ spec:
           port: 53
 </code></pre>
 <p>Accept traffic to the backend pods from the ingress controller only. This cuts off everything else that dials the
-backend: the frontend, the Matter bridge, the pool pods (add rules for the
+backend: the frontend, the Matter bridge, the pool workload pods (add rules for the
 ports in the table), the media plane when it ingests from the backend, sidecar workloads and a Prometheus scrape.
 Add the frontend and the Matter bridge as sources when they run. Adjust the namespace and pod labels
 to your controller's.</p>
@@ -1020,7 +1008,7 @@ the chart as one source, your repository as a second source with <code>ref: valu
 the migration Job runs as a PreSync hook ahead of the secrets, then the backend and frontend, then the
 ingress. Without it the migration Job still runs as a Helm hook, which Argo CD translates itself, but the
 ordering of the other objects is left to Argo CD's defaults.</p>
-<p>Four details matter for a Reeve Application:</p>
+<p>Three details matter for a Reeve Application:</p>
 <ul>
 <li><strong>Server-side apply and diff.</strong> The Application syncs with <code>ServerSideApply=true</code> and compares with
 <code>argocd.argoproj.io/compare-options: ServerSideDiff=true</code>. Where the API server's <code>MaxUnavailableStatefulSet</code>
@@ -1030,9 +1018,6 @@ as in sync. Argo CD 3.6 and later does this by itself with <code>ServerSideApply
 changed by hand. Pause automated sync while you scale for a <a href="../upgrading/#the-full-stop">full stop</a>.</li>
 <li><strong>Workload objects.</strong> Every object the workload orchestrator creates carries prune-suppressing metadata, so
 a sync never deletes workload objects it does not know.</li>
-<li><strong>The Matter bridge token.</strong> Supply the bridge's workload token as a named Secret
-(<code>adapters.matterBridge.workloadTokenSecret</code>). A chart lookup is a no-op without a cluster, so a
-chart-generated token would be minted fresh on every sync, and the backend only knows the hash of the first one.</li>
 </ul>
 <p>To upgrade, change <code>targetRevision</code> to the next release and let the sync roll the backend; see
 <a href="../upgrading/#gitops-argo-cd">Upgrading</a>.</p>
@@ -1107,9 +1092,10 @@ per installation, overridable per instance, and all three consume the same typed
 </tr>
 </tbody>
 </table></div>
-<p>A manifest feature only one provider can honour fails closed at that provider's preflight with a named
-error rather than degrading. HTTP health probes, per-node workloads, raw pod patches and ConfigMap mounts
-are Kubernetes-only. Managed providers pull by immutable digest: a registry mirror that cannot serve the
+<p>A manifest feature the provider lacks does not block the workload: it runs with a fallback, the workload's
+panel lists what was left out, and the install wizard's Preflight step shows a <code>feature-degraded:&lt;feature&gt;</code> note or
+warning for it. On Docker a per-node workload runs once, raw pod patches and ConfigMap mounts are skipped, and HTTP
+health follows the container's state. The orchestrator settings list each provider's feature support. Managed providers pull by immutable digest: a registry mirror that cannot serve the
 pinned digest fails the apply, and one that does not keep the previous release's digests makes rollback
 impossible.</p>
 <p>The Docker provider manages the one daemon its backend reaches and has no identity for that daemon, so a
@@ -1204,21 +1190,23 @@ fails when the container starts, and a connect the Docker daemon refuses fails t
 daemon's reason. Bind health listeners to all interfaces or to the primary interface, never to the
 attachment address, which the node cannot reach.</p>
 <p>The user-namespace setting is one value per deployment. Host-networked workloads skip it and produce a
-<code>user-namespaces</code> warning on the install wizard's Preflight step; sibling workloads still use it. Preflight
+<code>feature-degraded:security.userNamespace</code> warning on the install wizard's Preflight step; sibling workloads still use
+it. Preflight
 also warns below Kubernetes 1.33 and names schedulable matching nodes whose runtime reports no support. It
 does not check kernel idmap mounts (tmpfs needs Linux 6.3+), volume filesystems or device permissions. A
 pod failing with <code>FailedCreatePodSandBox</code> may need the switch turned off for that workload.</p>
 <h2 id="the-camera-media-plane">The camera media plane</h2>
-<p>An optional shared media server (MediaMTX) that every camera publishes into and every viewer reads from,
-so a browser needs one reachable port instead of a route to each camera's workload. It is off by default
-in both the chart (<code>cameras.mediaPlane.enabled</code>) and Compose (the <code>media-plane</code> profile). Deploying it,
-reaching it from outside the home and every setting are in <a href="../media-plane/">Media plane</a>; how it works is in
+<p>An optional shared media server (MediaMTX with the go2rtc remux) that every camera publishes into and every viewer
+reads from, so a browser needs one reachable port instead of a route to each camera's workload. Neither the chart nor
+Compose runs it: Reeve deploys it as the <code>media-plane</code> application from Integrations, Media Plane, through the
+Kubernetes provider or, on Compose, the Docker workloads overlay. Deploying it, publishing port 8189, reaching it from
+outside the home and every parameter are in <a href="../media-plane/">Media plane</a>; how it works is in
 <a href="../../reference/media-plane/">the media plane reference</a>.</p>
 <h2 id="the-matter-bridge">The Matter bridge</h2>
 <p>The Matter bridge exposes Reeve's devices to Apple Home, Google Home, Amazon Alexa and Home Assistant.
-It ships with the application, its templates and fabric volume stay chart-managed, and it never goes
-through workload consent. Deploying it on Kubernetes or Compose, its network needs and its settings are
-in <a href="../matter-bridge/">Matter bridge</a>; how it works is in
+It is a Reeve application: the operator deploys it from its tab, and it runs as a workload under the consent
+recorded for it, on the workload provider the installation uses. Deploying it, its network needs and its settings
+are in <a href="../matter-bridge/">Matter bridge</a>; how it works is in
 <a href="../../reference/matter-bridge/">the Matter bridge reference</a>.</p>
 </article>
 </main>

@@ -40,6 +40,7 @@ a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
 <a href="../../../" style="padding: 12px 0">Home</a>
 <a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
 <a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="../../../changelog/" style="padding: 12px 0">Changelog</a>
 <a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
 GitHub
@@ -59,7 +60,7 @@ GitHub
 <a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
 <a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
-<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -87,6 +88,7 @@ GitHub
 <a href="../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -221,23 +223,6 @@ momentary events (<code>DeviceEventOccurredAsync</code>, with an optional raw pa
 A removal of a device's last source that a utility meter reads from does not delete the device: the host keeps it,
 marks the source offline and raises an alert for the user, and the call returns normally. Reporting the source again
 brings the kept device back online.</p>
-<h3 id="a-wasm-plugins-state-is-the-canonical-record-it-names">A WASM plugin's state is the canonical record it names</h3>
-<p>A WASM plugin reports a device's state through one import, <code>device-emit-state</code>, and its document is the canonical record
-itself, in the canonical wire form and named by its <code>type</code>:</p>
-<pre><code class="language-json">{&quot;type&quot;:&quot;Switch&quot;,&quot;channels&quot;:[{&quot;index&quot;:1,&quot;isOn&quot;:true}]}
-</code></pre>
-<p>The host reads it with the reader that reads stored typed state and passes it to the sink's canonical
-overload. A document with no <code>type</code>, or whose <code>type</code> is not a canonical device type, stays raw state;
-one that names a canonical type but is not that type's record, or names <code>Unknown</code>, is refused with
-<code>invalid_request</code>. The host does not compare the record's type with the announced device kind. A WASM
-plugin passes no vendor payload beside the record, so its source keeps no raw payload. A channel is
-addressed by its canonical key (<code>switch.channels[1].isOn</code>); a document keyed <code>switch.isOn</code> names a key
-no catalogue holds and lands as raw state.</p>
-<p>The WIT already says the document is canonical state with the host as its schema authority, so a WASM plugin
-needs nothing beyond that one import. No WASM kind has a command path, so a device a WASM plugin reports takes no
-commands. The host does not project raw state through the announced descriptor,
-because that would be the framework-side projector the <a href="../constraints/#plugins-are-drivers-the-framework-never-translates">driver rule</a>
-rules out.</p>
 <h3 id="the-four-parts-of-a-driver">The four parts of a driver</h3>
 <ol>
 <li><strong>A discovery registry</strong>: a concurrent map from whatever id the <em>state</em> event carries to the whole
@@ -545,7 +530,7 @@ a plugin call per source.</li>
 <li>A removal the plugin itself reported through <code>IDeviceEventSink.DeviceRemovedAsync</code> is not announced.
 A replica that crashes between the commit and the call, an unreachable adapter or a timeout leave the
 plugin untold; the source is already gone in Reeve, and the plugin decides what a retry means. Treat
-the notice as idempotent. WASM plugins never receive it.</li>
+the notice as idempotent.</li>
 </ul>
 <h2 id="reporting-problems-to-the-operator">Reporting problems to the operator</h2>
 <p>A plugin raises an <strong>issue</strong> through <code>IPluginIssueRegistry</code> with a stable code and a severity,

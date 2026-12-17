@@ -40,6 +40,7 @@ a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
 <a href="../../../" style="padding: 12px 0">Home</a>
 <a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
 <a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="../../../changelog/" style="padding: 12px 0">Changelog</a>
 <a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
 GitHub
@@ -59,7 +60,7 @@ GitHub
 <a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
 <a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
-<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -87,6 +88,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -241,11 +243,6 @@ read-only in the panel. The Helm chart does this with <code>managed.files</code>
 <td><a href="#resource-indexes">Resource indexes</a></td>
 </tr>
 <tr>
-<td>Plugin pools</td>
-<td><code>Managed:Pools</code></td>
-<td><a href="#plugin-pools">Plugin pools</a></td>
-</tr>
-<tr>
 <td>OpenID Connect sign-in</td>
 <td><code>Managed:Oidc</code></td>
 <td><a href="#openid-connect-sign-in">OpenID Connect sign-in</a></td>
@@ -279,7 +276,7 @@ without the permission for the write still gets <code>403</code>.</li>
 </ul>
 <p>Whether a feature is managed is fixed at start. A section that appears later does not manage the feature, and a
 section that disappears is an invalid change for a feature read live and a change that waits for a restart for a
-feature read at start only, which is <code>Managed:Pools</code> (see below).</p>
+feature read at start only (see below).</p>
 <h3 id="errors-and-pending-changes">Errors and pending changes</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -306,7 +303,7 @@ feature read at start only, which is <code>Managed:Pools</code> (see below).</p>
 <td>One <code>configuration.invalid</code> alert under the feature name <code>files</code> names the file</td>
 </tr>
 <tr>
-<td>A section appears after start for a feature this build manages, <code>Managed:Capabilities</code> changes, or <code>Managed:Pools</code> changes or is removed</td>
+<td>A section appears after start for a feature this build manages, or <code>Managed:Capabilities</code> changes</td>
 <td>The replica logs a warning and raises <code>configuration.pending</code> (&quot;declared, applies at the next restart&quot;). It clears when the replica restarts or the directory again matches what the replica read at start</td>
 </tr>
 <tr>
@@ -316,14 +313,11 @@ feature read at start only, which is <code>Managed:Pools</code> (see below).</p>
 </tbody>
 </table></div>
 <h3 id="features-read-at-start-only">Features read at start only</h3>
-<p><code>Managed:Pools</code> is read once, when the host starts, and applied to the database then. A change to it, a bad value
-included, and its removal are not read while the backend runs: the replica raises <code>configuration.pending</code> and the change
-applies at the next restart. They never raise <code>configuration.invalid</code>.</p>
-<p>A restart without the section leaves the tables as the last declaration wrote them: the feature is not managed then, the
-panel and the API write the tables again, and the pools and their assignments stay.</p>
-<p>A token problem that comes from the shared secret handling (a token declared in more than one source, a <code>Token_FILE</code> or
-<code>Token_REF</code> read at start that changed) names its entry as <code>Pools:Pools:&lt;id&gt;:Token</code>, by the pool id. Every other problem
-of the section names the entry by its index, as <code>Pools:&lt;n&gt;:…</code>.</p>
+<p>A change to a section read at start only is not read while the backend runs: the replica raises <code>configuration.pending</code>
+and the change applies at the next restart.</p>
+<p><strong>Plugin pools are not a managed feature.</strong> A pool is a Reeve application deployed in the Pools tab (<a href="../plugin-pools/">plugin
+pools</a>), and the backend refuses to start while a <code>Managed:Pools</code> section is present, with a message
+that says to remove it and deploy the pools in Settings &gt; Plugins &gt; Pools.</p>
 <p>A section that needs the database to be judged, such as the object storage list, is checked once the database is readable.
 Both alerts appear as a Warning or Error in the Cluster box of the system status. See <a href="../../reference/alerts/">alerts</a>.</p>
 <h3 id="lists-and-sources">Lists and sources</h3>
@@ -407,7 +401,7 @@ keeps the screens visible and shows <em>Switched off by the deployment</em> wher
 </tr>
 <tr>
 <td><code>PluginInstall</code></td>
-<td>No installing, updating or uninstalling a plugin type. No creating, deleting, enabling or disabling a plugin instance. No changing a type's permissions. No auto-update choices. No abandoning or retrying a workload update. No creating a plugin pool and no moving a type to a pool. Routes: <code>POST api/plugins/repositories/{id}/install</code>, <code>DELETE api/plugins/types/{id}</code>, <code>POST api/plugins/instances</code>, <code>PUT api/plugins/types/{id}/permissions</code>, <code>POST api/plugins/types/{id}/auto-update</code>, <code>api/workloads/updates</code>, <code>POST api/plugins/pools</code>, <code>PUT api/plugins/pools/{id}/types/{pluginTypeId}</code></td>
+<td>No installing, updating or uninstalling a plugin type. No creating, deleting, enabling or disabling a plugin instance. No changing a type's permissions. No auto-update choices. No abandoning or retrying a plugin's workload update. No deploying a plugin pool and no moving a type to a pool. Routes: <code>POST api/plugins/repositories/{id}/install</code>, <code>DELETE api/plugins/types/{id}</code>, <code>POST api/plugins/instances</code>, <code>PUT api/plugins/types/{id}/permissions</code>, <code>POST api/plugins/types/{id}/auto-update</code>, <code>api/workloads/updates</code>, <code>POST api/plugins/pools</code>, <code>PUT api/plugins/pools/{id}/types/{pluginTypeId}</code></td>
 <td>Lists, details, release lists, editing an instance's configuration, the options flow, reload and resync. Rotating a pool's token and deleting a pool. Widget and blueprint installs</td>
 </tr>
 <tr>
@@ -432,7 +426,7 @@ keeps the screens visible and shows <em>Switched off by the deployment</em> wher
 </tr>
 <tr>
 <td><code>PrivilegedInstall</code></td>
-<td>No consenting to a workload spec that widens beyond the baseline (see below). Covers plugin installs and approved auto-updates that need such consent, workload parameter edits, <code>POST api/workloads/consent/{pluginTypeId}</code>, force adoption and running device discovery with <code>acknowledged: true</code></td>
+<td>No consenting to a workload spec that widens beyond the baseline (see below). Covers plugin installs and approved auto-updates that need such consent, application deploys and updates that need it, workload parameter edits, <code>POST api/workloads/consent/{pluginTypeId}</code>, force adoption and running device discovery with <code>acknowledged: true</code></td>
 <td>The consent preview, consent already given, non-privileged consent. <code>PluginInstall</code> is checked as well on an install</td>
 </tr>
 <tr>
@@ -463,7 +457,7 @@ keeps the screens visible and shows <em>Switched off by the deployment</em> wher
 IPv6 stay inside the baseline.</p>
 <p><code>CustomRepositories</code> limits widget and blueprint installs to the official indexes only when <code>Managed:Indexes</code> is also declared. Without it, a visitor can add or repoint a resource index.</p>
 <h3 id="turning-the-script-block-off">Turning the script block off</h3>
-<p><code>Managed:Capabilities:CSharpScripting: false</code> removes the C# script block. The workflow editor's palette does not list
+<p><code>Managed:Capabilities:CSharpScripting: false</code> removes the C# script block, which the plugin <code>csharp-script</code> provides. The workflow editor's palette does not list
 it, and the <code>workflows.scripting</code> permission opens nothing. The switch is read at start, so restart every replica. A replica that still runs the
 old setting keeps offering the block.</p>
 <p>While the switch is off:</p>
@@ -521,7 +515,7 @@ the owner is gone, disabled or lacks the permission. The alert is an event you a
 </table></div>
 <ul>
 <li>The panel shows the switches read-only, and <code>PUT api/admin/media-plane/switches</code> answers <code>409</code>.</li>
-<li>A switch is effective only while the chart deploys what it needs: the media plane for WebRTC, the remux for fMP4 and transcoding.</li>
+<li>A switch is effective only while the deployed <code>media-plane</code> application provides what it needs (<a href="../media-plane/">media plane</a>).</li>
 <li>Every replica reads the section live. A change reaches the next viewer without a restart. A viewer already watching keeps their session.</li>
 <li>A declared change leaves no audit entry. Each replica logs it.</li>
 </ul>
@@ -756,88 +750,6 @@ token on it is sent only to the index and its child repositories.</p>
 <li>An existing official row is recognised by its URL, so no second one is added. A seeded row left without repositories stays as an empty duplicate. Delete it in the panel.</li>
 <li>A token a declared index carried is not kept. Set the credential on the row in the panel.</li>
 </ul>
-<h2 id="plugin-pools">Plugin pools</h2>
-<p><code>Managed:Pools</code> declares the <a href="../plugin-pools/">plugin pools</a> that connect to the backend, the token of each, the plugin
-types each runs and which pool is the default. It is read once, when the host starts (<a href="#features-read-at-start-only">features read at start
-only</a>).</p>
-<p><code>Pools</code> is a list of:</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Field</th>
-<th>Required</th>
-<th>Default</th>
-<th>Effect</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>Id</code></td>
-<td>yes</td>
-<td></td>
-<td>A pool id: 1 to 63 characters of lowercase letters, digits and hyphens, beginning and ending with a letter or digit, unique</td>
-</tr>
-<tr>
-<td><code>Name</code></td>
-<td>no</td>
-<td>the id</td>
-<td>1 to 100 characters, not blank, with no control or invisible formatting character</td>
-</tr>
-<tr>
-<td><code>Token</code>, <code>Token_FILE</code>, <code>Token_REF</code></td>
-<td>yes, one of them</td>
-<td></td>
-<td>The pool's token, in the three <a href="#secrets">secret forms</a>: <code>rpt_</code> and 43 URL-safe base64 characters, unique across the list. A file or reference belongs to the pool with that <code>Id</code></td>
-</tr>
-<tr>
-<td><code>Types</code></td>
-<td>no</td>
-<td>none</td>
-<td>Plugin type ids the pool runs, as installed: lower case with no surrounding whitespace. A type is declared once, and an id is at most 256 characters</td>
-</tr>
-<tr>
-<td><code>Default</code></td>
-<td>no</td>
-<td>false</td>
-<td><code>true</code> makes the pool the one a native install chooses when it names none. At most one pool declares it, and with none declared no pool is the default</td>
-</tr>
-<tr>
-<td><code>RequiredProcesses</code></td>
-<td>no</td>
-<td>1</td>
-<td>0 or 1: whether the absence of the pool raises the alert <code>plugin.pool_not_connected</code> on a clustered backend (<a href="../plugin-pools/#a-pools-required-process-count">a pool's required process count</a>). A changed value is written at the next start, with an audit entry</td>
-</tr>
-</tbody>
-</table></div>
-<p>A token is made by you; <a href="../plugin-pools/#the-token-and-its-rotation">plugin pools</a> has a command that makes one. The
-section can be written as environment variables, with the token read from a file of a Compose stack (<a href="../plugin-pools/#declaring-pools-in-managed-configuration">the
-example</a>). The pool's own container needs the same token.</p>
-<p>While <code>Managed:Pools</code> is present, the declaration is the whole wanted state:</p>
-<ul>
-<li>At start, after the migrations, the backend makes the pool and assignment tables equal to it: a declared pool has its
-row with its name and the hash of its token, a pool that is not declared is removed with the rows of its types that are not installed, the default flag is the declared
-one, and a type that a pool declares has its assignment row under that pool. A type that is no longer listed keeps its row,
-and a pool that is not declared but holds an installed type refuses the start, naming the pool and the types. Each row it changes writes an audit entry
-with no actor. A declaration that matches the tables writes nothing. A token you replaced ends the session of that
-pool on every running backend, and the pool container reconnects only with the new token. Adding the section with
-fewer pools than the database holds therefore removes the others.</li>
-<li>Creating, rotating and deleting a pool, changing its required process count, making or clearing the default and moving
-a type answer <code>feature_managed</code> (409). The list answers, and the tab shows the pools read-only. An install still places a
-native type that has no row, because an install is not a write of the pool configuration. The assignment row of a type
-that is uninstalled goes with the type and is written again at the next start.</li>
-<li>The rows are written without the checks of the move request: also for a pool that is not connected, for a type this
-host does not offer and, for a type that uses network egress, without <code>Plugins:Pools:EgressProxy</code>. A WASM plugin runs in
-the backend and in no pool, so a declaration that lists an installed WASM type refuses the start, naming the type and its
-pool: remove the type from <code>Managed:Pools</code> and start again. A WASM plugin installed later releases a row that an earlier
-declaration wrote for its type, with an audit entry, and the next start refuses the declaration until the type is removed from it. Its starts then
-fail with <code>egress_proxy_not_configured</code> until you set the section and restart the backend. A refusal of the pool is
-the instance's fault.</li>
-<li>A host in safe mode validates the declaration and applies nothing; a restart out of safe mode applies it.</li>
-<li>A clustered host applies a declaration as any other host does. An invalid section names the entry by its index and
-never prints a token.</li>
-</ul>
-<p>A restart without the section leaves the tables as the last declaration wrote them, and the panel and the API write
-them again.</p>
 <h2 id="openid-connect-sign-in">OpenID Connect sign-in</h2>
 <p><code>Managed:Oidc</code> declares the OIDC providers that the administration interface otherwise edits.</p>
 <div class="table-wrap"><table>

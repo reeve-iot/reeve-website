@@ -40,6 +40,7 @@ a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
 <a href="../../../" style="padding: 12px 0">Home</a>
 <a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
 <a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="../../../changelog/" style="padding: 12px 0">Changelog</a>
 <a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
 GitHub
@@ -59,7 +60,7 @@ GitHub
 <a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
 <a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
-<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -87,6 +88,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -217,7 +219,7 @@ GitHub
 <p>A navigation item is visible when the user holds at least one of its <code>requiredPermissions</code> and, if it has <code>requiredFeature</code>, the backend reports that feature enabled in <code>CurrentUser.features</code>.</p>
 <ul>
 <li>List both the view and the manage permission when either should reach the item.</li>
-<li>The Matter Bridge page and the workload-plane documentation page are not feature-gated, because the flag is set by the same Helm value that deploys the sidecar.</li>
+<li>The Matter Bridge page and the workload-plane documentation page are not feature-gated. The Matter Bridge page is where the bridge is deployed, and <code>features.matterBridge</code> is true only once its application exists.</li>
 <li>Groups are keyed by label. Reuse the label to join an existing group. A group left with no items is dropped.</li>
 <li>Route-to-tab matching takes the longest matching prefix. Start matches by equality.</li>
 </ul>
@@ -529,6 +531,9 @@ dotnet run --project backend/contracts-codegen -- check      # CI: fails when a 
 <li>Never edit a generated file.</li>
 <li>Member names, nullability and conditional omission follow the types as the host serialises them. A response object is a plain <code>z.object</code>, so an unknown key is stripped.</li>
 <li>A request schema carries the DataAnnotations bounds of its C# type.</li>
+<li>A type belongs to the area that registers it as a root, and so does every type reached only through it. A type
+reached from the roots of two areas belongs to the first of them by name, and the other imports it. Areas that would
+import each other fail the generator.</li>
 <li>Tolerances are per-member overrides in the area file, each with its reason: <code>Optional</code>, <code>LooseEnum</code>, <code>Default</code> and <code>DefaultEmpty</code>.</li>
 <li>A schema the frontend narrows (a C# string the UI keys on as an enum, a check across members) lives in the area's hand-written module, which extends the generated schema and says why.</li>
 </ul>
@@ -613,6 +618,8 @@ dotnet run --project backend/contracts-codegen -- check      # CI: fails when a 
 <ul>
 <li>Re-send the instance's display name and enabled state. Omitting the name renames the live instance.</li>
 <li>Omit <code>config</code> until the operator edits a field. Prefill only declared parameter names.</li>
+<li>The update consent lists only what the new version requests and the installed version did not (permissions, device types, hosts). The installed version's requests come from <code>GET api/plugins/types/{id}/permissions</code>.</li>
+<li>A new optional ask starts unticked. A required ask that is not granted is ticked and locked. The grant sent is the grants the operator holds, plus the ticked asks, limited to what the new version requests. An optional permission the operator declined stays declined and is named as &quot;not granted&quot;.</li>
 </ul>
 <p>Other rules:</p>
 <ul>
@@ -652,14 +659,9 @@ prompts.</li>
 <li>One shared sheet serves first-passkey enrolment and regeneration.</li>
 <li>The clipboard API is undefined outside a secure context (plain-http LAN installs are supported), so report a copy failure.</li>
 <li>A raw API token is cleared on dismiss. S3 secret keys are write-only.</li>
-<li>A plugin pool's token is shown once in a sheet of the same kind (no close by Escape or backdrop, Done after an
-acknowledgement). The mutation's function hands the token to the dialog's state and returns at most the pool, so
-neither the query cache nor the mutation cache holds it; the sheet's own copy controls report a failed copy.
-The token is shown in the sheet's token field and in the Helm values, and in no other snippet; neither Compose road
-puts it in a variable. The two roads name the pool's id as the <code>.env</code> line <code>REEVE_POOL_ID</code> (beside the backend's
-Compose stack, with the token pasted into <code>deploy/secrets/plugin-pool-token</code>, the file the overlay reads) or as the
-one-service snippet (with the token pasted into <code>secrets/reeve-pool-token-&lt;id&gt;</code> beside it). Compose refuses an
-environment-sourced secret in a read-only service, so both read the token as a file-sourced secret.</li>
+<li>A plugin pool's token is never shown: Reeve generates it and hands it to the pool's workload, so no answer of the
+pool API carries one and the Pools tab has no token field. New token on a pool's card asks for confirmation and
+answers no body.</li>
 <li>A plugin pool's card on a clustered backend says &quot;Hosted by replica X&quot; when the list names a host (<code>hostReplicaId</code>)
 and says nothing about a host when the field is absent or null. The list's <code>requiredProcesses</code> has no control on the
 card.</li>
@@ -727,6 +729,7 @@ card.</li>
 <li>A stored value no longer advertised keeps its chip and is named stale.</li>
 <li>&quot;Scene activated&quot; appears only when every action ran. Skips are counted per action for operators and per device for residents.</li>
 <li>Disabled scenes are listed in Basic and cannot be activated.</li>
+<li>The action editor's device picker keys options by device id and shows device type and room under the name, because the endpoints of one Matter node share the node's name. Any picker over devices keys by id, never by label.</li>
 </ul>
 <h2 id="basic-start-screen">Basic Start screen</h2>
 <h3 id="tiles-and-optimistic-commands">Tiles and optimistic commands</h3>

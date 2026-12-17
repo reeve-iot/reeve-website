@@ -40,6 +40,7 @@ a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
 <a href="../../../" style="padding: 12px 0">Home</a>
 <a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
 <a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="../../../changelog/" style="padding: 12px 0">Changelog</a>
 <a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
 GitHub
@@ -59,7 +60,7 @@ GitHub
 <a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
 <a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
-<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -87,6 +88,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -358,8 +360,7 @@ id, not a health response.</p>
 <p>Only <code>ready</code>-tagged checks affect <code>/health/ready</code>. Redis start-up is checked separately: the host does not start until
 Redis answers PING within <code>Redis:StartupWaitSeconds</code> and reports version 8.4 or later.</p>
 <p>No check reads a pool, so that one crashing plugin, or a pool that is away, does not take the replica out of rotation. A
-pool can keep a file that says its handshake was accepted
-(<a href="../plugin-pools/#settings-of-the-pool"><code>REEVE_POOL_READY_FILE</code></a>); the backend does not read it. A replica whose pool is
+replica whose pool is
 not connected stays ready; its signals are the <code>Faulted</code> instances (on a host with <code>Coordination:Clustered</code> unset, or a
 clustered host whose roster read fails, the system status line of each pooled instance that found the pool away when it
 started, with the cause <code>Pool</code>, linking to the Pools tab; on a clustered host the cause <code>Pool</code> is read from the roster's
@@ -373,9 +374,8 @@ the same alert (after a backend start, once <a href="../plugin-pools/#what-not-c
 passed; on a clustered backend raised while no replica hosts the pool, whether or not an instance waits for it) and the
 Warning &quot;Pool … is not connected: its session ended&quot; of the backend's log. The shipped Prometheus rules do not see a
 pool that never connected, since it has no lost session and no error count; the alert <code>plugin.pool_not_connected</code> and
-the health cause <code>Pool</code> do. The pools the chart runs, one Deployment each, and the <code>plugin-pool</code> service of
-<code>docker-compose.plugin-pool.yml</code> are pools of their own containers: these are their signals, and the backend writes the
-output of none of them. A pool that is away does not change the backend pod's readiness on Kubernetes.</p>
+the health cause <code>Pool</code> do. Every pool is a workload that the workload provider runs: these are its signals, and the backend writes none of its
+output; the workload's page shows its state as for any workload. A pool that is away does not change the backend pod's readiness on Kubernetes.</p>
 <p>The permission-filtered <code>GET /api/system/status</code> adds what a probe should not expose: the security box reports
 key-ring posture, the active and oldest key-encryption-key versions and the count of key rows still wrapped by an older
 version (read from envelope metadata, without decrypting rows), and the configured host CA certificates. The workloads
@@ -741,10 +741,6 @@ SENTRY_HOST=https://errors.example.com sentry sourcemaps upload ./sourcemaps
 <td>Lost sessions of pools (<code>reeve_pool_restarts_total</code>)</td>
 </tr>
 <tr>
-<td><code>Reeve.Wasm</code></td>
-<td>The embedded WASM runtime: compiled modules held in its cache</td>
-</tr>
-<tr>
 <td><code>Reeve.Cluster</code></td>
 <td>The cluster library (membership, ownership, fencing, change log, request admission), exported by name. The <code>reeve_cluster_*</code> rows below list its instruments, names and tag values. Its histograms keep the library's second-sized bucket advice</td>
 </tr>
@@ -772,9 +768,11 @@ limit is left out, never cut.</li>
 <li><strong>The warning <code>The pool dropped &lt;n&gt; plugin measurements before they reached the backend.</code></strong> means the pool left out or
 lost n measurements since its last report: a measurement over a limit (a whole-number value beyond 2^53 included), a
 value that is not finite, a negative delta on a counter, or a report the backend did not receive or refused.</li>
+<li><strong>A pooled plugin's log.</strong> The pool writes the plugin's log lines to its output under the plugin's category, and they
+are not in the backend's log: read them in the log of the pool's own workload, shown in the UI's workload logs, or, for
+a Manual pool, in the output of the container where you run it. The pool drops a line when its console queue is full.</li>
 <li><strong>The pool's own warnings.</strong> A pool writes them to its output, which is not in the backend's log: it is in the log of
-the pool's own container, which for a pool the chart runs is the pod of the Deployment <code>&lt;fullname&gt;-pool-&lt;id&gt;</code>, and for
-the pool <code>docker-compose.plugin-pool.yml</code> runs the <code>plugin-pool</code> service. An installation that keeps Warning and above
+the pool's own workload, the container or pod the workload provider runs for it. An installation that keeps Warning and above
 in the backend sees none of them, only the backend's warning above; read the pool's own log for the cause (see
 <a href="../troubleshooting/#plugins">troubleshooting plugins</a>). The lines are:
 <ul>
@@ -1101,11 +1099,6 @@ data, use <code>tools/sql-plan-compare</code>.</p>
 <td><code>reeve_helper_evaluation_queue_depth</code></td>
 <td>observable gauge</td>
 <td>—</td>
-</tr>
-<tr>
-<td><code>reeve_wasm_cached_modules</code></td>
-<td>observable gauge</td>
-<td>Compiled WASM modules in the runtime cache (native memory); one per live WASM block plugin</td>
 </tr>
 <tr>
 <td><code>reeve_known_secret_oversized_registrations_total</code></td>
@@ -1440,7 +1433,7 @@ automation it belongs to; it turns &quot;the integration silently does nothing&q
 reads it.</li>
 <li><strong>The plugin call log</strong> summarises every outbound call through the vended client: method, host, path, status and
 duration. A plugin in any pool has no entries there: its calls are lines in the binding's log
-(the instance's or the scope's) that end with
+(the instance's or the scope's, in the pool's own log) that end with
 &quot;(reported by the plugin process)&quot;. Bodies, headers and the query string are never captured, nor is the path's text, since plugins carry
 credentials there (a webhook token, a bridge key): the log shows the route template the plugin names for the request,
 or <code>/&lt;redacted:1a2b3c4d&gt;</code>, a fingerprint that is equal for equal paths within the process that wrote the line (the
@@ -1484,7 +1477,7 @@ that contains a match causes the span to be dropped before export.</p>
 </tr>
 <tr>
 <td>Observed values</td>
-<td>Plugin Data Protection protect and unprotect, unkeyed trigger and config-flow observations, the WASM <code>protect</code> host function</td>
+<td>Plugin Data Protection protect and unprotect, unkeyed trigger and config-flow observations</td>
 <td>LRU pool bounded by <code>Observability:KnownSecrets:MaximumValues</code> (20 000) and an estimated <code>MaximumMemoryBytes</code> (32 MiB); each value is capped at the smaller of <code>MaximumObservedValueBytes</code> (16 KiB) and one sixty-fourth of the pool budget. Oversized values are skipped and counted in <code>reeve_known_secret_oversized_registrations_total</code></td>
 </tr>
 </tbody>
@@ -1494,7 +1487,10 @@ base64/base64url substrings. Every new pattern rebuilds the matcher under a lock
 snapshot at the cost of work proportional to all registered patterns for each new value.</p>
 <p>The matcher cannot recover a hashed, truncated or split value, workload container stdout, workflow run payloads or
 memory dumps, and two safe-mode start-up writes to standard error bypass Serilog. Masking is a safety net:
-code still avoids logging secrets, and workflow payload key masking stays in force.</p>
+code still avoids logging secrets, and workflow payload key masking stays in force. A pooled plugin's log lines are
+written by the pool to its own output and never pass the backend's sinks, so they are not masked: a plugin that logs a
+secret has a bug. Whoever can read the pool's workload log reads them unmasked, which takes <code>integrations.manage</code>
+(workload logs); the diagnostics log needs <code>users.manage</code> and the replica log <code>home.manage</code>.</p>
 <h2 id="the-audit-trail">The audit trail</h2>
 <p>The audit trail is detection, not prevention. Rows carry no append-only constraint and no hash chain, so write access
 to the database can rewrite history undetectably; treat the trail as evidence for an operator, not as tamper-proof (see

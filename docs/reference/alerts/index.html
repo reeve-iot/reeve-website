@@ -40,6 +40,7 @@ a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
 <a href="../../../" style="padding: 12px 0">Home</a>
 <a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
 <a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="../../../changelog/" style="padding: 12px 0">Changelog</a>
 <a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
 GitHub
@@ -59,7 +60,7 @@ GitHub
 <a href="../when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
 <a href="../../faq/" style="padding: 7px 12px; color: #475569">FAQ</a>
-<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Changelog</a>
+<a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -87,6 +88,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -215,7 +217,7 @@ GitHub
 <td>Error</td>
 <td>condition</td>
 <td><code>integrations.manage</code></td>
-<td>A <a href="../../architecture/plugins/#the-connection-of-a-pool">plugin pool</a> is not available and at least one plugin instance waits for it; after a backend start, only once the first-dial window has passed. On a clustered backend it is raised while no replica hosts the pool, whether or not an instance waits, and the text says &quot;any replica&quot;; a pool whose required process count is 0 raises none. Start the pool and read its own log (for a pool the chart runs, the pod of the Deployment <code>&lt;fullname&gt;-pool-&lt;id&gt;</code>, for Compose the service <code>plugin-pool</code> of <code>docker-compose.plugin-pool.yml</code>) and the backend's Warning <code>Pool … is not connected: its session ended</code>. See <a href="../../operations/plugin-pools/#what-not-connected-means">plugin pools</a>.</td>
+<td>A <a href="../../architecture/plugins/#the-connection-of-a-pool">plugin pool</a> is not available and at least one plugin instance waits for it; after a backend start, only once the first-dial window has passed. On a clustered backend it is raised while no replica hosts the pool, whether or not an instance waits, and the text says &quot;any replica&quot;; a pool whose required process count is 0 raises none. Start the pool on its card in the Pools tab and read its own log, on its workload's page or in its container, and the backend's Warning <code>Pool … is not connected: its session ended</code>. See <a href="../../operations/plugin-pools/#what-not-connected-means">plugin pools</a>.</td>
 </tr>
 <tr>
 <td><code>plugin.roll_incomplete</code></td>
@@ -344,6 +346,14 @@ GitHub
 <td>event</td>
 <td><code>automations.manage</code></td>
 <td>A workflow was not started because it holds a C# script block while <code>Managed:Capabilities:CSharpScripting</code> is <code>false</code>.</td>
+</tr>
+<tr>
+<td><code>workflow.script_plugin_missing</code></td>
+<td>plugins</td>
+<td>Warning</td>
+<td>condition</td>
+<td><code>integrations.manage</code></td>
+<td>Workflows hold the C# Script block and the plugin <code>csharp-script</code> is not installed. Install it from the plugin catalogue.</td>
 </tr>
 <tr>
 <td><code>automation.resumed</code></td>
@@ -566,6 +576,12 @@ GitHub
 <li>It is raised once per workflow version and process, so a restart raises it again.</li>
 <li>It is marked not active as soon as it is raised. Acknowledging it resolves it.</li>
 </ul>
+<h3 id="workflowscript_plugin_missing"><code>workflow.script_plugin_missing</code></h3>
+<p>A Warning condition in the plugins box, one for the installation. The one-minute maintenance pass raises it while C# scripting is on, no plugin of type <code>csharp-script</code> is installed, and the current version of at least one workflow holds the C# Script block. The message carries that count; starts of those workflows are refused with <code>script-plugin-missing</code>.</p>
+<ul>
+<li>It clears once the plugin is installed, no such workflow is left, or scripting is switched off.</li>
+<li>It links to the plugin catalogue and is shown to holders of <code>integrations.manage</code>, who can follow the link.</li>
+</ul>
 <h3 id="missing-references">Missing references</h3>
 <p><code>automation.references_missing</code>, <code>scene.references_missing</code> and <code>dashboard.references_missing</code> are Warning conditions. There is one per automation, scene or shared dashboard that refers to a removed device or helper. A personal dashboard raises none, because its owner sees a banner. See <a href="../../operations/troubleshooting/#removed-devices">removed devices</a>.</p>
 <ul>
@@ -602,7 +618,7 @@ passes and clears it.</li>
 <p>A Warning condition, one for the home. It is raised while the home has no location and at least one enabled automation has an enabled sun trigger. The message carries that count.</p>
 <ul>
 <li>It clears once the home has a location or no such trigger is left.</li>
-<li>It links to the home settings and is shown to holders of <code>automations.manage</code>. Setting the location needs <code>home.manage</code>.</li>
+<li>It links to the home settings and is shown to holders of <code>integrations.manage</code>, who can follow the link. Setting the location needs <code>home.manage</code>.</li>
 </ul>
 <p>Alert writes happen after the committed operation and its reload, notification and cache steps. A failed alert write is logged and does not fail the operation.</p>
 <h2 id="replica-status-reports">Replica status reports</h2>
@@ -679,7 +695,7 @@ steady signal.</li>
 <li>A raise or row that fails is logged and the rest of the window is still written.</li>
 <li>A denial with no host (a URL that did not parse) keeps its row under the host <code>(none)</code> and raises no alert.</li>
 <li>A host longer than the column is cut to 255 characters in the row. The alert keeps the full name.</li>
-<li>The fingerprint is the subsystem, the plugin instance (plugin denials of an instance only), the host and the port. For a plugin denial that names a plugin type and no instance (a type scope, the config flow of a new instance, a WASM trigger, the OAuth token exchange of a config flow) the subsystem is <code>plugin:</code> followed by the plugin type id, so there is one alert per plugin type, host and port. The host is lowercased, in punycode and without IPv6 brackets.</li>
+<li>The fingerprint is the subsystem, the plugin instance (plugin denials of an instance only), the host and the port. For a plugin denial that names a plugin type and no instance (a type scope, the config flow of a new instance, the OAuth token exchange of a config flow) the subsystem is <code>plugin:</code> followed by the plugin type id, so there is one alert per plugin type, host and port. The host is lowercased, in punycode and without IPv6 brackets.</li>
 <li>The message gives the reason as a sentence, and the catalogue supplies the route to fix it.</li>
 </ul>
 <p>An allowed call from the same subject to the same host and port clears the alert. The subjects that clear it are:</p>
