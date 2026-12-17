@@ -171,6 +171,43 @@ Changelog</a> and the project adheres to <a href="https://semver.org/spec/v2.0.0
 Versioning</a>. The SDK a Reeve provides is what a plugin manifest's SDK floor is
 checked against.</p>
 <h2 id="unreleased"><a href="https://github.com/reeve-iot/reeve/compare/v1.1.0...HEAD">Unreleased</a></h2>
+<h2 id="151---2026-12-17">[1.5.1] - 2026-12-17</h2>
+<p>Upgrading from 1.5.0:</p>
+<ul>
+<li><strong>A full stop.</strong> <code>ReeveRollFrom</code> is 1.5.1, this release's own core, because the workloads library 1.11.0 changes the
+spec hash of every workload and the roll across 1.5.0 and 1.5.1 was not proven: stop every replica and start the fleet
+on this release (<a href="../operations/upgrading/#the-full-stop">the full stop</a>). With Helm, set
+<code>cluster.fullStopUpgrade: true</code> for this upgrade.</li>
+<li>Every workload (the plugin pools, the Matter bridge, the media plane and the adapters) restarts once on upgrade to gain
+the identity labels <code>reeve-iot.dev/workload</code> and <code>reeve-iot.dev/module</code>.</li>
+<li>A workload attached through a slot of <code>operatorNetwork</code> and an instance parked on 1.5.0 are covered in the
+<a href="../operations/upgrading/#the-workloads-library-is-1110">upgrading notes</a> (the slot and <code>operatorNetwork</code>, and the
+recovery of parked instances).</li>
+</ul>
+<h3 id="fixed">Fixed</h3>
+<ul>
+<li><strong>A workload attached through a network slot no longer parks.</strong> With <code>network.mode</code> set to <code>operatorNetwork</code>, a
+deploy that fills only an attachment slot (the media plane's <code>camerasNetwork</code>, the Matter bridge's <code>lanNetwork</code>) is
+accepted, its network is pinned and consented under that name, and the parameter edit gate judges the same names. A
+slot filled under another network mode is still not applied and shows a degradation.</li>
+<li>A workload frame dropped because its pooled call was refused while the cluster changes is logged at Warning, not
+Error: the plugin instance no longer runs in the pool or the replica no longer hosts it (a plugin roll or an
+instance restart, recovered by the resync that follows), the replicas run different builds or did not take the call
+(a backend rolling upgrade, until the upgrade finishes; System status flags mixed builds), or the host replica is
+fenced (until it is readmitted). Observation delivery, checkpoint creation and restore follow the same rule, and
+every other failure still logs at Error.</li>
+<li>A plugin repository sync, and the signing-key revalidation, warn about a release signed before the SDK split
+(<code>signature_retired</code>) only when that release is installed, is the target of a pending update or is the newest the
+repository offers (the newest stable release, or the newest prerelease when there is no stable one). The other tags
+and version directories are logged at Debug, because there is nothing to act on.</li>
+</ul>
+<h3 id="changed">Changed</h3>
+<ul>
+<li><strong>The workloads library is 1.11.0.</strong> Every Kubernetes resource of a workload carries the labels
+<code>reeve-iot.dev/workload</code> and <code>reeve-iot.dev/module</code>, so a network policy can select a workload
+(<a href="../operations/deployment/#network-policy">network policy</a>). Every workload is applied again once on upgrade to
+gain them, so each restarts once.</li>
+</ul>
 <h2 id="150---2026-12-17">[1.5.0] - 2026-12-17</h2>
 <p>Upgrading from 1.4.x:</p>
 <ul>
@@ -356,7 +393,7 @@ modes.</li>
 <li><strong>Energy price.</strong> A <code>Sensor</code> can report <code>sensor.energyPrice</code> per kilowatt-hour with its currency in
 <code>sensor.energyPriceCurrency</code>; tiles and controls show it as &quot;0.273 /kWh&quot;.</li>
 </ul>
-<h3 id="changed">Changed</h3>
+<h3 id="changed-1">Changed</h3>
 <ul>
 <li>A <code>SubWorkflow</code> node whose child timed out or was cancelled elsewhere fails in the parent: the node's error policy
 applies, and the parent fails like any run whose node failed unless the parent itself was cancelled (ReeveWorkflow
@@ -401,7 +438,7 @@ without a <code>dllAssetName</code> is refused at install. The backend no longer
 <code>Plugins:RequireSignatureWasm</code> and no longer exports the <code>Reeve.Wasm</code> meter, the chart no longer sets
 <code>XDG_CACHE_HOME</code> on the backend, and the compilation sweep's report no longer has <code>wasmRegistered</code>.</li>
 </ul>
-<h3 id="fixed">Fixed</h3>
+<h3 id="fixed-1">Fixed</h3>
 <ul>
 <li>A workload frame dropped while its plugin pool restarts is logged at Warning, not Error: a dispatch or an observation
 call that failed because no replica hosts the pool or the pool is not connected is recovered by the resync after the
@@ -482,7 +519,7 @@ tested on this build declares <code>1.5.0-rc.1</code> or lower.</li>
 migration.</li>
 <li>The images carry the tags <code>1.4.2</code>, <code>1.4</code> and <code>1</code>, and <code>latest</code> moves to 1.4.2.</li>
 </ul>
-<h3 id="fixed-1">Fixed</h3>
+<h3 id="fixed-2">Fixed</h3>
 <ul>
 <li>The mobile app's Devices tab has &quot;+ Add device&quot;, which opens pairing. No screen of the app led to pairing, so a
 Matter device could be paired from the phone only through the launcher shortcut.</li>
@@ -494,7 +531,7 @@ Matter device could be paired from the phone only through the launcher shortcut.
 migration.</li>
 <li>The images carry the tags <code>1.4.1</code>, <code>1.4</code> and <code>1</code>, and <code>latest</code> moves to 1.4.1.</li>
 </ul>
-<h3 id="fixed-2">Fixed</h3>
+<h3 id="fixed-3">Fixed</h3>
 <ul>
 <li>Creating, editing, enabling, disabling and deleting an automation, and adding, changing or removing its triggers,
 are audited as <code>automation.created</code>, <code>automation.updated</code>, <code>automation.enabled_changed</code>, <code>automation.deleted</code> and
@@ -901,7 +938,7 @@ clears it, and has New token and Delete on every pool; deleting the default asks
 a pool&quot; section lists the native types that run nowhere, each with an Assign button. A type's card shows its pool, or
 a warning chip when it has none.</li>
 </ul>
-<h3 id="changed-1">Changed</h3>
+<h3 id="changed-2">Changed</h3>
 <ul>
 <li>On a clustered backend the triggers of a pooled plugin are armed by the replica that holds the pool's session, and no
 longer by the replica that holds the <code>trigger-host</code> kind, which could not reach the pool and left them unarmed. They
@@ -1047,7 +1084,7 @@ until it runs this build; see <a href="../operations/running-multiple-replicas/#
 copy</a>. For such a plugin
 <code>IPluginHostServices.ReplicaId</code> is the id of the backend that hosts its pool and changes when the pool moves.</li>
 </ul>
-<h3 id="fixed-3">Fixed</h3>
+<h3 id="fixed-4">Fixed</h3>
 <ul>
 <li>Adding a blueprint, widget or resource index repository whose host is refused names the host and the list that
 refuses it: the egress allowlist (the panel, or <code>Managed:Egress</code>) or <code>Repositories:AllowedHosts</code>. A blueprint or
@@ -1358,7 +1395,7 @@ meters</a>.</li>
 <code>reeve_pool_restarts_total</code> rose by 3 or more in 15 minutes on one replica: the pool fails to start, or a plugin
 crashes or hangs it. See <a href="../operations/observability/#what-to-alert-on">what to alert on</a>.</li>
 </ul>
-<h3 id="changed-2">Changed</h3>
+<h3 id="changed-3">Changed</h3>
 <ul>
 <li>The message of <code>InvalidCameraMediaOriginException</code> no longer carries the declared origin's base address: &quot;Media path
 '…' is not a rooted path within the declared origin.&quot; and &quot;Media path '…' resolves outside the declared origin.&quot;</li>
@@ -1414,7 +1451,7 @@ Information as <code>Pool default: &lt;line&gt;</code>.</li>
 <li><code>OAuthRefreshContext</code> and <code>OAuthClientTokenSet</code> print <code>***</code> for <code>ClientSecret</code>, <code>AccessToken</code> and a set
 <code>RefreshToken</code> in <code>ToString()</code>.</li>
 </ul>
-<h3 id="changed-3">Changed</h3>
+<h3 id="changed-4">Changed</h3>
 <ul>
 <li><code>PluginPermissionDeniedException</code> exposes the optional <code>detail</code> it was constructed with as <code>Detail</code>.</li>
 </ul>
@@ -1425,7 +1462,7 @@ Information as <code>Pool default: &lt;line&gt;</code>.</li>
 <li>The <code>plugin.preflight.failed</code> audit action and the 422 answer of the reload route with its
 <code>PreflightValidationFailure</code> body. A refused reload answers 409 with the refusal's reason.</li>
 </ul>
-<h3 id="fixed-4">Fixed</h3>
+<h3 id="fixed-5">Fixed</h3>
 <ul>
 <li>A plugin roll halted on a build the pool refuses says what Retry does (it acknowledges the refusal, and the roll can
 then end with the refused version pinned) and names Give up and then an install of the version the type had before.
@@ -1500,7 +1537,7 @@ validation, refuses them without <code>runAsRoot: true</code>, as the parser doe
 <li>Pre-flight refuses a plugin build that uses a type of a host-shared assembly the host does not provide, with
 <code>preflight_host_type_missing</code> naming each type, instead of letting it fail with a <code>TypeLoadException</code> at first use.</li>
 </ul>
-<h3 id="changed-4">Changed</h3>
+<h3 id="changed-5">Changed</h3>
 <ul>
 <li><strong>Breaking for plugins:</strong> a plugin workflow block must be an action block, with fixed input and output ports and one
 execution from inputs to outputs. A native or WASM block that declares sub-canvases, declared or dynamic outputs,
@@ -1530,7 +1567,7 @@ Reeve.PluginAbstractions, and the host no longer serves <code>api/plugin/{instan
 <code>IHttpEndpointPlugin</code> under <code>api/plugins/{pluginTypeId}/…</code> with the <code>http.endpoints</code> permission. A plugin built
 against an earlier SDK that implements <code>IPluginRoutes</code> is refused at start with <code>preflight_host_type_missing</code>.</li>
 </ul>
-<h3 id="fixed-5">Fixed</h3>
+<h3 id="fixed-6">Fixed</h3>
 <ul>
 <li><code>Reeve.Adapters.Protocol</code>: an adapter published with NativeAOT or trimming can now send a <code>byte</code>, <code>sbyte</code>, <code>short</code>,
 <code>ushort</code>, <code>uint</code>, <code>ulong</code>, <code>Int128</code>, <code>UInt128</code> or <code>Half</code> in telemetry or discovered-device metadata. Before,
@@ -1597,7 +1634,7 @@ is refused. Containers run with <code>no-new-privileges</code>. An air-gapped Do
 ownership for <code>fsGroup</code>.</p>
 </li>
 </ul>
-<h3 id="fixed-6">Fixed</h3>
+<h3 id="fixed-7">Fixed</h3>
 <ul>
 <li>A replica that finishes the database initializer now releases the boot lock before it closes the lock's connection.
 The server dropped the lock only once the session's backend had exited, so a waiting replica could find it still
@@ -1686,13 +1723,13 @@ stop every 1.0.1 replica before a 1.0.0 one starts. No restore is needed, becaus
 <li>Images for linux/arm64 alongside linux/amd64 for the backend, the web app and the Matter bridge, and WebAssembly
 plugins on arm64.</li>
 </ul>
-<h3 id="changed-5">Changed</h3>
+<h3 id="changed-6">Changed</h3>
 <ul>
 <li>A blueprint whose input default does not fit the input's selector is now refused, and the error names the input.
 A repository sync that meets one fails as a whole and keeps the repository's catalogue as it was, and installing,
 updating or repairing such a blueprint is refused. Before, it was accepted.</li>
 </ul>
-<h3 id="fixed-7">Fixed</h3>
+<h3 id="fixed-8">Fixed</h3>
 <ul>
 <li>Installing a blueprint with an input that has a default no longer puts the placeholder text, such as <code>{{input.on}}</code>,
 into the generated workflow. An input left unbound now takes its declared default, and a required on/off input without

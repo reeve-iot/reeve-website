@@ -623,6 +623,13 @@ instance is the release name), and a label selector matches any superset of the 
 <code>backend</code> (the backend pods), <code>db-migration</code> (the migration Job), <code>redis</code> (the built-in Redis) and <code>frontend</code>. A
 plugin pool, the media plane and the Matter bridge are not pods of the chart: the Kubernetes workload provider runs it, like
 every workload, in the workloads namespace (<code>workloads.kubernetes.namespace</code>, the release namespace by default).</p>
+<p>Every Kubernetes resource of a Reeve workload (its pods, Service and the rest) wears two labels of its own:
+<code>reeve-iot.dev/module</code>, the id of the module the workload belongs to, and <code>reeve-iot.dev/workload</code>, the workload's id
+in that module's manifest. An application's module id is its application type (<code>plugin-pool</code>, <code>media-plane</code>,
+<code>matter-bridge</code>) and a plugin's is its plugin type id. A workload id is unique only within its module, so select with
+both labels. The pool of the native plugins is <code>reeve-iot.dev/module: plugin-pool</code> with <code>reeve-iot.dev/workload: plugin-pool</code>, the media plane <code>media-plane</code> with <code>media-plane</code>, and the Matter bridge <code>matter-bridge</code> with
+<code>matter-bridge</code>. An installation upgraded to a release that sets these labels applies every workload again once, so each
+restarts once.</p>
 <h4 id="who-dials-whom">Who dials whom</h4>
 <p>The ports follow the chart's values; the defaults are shown. A policy that selects a pod for ingress or egress
 refuses everything it does not list, so each row below is a hop your policy has to keep if it selects the pods on
@@ -800,7 +807,7 @@ the backend that holds its session, so the pool hop is to a backend pod's addres
 Service, which does not carry the port. A host-network pod (the Matter bridge, a host-network adapter) egresses from the
 node's own namespace, and pod-selector rules do not cover it. The chart ships no policy and sets none.</p>
 <h4 id="examples-to-adapt">Examples to adapt</h4>
-<p>The three policies below are examples, not a recommended configuration. Each one cuts off traffic that your
+<p>The policies below are examples, not a recommended configuration. Each one cuts off traffic that your
 installation may need, as stated with it. Replace <code>my-release</code> with your release name and check the namespace.</p>
 <p>Reach the built-in Redis from the backend pods only. This cuts off an exporter or debugging pod and plugin
 workloads, which is the point; a host-network pod on the Redis node is not covered by a pod
@@ -868,6 +875,56 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
+</code></pre>
+<p>Select the pool alone and give it the egress it needs. A pool dials the backend pods' port and the backend's egress
+proxy (<code>backend.poolEgressProxy.port</code>, 1080 by default) on the pod address of the backend that holds its session, cluster
+DNS, and every device and MQTT broker its plugins talk to directly, so a default-deny installation adds a rule for each
+of them: the example opens the MQTT ports to a broker address and leaves the plugins' device ports to you.</p>
+<pre><code class="language-yaml">apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: my-release-plugin-pool
+  namespace: reeve-workloads
+spec:
+  podSelector:
+    matchLabels:
+      reeve-iot.dev/module: plugin-pool
+      reeve-iot.dev/workload: plugin-pool
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: my-namespace
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: reeve
+              app.kubernetes.io/instance: my-release
+              app.kubernetes.io/component: backend
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 1080
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.10/32
+      ports:
+        - protocol: TCP
+          port: 1883
+        - protocol: TCP
+          port: 8883
 </code></pre>
 <p>Accept traffic to the backend pods from the ingress controller only. This cuts off everything else that dials the
 backend: the frontend, the Matter bridge, the pool workload pods (add rules for the
@@ -1177,7 +1234,9 @@ a settings-level action, and force-adopt needs <code>workloads.approve</code>.</
 <h3 id="network-posture-for-a-workload">Network posture for a workload</h3>
 <p><code>network.mode</code> is <code>cluster</code>, <code>hostNetwork</code> or <code>operatorNetwork</code>, with optional attachments. These are
 reserved parameters rather than manifest fields, so any published plugin is attachable without a new
-release.</p>
+release. Under <code>operatorNetwork</code> the attachments are the reserved <code>network.attachments</code> list plus the networks
+named in the manifest's attachment slots (such as <code>camerasNetwork</code> and <code>lanNetwork</code>); both appear on the consent
+screen. A slot filled under another mode is not applied.</p>
 <p>Reeve never creates or deletes a network. Under an attachment the provider's own network stays beside it,
 never replaced, because replacing it would cut the workload off from a backend on the same host. Reeve
 checks that each named attachment exists and, on Kubernetes, that a workload which runs on every node has
