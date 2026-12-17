@@ -124,11 +124,12 @@ class SitemapTest(unittest.TestCase):
             site.pages = {key: None for key in keys}
             return site.sitemap_xml()
 
-    def test_lists_the_home_page_the_landing_page_and_every_page_as_a_directory_url(self):
+    def test_lists_the_home_page_the_highlights_page_the_landing_page_and_every_page_as_a_directory_url(self):
         xml = self.sitemap(["operations/README.md", "operations/deployment.md", "../CHANGELOG.md"])
         locs = re.findall(r"<loc>([^<]+)</loc>", xml)
         self.assertEqual(locs, [
             f"{SITE_ORIGIN}/",
+            f"{SITE_ORIGIN}/changelog/",
             f"{SITE_ORIGIN}/docs/",
             f"{SITE_ORIGIN}/docs/changelog/",
             f"{SITE_ORIGIN}/docs/operations/",

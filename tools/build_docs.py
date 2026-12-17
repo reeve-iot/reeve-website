@@ -36,7 +36,7 @@ NAV = [
         ("reference/when-to-choose.md", "When to choose Reeve"),
         ("reference/requirements.md", "What Reeve does"),
         ("faq.md", "FAQ"),
-        (CHANGELOG, "Changelog"),
+        (CHANGELOG, "Full changelog"),
     ]),
     ("Operations", [
         ("operations/README.md", "Overview"),
@@ -424,8 +424,8 @@ class Site:
         return title or posixpath.basename(key), (description or "")[:200], body, headings
 
     def sitemap_xml(self):
-        """sitemap.xml: the home page and every documentation page, in a fixed order and without dates."""
-        urls = [SITE_ORIGIN + "/", canonical_url("")]
+        """sitemap.xml: the home page, the highlights page and every documentation page, in a fixed order and without dates."""
+        urls = [SITE_ORIGIN + "/", SITE_ORIGIN + "/changelog/", canonical_url("")]
         urls += sorted(canonical_url(out_dir_for(key)) for key in self.pages)
         entries = "".join(f"  <url><loc>{html.escape(url)}</loc></url>\n" for url in dict.fromkeys(urls))
         return ('<?xml version="1.0" encoding="UTF-8"?>\n'
