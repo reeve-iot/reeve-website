@@ -87,6 +87,7 @@ GitHub
 <a href="../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -167,9 +168,363 @@ GitHub
 <p>All notable changes to Reeve are documented in this file. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a
 Changelog</a> and the project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semantic
 Versioning</a>. The SDK a Reeve provides is what a plugin manifest's SDK floor is
-checked against. The WebAssembly plugin ABI carries its own version, see
-<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/wit/README.md">wit/README.md</a> in the SDK repository.</p>
+checked against.</p>
 <h2 id="unreleased"><a href="https://github.com/reeve-iot/reeve/compare/v1.1.0...HEAD">Unreleased</a></h2>
+<h2 id="150---2026-12-17">[1.5.0] - 2026-12-17</h2>
+<p>Upgrading from 1.4.x:</p>
+<ul>
+<li><strong>A full stop.</strong> <code>ReeveRollFrom</code> is 1.5.0, this release's own core, so no 1.4 build serves beside it: stop every
+replica and start the fleet on this release (<a href="../operations/upgrading/#the-full-stop">the full stop</a>). Coming from
+a 1.5.0 prerelease is a full stop as well. The request of <code>plugin.pool-type-forward</code> changed: a forwarded block
+execution carries the run's owner, its execution and the script trigger chain, so that the backend that hosts a pool
+serves the script host to the run there.</li>
+<li>The images carry the tags <code>1.5.0</code>, <code>1.5</code> and <code>1</code>, and <code>latest</code> moves to 1.5.0.</li>
+<li><strong>Remove <code>Managed:WorkloadOrchestrator:AllowUnpinnedImages</code>.</strong> The setting no longer exists. A declaration that
+still names it is refused with &quot;AllowUnpinnedImages was removed in 1.5.0 and has no effect; delete the key&quot;, and the
+version already applied keeps serving until the key is deleted. The selection endpoint ignores an
+<code>allowUnpinnedImages</code> field, so dropping it from a script is optional
+(<a href="../operations/upgrading/#the-workloads-library-is-1100">upgrading</a>).</li>
+<li><strong>A pooled plugin's log lines are in the pool's own log.</strong> The pool writes them to its output under the plugin's
+category (<code>Plugin.&lt;plugin type id&gt;.&lt;subject id&gt;</code>) instead of sending them to the backend, so read them in the log of
+the pool's workload, shown in the UI's workload logs (for a Manual pool, in the output of the container where you run
+it), and not in the backend's log. The lines of a trigger and of a block moved from <code>WorkflowTrigger.&lt;plugin type id&gt;</code>
+and <code>WorkflowBlock.&lt;plugin type id&gt;</code> to that category. The pool drops a line when its console queue is full. The backend's secret masking no
+longer applies to them: a plugin that logs a secret has a bug
+(<a href="../operations/observability/#secret-masking">observability</a>).</li>
+<li><strong>Install the C# Script plugin before you rely on scripts.</strong> The backend no longer ships the C# Script block; a
+workflow that holds it does not start until the plugin <code>csharp-script</code> is installed from the plugin catalogue
+(<a href="#breaking-changes-for-scripts">breaking changes for scripts</a>,
+<a href="../operations/upgrading/#the-c-script-block-is-a-plugin">upgrading</a>).</li>
+<li><strong>The Matter bridge is a Reeve application.</strong> The backend deploys it through its workload provider from
+<code>api/applications</code> (<a href="../architecture/applications/">applications</a>, <a href="../operations/matter-bridge/#deploying-it">Matter
+bridge</a>), and recognizes its gateway session by the application's
+workload row. The chart no longer has <code>adapters.matterBridge</code> and refuses any <code>adapters</code> value, and Compose has no
+<code>matter-bridge</code> profile and no bridge secret overlays: stop the old bridge, deploy the application and move the old
+fabric volume's contents onto its <code>fabric</code> volume, or commission the ecosystems again, which a bridge that ran with
+a production attestation identity must do
+(<a href="../operations/upgrading/#the-matter-bridge-is-a-reeve-application">upgrading</a>).
+<code>MatterBridge:WorkloadToken</code> and <code>Features:MatterBridge</code> are no longer read: a seeded workload token no longer
+exists, and the clients show the bridge as deployed while its application exists. The application runs the test
+attestation chain only, and its <code>healthPort</code> parameter (8090) keeps the health endpoint off the backend's ports on
+the host network.</li>
+<li><strong>Plugin pools are Reeve applications.</strong> Reeve deploys each pool as an application of the built-in type
+<code>plugin-pool</code> through its workload provider, from Settings &gt; Plugins &gt; Pools (<code>POST api/plugins/pools</code> after
+<code>POST api/applications/types/plugin-pool/preview</code>), and generates its <code>rpt_</code> token, which it keeps as a hash and a
+copy protected with Data Protection and hands to the pool's workload; the panel never shows it, so back up the key
+ring with the database. A new token restarts the pool with it, and deleting a pool tears its workload down. A pool's
+image is tagged with the backend's version at every reconcile, so the pools follow an upgrade without an update. When
+the built-in <code>plugin-pool</code> manifest changes, Reeve updates every pool together as one cohort, on its own (the cluster
+unit <code>plugin-pool-follower</code>) when the update widens no consent or privilege and after a review in the Pools tab
+otherwise (<code>GET</code> and <code>POST api/plugins/pools/update</code>); until then a new pool's deploy is refused
+(<a href="../operations/plugin-pools/#updating-the-pools">plugin pools</a>). An update to a version whose last update did not
+complete is not started on its own again. A pool has only the parameters of the manifest: the chart's per-pool
+host network, node placement, tolerations, extra environment and resources are gone, and a native plugin that needs
+the node's network or hardware runs that part as a workload. The Compose overlay
+<code>docker-compose.plugin-pool.yml</code>, the chart's <code>pools</code> value and <code>Managed:Pools</code> are gone: the chart refuses <code>pools</code>,
+and the backend refuses to start while <code>Managed:Pools</code> is set. A pool created before this release has no workload and
+cannot connect, and its new token answers <code>pool_not_deployed</code>: deploy a pool, move the types to it and delete the old
+one (<a href="../operations/upgrading/#plugin-pools-are-reeve-applications">upgrading</a>). The pool image is
+<code>ghcr.io/reeve-iot/reeve-plugin-pool</code> at the Reeve version.</li>
+<li><strong>The media plane is a Reeve application.</strong> Reeve deploys the camera media plane as the single application
+<code>media-plane</code> through its workload provider, from Integrations &gt; Media Plane &gt; Overview, and finds it on its own: every
+replica reads the deployed workload every 10 seconds and addresses it by the workload's name
+(<a href="../operations/media-plane/">media plane</a>). It generates the plane's password and ingest secret, keeps them
+protected with Data Protection and hands the password to the container as a provisioned credential, so back up the
+key ring with the database. The chart no longer has <code>cameras.mediaPlane</code>, its MediaMTX and remux templates or the
+plane's Secrets, and refuses a values file that still sets <code>cameras.mediaPlane</code> or a <code>backend.extraEnv</code> entry naming a
+refused setting; viewer STUN servers are <code>cameras.viewerStunUrls</code>. Compose has no <code>media-plane</code> or <code>media-remux</code>
+service, no profile, no <code>docker-compose.media-plane-secrets.yml</code> or <code>docker-compose.multi.profile-secrets.yml</code>, no
+<code>deploy/mediamtx/</code> and no <code>CAMERAS_MEDIA_PLANE_*</code> variables; viewer STUN servers are <code>CAMERAS_VIEWER_STUN_URL_0</code> and
+<code>_1</code>. The backend refuses to start while <code>Cameras:MediaPlane:Enabled</code>, <code>ControlAddress</code>, <code>SignallingAddress</code>,
+<code>RemuxAddress</code>, <code>RtspAddress</code>, <code>Username</code>, <code>Password</code>, <code>IngestSecret</code> (each also as <code>_FILE</code> or <code>_REF</code>), <code>PlaneReadTimeout</code>,
+<code>IngestBudget</code>, <code>WhepWait</code> or <code>EncoderHardware</code> is set, naming each. Until the application is deployed, cameras play
+through their plugins. Deploy it, carry the old values over as its parameters, publish port 8189 with
+<code>network.externalService</code> and point <code>lanHost</code>, <code>publicHost</code>, the router's forward and the firewall at the new
+address; the old plane's Secret and Services can then be deleted
+(<a href="../operations/upgrading/#the-media-plane-is-a-reeve-application">upgrading</a>).</li>
+<li>The workloads library is 1.9.0 (<a href="../operations/upgrading/#the-workloads-library-is-191">upgrading</a>). A workload
+can publish the ports it marks external, as host ports on Docker or through a second NodePort or LoadBalancer
+Service on Kubernetes, and can ask Kubernetes for a device plugin's resource without running privileged; the media
+plane uses both. Kubernetes now deletes a Service of a workload that its current render no longer names. No
+workload is applied again after the upgrade. Every application refuses a <code>workload.replicas</code> other than <code>1</code>.</li>
+<li>The workloads library is 1.8.0 (<a href="../operations/upgrading/#the-workloads-library-is-180">upgrading</a>). A
+workload that asks for a feature its provider lacks deploys with a reported fallback instead of being refused: the
+workload panel lists each degradation, the preflight carries a non-blocking <code>feature-degraded:&lt;feature&gt;</code> check per
+degradation, and the orchestrator settings list each provider's feature support. Kubernetes renders <code>http</code> health
+as kubelet probes and reports a workload ready only once the applied revision has rolled out, so workloads under
+<code>http</code> health and per-node, config-map, pod-patch and <code>http</code> workloads on Docker are applied once after the
+upgrade. <code>http</code> health needs a path that starts with <code>/</code>. The library's <code>workload.replicas</code> parameter is not
+offered: the forms do not show it, and every workload runs one replica.</li>
+<li>The workloads library is 1.7.0. Every workload is applied once more after the upgrade: Docker containers are
+recreated, Kubernetes pods roll, and Manual workloads show an update to redeploy.
+<ul>
+<li>The user a workload container runs as is the operator's choice. A container with no <code>security.runAsUser</code> runs as
+the user its image names, which may be root. Docker no longer falls back to <code>65532:65532</code> or refuses an image with
+a named <code>USER</code>, and Kubernetes sets <code>runAsNonRoot</code> only together with a non-zero <code>security.runAsUser</code>. Set
+<code>security.runAsUser</code> (and <code>security.runAsGroup</code>, <code>security.fsGroup</code>) on a plugin's workload to keep it off root.</li>
+<li><code>security.readOnlyRootFilesystem</code> makes a workload's root filesystem read-only, and a manifest may declare
+bounded in-memory <code>scratch</code> directories for the places it writes.</li>
+</ul>
+</li>
+</ul>
+<h3 id="breaking-changes-for-plugins">Breaking changes for plugins</h3>
+<ul>
+<li><strong>Breaking:</strong> a <code>Device</code> or <code>Room</code> input of a native plugin's workflow block, a device subtype's included, arrives in
+the pool as the SDK's <code>DeviceRef</code> or <code>RoomRef</code>, and a <code>Scene</code> input as a <code>Guid</code>, where the block got the id string
+before. A block that cast a <code>Device</code> or <code>Room</code> input to <code>string</code> or called <code>ToString()</code> on it reads <code>.Id</code> instead, and
+one that parsed a <code>Scene</code> input reads the <code>Guid</code> as it is. An id that is not in
+the canonical <code>D</code> form is refused.</li>
+</ul>
+<h3 id="breaking-changes-for-scripts">Breaking changes for scripts</h3>
+<ul>
+<li><strong>Breaking:</strong> the backend no longer ships the C# Script block. The block <code>CSharpScript</code> is provided by the native
+plugin C# Script (<code>csharp-script</code>), installed from the plugin catalogue. Until it is installed, a start of a workflow
+that holds the block, or calls one that does, is refused with the code <code>script-plugin-missing</code>, and the
+condition alert <code>workflow.script_plugin_missing</code> counts the workflows whose current version holds the block itself
+(<a href="../operations/upgrading/#the-c-script-block-is-a-plugin">upgrading</a>). A host block can no longer take the id,
+the id needs <code>workflows.scripting</code> whether or not the plugin is installed, and the demo content holds no script.
+While the block is not registered, a workflow import, a bundle import or a blueprint install that holds it is
+refused with <code>400</code> and the message &quot;missing block types: CSharpScript&quot;, and a run parked ahead of the block that wakes
+then is abandoned.</li>
+<li><strong>Breaking:</strong> a <code>Device</code> or <code>Room</code> input arrives as a <code>DeviceRef</code> or <code>RoomRef</code>, read through its typed <code>.Id</code>, and a
+<code>Scene</code> input as a <code>Guid</code>.</li>
+<li><strong>Breaking:</strong> an output port declared without a type comes back as a JSON value.</li>
+<li><strong>Breaking:</strong> the inputs and outputs of <code>Host.TriggerWorkflowAsync</code> cross as JSON values: a whole number as a <code>long</code>,
+any other number as a <code>double</code>, text, a date or an id as a <code>string</code>, a list or an object as a <code>JsonElement</code>.</li>
+<li><strong>Breaking:</strong> a facade error, such as a device that does not exist, arrives as <code>HostCallFailedException</code>.</li>
+<li><strong>Breaking:</strong> HTTP goes through the plugin's outbound egress: <code>CreateHttpClient</code> needs the plugin's <code>http.outbound</code>
+grant, <code>GuardEgress</code> has no effect, and the operator's egress configuration decides what a script reaches.</li>
+<li><strong>Breaking:</strong> the <code>Reeve.Api.Contracts</code> types are not available to a script.</li>
+<li><strong>Breaking:</strong> in a forwarded block execution, a workflow the script triggers is bounded by the forward's budget of
+five minutes.</li>
+</ul>
+<h3 id="added">Added</h3>
+<ul>
+<li>A native plugin's workflow block may declare dynamic ports: the node lists them with their types, and every input
+reaches the pool with its port type, a dynamic port's included. A node whose input and output share a name fails
+with <code>plugin-block-port-name-shared</code>.</li>
+<li><strong>C# scripts in a plugin pool.</strong> A native plugin of type <code>csharp-script</code> may register the block <code>CSharpScript</code> when
+its block is privileged and C# scripting is on. Its scripts get the script host when the plugin holds
+<code>workflows.script-host</code>: every call acts as the workflow owner in the run's execution, <code>Time</code> reads the backend's
+clock, <code>TriggerWorkflowAsync</code> waits without a deadline of its own (an execution forwarded to the backend that hosts
+the pool ends with the forward's five-minute budget), and a block of the type in a workflow a script started fails
+with <code>plugin-block-nested-places-taken</code> when all 16 places of the type, or all 32 block places the types share, are
+taken. An execution forwarded to the
+backend that hosts the pool carries its run, so the script host serves it there as the same owner, and a workflow it
+triggers starts there (<a href="../architecture/plugins/#a-script-block-of-a-pooled-type-reaches-the-host-as-the-runs-owner">plugins</a>).</li>
+<li><strong>Applications.</strong> Workload groups Reeve ships and deploys itself, apart from plugins, with their own consent, start
+and stop, removal that keeps the data by default, and boot-time enforcement. A type may be single per installation,
+and a plugin with an application type's id gets no instance (<a href="../architecture/applications/">applications</a>).</li>
+<li><strong>Deploying the Matter bridge from its tab.</strong> While the bridge is not deployed, the Matter Bridge Overview tab offers
+its settings, a review of what it needs and the deploy. Once it is deployed, the same card stops, starts, removes and
+reconfigures it (<a href="../operations/matter-bridge/#deploying-it">Matter bridge</a>).</li>
+<li><strong>The media plane image.</strong> <code>ghcr.io/reeve-iot/reeve-media-plane</code>, built from <code>services/media-plane/</code>, runs MediaMTX
+and the go2rtc remux in one container under <code>tini</code>, as a non-root user with a read-only root filesystem, and ends
+when either process ends. Its parameters set the announced hosts, STUN, the timeouts, the log level and VA-API
+encoding; Reeve refuses an invalid value on the preview, the deploy and a parameter edit, naming the parameter
+(<a href="../reference/media-plane/#parameters">media plane reference</a>).</li>
+<li><strong>Deploying the media plane from its tab.</strong> While the plane is not deployed, Integrations &gt; Media Plane &gt; Overview
+offers its settings, a review of what it needs and the deploy; once it is deployed, the same card stops, starts,
+updates and removes it, and removing it with its data forgets its credentials. The Cameras and Transcoding tabs say
+when it is not deployed (<a href="../operations/media-plane/#deploying-it">media plane</a>).</li>
+<li><strong>Publishing the media port, and a GPU, per provider.</strong> The plane's port 8189 is published with
+<code>network.externalService</code>: on every host interface with <code>host</code> on Docker, through a second <code>-external</code>
+<code>LoadBalancer</code> or <code>NodePort</code> Service on Kubernetes, falling back with a report on a provider that lacks the choice.
+A GPU reaches the plane as a device with its render group on Docker, and on Kubernetes as one resource of a device
+plugin (<code>gpuResource</code>) without privileged mode, or as a device with privileged mode
+(<a href="../operations/media-plane/#publishing-the-media-port">publishing the media port</a>,
+<a href="../operations/media-plane/#hardware-transcoding">hardware transcoding</a>).</li>
+<li><strong>Updating an application.</strong> An application keeps the manifest it was deployed with until the operator updates it.
+When a Reeve upgrade ships another version of its type, the Matter Bridge Overview card offers a review of the new
+version's settings and requirements and starts the update, which the workload update walk applies and rolls back
+when the bridge does not become healthy (<a href="../architecture/applications/#updating">applications</a>, <a href="../operations/matter-bridge/#updating-the-bridge">Matter
+bridge</a>).</li>
+<li><strong>Reeve SDK 1.9.0.</strong> The host provides SDK 1.9.0, so a plugin whose manifest requires it installs. SDK 1.7.0 adds the
+<code>Appliance</code> device type and the sensor energy price; SDK 1.8.0 adds the <code>workflows.script-host</code> permission code,
+which the host parses; SDK 1.9.0 seals a secret a plugin sends to its adapter with X-Wing, the hybrid post-quantum
+KEM that combines ML-KEM-768 with X25519, when the adapter is built against SDK 1.9.0 or later, and still with X25519
+to an adapter built against SDK 1.8 or earlier. A plugin seals with the SDK the host provides, and a host older than
+SDK 1.9.0 refuses the key of a newer adapter, so its secrets do not reach it; a plugin's host floor follows only its
+<code>Reeve.PluginAbstractions</code> version, so build a plugin and its adapter against the same SDK.</li>
+<li><strong>Appliances.</strong> An <code>Appliance</code> device (a washer, dryer, dishwasher, oven, cooktop, microwave or refrigerator) reports
+its programme state, programme, phase, time left and error, and takes the write-only verbs <code>start</code>, <code>pause</code>,
+<code>resume</code> and <code>stop</code>. The web application shows it with the verbs its state accepts, its programme and power, and
+the mobile companion shows its state and time left on the tile. A scene does not capture the verbs. The Matter
+bridge exposes washers, dryers and dishwashers as their Matter device types with Operational State and programme
+modes.</li>
+<li><strong>Energy price.</strong> A <code>Sensor</code> can report <code>sensor.energyPrice</code> per kilowatt-hour with its currency in
+<code>sensor.energyPriceCurrency</code>; tiles and controls show it as &quot;0.273 /kWh&quot;.</li>
+</ul>
+<h3 id="changed">Changed</h3>
+<ul>
+<li>A <code>SubWorkflow</code> node whose child timed out or was cancelled elsewhere fails in the parent: the node's error policy
+applies, and the parent fails like any run whose node failed unless the parent itself was cancelled (ReeveWorkflow
+1.5.0).</li>
+<li>The editor's cheat sheet lists the script environment's globals, imports and assemblies, which the SDK defines
+(<code>Reeve.PluginAbstractions.CSharpScriptEnvironment</code>). A <code>Device</code> or <code>Room</code> port value is the SDK's <code>DeviceRef</code> or
+<code>RoomRef</code>, which a script can name; its JSON form is still the id string, and an id that is not in the canonical <code>D</code>
+form is refused.</li>
+<li>On a clustered host, a call for a pool another replica hosts (a device command, a block, an alert, an assignment, a
+flow start) finds the host by the pool's host key in PostgreSQL instead of the status reports, so it reaches a pool
+that moved within the 2 to 4 s its key takes to follow, not one or two status intervals later, and a pool without a
+host answers <code>not_pool_host</code> after a 2 s wait instead of waiting for the reports to go stale. While PostgreSQL cannot be read
+such a call ends without running (<a href="../architecture/cluster/#requests-between-replicas">requests between replicas</a>).</li>
+<li>On a clustered host, the run of a trigger fire and a debug run start at the replica that hosts the pools of their
+pooled blocks, blocks of called workflows included, when another replica hosts all of them, so those blocks run
+without a forward per execution. A host that declines or does not take the start leaves the run where it was asked;
+each block call still goes to its pool's host by itself, so a type that moves while a run goes still completes
+(<a href="../architecture/cluster/#a-workflow-run-starts-at-the-host-of-its-pools">the run start</a>).</li>
+<li>The media plane's read timeout and hardware encoder are parameters of the deployed plane, which every replica reads,
+instead of backend settings; <code>Cameras:MediaPlane</code> keeps only <code>ViewerStunUrls</code>, <code>IngestAddress</code>, <code>PathReadyWait</code>,
+<code>IngestCandidateGrace</code> and <code>IngestCapacity</code> (<a href="../reference/media-plane/#backend-settings">backend settings</a>).
+The chart sets <code>IngestAddress</code> to each backend pod's own address and the Compose files to the backend service, so a
+camera the plane cannot dial is served without a separate ingest switch.</li>
+<li>A script's <code>Host</code> call for a device, scene, workflow or helper that does not exist or that the owner may not use, for
+an offline device or for a command or value the host refuses raises <code>InvalidOperationException</code> or
+<code>ArgumentException</code> in the script and writes no log entry on the backend. It raised <code>HostCallFailedException</code>
+(<a href="../reference/automation-and-workflows/#c-scripting">C# scripting</a>).</li>
+</ul>
+<h3 id="removed">Removed</h3>
+<ul>
+<li><strong>Breaking:</strong> the allow-unpinned-images switch. The workloads library is 1.10.0
+(<a href="../operations/upgrading/#the-workloads-library-is-1100">upgrading</a>) and never refuses a product image for
+having no digest, so Reeve's own images (<code>plugin-pool</code>, <code>media-plane</code>, <code>matter-bridge</code>) always render at the running
+version's tag, and <code>Workloads:ProductImages:Components:&lt;component&gt;:Digest</code> still pins one
+(<a href="../operations/workloads-configuration/#settings">workloads configuration</a>). The <code>allowUnpinnedImages</code> field
+of <code>PUT /api/integrations/workload-orchestrator/selection</code> and its response, the setting's checkbox in the
+workload settings and its schema entry are gone. A stored <code>allowUnpinnedImages</code> value is ignored and not written again. A
+<code>Managed:WorkloadOrchestrator:AllowUnpinnedImages</code> key left in the configuration is refused as described under
+Upgrading, and an applied version that holds the key still loads and serves.</li>
+<li><strong>Breaking:</strong> the WebAssembly plugin lane. A plugin is a native .NET plugin that runs in a plugin pool; a manifest
+without a <code>dllAssetName</code> is refused at install. The backend no longer bundles the Extism runtime, no longer reads
+<code>Plugins:RequireSignatureWasm</code> and no longer exports the <code>Reeve.Wasm</code> meter, the chart no longer sets
+<code>XDG_CACHE_HOME</code> on the backend, and the compilation sweep's report no longer has <code>wasmRegistered</code>.</li>
+</ul>
+<h3 id="fixed">Fixed</h3>
+<ul>
+<li>A workload frame dropped while its plugin pool restarts is logged at Warning, not Error: a dispatch or an observation
+call that failed because no replica hosts the pool or the pool is not connected is recovered by the resync after the
+pool returns, and every other failure still logs at Error.</li>
+<li><code>POST /api/workflows/{id}/execute</code> answered 500, and the host logged an error, for a run cancelled while a block ran
+and for a run its own timeout stopped. A cancelled run now stops within one heartbeat and answers 499 while the
+request is open, a timed-out run answers 200 with an empty body like a failed run, and a trigger run that ended either
+way is logged at Information (ReeveWorkflow 1.5.0, <code>@reeve-iot/workflow-*</code> 1.5.0).</li>
+<li>A workload parameter form shows a manifest's integer and boolean defaults. It showed only text defaults, so an
+integer parameter started empty.</li>
+<li>A workflow expression's <code>${now}</code> and its fields read the backend's clock, in a run and in the expression preview,
+through ReeveWorkflow 1.4.0 (<code>@reeve-iot/workflow-*</code> 1.4.0 in the web app). They read the system clock, so the
+end-to-end test clock did not reach them.</li>
+<li>After the host of a plugin pool moved on a clustered backend, a workload session held by the former host had its
+device frames dropped and its devices stayed Offline. The former host now resolves the frames of the instance again
+when its own start ends not hosting the pool, and asks its sessions to reconnect when the new host starts the instance.</li>
+<li>A script that catches the failure of a <code>Host</code> call no longer leaves an error entry on the backend for it: the
+facades logged every caller's error as <code>host_failed</code> at Error. A device adapter that does not answer in time is
+logged at Warning, and an unexpected failure still at Error.</li>
+<li>The script documentation says how an output port is read: as its declared type, failing the node with
+<code>block-output-type-mismatch</code> when the value does not read as that type, and says that a script which ignores its
+<code>CancellationToken</code> keeps running in the pool after a timeout or a cancel until the pool restarts.</li>
+<li><strong>Publishing an application's ports.</strong> The workloads library is 1.9.1. A workload's reserved parameters (<code>network.externalService</code>, <code>network.loadBalancerIP</code>, <code>network.externalTrafficPolicy</code>, <code>network.serviceAnnotations</code>, <code>nodeSelector</code>, the resource overrides and host ports) were dropped before they were stored, so a media plane deployed with <code>network.externalService</code> got no external Service. They are stored and applied now.</li>
+<li><code>--cluster-skip list</code> no longer reads the skips of a draining member: it lists them from the freshest running member only.</li>
+</ul>
+<h2 id="150-rc3---2026-12-17">[1.5.0-rc.3] - 2026-12-17</h2>
+<p>The third prerelease of 1.5.0, for testing. It is not meant for production.</p>
+<ul>
+<li>This build carries what the <a href="https://github.com/reeve-iot/reeve/blob/v1.5.0-rc.3/CHANGELOG.md#unreleased">Unreleased section at its tag</a>
+lists.</li>
+<li>A pooled plugin's log lines are written in the pool's own log, not the backend's, and the backend's secret masking no
+longer applies to them.</li>
+<li>The &quot;Allow unpinned images&quot; switch is gone: Reeve's application images follow the backend's version tag. A
+<code>Managed:WorkloadOrchestrator:AllowUnpinnedImages</code> key left in the configuration is refused; delete it.</li>
+<li>Against 1.5.0-rc.2 it removes the allow-unpinned-images switch (workloads library 1.10.0), writes a pooled plugin's
+log in the pool, logs a workload frame dropped while its plugin pool has no host at Warning instead of Error, and
+lists cluster skips only from running members.</li>
+<li>Everything the 1.5.0-rc.1 section below says holds for this build. Moving from 1.5.0-rc.2 to it is a full stop:
+<code>ReeveRollFrom</code> is 1.5.0 and a prerelease is built with an empty window, so a 1.5.0-rc.2 replica never runs beside
+this build. Stop every replica, then start them on this build.</li>
+<li>The images carry only the tag <code>1.5.0-rc.3</code>, and <code>latest</code> stays on 1.4.2.</li>
+</ul>
+<h2 id="150-rc2---2026-12-17">[1.5.0-rc.2] - 2026-12-17</h2>
+<p>The second prerelease of 1.5.0, for testing. It is not meant for production.</p>
+<ul>
+<li>This build carries what the <a href="https://github.com/reeve-iot/reeve/blob/v1.5.0-rc.2/CHANGELOG.md#unreleased">Unreleased section at its tag</a>
+lists.</li>
+<li>Against 1.5.0-rc.1 it stores and applies a workload's port publishing parameters (workloads library 1.9.1), turns
+<code>AllowUnpinnedImages</code> on when nothing is configured, raises a script's <code>Host</code> caller errors without an error log,
+keeps a workload session's devices online after a plugin pool's host moves on a clustered backend, and answers a
+cancelled or timed-out workflow execute with 499 or 200 instead of 500 (ReeveWorkflow 1.5.0).</li>
+<li>Everything the 1.5.0-rc.1 section below says holds for this build. Moving from 1.5.0-rc.1 to it is a full stop:
+<code>ReeveRollFrom</code> is 1.5.0 and a prerelease is built with an empty window, so a 1.5.0-rc.1 replica never runs beside
+this build. Stop every replica, then start them on this build.</li>
+<li>The images carry only the tag <code>1.5.0-rc.2</code>, and <code>latest</code> stays on 1.4.2.</li>
+</ul>
+<h2 id="150-rc1---2026-12-16">[1.5.0-rc.1] - 2026-12-16</h2>
+<p>A prerelease for testing and for plugin authors who rebuild a plugin before 1.5.0. It is not meant for production: what
+it introduces can still change before 1.5.0.</p>
+<ul>
+<li>This build carries what the <a href="https://github.com/reeve-iot/reeve/blob/v1.5.0-rc.1/CHANGELOG.md#unreleased">Unreleased section at its tag</a>
+lists.</li>
+<li><strong>Breaking:</strong> this release is a full stop. <code>ReeveRollFrom</code> is 1.5.0, so no older build runs beside it: stop the fleet
+and start it on this build.</li>
+<li><strong>Breaking:</strong> the WebAssembly plugin lane is gone, and the C# Script block is the plugin <code>csharp-script</code>. Plugin pools,
+the Matter bridge and the media plane are Reeve applications deployed through the workload provider, and the chart
+refuses its old <code>pools</code>, <code>adapters</code> and <code>cameras.mediaPlane</code> values.</li>
+<li>A plugin's <code>minSdkVersion</code> is compared with the SDK this build provides, 1.9.0, not with the application version, so
+the prerelease label does not change it. A widget's <code>minBackendVersion</code> is compared with the application version: a
+prerelease sorts below its release, so this build does not meet a <code>minBackendVersion</code> of <code>1.5.0</code>. A widget to be
+tested on this build declares <code>1.5.0-rc.1</code> or lower.</li>
+<li>The images carry only the tag <code>1.5.0-rc.1</code>, and <code>latest</code> stays on 1.4.2. Use this prerelease on a test installation.</li>
+</ul>
+<h2 id="142---2026-12-15">[1.4.2] - 2026-12-15</h2>
+<p>Upgrading from 1.4.1:</p>
+<ul>
+<li>1.4.2 runs beside 1.4.1: <code>ReeveRollFrom</code> is 1.4.1, so a rolling upgrade from 1.4.1 works. It carries no database
+migration.</li>
+<li>The images carry the tags <code>1.4.2</code>, <code>1.4</code> and <code>1</code>, and <code>latest</code> moves to 1.4.2.</li>
+</ul>
+<h3 id="fixed-1">Fixed</h3>
+<ul>
+<li>The mobile app's Devices tab has &quot;+ Add device&quot;, which opens pairing. No screen of the app led to pairing, so a
+Matter device could be paired from the phone only through the launcher shortcut.</li>
+</ul>
+<h2 id="141---2026-12-15">[1.4.1] - 2026-12-15</h2>
+<p>Upgrading from 1.4.0:</p>
+<ul>
+<li>1.4.1 runs beside 1.4.0: <code>ReeveRollFrom</code> is 1.4.0, so a rolling upgrade from 1.4.0 works. It carries no database
+migration.</li>
+<li>The images carry the tags <code>1.4.1</code>, <code>1.4</code> and <code>1</code>, and <code>latest</code> moves to 1.4.1.</li>
+</ul>
+<h3 id="fixed-2">Fixed</h3>
+<ul>
+<li>Creating, editing, enabling, disabling and deleting an automation, and adding, changing or removing its triggers,
+are audited as <code>automation.created</code>, <code>automation.updated</code>, <code>automation.enabled_changed</code>, <code>automation.deleted</code> and
+<code>automation.trigger.added</code>, <code>automation.trigger.updated</code>, <code>automation.trigger.removed</code>. They were not. A trigger
+entry names the trigger type and never its configuration, so a webhook secret does not reach the audit trail.</li>
+<li>Syncing a resource index by hand carries on when the operator leaves the page. It ran on the request, so leaving
+cancelled the child repository syncs and the marketplace kept showing stale versions. It now runs until it finishes,
+the ten-minute limit passes or the backend stops, as a plugin repository sync does. An audit entry for an action
+that was carried out is written even when the request that caused it was aborted, within a ten-second limit.</li>
+<li>Moving a plugin type to a pool that no replica reports is refused with <code>not_pool_host</code> and a text that says so and
+to check that the pool's host is running with its token and try again. When the replicas' reports cannot be read it
+says that whether the pool is connected cannot be told now and to try again shortly. The text talked of replicas twice
+and named no next step.</li>
+<li>A device command a plugin in a pool refuses reads &quot;The command was not carried out: &quot; and the plugin's message, where it
+began the message with the plugin's exception class name. The class name stays in the backend log. The status stays 502
+with <code>device.command.failed</code>, as a plugin's refusal is not told apart from other failures.</li>
+<li>Updating a plugin keeps an optional permission the operator declined declined. The update listed every requested
+permission that was not granted as new and ticked it, so clicking through granted it. Only what the new version asks
+for and the installed one did not is listed as new, an optional ask starts unticked, and a declined optional
+permission is named as staying off. Newly requested device types and hosts start unticked as well. A grant of all
+hosts or all device types covers every named host or type the new version requests: it is no new ask and the update
+keeps those entries granted. An update whose current grant could not be read is blocked with a retry, where it would
+have replaced the grant by the required permissions alone.</li>
+<li>The device pickers of the scene editor, the chart widget's series editor, the utility meter dialog and the audit log
+actor filter tell entries with the same name apart, and a filter lists only the matching ones. The scene editor's
+picker also shows each device's type and room. Same-named entries showed as repeated or wrong options, and picking
+one could select another device.</li>
+<li>Deleting or exporting a workflow that the server refuses shows the server's reason, such as a workflow a blueprint
+installed. The dialog closed without a word.</li>
+<li>A required field of a plugin form or a workload parameter shows one asterisk, not two.</li>
+</ul>
 <h2 id="140---2026-12-15">[1.4.0] - 2026-12-15</h2>
 <p>Upgrading from 1.3.0:</p>
 <ul>
@@ -310,7 +665,7 @@ keeps the pool it was placed in whatever pool is the default later. <code>deploy
 take it out of <code>-f</code> and <code>COMPOSE_FILE</code>. With <code>docker-compose.multi.yml</code> set
 <code>REEVE_POOL_GATEWAY_URL=http://balancer:8080</code> in <code>deploy/.env</code>. The first roll with pools is the one between this
 release and the next, as this release is a full stop.
-<a href="../operations/upgrading/#pools-are-created-in-the-panel">Upgrading</a> has the steps:</p>
+<a href="../operations/upgrading/#plugin-pools-are-reeve-applications">Upgrading</a> has the steps:</p>
 <ol>
 <li>Remove <code>Plugins:Pools:Default:Token</code> (and <code>Plugins__Pools__Default__Token_FILE</code>) and
 <code>Plugins:Pools:Default:RequiredProcesses</code>; the start is refused while they are set.</li>
@@ -399,7 +754,7 @@ A policy has effect only where the cluster's network plugin enforces NetworkPoli
 policy</a> lists who dials whom on which port and gives examples to adapt.</p>
 </li>
 </ul>
-<h3 id="breaking-changes-for-plugins">Breaking changes for plugins</h3>
+<h3 id="breaking-changes-for-plugins-1">Breaking changes for plugins</h3>
 <ul>
 <li><strong>Breaking:</strong> a plugin names the SDK it needs. The manifest field <code>minSdkVersion</code> replaces <code>minBackendVersion</code> in a
 committed manifest and in every build of a released one, and a plugin carries no application version range: a manifest
@@ -418,7 +773,7 @@ the audit sink and logger included: a pooled config step has no instance behind 
 a config flow before the step returns; a later audit write throws <code>ObjectDisposedException</code> and a later log line is
 dropped.</li>
 </ul>
-<h3 id="added">Added</h3>
+<h3 id="added-1">Added</h3>
 <ul>
 <li><strong>Reeve SDK 1.6.0.</strong> The host provides SDK 1.6.0, so a plugin whose manifest requires it installs. The SDK adds the
 <code>Chime</code> device type and the sensor readings <code>rainDetected</code> and <code>freezeDetected</code>.</li>
@@ -545,7 +900,7 @@ clears it, and has New token and Delete on every pool; deleting the default asks
 a pool&quot; section lists the native types that run nowhere, each with an Assign button. A type's card shows its pool, or
 a warning chip when it has none.</li>
 </ul>
-<h3 id="changed">Changed</h3>
+<h3 id="changed-1">Changed</h3>
 <ul>
 <li>On a clustered backend the triggers of a pooled plugin are armed by the replica that holds the pool's session, and no
 longer by the replica that holds the <code>trigger-host</code> kind, which could not reach the pool and left them unarmed. They
@@ -691,7 +1046,7 @@ until it runs this build; see <a href="../operations/running-multiple-replicas/#
 copy</a>. For such a plugin
 <code>IPluginHostServices.ReplicaId</code> is the id of the backend that hosts its pool and changes when the pool moves.</li>
 </ul>
-<h3 id="fixed">Fixed</h3>
+<h3 id="fixed-3">Fixed</h3>
 <ul>
 <li>Adding a blueprint, widget or resource index repository whose host is refused names the host and the list that
 refuses it: the egress allowlist (the panel, or <code>Managed:Egress</code>) or <code>Repositories:AllowedHosts</code>. A blueprint or
@@ -823,7 +1178,7 @@ plugin's HTTP calls export no span, and the runtime metrics describe the backend
 (<a href="../operations/requirements/#sizing">sizing</a>).</p>
 </li>
 </ul>
-<h3 id="breaking-changes-for-plugins-1">Breaking changes for plugins</h3>
+<h3 id="breaking-changes-for-plugins-2">Breaking changes for plugins</h3>
 <ul>
 <li><strong>Breaking:</strong> a native plugin needs a manifest with a generated <code>declared</code> section: what the backend reads from the
 plugin's code (the factory and the workflow blocks, triggers and alert subscribers), under
@@ -956,7 +1311,7 @@ backend kills the pool.</li>
 </ul>
 </li>
 </ul>
-<h3 id="added-1">Added</h3>
+<h3 id="added-2">Added</h3>
 <ul>
 <li>The operator can pin an AppArmor profile on a plugin workload with the reserved <code>security.appArmorProfile</code>
 parameter (Reeve.Workloads 1.5.0), on Docker and Kubernetes. The workload then runs confined by that profile, which
@@ -1002,7 +1357,7 @@ meters</a>.</li>
 <code>reeve_pool_restarts_total</code> rose by 3 or more in 15 minutes on one replica: the pool fails to start, or a plugin
 crashes or hangs it. See <a href="../operations/observability/#what-to-alert-on">what to alert on</a>.</li>
 </ul>
-<h3 id="changed-1">Changed</h3>
+<h3 id="changed-2">Changed</h3>
 <ul>
 <li>The message of <code>InvalidCameraMediaOriginException</code> no longer carries the declared origin's base address: &quot;Media path
 '…' is not a rooted path within the declared origin.&quot; and &quot;Media path '…' resolves outside the declared origin.&quot;</li>
@@ -1058,18 +1413,18 @@ Information as <code>Pool default: &lt;line&gt;</code>.</li>
 <li><code>OAuthRefreshContext</code> and <code>OAuthClientTokenSet</code> print <code>***</code> for <code>ClientSecret</code>, <code>AccessToken</code> and a set
 <code>RefreshToken</code> in <code>ToString()</code>.</li>
 </ul>
-<h3 id="changed-2">Changed</h3>
+<h3 id="changed-3">Changed</h3>
 <ul>
 <li><code>PluginPermissionDeniedException</code> exposes the optional <code>detail</code> it was constructed with as <code>Detail</code>.</li>
 </ul>
-<h3 id="removed">Removed</h3>
+<h3 id="removed-1">Removed</h3>
 <ul>
 <li>The <code>reeve_plugin_alc_unloading</code> and <code>reeve_plugin_alc_retained_total</code> instruments of the
 <code>Reeve.Infrastructure.Plugins</code> meter. The backend holds no load context and so no unload to count.</li>
 <li>The <code>plugin.preflight.failed</code> audit action and the 422 answer of the reload route with its
 <code>PreflightValidationFailure</code> body. A refused reload answers 409 with the refusal's reason.</li>
 </ul>
-<h3 id="fixed-1">Fixed</h3>
+<h3 id="fixed-4">Fixed</h3>
 <ul>
 <li>A plugin roll halted on a build the pool refuses says what Retry does (it acknowledges the refusal, and the roll can
 then end with the refused version pinned) and names Give up and then an install of the version the type had before.
@@ -1132,7 +1487,7 @@ the fleet is mixed, such a plugin keeps running only on the 1.1.0 replicas.</li>
 image's version with <code>ALTER EXTENSION timescaledb UPDATE;</code>
 (<a href="../operations/upgrading/">upgrading</a>).</li>
 </ul>
-<h3 id="added-2">Added</h3>
+<h3 id="added-3">Added</h3>
 <ul>
 <li>Plugin workloads can declare the <code>SETUID</code> and <code>SETGID</code> capabilities together with <code>privileges.runAsRoot</code>
 (Reeve.Workloads 1.4.0). A workload that starts as root, for example to run <code>bluetoothd</code>, can then run its other
@@ -1144,7 +1499,7 @@ validation, refuses them without <code>runAsRoot: true</code>, as the parser doe
 <li>Pre-flight refuses a plugin build that uses a type of a host-shared assembly the host does not provide, with
 <code>preflight_host_type_missing</code> naming each type, instead of letting it fail with a <code>TypeLoadException</code> at first use.</li>
 </ul>
-<h3 id="changed-3">Changed</h3>
+<h3 id="changed-4">Changed</h3>
 <ul>
 <li><strong>Breaking for plugins:</strong> a plugin workflow block must be an action block, with fixed input and output ports and one
 execution from inputs to outputs. A native or WASM block that declares sub-canvases, declared or dynamic outputs,
@@ -1155,7 +1510,7 @@ expression evaluator refuse. Branches, loops, Try/Catch, waits and sub-workflows
 <li>The WebAssembly plugin lane is documented as experimental: a release may extend it, change its ABI incompatibly or
 remove it.</li>
 </ul>
-<h3 id="removed-1">Removed</h3>
+<h3 id="removed-2">Removed</h3>
 <ul>
 <li>The host has no MQTT client. <code>IMqttEgress</code> and the <code>Reeve.PluginAbstractions.Mqtt</code> namespace are gone from the
 plugin SDK, and <code>MqttExtensions</code> and <code>AdapterEnvelope</code> from <code>Reeve.Adapters.Protocol</code>, which no longer depends on
@@ -1174,7 +1529,7 @@ Reeve.PluginAbstractions, and the host no longer serves <code>api/plugin/{instan
 <code>IHttpEndpointPlugin</code> under <code>api/plugins/{pluginTypeId}/…</code> with the <code>http.endpoints</code> permission. A plugin built
 against an earlier SDK that implements <code>IPluginRoutes</code> is refused at start with <code>preflight_host_type_missing</code>.</li>
 </ul>
-<h3 id="fixed-2">Fixed</h3>
+<h3 id="fixed-5">Fixed</h3>
 <ul>
 <li><code>Reeve.Adapters.Protocol</code>: an adapter published with NativeAOT or trimming can now send a <code>byte</code>, <code>sbyte</code>, <code>short</code>,
 <code>ushort</code>, <code>uint</code>, <code>ulong</code>, <code>Int128</code>, <code>UInt128</code> or <code>Half</code> in telemetry or discovered-device metadata. Before,
@@ -1241,7 +1596,7 @@ is refused. Containers run with <code>no-new-privileges</code>. An air-gapped Do
 ownership for <code>fsGroup</code>.</p>
 </li>
 </ul>
-<h3 id="fixed-3">Fixed</h3>
+<h3 id="fixed-6">Fixed</h3>
 <ul>
 <li>A replica that finishes the database initializer now releases the boot lock before it closes the lock's connection.
 The server dropped the lock only once the session's backend had exited, so a waiting replica could find it still
@@ -1325,18 +1680,18 @@ stop every 1.0.1 replica before a 1.0.0 one starts. No restore is needed, becaus
 <li>A workload sidecar gets the reconnect fix below once it is rebuilt on <code>Reeve.Adapters.Protocol</code> 1.0.1 or
 <code>@reeve-iot/workload-client</code> 1.0.1.</li>
 </ul>
-<h3 id="added-3">Added</h3>
+<h3 id="added-4">Added</h3>
 <ul>
 <li>Images for linux/arm64 alongside linux/amd64 for the backend, the web app and the Matter bridge, and WebAssembly
 plugins on arm64.</li>
 </ul>
-<h3 id="changed-4">Changed</h3>
+<h3 id="changed-5">Changed</h3>
 <ul>
 <li>A blueprint whose input default does not fit the input's selector is now refused, and the error names the input.
 A repository sync that meets one fails as a whole and keeps the repository's catalogue as it was, and installing,
 updating or repairing such a blueprint is refused. Before, it was accepted.</li>
 </ul>
-<h3 id="fixed-4">Fixed</h3>
+<h3 id="fixed-7">Fixed</h3>
 <ul>
 <li>Installing a blueprint with an input that has a default no longer puts the placeholder text, such as <code>{{input.on}}</code>,
 into the generated workflow. An input left unbound now takes its declared default, and a required on/off input without
@@ -1372,7 +1727,7 @@ steer the browser console's format string.</li>
 </ul>
 <h2 id="100---2026-11-28"><a href="https://github.com/reeve-iot/reeve/releases/tag/v1.0.0">1.0.0</a> - 2026-11-28</h2>
 <p>First public release.</p>
-<h3 id="added-4">Added</h3>
+<h3 id="added-5">Added</h3>
 <ul>
 <li>The Reeve backend: an ASP.NET Core service with a canonical device model of twenty-one device types, logical devices
 that merge several integrations' views of one physical device, scenes, helpers, blueprints, energy tracking, an audit

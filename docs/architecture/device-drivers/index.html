@@ -87,6 +87,7 @@ GitHub
 <a href="../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -221,23 +222,6 @@ momentary events (<code>DeviceEventOccurredAsync</code>, with an optional raw pa
 A removal of a device's last source that a utility meter reads from does not delete the device: the host keeps it,
 marks the source offline and raises an alert for the user, and the call returns normally. Reporting the source again
 brings the kept device back online.</p>
-<h3 id="a-wasm-plugins-state-is-the-canonical-record-it-names">A WASM plugin's state is the canonical record it names</h3>
-<p>A WASM plugin reports a device's state through one import, <code>device-emit-state</code>, and its document is the canonical record
-itself, in the canonical wire form and named by its <code>type</code>:</p>
-<pre><code class="language-json">{&quot;type&quot;:&quot;Switch&quot;,&quot;channels&quot;:[{&quot;index&quot;:1,&quot;isOn&quot;:true}]}
-</code></pre>
-<p>The host reads it with the reader that reads stored typed state and passes it to the sink's canonical
-overload. A document with no <code>type</code>, or whose <code>type</code> is not a canonical device type, stays raw state;
-one that names a canonical type but is not that type's record, or names <code>Unknown</code>, is refused with
-<code>invalid_request</code>. The host does not compare the record's type with the announced device kind. A WASM
-plugin passes no vendor payload beside the record, so its source keeps no raw payload. A channel is
-addressed by its canonical key (<code>switch.channels[1].isOn</code>); a document keyed <code>switch.isOn</code> names a key
-no catalogue holds and lands as raw state.</p>
-<p>The WIT already says the document is canonical state with the host as its schema authority, so a WASM plugin
-needs nothing beyond that one import. No WASM kind has a command path, so a device a WASM plugin reports takes no
-commands. The host does not project raw state through the announced descriptor,
-because that would be the framework-side projector the <a href="../constraints/#plugins-are-drivers-the-framework-never-translates">driver rule</a>
-rules out.</p>
 <h3 id="the-four-parts-of-a-driver">The four parts of a driver</h3>
 <ol>
 <li><strong>A discovery registry</strong>: a concurrent map from whatever id the <em>state</em> event carries to the whole
@@ -545,7 +529,7 @@ a plugin call per source.</li>
 <li>A removal the plugin itself reported through <code>IDeviceEventSink.DeviceRemovedAsync</code> is not announced.
 A replica that crashes between the commit and the call, an unreachable adapter or a timeout leave the
 plugin untold; the source is already gone in Reeve, and the plugin decides what a retry means. Treat
-the notice as idempotent. WASM plugins never receive it.</li>
+the notice as idempotent.</li>
 </ul>
 <h2 id="reporting-problems-to-the-operator">Reporting problems to the operator</h2>
 <p>A plugin raises an <strong>issue</strong> through <code>IPluginIssueRegistry</code> with a stable code and a severity,

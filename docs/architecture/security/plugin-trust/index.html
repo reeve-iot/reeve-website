@@ -87,6 +87,7 @@ GitHub
 <a href="../../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -166,59 +167,47 @@ GitHub
 <h1 id="plugin-trust-what-to-install-and-from-whom">Plugin trust: what to install, and from whom</h1>
 <p>Installing a plugin is a trust decision. This page states exactly what that decision buys you, and
 what it does not. How plugins are built, distributed and loaded is in <a href="../../plugins/">plugins</a>.</p>
-<h2 id="the-two-lanes">The two lanes</h2>
+<h2 id="how-a-plugin-runs">How a plugin runs</h2>
 <div class="table-wrap"><table>
 <thead>
 <tr>
 <th></th>
-<th>Native lane</th>
-<th>Sandboxed (WASM) lane</th>
+<th></th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>What runs</td>
 <td>A .NET assembly in a pool process: a process the operator runs in a container of its own (the Helm chart runs it as a Deployment of its own, <code>docker-compose.yml</code> as a service)</td>
-<td>A WebAssembly guest behind a host-function ABI</td>
 </tr>
 <tr>
 <td>Isolation</td>
 <td><strong>None.</strong> A <a href="../../plugins/#the-connection-of-a-pool">pool</a> has the user, files and network its operator gives its container, none of which the backend decides (the image's default user is <code>app</code>); load contexts are for reload, not containment. What a pool shares with the backend is <a href="#what-a-plugin-of-the-default-pool-shares-with-the-backend">stated below</a></td>
-<td>Real. A memory cap and a per-call time limit on every module</td>
 </tr>
 <tr>
 <td>Capabilities</td>
 <td>Declared permissions are consent and an audit trail</td>
-<td>Each capability is a host function callable only when granted</td>
 </tr>
 <tr>
 <td>Reach</td>
 <td>What the pool process's operating-system user can read or connect to (what its operator gave its container, which in the backend's pod or network namespace includes the backend's loopback, and its vended client reaches the proxy only through the listener configured for pools), and every binding of the pool by name</td>
-<td>Only what was granted</td>
 </tr>
 <tr>
 <td>Use for</td>
 <td>Code from a publisher you would trust to run any program on your server</td>
-<td>Community code</td>
-</tr>
-<tr>
-<td>Status</td>
-<td>Stable</td>
-<td><a href="../../plugins/#the-wasm-lane-is-experimental">Experimental</a>: unproven in use, and a release may change or remove it</td>
 </tr>
 </tbody>
 </table></div>
 <p><code>Reeve.Application</code>, <code>Reeve.Infrastructure</code> and <code>Reeve.Domain</code> are deliberately absent from the shared-assembly list, so
-a native plugin cannot bind their types through the normal assembly resolution. Plugins are also never handed a raw
+a plugin cannot bind their types through the normal assembly resolution. Plugins are also never handed a raw
 cache connection, HTTP client factory, data-protection provider or service provider, and the facades they do get are
-built from their grant. For a native plugin all of that narrows accidental coupling and closes the obvious paths. <strong>It
+built from their grant. All of that narrows accidental coupling and closes the obvious paths. <strong>It
 is not a security boundary</strong>: the pool process holds none of the backend's objects, but it runs with the user and
 network its operator gives its container (for a pool of the chart, the pod's), and code that wants more than its facades
-give it can reach it by files, sockets and the host calls of every binding in its pool. The facades are a real boundary
-only for the WASM lane. Neither is the SDK's <code>internal</code> surface: the published <code>Reeve.PluginAbstractions</code> grants
+give it can reach it by files, sockets and the host calls of every binding in its pool. Neither is the SDK's <code>internal</code> surface: the published <code>Reeve.PluginAbstractions</code> grants
 internal access to the host's assembly names, which any plugin assembly can take.</p>
-<p>Native plugins are not isolated from each other either.</p>
-<p><strong>For a native plugin, the permission model is consent and audit, not
+<p>Plugins are not isolated from each other either.</p>
+<p><strong>The permission model is consent and audit, not
 containment</strong> (<a href="../../constraints/#a-native-plugin-is-trusted-code-not-a-sandbox">constraint</a>).</p>
 <h2 id="what-a-plugin-of-the-default-pool-shares-with-the-backend">What a plugin of the default pool shares with the backend</h2>
 <p>A pool runs in a container of its own, and every native plugin type runs in the pool it is assigned to. The two shipped
@@ -271,18 +260,20 @@ dialling (<a href="../../plugins/#the-route-and-the-order-of-its-refusals">the r
 a boundary between the plugin types of the pool: they share its process.</p>
 <h2 id="who-holds-a-pool-token-and-what-it-allows">Who holds a pool token and what it allows</h2>
 <p>A pool presents a token to <code>/ws/pools/{pool id}</code>: <code>rpt_</code> and 32 random bytes in the URL-safe
-base64 alphabet. The backend stores only its hash, the panel shows the token once, at the creation of the pool or at a
-rotation, and <code>Managed:Pools</code> takes it from the operator's own file, secret or environment. Whoever holds it can start a
+base64 alphabet. Reeve generates it when the pool is deployed or given a new token, and stores its hash and a copy
+protected with Data Protection, from which it hands the token to the pool's workload as the provisioned credential
+<code>pool-token</code>; the panel never shows it. Whoever holds it can start a
 pool of that id from the backend's build, and the backend then treats that process as the pool: it serves it the files
 of every build of the types assigned to the pool, hands it the configuration and the host calls of every binding the
 pool holds, and trusts what the pool says within the bounds below. The token opens no other pool, no API route and no
 session of a user, and the pool holds one session at a time, so a second holder is refused with <code>pool_already_connected</code>
 while the first is connected.</p>
-<p>The holders are the operator, whoever can read the container's environment or the secret file, whoever can read the
-network between a pool and a backend dialled over <code>http</code>, and every plugin in the pool, because a plugin runs as the
-pool's user and reads the same variable or file. A plugin that takes the token can dial as its own pool and as no
-other. Keep the token in a file in a directory only the operator can read, never in a variable, and rotate it when it
-may have left the pool: a rotation ends the live session, so the old holder is refused. See <a href="../../../operations/plugin-pools/#the-token-and-its-rotation">plugin
+<p>The holders are the backend, whoever can read the pool's container environment or the provider's copy of its secret
+(the Docker daemon, a Kubernetes Secret, the files the Manual provider renders), whoever can read the network between a
+pool and a backend dialled over <code>http</code>, and every plugin in the pool, because a plugin runs as the pool's user and reads
+the same variable. A plugin that takes the token can dial as its own pool and as no other. Give the pool a new token
+when it may have left the pool: the new token restarts the pool's workload with it and ends the live session, so the
+old holder is refused. See <a href="../../../operations/plugin-pools/#the-token-and-its-rotation">plugin
 pools</a>.</p>
 <h2 id="what-the-backend-takes-on-trust-from-a-pool">What the backend takes on trust from a pool</h2>
 <p>A pool speaks a private protocol to the backend, as a peer on the network. Its token admits a process the operator
@@ -307,11 +298,6 @@ admitted:</p>
 <td>The binding and the subject of a <code>host.*</code> call</td>
 <td>The binding must be one of the calling replica's, as a <code>Guid</code> in <code>N</code> format, and its subject the request's, else <code>instance_unknown</code>; a binding of the wrong kind is <code>facade_not_granted</code>. The pool holds every binding of its process, so a plugin can name any of them</td>
 <td><code>HostEndpoints</code></td>
-</tr>
-<tr>
-<td>The text of a log entry and its event name</td>
-<td>Cut at 4096 and 256 characters; the level must be a defined one</td>
-<td><code>BaselineHostEndpoints</code>, <code>LogWireLimits</code></td>
 </tr>
 <tr>
 <td>A reported certificate rejection</td>
@@ -370,10 +356,8 @@ admitted:</p>
 </tr>
 </tbody>
 </table></div>
-<p>Six things the backend takes on trust without a bound:</p>
+<p>Five things the backend takes on trust without a bound:</p>
 <ul>
-<li>The count of log entries in a frame. Each entry is cut, and the frame is at most 1 MiB, but the backend writes every
-entry to the log of the instance's binding, so a pool can fill that log at the speed of the session.</li>
 <li>The mirrored meters' cap is net of completions. The backend counts an instrument that the pool completed as gone, and
 completing it clears its observed values only: the meter keeps the instrument, and a meter is disposed only with its
 last one. A pool that completes and recreates instruments in a meter that keeps another grows the backend's meters
@@ -429,10 +413,10 @@ as any other release does.</li>
 <li>An installed release whose manifest carries an Ed25519 signature (top level or per build) is not judged by that
 verdict at all: one classifier reads the manifest text before any other reader parses it, and every reader (restore,
 boot reconciliation, catalogue, load, install) refuses it with <code>signature_retired</code>. The update check counts it as a
-signed release, so a native candidate that is unsigned or unverified raises <code>signature_dropped</code>, whatever verdict is
-stored (update anomaly rules do not cover WASM candidates).</li>
+signed release, so a candidate that is unsigned or unverified raises <code>signature_dropped</code>, whatever verdict is
+stored.</li>
 <li>A platform whose crypto provider has no ML-DSA-65 verifies nothing: the host refuses to start while
-<code>Plugins:RequireSignature</code> or <code>Plugins:RequireSignatureWasm</code> is on, and otherwise records <code>ml_dsa_unsupported</code>.</li>
+<code>Plugins:RequireSignature</code> is on, and otherwise records <code>ml_dsa_unsupported</code>.</li>
 <li>A repository with no key at all yields &quot;unsigned&quot;, never &quot;verified&quot;.</li>
 <li>A key a publisher's index advertises is only a proposal: whoever can replace the index could replace the
 key, so only an operator trusts or pins one. A proposed key rotation waits for the operator rather than
@@ -443,14 +427,10 @@ it and nothing writes it back; a deployment that declares <code>Managed:TrustedK
 (<a href="../../../reference/plugin-distribution/#the-official-publisher-key-is-built-in">the official publisher key</a>).</li>
 </ul>
 <p>Signature enforcement is off by default: an install proceeds and the verification status is recorded
-and badged. With <code>Plugins:RequireSignature</code> on, an unverified native install is refused whichever provider
+and badged. With <code>Plugins:RequireSignature</code> on, an unverified install is refused whichever provider
 it comes from (a GitHub release, a GitLab release or an OCI registry), before the host judges the
-declaration; the partial artefact is removed and no instance row is created. <code>Plugins:RequireSignatureWasm</code> is
-the same rule for the WASM lane, and it also applies when a replica re-pulls a WASM module, from the
-repository or from the cluster's stored copy, and every time the host registers a module at boot or after an
-install. At registration the keys come from the installation's repository pin and the trusted list, less the revoked
-keys, exactly as for a native plugin; a <code>publicKey</code> the module's own manifest names is never one of them, so revoking
-a key stops a module signed with it from loading on the next registration. A native signature covers every file of
+declaration; the partial artefact is removed and no instance row is created.
+A signature covers every file of
 its build, not only the entry assembly, so a dependency or native library swapped by whoever can publish to the
 repository fails verification. The digest an index names for an OCI artefact proves only that
 the bytes are the ones the index meant; it says nothing about who built them, so it never stands in for a
@@ -517,10 +497,10 @@ provider works through a namespaced Role. The overlay refuses an unset <code>DOC
 <p><strong>What the socket grants.</strong> The socket is the daemon's full API with no authorisation of its own. Whoever can
 open it can create a container that is privileged, runs in the host's PID and network namespaces, and
 bind-mounts the host's root filesystem. That is root on the host, not a narrower Docker permission.</p>
-<p><strong>Who holds it.</strong> Everything that runs in the backend process: the host itself and every workflow script. A pool, the
+<p><strong>Who holds it.</strong> Everything that runs in the backend process: the host itself. A pool, the
 default pool of the chart's Deployment and of the Compose service included, runs in a container of its own and holds the
-socket only where the operator mounted it, and so does every native plugin of it (see <a href="#the-two-lanes">the two lanes</a>).
-A native plugin needs no permission to reach the socket; it opens the same file the provider does. A
+socket only where the operator mounted it, and so does every plugin of it (see <a href="#how-a-plugin-runs">how a plugin runs</a>).
+A plugin needs no permission to reach the socket; it opens the same file the provider does. A
 remote-code-execution bug in the backend, or in any library it loads, is root on the host too.</p>
 <p><strong>A read-only mount restricts nothing.</strong> <code>:ro</code> on the socket's bind mount stops the container from replacing
 or removing the socket file. Connecting to a Unix socket is not a write to the filesystem, so every API call,
@@ -564,11 +544,8 @@ so it would admit them for any caller.</p>
 </table></div>
 <h2 id="operator-checklist">Operator checklist</h2>
 <ol>
-<li><strong>Know the publisher.</strong> For the native lane this is the whole control. Would you run their other
+<li><strong>Know the publisher.</strong> This is the whole control. Would you run their other
 software on this host?</li>
-<li><strong>Prefer the sandboxed lane</strong> for anything from the wider community. The lane is
-<a href="../../plugins/#the-wasm-lane-is-experimental">experimental</a>: its sandbox is unproven in use, and a release may
-stop loading a module you installed.</li>
 <li><strong>Turn on signature enforcement</strong> once your trusted key list reflects the publishers you actually
 use.</li>
 <li><strong>Pin a key on a repository</strong> you want narrowed, and remember the pin is exclusive.</li>

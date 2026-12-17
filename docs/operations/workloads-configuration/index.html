@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workloads configuration · Reeve docs</title>
-<meta name="description" content="Settings for workloads: the containers and pods that plugins run as, such as the Matter bridge. The workload model is in workloads. The rest of the configuration is in configuration.">
+<meta name="description" content="Settings for workloads: the containers and pods that plugins and applications, such as the Matter bridge, run as. The workload model is in workloads. The rest of the configuration is in configuration.">
 <link rel="canonical" href="https://reeve-iot.dev/docs/operations/workloads-configuration/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -87,6 +87,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -164,7 +165,8 @@ GitHub
 <p class="docs-crumb">Docs / Operations</p>
 <article class="doc">
 <h1 id="workloads-configuration">Workloads configuration</h1>
-<p>Settings for workloads: the containers and pods that plugins run as, such as the Matter bridge. The workload model
+<p>Settings for workloads: the containers and pods that plugins and <a href="../../architecture/applications/">applications</a>,
+such as the Matter bridge, run as. The workload model
 is in <a href="../../architecture/workloads/">workloads</a>. The rest of the configuration is in <a href="../configuration/">configuration</a>.</p>
 <h2 id="settings">Settings</h2>
 <div class="table-wrap"><table>
@@ -210,6 +212,11 @@ is in <a href="../../architecture/workloads/">workloads</a>. The rest of the con
 <td><code>Workloads:PluginRoll:*</code></td>
 <td></td>
 <td>See <a href="#the-plugin-roll">the plugin roll</a></td>
+</tr>
+<tr>
+<td><code>Workloads:ProductImages:Components:&lt;component&gt;:Ref</code>, <code>Tag</code>, <code>Digest</code></td>
+<td><code>matter-bridge</code>: <code>Ref</code> <code>ghcr.io/reeve-iot/reeve-matter-bridge</code>; <code>plugin-pool</code>: <code>Ref</code> <code>ghcr.io/reeve-iot/reeve-plugin-pool</code>; <code>media-plane</code>: <code>Ref</code> <code>ghcr.io/reeve-iot/reeve-media-plane</code>; for each <code>Tag</code> the running Reeve version</td>
+<td>The image an application's <code>image.component</code> runs. A <code>plugin-pool</code> override must name the backend's own build, or the pool is refused with <code>build_mismatch</code>. <code>Ref</code> carries no tag, so a registry mirror applies to it. With <code>Digest</code> the render pins by digest; a tag alone renders as it is. A component with no entry fails closed at render</td>
 </tr>
 <tr>
 <td><code>Workloads:Reconciler:*</code>, <code>Workloads:Repairs:*</code></td>
@@ -421,7 +428,7 @@ updates and drift repair for every workload. Unticking resumes at once.</p>
 <tr>
 <td><code>PUT</code></td>
 <td><code>/api/integrations/workload-orchestrator/selection</code></td>
-<td>Replaces the selected provider, the unpinned-image policy and the registry mirrors</td>
+<td>Replaces the selected provider and the registry mirrors</td>
 </tr>
 <tr>
 <td><code>PUT</code></td>
@@ -510,7 +517,7 @@ declared keeps its rows, edited in the panel, and the other feature's declaratio
 </tr>
 <tr>
 <td><code>Managed:WorkloadOrchestrator</code></td>
-<td>The selected provider, the unpinned-image rule and the registry mirrors</td>
+<td>The selected provider and the registry mirrors</td>
 </tr>
 </tbody>
 </table></div>
@@ -559,17 +566,13 @@ refused as a shape error naming the provider. To declare a provider with no real
 <td><code>docker</code>, <code>kubernetes</code> or <code>manual</code>. There is no automatic detection, and an empty value is refused</td>
 </tr>
 <tr>
-<td><code>AllowUnpinnedImages</code></td>
-<td><code>false</code></td>
-<td>Whether a workload image without a digest pin may run</td>
-</tr>
-<tr>
 <td><code>Mirrors</code></td>
 <td>empty</td>
 <td>A list of <code>MatchRegistry</code> and <code>MirrorRegistry</code></td>
 </tr>
 </tbody>
 </table></div>
+<p>The former <code>AllowUnpinnedImages</code> key no longer exists. A declaration that still names it is refused, naming the key, and the previously applied version keeps serving until the key is deleted.</p>
 <pre><code class="language-json">{
   &quot;Managed&quot;: {
     &quot;WorkloadProviders&quot;: {

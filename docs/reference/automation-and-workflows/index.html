@@ -87,6 +87,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -393,12 +394,12 @@ reason is <code>NotAdmitted</code> when the concurrency mode or safe mode did no
 <h2 id="triggers">Triggers</h2>
 <p>Each trigger type is a plugin registered under a string id. Triggers run off the request thread.</p>
 <p>A plugin's trigger type id must be its own. A plugin that runs in a pool describes its trigger types, and the backend
-registers them from that description: an id that is already registered by a built-in or WASM type, or by
+registers them from that description: an id that is already registered by a built-in type, or by
 another plugin, is refused for that plugin alone, logged, and the plugin's other trigger types are registered. A
 plugin's types follow its installed version and are removed when it is uninstalled. The trigger types of a pooled
 plugin are available once the pool described the plugin, at once when its description is stored, and its triggers
 wait for no restart after an install or an update: an update re-arms them on the new version at the next sync.</p>
-<p><strong>Where they run.</strong> <code>Cron</code>, <code>Sun</code>, <code>Webhook</code> and every third-party or WASM trigger type run on <strong>one</strong> replica, the
+<p><strong>Where they run.</strong> <code>Cron</code>, <code>Sun</code>, <code>Webhook</code> and every third-party trigger type run on <strong>one</strong> replica, the
 one that holds the <code>trigger-host</code> role. When that replica drains or loses the role, its triggers stop firing. The other
 types (<code>StateChange</code>, <code>DeviceEvent</code>, the geofence and camera types) are armed on <strong>every</strong> replica, so the replica that
 received a broadcast can fire on it, and fire de-duplication collapses the fan-out to one run. State such a trigger
@@ -416,7 +417,7 @@ fires with a warning.</p>
 occurrence carries identically, never from a replica's clock. Sources with an observed-at (Zigbee2MQTT <code>last_seen</code>,
 plugins setting <code>LastUpdateUtc</code>, helper change times, location fixes, geofence crossings, events with an observed-at)
 get a key that names the occurrence. Sources without one (Zigbee2MQTT without <code>last_seen</code>, Home Assistant discovery,
-virtual devices, a WASM plugin's <code>device_emit_state</code>) get a key from a hash of the payload, which names only the
+virtual devices) get a key from a hash of the payload, which names only the
 payload.</p>
 <p>A state snapshot with no observed-at, no raw payload and no canonical values has no key. The trigger refuses it with a
 logged warning instead of firing on every replica. A producer event id (Frigate's names a tracked object that several
@@ -436,11 +437,10 @@ inputs, debug mode) are read when a run is taken up. Every automation, trigger a
 and wakes their trigger lanes, with a 30 s sync as the backstop. A cycle rebuilds only a trigger whose identity differs
 from its row. Until a replica has rebuilt it, a run from the old plugin is refused and its fire wakes no parked run,
 so a stale plugin never answers an event the new configuration ignores. Editing the workflow, inputs or debug mode
-rebuilds nothing, and the next run on any replica uses the new values, including one already queued. A changed plugin
-grant re-arms an armed WASM trigger.</p>
+rebuilds nothing, and the next run on any replica uses the new values, including one already queued.</p>
 <p>Each trigger's <code>StartAsync</code> gets 5 s. A start that throws or times out writes an in-memory failed-to-arm record (reason
 <code>TimedOut</code>, or <code>Faulted</code> with the exception message, and the UTC time), cleared when the trigger arms. An abandoned
-start is never armed and cannot fire an automation. A start that never finishes leaves a built-in or WASM trigger
+start is never armed and cannot fire an automation. A start that never finishes leaves a built-in trigger
 unarmed until the process restarts, and System status shows <code>automation.trigger_unarmed</code> (see <a href="#traps">Traps</a>).</p>
 <p>A trigger of a plugin that runs in a pool is armed again after its pool restarted. The restart ends the trigger's scope
 in the pool, and the next sync after a pool is published again stops the lost trigger and starts a new one in the same
@@ -617,8 +617,6 @@ camera move is held back until it pauses for about 6 s, while motion already vis
 camera whose plugin reports no motion at all (an RTSP-only camera) can only use <code>CameraMotion</code>.</p>
 <p>A <code>DeviceEvent</code> trigger with no event type on a camera whose plugin reports motion also fires on each motion edge. Set
 its event type, or use <code>CameraMotion</code>.</p>
-<p><strong>WASM plugins cannot supply a fire payload.</strong> A sandboxed trigger fires with an envelope holding just <code>id</code> and
-<code>firedAt</code>, so <code>${trigger.&lt;field&gt;}</code> is empty for it.</p>
 <h3 id="how-a-fire-becomes-a-run">How a fire becomes a run</h3>
 <p><strong>What a fire payload may carry.</strong> The host drops, with a warning naming the key and the rule (never the value), in the
 server log and in the history of the run the fire starts and of each parked run it wakes: an empty key, a top-level
@@ -710,7 +708,7 @@ loop that hands each device state change to every subscriber, and other automati
 outside below 10&quot; fires whichever threshold crosses last: inside crossing while outside is still 11 starts nothing, and
 outside crossing later finds inside satisfied and runs. One physical situation starts exactly one run.</p>
 <p>Only <code>StateChange</code> (a device canonical capability or a helper value) can answer &quot;satisfied now?&quot;. <code>DeviceEvent</code>,
-<code>Webhook</code>, <code>Cron</code>, <code>Sun</code>, <code>Camera*</code>, <code>Geofence*</code> and every third-party or WASM type cannot, because an event has no
+<code>Webhook</code>, <code>Cron</code>, <code>Sun</code>, <code>Camera*</code>, <code>Geofence*</code> and every third-party type cannot, because an event has no
 value outside its own instant. A sibling bound to a device the workflow's owner may not view counts as not satisfied,
 and its state is not read, so the run cannot leak the device state one bit per fire. A failed lookup counts those
 siblings as not satisfied.</p>
@@ -754,7 +752,7 @@ siblings as not satisfied.</p>
 </table></div>
 <p>Time-of-day and sun windows are not available as <code>All</code> leaves: a window that opens needs a scheduled wake at its
 boundary, or &quot;inside below 20 and after sunset&quot; would go silent when sunset arrives after the temperature crossed.</p>
-<p><strong>Host-reserved configuration key.</strong> Every trigger plugin, including a sandboxed one that never declared it, receives
+<p><strong>Host-reserved configuration key.</strong> Every trigger plugin receives
 <code>__triggerId</code> in its configuration: the trigger row's id as a GUID string, and the only stable identity a trigger has
 (<code>TriggerContext.OwnerId</code> is the automation author's user id). A stored value for that key is overwritten.</p>
 <h2 id="blocks">Blocks</h2>
@@ -888,7 +886,7 @@ belongs to the running workflow's owner.</p>
 </tr>
 <tr>
 <td><code>CSharpScript</code></td>
-<td>Author-declared dynamic ports; config <code>Code</code>, <code>InputPorts</code>, <code>OutputPorts</code></td>
+<td>Provided by the plugin <code>csharp-script</code> (see <a href="#c-scripting">C# scripting</a>). Author-declared dynamic ports; config <code>Code</code>, <code>InputPorts</code>, <code>OutputPorts</code></td>
 </tr>
 </tbody>
 </table></div>
@@ -1220,7 +1218,7 @@ its body up to a hundred million times.</p>
 over everything below. A <code>retryCount</code> or <code>retryBackoffSeconds</code> stored without it is ignored. With the node silent,
 <code>Workflow:Engine:RetryOnlyIdempotentBlocks</code> decides. It defaults to <strong>true</strong>: a block that declares itself idempotent
 is retried and any other runs once. The editor shows this as <strong>Default: the block decides</strong>. A plugin block forwards
-what its plugin declares, and a WASM descriptor that omits the field counts as <code>false</code>. With the key <code>false</code>, a silent
+what its plugin declares. With the key <code>false</code>, a silent
 node is retried whatever its block says.</p>
 <p>A retry covers a fixed list of exception types: a timeout, an <code>HttpRequestException</code>, and a <code>TaskCanceledException</code> the
 run itself did not cause. Anything else fails on the first attempt. <code>HttpRequest</code> with <code>ThrowOnFailure</code> raises an
@@ -1255,17 +1253,70 @@ status (a single-mode skip is an audit event), but steps use <code>Succeeded</co
 host shutdown, restart supersession and operator cancel, and a cancelled row without an operator request carries a
 reason. <code>TimedOut</code> is the engine cancelling its own timeout.</p>
 <h2 id="c-scripting">C# scripting</h2>
-<p>The scripting block compiles and runs user C# <strong>in-process with full host privileges</strong>. It is gated by a dedicated
-scripting permission held by administrators only, checked on create, update, import and blueprint install. In-process
-sandboxing is not possible, so <strong>the control is the privilege level.</strong> Whoever can save a workflow containing a script
-effectively has code execution on the backend host. Treat that permission as deploy access, and never feed untrusted
+<p>The <code>CSharpScript</code> block is provided by the native plugin <code>csharp-script</code>, installed from the plugin catalogue. The
+host ships no script block of its own and no host block may take the id. Scripts run in the plugin's pool and reach
+the host through the script host (<code>Host</code>), whose calls act as the workflow owner. A script runs arbitrary code with the access
+the plugin's grants and the owner's permissions give it, so the control is the privilege level: the block id needs
+the <code>workflows.scripting</code> permission (administrators only) on create, update, import, live analysis and blueprint
+install, whether or not the plugin is installed. Treat that permission as deploy access, and never feed untrusted
 input (webhook bodies, device payloads) into a script without strict validation.</p>
-<p>A compiled script is cached by the hash of its source (at most 128 scripts, least recently used evicted) only to skip
-recompiling, so a full cache never fails a run. Each compilation's code lives in a collectible load context that is
-released once nothing references it, so a rarely run script costs compile time, not permanent memory.</p>
-<p><code>#r</code> is refused at compile time. A script can use only the assemblies in
-<a href="https://github.com/reeve-iot/reeve/blob/main/backend/src/Reeve.Infrastructure/Automations/Scripting/CSharpScriptEnvironment.cs"><code>CSharpScriptEnvironment</code></a>
-(the editor's cheatsheet lists them) and the host assemblies those depend on.</p>
+<p>A script needs the plugin's grant of <code>workflows.script-host</code>. Its <code>CreateHttpClient</code> goes through the plugin's outbound
+egress, which needs <code>http.outbound</code>; the operator's egress configuration decides what it reaches and <code>GuardEgress</code> has
+no effect. The <code>Reeve.Api.Contracts</code> types are not available to a script.</p>
+<p>A failed <code>Host</code> call arrives in the script as one of these exceptions:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Exception</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The plugin lacks <code>workflows.script-host</code></td>
+<td><code>PluginPermissionDeniedException</code></td>
+</tr>
+<tr>
+<td>An argument the host refuses, such as a command the device does not accept or a value a helper refuses, or a value that cannot cross as JSON</td>
+<td><code>ArgumentException</code></td>
+</tr>
+<tr>
+<td>An object that does not exist or that the owner may not use (a device, scene, workflow or helper), a device that is offline, a device whose plugin takes no canonical commands, a helper that is not a counter, or a call outside a run</td>
+<td><code>InvalidOperationException</code></td>
+</tr>
+<tr>
+<td>A call that outlived its deadline</td>
+<td><code>TimeoutException</code></td>
+</tr>
+<tr>
+<td>A start of <code>TriggerWorkflowAsync</code> the gate refuses</td>
+<td><code>WorkflowStartRefusedException</code>, <code>WorkflowVersionRefusedException</code> or <code>WorkflowParkedException</code></td>
+</tr>
+<tr>
+<td>An unexpected failure of the host, which the backend logs at Error; a device adapter that does not answer in time is one, logged at Warning</td>
+<td><code>HostCallFailedException</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A script reads its inputs from <code>Input</code> and writes its results to <code>Output</code>, both keyed by port name. A <code>Device</code> or
+<code>Room</code> port, a device subtype port included, carries a <code>DeviceRef</code> or a <code>RoomRef</code> whose <code>Id</code> is the device's or room's
+id: <code>var lamp = (DeviceRef)Input[&quot;Lamp&quot;]!;</code> and then <code>await Host.GetDeviceAsync(lamp.Id)</code>. A <code>Scene</code> port carries the
+scene's <code>Guid</code>. An output crosses back from the pool as JSON and is read as its port's declared type; a value that does not read as that type fails the node with <code>block-output-type-mismatch</code>, a port typed <code>Json</code> holds a <code>JsonElement</code>, and a key written to <code>Output</code> that names no declared port is dropped.</p>
+<p>A script runs in the pool process and is stopped only through its <code>CancellationToken</code>. When the node times out or the
+run is cancelled, a script that ignores the token keeps running in the pool and using its CPU until the pool restarts,
+and the pool's other plugins share that CPU, so write loops that check <code>CancellationToken</code>. Restarting the pool, from
+the panel or by deleting its pod, stops it (<a href="../../operations/plugin-pools/">plugin pools</a>).</p>
+<p>The inputs and outputs of <code>Host.TriggerWorkflowAsync</code> cross as JSON values: a whole number arrives as a <code>long</code>, any
+other number as a <code>double</code>, text, a date or an id as a <code>string</code>, a list or an object as a <code>JsonElement</code>, so a script
+reads <code>(long)outputs[&quot;Count&quot;]</code>. In a forwarded block execution the triggered workflow runs within the 5-minute forward
+budget.</p>
+<p>A workflow that holds the block, or calls a workflow that does, does not start while no plugin has registered the
+block (the plugin is not installed, or its pool has not described it yet): the start is refused with
+<code>code: &quot;script-plugin-missing&quot;</code> and a message naming the plugin. While scripting is on and no <code>csharp-script</code> plugin
+is installed, the condition alert <code>workflow.script_plugin_missing</code> counts the workflows whose current version holds
+the block. The editor reports the library's <code>block-type-unknown</code> diagnostic for such a node. The editor's script
+cheatsheet comes from <code>GET /api/workflow-scripting-metadata</code>, which describes the SDK's
+<code>Reeve.PluginAbstractions.CSharpScriptEnvironment</code>.</p>
 <h2 id="concurrency">Concurrency</h2>
 <p>One coordinator per workflow decides what happens when a trigger fires while a run is in progress. <strong>The budget is per
 workflow, not per trigger</strong>: several triggers on one workflow share it. Trigger fires reach it through the replica's
@@ -1384,9 +1435,24 @@ does not start a run immediately (skipped, restarted, queued, dropped) writes no
 <td>Problem details with <code>code: &quot;scripting-switched-off&quot;</code></td>
 </tr>
 <tr>
+<td>The version, or a sub-workflow it calls, holds the C# script block and the plugin <code>csharp-script</code> is not installed</td>
+<td><code>403</code></td>
+<td>Problem details with <code>code: &quot;script-plugin-missing&quot;</code>, naming the plugin</td>
+</tr>
+<tr>
 <td>The version, or a sub-workflow it calls, holds a block of a native plugin whose uninstall this replica is retiring</td>
 <td><code>403</code></td>
 <td>Problem details with <code>code: &quot;plugin-uninstalled&quot;</code>, naming the plugin</td>
+</tr>
+<tr>
+<td>The run was cancelled while the request was open, by the cancel endpoint or because its workflow was torn down</td>
+<td><code>499</code></td>
+<td>Empty</td>
+</tr>
+<tr>
+<td>The workflow's own timeout stopped the run</td>
+<td><code>200</code></td>
+<td>An empty map, like a run whose node failed</td>
 </tr>
 <tr>
 <td>A newer restart-mode trigger claimed the single permit (host shutdown and client disconnect are not mapped to <code>499</code>)</td>
@@ -1408,7 +1474,8 @@ ownership. Another user's workflow, or a run of another workflow, is a <code>404
 <p>A cancel moves the run to Cancelled (<code>409</code> when it already ended or moved meanwhile), ends every wait the run is
 parked on and closes its journal entry, so the workflow can then be deleted. A live run started through a sub-workflow
 block is cancelled down the whole chain. A wake that lands after the cancel writes nothing, so the remaining blocks
-never execute. The web app shows runs in progress with a Cancel button above a workflow's history and refreshes the
+never execute. A block that is running is stopped within one heartbeat of the cancel. A sub-workflow child that timed
+out or was cancelled fails the <code>SubWorkflow</code> node in its parent, and the node's error policy applies. The web app shows runs in progress with a Cancel button above a workflow's history and refreshes the
 list every 15 seconds and after each cancel.</p>
 <p><strong>Crash recovery.</strong> Every replica runs the library's recovery sweep, and a row two replicas see is taken by exactly
 one. The interval, batch size, abandonment cutoff and give-up bound come from the <code>Workflow:Engine</code> settings. Signals
@@ -1647,8 +1714,9 @@ as 400 with <code>diagnostics</code>
 when the version does not compile or the start refuses the inputs (a missing required parameter included), 503 with
 <code>Retry-After</code> when that could not be answered, 400 for no published version or unresolved import references, 403 when
 the owner may not run the scripts the workflow holds, 404 when the workflow is gone, and 409 when the run mode or a full
-queue refuses it, scripting is switched off (<code>errorCode</code> <code>capability_switched_off</code>) or a retiring plugin's block is in
-the version (<code>code</code> <code>plugin-uninstalled</code>). A session no run binds after a 202 ends <code>Cancelled</code> too.</p>
+queue refuses it, scripting is switched off (<code>errorCode</code> <code>capability_switched_off</code>), a retiring plugin's block is in
+the version (<code>code</code> <code>plugin-uninstalled</code>) or the version holds a script block no plugin provides (<code>code</code>
+<code>script-plugin-missing</code>). A session no run binds after a 202 ends <code>Cancelled</code> too.</p>
 <p>The realtime hub is <code>/hubs/workflow-debug</code>, gated on automation management, with per-method checks requiring session
 ownership or household management. Server events: <code>Paused</code>, <code>Resumed</code>, <code>Completed</code>, <code>SnapshotCaptured</code>. Client
 methods: <code>JoinDebugSession</code>, <code>LeaveDebugSession</code>, <code>Step</code>, <code>StepInto</code>, <code>StepOver</code>, <code>Resume</code>, <code>Kill</code>, <code>SetBreakpoints</code>.</p>

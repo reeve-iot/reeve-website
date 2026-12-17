@@ -87,6 +87,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -209,7 +210,7 @@ GitHub
 <tr>
 <td>Camera media plane (MediaMTX and go2rtc)</td>
 <td>optional</td>
-<td>One shared media server for cameras and viewers; see <a href="../media-plane/">the camera media plane</a></td>
+<td>One shared media server for cameras and viewers, deployed by Reeve as an application on Docker or Kubernetes; see <a href="../media-plane/">the camera media plane</a></td>
 </tr>
 <tr>
 <td>Workload sidecars</td>
@@ -227,7 +228,7 @@ GitHub
 Bring your own; see <a href="../observability/">Observability</a> and <a href="../backup-and-restore/">Backup and restore</a>.</p>
 <h2 id="platform">Platform</h2>
 <ul>
-<li><strong>Images.</strong> The published images (<code>ghcr.io/reeve-iot/reeve-backend</code>, <code>reeve-frontend</code> and <code>reeve-matter-bridge</code>) are multi-architecture images for linux/amd64 and linux/arm64. The backend image is built on Microsoft's
+<li><strong>Images.</strong> The published images (<code>ghcr.io/reeve-iot/reeve-backend</code>, <code>reeve-frontend</code>, <code>reeve-matter-bridge</code> and <code>reeve-media-plane</code>) are multi-architecture images for linux/amd64 and linux/arm64. The backend image is built on Microsoft's
 <code>aspnet:11.0</code> image, whose userland is Ubuntu 26.04 LTS (glibc 2.43, OpenSSL 3.5); an image you derive from it
 installs Ubuntu 26.04 packages. The machine's own distribution does not matter to the containers.</li>
 <li><strong>Docker Compose.</strong> Docker Engine with the Compose plugin (profiles and <code>--profile '*'</code> are used). The
@@ -335,18 +336,16 @@ its start-up just in time, raise <code>Bootstrap:MaxStartupSeconds</code> (60 s)
 <td>512 MiB</td>
 </tr>
 <tr>
-<td>Media plane, go2rtc remux</td>
-<td>512 MiB each</td>
+<td>Media plane (MediaMTX and the go2rtc remux in one container)</td>
+<td>1 GiB limit, 128 MiB requested</td>
 </tr>
 </tbody>
 </table></div>
 <p>The chart requests 250m CPU and 512 MiB for each backend replica, limited to 1 CPU and 1 GiB. Plugins run in a
-pool, a container of its own that by default requests 100m CPU and
-256 MiB and has no limit (the <code>resources</code> of its entry of <code>pools</code>), so the backend and one pool request 350m CPU and
-768 MiB between them; the Compose service has a memory limit of its own. A <a href="../plugin-pools/">pool</a> has the limit of its
-own container too; an
-install or update holds its new artifact beside what is already resident. Raise the limit of the container the pool runs
-in with the number of plugins. In one measurement of a pool with 17 plugin types installed and 15 instances
+<a href="../plugin-pools/">pool</a>, a workload of its own that requests 100m CPU and 256 MiB and is limited to 2 CPU and 1 GiB
+(<a href="../plugin-pools/#settings-of-the-pool">its settings</a>), so the backend and one pool request 350m CPU and 768 MiB
+between them. A pool has the limit of its own container; an
+install or update holds its new artifact beside what is already resident. Raise the pool's resources in its workload's settings with the number of plugins. In one measurement of a pool with 17 plugin types installed and 15 instances
 running, none of them attached to a real device, the pool process held about 160 MiB, flat over two hours, and the
 container's memory, which is what the limit counts, was between 434 and 552 MiB in the samples, about half of the
 chart's 1 GiB limit; the measured stack set no limit. Devices and their traffic add to that, and this is one
@@ -385,8 +384,9 @@ Android app also need <code>/.well-known/assetlinks.json</code> served as JSON; 
 <a href="../deployment/#passkeys-on-the-android-app">Passkeys on the Android app</a>.</li>
 <li><strong>Matter bridge.</strong> IPv6 and mDNS on the LAN segment shared with the controllers, host networking or a LAN
 attachment, and UDP 5540, TCP 5540 and UDP 5353 open from the LAN.</li>
-<li><strong>Media plane.</strong> One port, UDP and TCP under the same number, reachable from viewers and published without
-rewriting.</li>
+<li><strong>Media plane.</strong> Port 8189, UDP and TCP, reachable from viewers at that same number: published on the Docker host or
+through a <code>LoadBalancer</code> Service, or reached on the host network or an operator network. Hardware transcoding needs
+a VA-API render device on Docker, or a GPU device plugin on Kubernetes.</li>
 <li><strong>Hardware integrations.</strong> Radios and Bluetooth live on labelled nodes or the Docker host, with the host
 prerequisites (Bluetooth daemon, tun module, stable serial links, unfiltered multicast) in place; see
 <a href="../deployment/#node-preparation">Node preparation</a>.</li>

@@ -87,6 +87,7 @@ GitHub
 <a href="../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -377,17 +378,12 @@ pull never connects.</p>
 <p>Fix: allow the missing hop (the media plane to the backend for a camera the plane cannot dial, egress for STUN), and
 check that the camera's Service exists: a Service that is not rendered does not resolve, and the client logs a single
 warning. See <a href="../operations/deployment/#network-policy">Network policy</a>.</p>
-<h3 id="go2rtc-fails-with-yaml-line-n-did-not-find-expected-key-or-exec-rtsp-module-disabled">go2rtc fails with <code>yaml: line N: did not find expected key</code> or <code>exec: rtsp module disabled</code></h3>
-<p>Cause: the remux configuration seeds <code>streams</code> as an empty flow mapping, which breaks go2rtc's YAML writer so every
-stream registration fails; or it is mounted read-only, and go2rtc rewrites the file it loaded, so its API answers 400;
-or <code>rtsp.listen</code> is empty, so every transcoding source is refused.</p>
-<p>Fix: use the seed the chart ships (no <code>streams</code> key), copied into a writable tmpfs owned by the container's user, and
-keep a loopback RTSP port different from the plane's.</p>
-<h3 id="mediamtx-refuses-every-backend-request-after-it-starts">MediaMTX refuses every backend request after it starts</h3>
-<p>Cause: a credential holds a character MediaMTX does not accept. A backslash that forms a valid JSON escape decodes to a
-different password, so the plane starts and refuses the backend; any other disallowed character makes it exit.</p>
-<p>Fix: use only the characters listed in <a href="../operations/troubleshooting/#cameras">Cameras</a> for the plane's user and its
-environment variable. Compose has no render-time guard for this.</p>
+<h3 id="the-media-planes-container-ends-with-exit-code-64">The media plane's container ends with exit code 64</h3>
+<p>Cause: the plane's entrypoint refused its settings before starting MediaMTX and go2rtc. The last line of the
+workload's log starts with <code>media-plane:</code> and names the cause, such as a timeout that is not a whole number of
+seconds, an <code>encoder</code> other than <code>none</code> or <code>vaapi</code>, or a password Reeve did not generate.</p>
+<p>Fix: correct the parameter the line names, or remove the plane and deploy it again from Reeve so that it gets a
+password Reeve generated; see <a href="../operations/media-plane/">the media plane</a>.</p>
 <h2 id="matter-bridge">Matter bridge</h2>
 <h3 id="the-bridge-pod-exits-with-code-78-or-stays-notready">The bridge pod exits with code 78, or stays NotReady</h3>
 <p>Cause: exit 78 (<code>EX_CONFIG</code>) means the LAN interface to advertise on matches no host interface. NotReady means the LAN
@@ -408,10 +404,11 @@ boot. Mapping gaps are reported, never fatal.</li>
 <h3 id="a-device-exposed-in-reeve-is-missing-in-google-home-apple-home-or-alexa">A device exposed in Reeve is missing in Google Home, Apple Home or Alexa</h3>
 <p>Cause: the device produced no Matter endpoint: its type is not mapped, its plan is empty, or the mapper produced an
 endpoint that matter.js rejects. The bridge logs it at warn and counts it in a gauge of exposed devices without an
-endpoint; a non-zero value is always a defect worth reporting. Health, the endpoint gauge and the UI look healthy
-otherwise.</p>
+endpoint; a non-zero value is a defect worth reporting, unless the device is an appliance the bridge does not expose.
+Health, the endpoint gauge and the UI look healthy otherwise.</p>
 <p>Also check: a camera with no media plane is exposed as a snapshot camera; coordinators are exposed only when opted in;
-Google Home ignores room hints and asks you to place each device.</p>
+only washers, dryers and dishwashers among appliances are exposed (<code>bridge.appliance_class_not_bridged</code>); Google Home
+ignores room hints and asks you to place each device.</p>
 <h2 id="android-app">Android app</h2>
 <h3 id="after-sign-out-old-names-or-a-stale-label-remain-on-a-tile-widget-or-device-controls">After sign-out, old names or a stale label remain on a tile, widget or Device Controls</h3>
 <p>Cause: the system caches Device Controls titles indefinitely and the app can overwrite them only through a live

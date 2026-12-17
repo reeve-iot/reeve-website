@@ -87,6 +87,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -190,6 +191,11 @@ Dockerfile that builds everything from source in stages, so a checkout and Docke
 <td><code>services/matter-bridge/Dockerfile</code></td>
 <td>the repository root</td>
 </tr>
+<tr>
+<td><code>ghcr.io/reeve-iot/reeve-media-plane</code></td>
+<td><code>services/media-plane/Dockerfile</code></td>
+<td>the repository root</td>
+</tr>
 </tbody>
 </table></div>
 <p>All builds need BuildKit, which every current Docker with the buildx plugin has.</p>
@@ -198,6 +204,7 @@ Dockerfile that builds everything from source in stages, so a checkout and Docke
 <pre><code class="language-bash">docker build -f backend/Dockerfile -t reeve-backend:local .
 docker build -f frontend/Dockerfile --build-context repo=. -t reeve-frontend:local frontend
 docker build -f services/matter-bridge/Dockerfile -t reeve-matter-bridge:local .
+docker build -f services/media-plane/Dockerfile -t reeve-media-plane:local .
 </code></pre>
 <p>The frontend image takes the licence file and the operating-system package notices from the repository root, which
 is why it needs the <code>repo</code> named context. <code>deploy/docker-compose.yml</code> builds the same images when you start the stack
@@ -317,8 +324,7 @@ refuses to build when <code>node_datachannel.node</code> is missing, when a preb
 OpenSSL 1.x string is in the shipped modules, or when the binary does not declare OpenSSL 3.</p>
 <h2 id="dependency-installs">Dependency installs</h2>
 <p>CI jobs and the released images install npm packages with <code>npm ci --ignore-scripts</code>, so no dependency's lifecycle
-script runs. No locked package needs one. A dependency that does gets its own step after the install (<code>npm rebuild &lt;package&gt;</code>), and a tool that fetches its own payload runs it by name, as the e2e job runs <code>playwright install</code>. The
-guest SDK toolchains for the WebAssembly lane are built from <a href="https://github.com/reeve-iot/reeve-sdk/tree/main/languages">the SDK repository</a>.</p>
+script runs. No locked package needs one. A dependency that does gets its own step after the install (<code>npm rebuild &lt;package&gt;</code>), and a tool that fetches its own payload runs it by name, as the e2e job runs <code>playwright install</code>.</p>
 <h2 id="other-images">Other images</h2>
 <p><code>deploy/test-broker/Dockerfile</code> is the MQTT broker fixture the test stacks use. It copies files over a published base,
 installs nothing and runs as the <code>mosquitto</code> user.

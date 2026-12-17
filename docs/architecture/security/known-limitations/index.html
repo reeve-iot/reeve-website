@@ -87,6 +87,7 @@ GitHub
 <a href="../../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -172,20 +173,18 @@ and <a href="../secrets-and-audit/">secrets and audit</a>.</p>
 <h2 id="code-that-runs-with-full-trust">Code that runs with full trust</h2>
 <h3 id="a-native-plugin-is-not-contained">A native plugin is not contained</h3>
 <p>A native plugin is a .NET assembly that runs in the process of a
-<a href="../../plugins/#the-connection-of-a-pool">pool</a>, a process in a container of its own. The operator runs it, so
-the backend decides none of its user, files or network: they are those its operator gives its container, and the image's
-default user is <code>app</code>. An operator who places a pool in the backend's pod or network namespace gives it the backend's
-network, loopback included, though its vended client then reaches the proxy only through the proxy's listener, which
-needs the <code>Plugins:Pools:EgressProxy</code> section too; one who mounts the backend's data or the plugin volume gives it those
-files. A pool the chart runs is in a pod of its own: it has that pod's network, or the node's with <code>hostNetwork</code> on its
-entry of <code>pools</code>, and none of the backend's files, secrets, environment, loopback or ServiceAccount token (what a pool
+<a href="../../plugins/#the-connection-of-a-pool">pool</a>, a process in a container of its own. Reeve deploys the pool as an
+application through the workload provider, which runs it as the user and group 1654 with a read-only root file system,
+its own <code>files</code> volume and a scratch <code>/tmp</code>, on the provider's network (<a href="../../../operations/plugin-pools/#settings-of-the-pool">the pool's
+settings</a>). It has the network of its own container or pod and
+none of the backend's files, secrets, environment, loopback or ServiceAccount token (what a pool
 shares is <a href="../plugin-trust/#what-a-plugin-of-the-default-pool-shares-with-the-backend">stated in plugin trust</a>). The
 plugin can reach whatever its process can read or connect to, whatever its declared permissions say. The permission
 prompt is consent and an audit trail, not containment. Mitigation: install native plugins only from publishers you would
-let run any program on the server, prefer the sandboxed WASM lane for community code, and pin or trust signing keys. See
-<a href="../plugin-trust/#the-two-lanes">plugin trust</a>.</p>
+let run any program on the server, and pin or trust signing keys. See
+<a href="../plugin-trust/#how-a-plugin-runs">plugin trust</a>.</p>
 <p>A pool runs a plugin from its own copy of the build, which it fetches into
-<code>reeve-pool-files/{pool id}</code> below the directory <code>REEVE_POOL_FILES_DIR</code> names. Four limits follow
+<code>reeve-pool-files/{pool id}</code> on its <code>files</code> volume, mounted at <code>/var/lib/reeve</code>. Four limits follow
 (<a href="../../plugins/#the-pools-directory-for-plugin-files-and-its-fetch">the pool's directory</a>):</p>
 <ul>
 <li>The pool holds a copy of every build it has run until its process starts again, and it empties the directory only
@@ -195,11 +194,10 @@ one build per version the pool has run. Restart the pool to free the space and t
 be gone.</li>
 <li>One pool process uses one directory, and nothing locks it. A second process started on the same directory empties
 it, and the first refuses its next load with a text that says to restart the pool. Containers share a files
-directory only through a volume; the case is two pool processes started by hand on one machine with one pool id, or
-one volume mounted into two containers of one pool.</li>
+directory only through a volume; the case is one volume mounted by hand into two containers of one pool.</li>
 <li>The operating system maps a native library as executable, so a library of such a plugin fails to load from a file
-system mounted <code>noexec</code>, which a temporary directory often is; the plugin's call that needs it fails. Point
-<code>REEVE_POOL_FILES_DIR</code> at a directory that allows it.</li>
+system mounted <code>noexec</code>, which a temporary directory often is; the plugin's call that needs it fails. The pool's
+<code>files</code> volume is a volume and not a <code>tmpfs</code> for that reason.</li>
 <li>A plugin writes nothing in the directory of its build, in any pool. A pool refuses the next
 load of a build whose copy holds a file that is not listed. The check runs when the pool loads the build: a start and
 a scope open that has to load it fail with a text that names the file and says to use a release that does not write
@@ -223,12 +221,6 @@ description differs from the section, so a section cannot make an assembly do or
 contain. The section grants nothing by itself: every permission, host and device type a plugin holds is an operator's
 grant, clamped to what the manifest requests, and consent is recorded per grant, so a changed section can widen only
 what a plugin requests and never what it holds. Mitigation: keep the plugin volume writable only by the backend.</p>
-<h3 id="the-sandboxed-lane-is-experimental">The sandboxed lane is experimental</h3>
-<p>No production plugin is built on the WASM lane. Its sandbox is enforced as <a href="../plugin-trust/#the-two-lanes">plugin trust</a>
-describes, but it is unproven in use, and a release may change its ABI incompatibly or remove the lane, after which
-an installed module no longer loads. It is accepted because the lane is the only one that confines a plugin without
-extra infrastructure. Mitigation: grant a WASM plugin the narrowest permissions and hosts, and read the release notes
-before an upgrade when a WASM plugin is installed. A guest that gets past a denial is a vulnerability to report.</p>
 <h3 id="a-native-plugins-own-http-client-bypasses-the-egress-guard">A native plugin's own HTTP client bypasses the egress guard</h3>
 <p>Only the HTTP client the host vends to a plugin is guarded. A native plugin that builds its own client
 reaches any address, and the call appears in neither the block log nor the call log. The host does not
@@ -247,9 +239,9 @@ OAuth refresh context; it can also read the proxy credentials of every binding i
 binding can borrow another's egress and file certificate reports for it. The password
 crosses the pools' network in clear, because SOCKS5 username and password authentication is not encrypted, and it
 protects one binding and its allowlist, not the backend. Every destination host name and port and the whole request and
-answer of a plain-HTTP target cross that hop in clear too, and TLS on <code>REEVE_POOL_URL</code> does not cover the proxy's port.
-When the URL is <code>http</code>, the session itself is unencrypted as well (<a href="../../../operations/plugin-pools/#run-it-on-another-machine-of-the-site">what crosses the
-network</a>). Every native type assigned to a pool
+answer of a plain-HTTP target cross that hop in clear too, and TLS on the pool's gateway URL does not cover the
+proxy's port. When that URL is <code>http</code> or <code>ws</code>, the session itself is unencrypted as well (<a href="../../../operations/plugin-pools/#with-the-manual-provider">with the Manual
+provider</a>). Every native type assigned to a pool
 shares that pool's process; no configuration separates two pooled types of one pool from each other. See <a href="../../plugins/#the-pool-process-is-the-unit-of-isolation">the pool
 process is the unit of isolation</a>.</p>
 <p>The proxy credentials are valid on the replica that holds the pool's session only. They are drawn at each start or scope
@@ -307,13 +299,14 @@ build order. Mitigation: run a pool from the image of the release, never from a 
 <h3 id="a-plugins-own-processexit-handler-is-not-covered-by-the-exit-bound">A plugin's own <code>ProcessExit</code> handler is not covered by the exit bound</h3>
 <p>After its session ends, a pool process ends within 15 s whatever its plugins do, through <code>Environment.Exit</code>. A
 <code>ProcessExit</code> handler of a plugin runs inside <code>Environment.Exit</code> and is not covered: a handler that never returns keeps
-the process alive: nothing asks it to stop and it does not exit, so no restart policy fires either. It is accepted
+the process alive: nothing asks it to stop and it does not exit, so the workload provider does not restart it either. It is accepted
 because a handler that never returns is a defect of the plugin, and the case is rare. Mitigation: none that acts by
-itself; an operator who finds a pool container still running after its session ended restarts it by hand, and the
-container's stop timeout then ends the process.</p>
+itself; an operator who finds a pool still running after its session ended stops and starts it on its card in the Pools
+tab, and the container's stop timeout then ends the process.</p>
 <h3 id="workflow-scripts-run-with-full-trust">Workflow scripts run with full trust</h3>
-<p>The C# scripting block compiles and runs user code in the backend process with the host's privileges. A
-sandbox is not achievable in process, because reflection defeats any allowlist. The whole safeguard is the
+<p>The C# scripting block, provided by the plugin <code>csharp-script</code>, compiles and runs user code in that plugin's pool with
+the pool's privileges and the script host's access as the workflow owner. A sandbox is not achievable in process,
+because reflection defeats any allowlist. The whole safeguard is the
 Administrator-only <code>workflows.scripting</code> permission, checked when a workflow is authored and again when it
 runs against the workflow's owner. Treat that permission as deploy access to the host, and never feed
 untrusted input into a script.</p>
@@ -331,7 +324,7 @@ workloads on Docker, or use the Kubernetes provider, rootless Docker or Podman, 
 without it (see <a href="../network-egress/#clients-that-do-not-use-the-guard">network egress</a>). A plugin that
 controls its camera origin can therefore make the backend send requests to internal addresses. Mitigation:
 the plugin's grant model limits who can install such a plugin, the clients never follow redirects, and the
-media plane's address comes from operator configuration only. Operators should treat a camera plugin as able
+media plane's address is derived from the workload Reeve deployed for it, never from a plugin. Operators should treat a camera plugin as able
 to reach anything the backend can reach.</p>
 <h3 id="private-host-allowlist-entries-open-every-port">Private-host allowlist entries open every port</h3>
 <p>An entry on the private-host allowlist matches the host only; a port written on it is ignored. Naming a
@@ -492,17 +485,20 @@ Mitigation: run several bridge identities and expose to each only the devices it
 <h3 id="some-key-exchanges-and-signatures-are-classical-only">Some key exchanges and signatures are classical only</h3>
 <p>Most of Reeve's TLS already agrees on a hybrid key exchange that a future quantum computer cannot break
 (<a href="../network-egress/#key-exchange">key exchange</a>), and its tokens, key ring and envelopes are symmetric with 256-bit
-keys. These parts still rest only on elliptic curves, which such a computer could break, so traffic recorded today
-could be read then, or a signature forged:</p>
+keys. A secret a plugin seals to an adapter built against SDK 1.9.0 or later (<code>AdapterSecretEncryptor</code>) uses X-Wing,
+which combines ML-KEM-768 with X25519. The following parts still rest only on elliptic curves, which such a computer
+could break, so traffic recorded today could be read then, or a signature forged:</p>
 <ul>
 <li>Camera WebRTC media. The media plane's DTLS (pion/dtls 3) has no ML-KEM.</li>
 <li>Matter. The specification fixes P-256 for commissioning, sessions and fabric certificates.</li>
-<li>The Bluetooth plugin's bindkeys, sealed to its adapter with X25519 (<code>AdapterSecretEncryptor</code>).</li>
+<li>A secret sealed to an adapter built against SDK 1.8 or earlier, such as the Bluetooth plugin's bindkeys: that
+adapter publishes an X25519 key, and <code>AdapterSecretEncryptor</code> seals to it with X25519 until the next SDK major.</li>
 <li>A PostgreSQL server whose <code>ssl_groups</code> stays at the default, an edge without the hybrid group, and Android 8 and 9,
 which have no TLS 1.3.</li>
 </ul>
 <p>Mitigation: offer the hybrid at the edge and in <code>ssl_groups</code>
-(<a href="../../../operations/requirements/">requirements</a>).</p>
+(<a href="../../../operations/requirements/">requirements</a>), and run plugins whose adapters are built against SDK 1.9.0 or
+later.</p>
 <h2 id="cameras">Cameras</h2>
 <h3 id="live-camera-streams-are-not-withheld-for-privacy">Live camera streams are not withheld for privacy</h3>
 <p>The server refuses a camera's live snapshot while its privacy shutter is closed or livestream privacy is on.
@@ -529,20 +525,21 @@ access change runs out (<code>202 write_unconfirmed</code>), the hint is still p
 applied the write can admit a reopen under the old access, and nothing ends that stream later.
 Mitigation: when a removal must take effect at once, disable the viewer or revoke their sessions.</p>
 <h3 id="the-remux-api-takes-no-credential">The remux API takes no credential</h3>
-<p>The go2rtc remux's API (port 1984 on the plane's <code>-control</code> Service, <code>media-plane:1984</code> under Compose) registers
-streams, serves stills and fMP4, and lists every registered source. Reeve configures no credential on it and the
-backend sends none, although go2rtc 1.9.15 enforces <code>api.username</code> and <code>api.password</code> for callers outside loopback.
-Any pod that reaches the Service, or any container on the Compose network, can therefore read every camera the
+<p>The go2rtc remux's API (port 1984 of the media plane's workload) registers streams, serves stills and fMP4, and lists
+every registered source. Reeve configures no credential on it and the backend sends none, although the image's go2rtc
+enforces <code>api.username</code> and <code>api.password</code> for callers outside loopback. Any pod that reaches the plane's Service on
+Kubernetes, any container on the <code>reeve-workloads</code> network under Docker (other workloads and the plugin pools
+included), and, on the host network, anything that reaches the host on 1984 can therefore read every camera the
 remux carries and register sources of its own. That includes <code>ffmpeg:</code> sources, the kind the backend registers:
-go2rtc then starts ffmpeg in the plane's pod with the caller's input (a URL fetched from the plane's network
-position, or a file or device the remux container can read) and extra ffmpeg arguments of the caller's choosing,
+go2rtc then starts ffmpeg in the plane's container with the caller's input (a URL fetched from the plane's network
+position, or a file or device the container can read) and extra ffmpeg arguments of the caller's choosing,
 which can also make ffmpeg write files the container may write. go2rtc refuses <code>exec:</code>, <code>echo:</code> and <code>expr:</code>
 sources and any source containing whitespace from its API, so a caller cannot start another program. The source
 URLs it lists carry no password: the remux reads the plane anonymously from loopback.
 Mitigation: on Kubernetes add a network policy of your own (the chart creates none; it takes effect only on a CNI that
 enforces NetworkPolicy) that admits only the backend to the control, signalling and remux ports, see
-<a href="../../../operations/deployment/#network-policy">Network policy</a>; under Compose keep untrusted containers
-off the stack's network.</p>
+<a href="../../../operations/deployment/#network-policy">Network policy</a>; under Docker keep untrusted containers off the
+<code>reeve-workloads</code> network; on the host network keep 1984 to the backend with a host firewall.</p>
 <h2 id="mobile-client">Mobile client</h2>
 <h3 id="some-surfaces-keep-the-previous-users-labels-after-sign-out">Some surfaces keep the previous user's labels after sign-out</h3>
 <p>Sign-out scrubs every surface the app can clear, but Android limits how fast some can be. Device Controls

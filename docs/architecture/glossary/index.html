@@ -87,6 +87,7 @@ GitHub
 <a href="../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -196,7 +197,7 @@ availability alone.</p>
 <p><strong>Merge</strong> — attaching an existing standalone logical device onto another as an additional source.
 Permitted only between the same device type. <strong>Detach</strong> is the inverse: the remainder keeps the
 original logical device id, so scenes and automations referencing it keep working.</p>
-<p><strong>Device type</strong> — one of twenty-two canonical types. The set is closed and append-only, because its
+<p><strong>Device type</strong> — one of twenty-three canonical types. The set is closed and append-only, because its
 ordinals are the on-disk format.</p>
 <p><strong>Capability</strong> — a named member of the closed canonical vocabulary that a device type may expose, such
 as on/off, brightness or alarm state. Identified by a dotted, contract-stable capability key rooted at
@@ -262,9 +263,8 @@ Advisory only: nothing is instantiated and no plugin is installed automatically.
 rule by which a plugin claims candidates and prefills its install form.</p>
 <h2 id="extension">Extension</h2>
 <p><strong>Plugin</strong> — the distributed driver package: a manifest plus an artifact, released and versioned on its
-own cadence, that translates one vendor system to and from the canonical model. Runs in the <strong>native</strong>
-lane (a .NET assembly in a pool process, trusted code) or the experimental <strong>WebAssembly</strong> lane (a real capability
-sandbox).</p>
+own cadence, that translates one vendor system to and from the canonical model. Runs as a .NET
+assembly in a pool process, trusted code.</p>
 <p><strong>Adapter</strong> — the out-of-process half of a plugin: a sidecar workload speaking the adapter protocol
 over the session plane to a paired thin <strong>adapter client plugin</strong>. Exists because of
 hardware coupling and replication, not trust.</p>
@@ -280,7 +280,7 @@ address it. <strong>Plugin instance</strong> — one configured, running copy of
 issues, views, sidecars and tokens. <strong>Dispatch check</strong> — the test a replica applies before handing a running plugin instance to a
 request or to background work: the pinned generation must hold an enabled row for it, at a configuration revision the running
 copy has reached. A refusal reads as &quot;not running&quot;.</p>
-<p><strong>Manifest</strong> — the plugin's declaration: loader lane, entry artifact, requested permissions and hosts,
+<p><strong>Manifest</strong> — the plugin's declaration: entry assembly, requested permissions and hosts,
 compatibility range, optional signature, discovery matchers, configuration schema, and any workload
 deployment section.</p>
 <p><strong>Grant</strong> — the operator-approved subset of a plugin type's requested permissions, device types and
@@ -429,7 +429,9 @@ member's version; any difference, a read fault or this replica's absence is a sp
 <p><strong>Member ask</strong> — the cluster library's request to one replica by its id, answered by that replica's one member handler;
 Reeve's flow steps and ends, redescribe, replica logs and the recovery restart travel on it. <strong>Keyed ask</strong> — the library's
 request to whichever replica owns a unit kind's key, answered by the handler registered for that kind; the Matter
-bridge's commissioning verbs, its resync and its holder question travel on it to <code>matter-bridge-link</code>.</p>
+bridge's commissioning verbs, its resync and its holder question travel on it to <code>matter-bridge-link</code>. <strong>Keyed
+resource</strong> — a unit kind whose keys the application creates and ends instead of the placer; <code>plugin-pool-host</code> is one,
+keyed by the pool id and owned by the backend that hosts the pool.</p>
 <p><strong>Unit kind</strong> — a named piece of exclusive background work that the cluster library places on one serving replica
 and moves when that replica drains, fences or dies. <strong>Held kinds</strong> — the Reeve unit kinds a replica holds right now, published
 in its status report and listed on the Cluster tab; advisory, so a kind may briefly appear on two replicas.

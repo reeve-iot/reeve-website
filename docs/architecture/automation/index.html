@@ -87,6 +87,7 @@ GitHub
 <a href="../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -189,7 +190,7 @@ catalogue, trigger fields, endpoints and traps are in
 </tr>
 <tr>
 <td>Trigger</td>
-<td>A plugin registered under a string id: device state change, schedule, sun, device event, webhook, geofence, the camera triggers, and third-party or WASM types.</td>
+<td>A plugin registered under a string id: device state change, schedule, sun, device event, webhook, geofence, the camera triggers, and third-party types.</td>
 </tr>
 <tr>
 <td>Helper</td>
@@ -248,6 +249,10 @@ answers as a refusal, not as a run with empty outputs. Admission also refuses, a
 <tr>
 <td><code>scripting-switched-off</code></td>
 <td>The version holds the C# script block while scripting is switched off.</td>
+</tr>
+<tr>
+<td><code>script-plugin-missing</code></td>
+<td>The version holds the C# script block while scripting is on and no plugin has registered it (the plugin <code>csharp-script</code> is not installed, its pool is starting or has crashed, or its registration was refused). The message says the block is not available and names the plugin to install or its pool to check.</td>
 </tr>
 <tr>
 <td><code>plugin-uninstalled</code></td>
@@ -361,7 +366,7 @@ refresh the tracked copies, and only then decide and write. A writer that skips 
 </tr>
 <tr>
 <td>Leader</td>
-<td><code>Cron</code>, <code>Sun</code>, <code>Webhook</code>, every WASM type, and every pooled type on an unclustered backend</td>
+<td><code>Cron</code>, <code>Sun</code>, <code>Webhook</code>, and every pooled type on an unclustered backend</td>
 <td>The replica holding the <code>trigger-host</code> unit kind</td>
 </tr>
 </tbody>
@@ -449,7 +454,7 @@ the device reported nothing).</p>
 <li><code>id</code> and <code>firedAt</code> are written last by the host, and a plugin value for either is dropped. <code>id</code> is the trigger's own
 id and does not tell two runs apart.</li>
 <li>A key breaking the payload bounds is dropped on its own and recorded in the run history by name and rule, never by
-value. The namespace is empty inside a sub-canvas and for a WASM trigger.</li>
+value. The namespace is empty inside a sub-canvas.</li>
 </ul>
 <h3 id="fire-de-duplication">Fire de-duplication</h3>
 <p>One fire is collapsed across replicas by a window claim. Its key uses only what every copy of one occurrence carries
@@ -518,6 +523,15 @@ order is best effort.</p>
 An <code>All</code> automation evaluates its siblings, and a leaf that cannot be evaluated holds the run back. A failure to read
 the mode itself runs the automation, because holding back every <code>Any</code> automation on a transient fault would silence the
 home. Wakes still go out on a held-back fire.</p>
+<h3 id="a-run-starts-at-the-host-of-its-pools">A run starts at the host of its pools</h3>
+<p>In a cluster, the run of a fire and a debug run start at the backend that hosts the pools of the run's pooled blocks,
+blocks of the workflows it calls included, when another backend hosts all of them. The worker that took the run up
+sends the start there and holds the fire's ordering ticket until the host's admission has decided. The host takes it
+only onto a run worker that is free now and declines it otherwise. A host that declines or does not take the start
+leaves the run here, and a host that took it without answering leaves nothing to start here.
+A workflow a script starts and a run through the library's <code>/execute</code> endpoint start where they are asked
+(<a href="../cluster/#a-workflow-run-starts-at-the-host-of-its-pools">the run start</a>). Each block call still goes to the pool's
+host by itself when that is another backend, so a run whose pools move while it runs completes.</p>
 <h3 id="run-modes-are-budgeted-per-workflow-with-three-cluster-gates">Run modes are budgeted per workflow, with three cluster gates</h3>
 <p>One coordinator per workflow applies its mode (<code>Single</code>, <code>Restart</code>, <code>Queued</code>, <code>Parallel</code>), and the budget is per
 workflow, not per trigger. Coordinators are per replica, so three cross-replica gates hold the budget: a run lock for
@@ -591,14 +605,27 @@ step, step into, step over, resume and kill. Mutating variables is refused, beca
 wrong type slot. A command sent to a replica that does not hold the session is not confirmed, and a lost command leaves
 the run paused until the orphan timeout (300 s by default) kills it.</p>
 <h2 id="blocks-the-host-provides">Blocks the host provides</h2>
-<h3 id="scripts-run-with-full-trust-behind-workflowsscripting">Scripts run with full trust behind <code>workflows.scripting</code></h3>
-<p>The scripting block compiles and runs C# in process with full host privileges. It is gated by <code>workflows.scripting</code>,
-which administrators hold and which is not part of <code>automations.manage</code>. The permission is checked when a workflow is
-created, updated, imported or installed from a blueprint, and again at execution against the workflow's owner. Scripts
-see a curated typed facade authorized as the owner and never supply a user id. See
+<h3 id="scripts-run-in-the-csharp-script-plugin-behind-workflowsscripting">Scripts run in the <code>csharp-script</code> plugin behind <code>workflows.scripting</code></h3>
+<p>The host ships no script block. The id <code>CSharpScript</code> belongs to the native plugin type <code>csharp-script</code>: the registry
+gives it to that plugin's block only when the block declares itself privileged and scripting is on, and refuses it to
+a host block at start. Its scripts run in the plugin's pool and reach the backend through the script host targets, as
+the run's owner and in the run's execution, as
+<a href="../plugins/#a-script-block-of-a-pooled-type-reaches-the-host-as-the-runs-owner">a script block of a pooled type reaches the host as the run's owner</a>
+describes. The id counts as privileged whether or not it is registered, so <code>workflows.scripting</code>, which administrators
+hold and which is not part of <code>automations.manage</code>, is checked when a workflow holding it is created, updated, imported
+or installed from a blueprint, and again at execution against the workflow's owner, before the plugin is installed as
+much as after. See
 <a href="../constraints/#scripting-is-unsandboxed-and-the-permission-is-the-control">scripting is unsandboxed</a>.</p>
+<p>While the block is not registered, a start of a version that holds it, including via a sub-workflow, is refused with
+<code>script-plugin-missing</code>, naming the plugin. The per-minute alert reconciliation raises the condition alert
+<code>workflow.script_plugin_missing</code> with the number of workflows whose current version holds the block while scripting is
+on and no <code>csharp-script</code> installation exists, and clears it once one does or no such workflow is left.</p>
+<p>A resume is not admitted again. A run parked ahead of a <code>CSharpScript</code> node that wakes while the block is not
+registered, because the plugin is not installed, its pool is starting or has crashed, or its registration was refused,
+finds its pinned version failing to compile with <code>block-type-unknown</code>; the resumer abandons the run with the reason
+<code>pinned_version_uncompilable</code>. A run that wakes after the block is registered again resumes.</p>
 <p><code>Managed:Capabilities:CSharpScripting</code>, read once at start, can switch the block off. It is then missing from the
-registry, the palette and the compile, and a plugin cannot register the id <code>CSharpScript</code>.</p>
+registry, the palette and the compile, and no plugin, <code>csharp-script</code> included, can register the id <code>CSharpScript</code>.</p>
 <ul>
 <li>Create, update, import, publish of a stored draft, rollback and blueprint install refuse a workflow holding the block
 with <code>409</code> and <code>capability_switched_off</code>.</li>
@@ -609,8 +636,7 @@ version and process.</li>
 the current version (<code>publishedHolderIds</code>) or in the draft (<code>draftHolderIds</code>). A workflow that only calls a holder is
 not listed, although its start is refused too.</li>
 </ul>
-<p><code>#r</code> is refused, a workflow chain that triggers itself (A triggers B triggers A) is refused, and script blocks are
-non-idempotent.</p>
+<p>A workflow chain that triggers itself (A triggers B triggers A) is refused, and script blocks are non-idempotent.</p>
 <h3 id="other-block-rules">Other block rules</h3>
 <ul>
 <li>Notification sinks receive text only, never device ids or media links (a link would need a credential in the URL).</li>

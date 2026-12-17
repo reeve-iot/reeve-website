@@ -87,6 +87,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -190,8 +191,8 @@ instead of counting toward safe mode.</p>
 <p>These settings accept exactly one operator source: the value itself (<code>X</code>), a file (<code>X_FILE</code>), or a secret
 reference (<code>X_REF</code>):</p>
 <p><code>Database:Password</code>, <code>Redis:Password</code>, <code>Authentication:Jwt:SigningKey</code>, <code>Authentication:Oidc:StateSigningKey</code>,
-<code>BootstrapAdmin:InitialPassword</code>, <code>Metrics:BearerToken</code>, <code>Plugins:GitHubToken</code>, <code>MatterBridge:WorkloadToken</code>,
-<code>Plugins:Pools:Default:Token</code> (refused at start while set, <a href="#the-pool-processes">see below</a>), <code>Cameras:MediaPlane:Password</code>, <code>Cameras:MediaPlane:IngestSecret</code>, <code>DataProtection:Kek</code>
+<code>BootstrapAdmin:InitialPassword</code>, <code>Metrics:BearerToken</code>, <code>Plugins:GitHubToken</code>,
+<code>Plugins:Pools:Default:Token</code> (refused at start while set, <a href="#the-pool-processes">see below</a>), <code>DataProtection:Kek</code>
 and <code>DataProtection:KekPrevious</code>, the <code>Token</code> of every index in <code>Managed:Indexes:Indexes</code>, the <code>ClientSecret</code> of every
 provider in <code>Managed:Oidc:Providers</code> and the <code>SecretKey</code> of every provider in <code>Managed:ObjectStorage:Providers</code>.</p>
 <div class="table-wrap"><table>
@@ -1457,11 +1458,6 @@ it; on the Manual provider, render the artifacts again and deploy them.
 <td>On, an unverified install is refused, the partial artifact removed and no instance row created. Off, the install proceeds and the status is recorded and badged. Plugins from the official index are signed with the official publisher key, which the host trusts by default, so they install verified</td>
 </tr>
 <tr>
-<td><code>Plugins:RequireSignatureWasm</code></td>
-<td><code>false</code></td>
-<td>The same rule for WebAssembly modules. On, with no verified signature, every wasm module is skipped. The module is verified against the installation's repository pin and the trusted, non-revoked keys, never a key its own manifest names</td>
-</tr>
-<tr>
 <td><code>Plugins:VerifiedPublicKeys__&lt;n&gt;</code></td>
 <td>empty</td>
 <td>Publisher keys you trust, globally, each an ML-DSA-65 public key (2604 base64 characters); an Ed25519 entry never matches. Read fresh per query, so rotation needs no restart. The badge also counts the built-in official publisher key, so a first-party plugin that verified against it earns the badge with nothing configured; once that key is revoked the plugin is no longer verified and the badge goes. See <a href="../../architecture/security/plugin-trust/">plugin trust</a></td>
@@ -1602,13 +1598,12 @@ an old install.</li>
 </tbody>
 </table></div>
 <h3 id="the-pool-processes">The pool processes</h3>
-<p>Every pool is a process that dials the backend with the token the panel showed
-it: the chart runs it as a Deployment, <code>docker-compose.plugin-pool.yml</code> runs it as the service <code>plugin-pool</code> (<a href="../plugin-pools/#the-pool-of-the-compose-stack">plugin
-pools</a>), and a developer runs it as a second command
-(<a href="../../development/getting-started/#running-the-backend-from-source">getting started</a>). The chart's pools are set up as
-described in <a href="../helm-values/#plugin-pools">the chart's plugin pools</a>; a pool you run yourself is described in <a href="../plugin-pools/">plugin
-pools</a>, and of these settings only <code>Plugins:Pools:EgressProxy</code> concerns it. What a plugin of a pool
-shares with the backend is in
+<p>Every pool is a Reeve application that the workload provider runs and that dials the backend with the token Reeve
+generated for it (<a href="../plugin-pools/#where-reeve-runs-a-pool">where Reeve runs a pool</a>). Its image is the product image
+<code>plugin-pool</code> (<code>Workloads:ProductImages:Components:plugin-pool</code>, <a href="../workloads-configuration/">workloads
+configuration</a>), and of the settings below only <code>Plugins:Pools:EgressProxy</code> concerns where
+it runs. <code>Managed:Pools</code> is refused at start: a pool is deployed only in the Pools tab. What a plugin of a pool shares
+with the backend is in
 <a href="../../architecture/security/plugin-trust/#what-a-plugin-of-the-default-pool-shares-with-the-backend">plugin trust</a>.</p>
 <p>The pool process runs in a container of its own, so its memory is bounded by that container, and a pooled plugin that
 leaks memory ends the pool and not the replica (<a href="../requirements/#sizing">sizing</a>). Every native plugin type placed in a
@@ -1616,8 +1611,7 @@ pool shares its process, and the process is the unit of isolation: the backend a
 or the scope, so one pooled plugin can reach another's tokens, configuration, egress grant and leases, and set its OAuth
 refresh context (<a href="../../architecture/plugins/#the-pool-process-is-the-unit-of-isolation">why</a>).</p>
 <p>No health check reads the pool process: a replica whose pool is not connected stays ready
-(<a href="../observability/#health-checks">the signals to watch instead</a>). A pool can keep a file that says its handshake was
-accepted (<a href="../plugin-pools/#settings-of-the-pool"><code>REEVE_POOL_READY_FILE</code></a>); the backend does not read it.</p>
+(<a href="../observability/#health-checks">the signals to watch instead</a>).</p>
 <p>Each replica runs the egress proxy of its pools. Every pool dials the proxy's one listener, so a plugin of a pool that
 holds <code>http.outbound</code> needs <code>Plugins:Pools:EgressProxy</code>. The listener exists only when <code>Plugins:Pools:EgressProxy</code> is
 set (below). A failure to bind it fails the start of the host. See <a href="../../architecture/security/network-egress/#egress-of-a-pooled-plugin">egress of a pooled
@@ -1634,7 +1628,7 @@ plugin</a>.</p>
 <tr>
 <td><code>Plugins:Pools:Default:Token</code></td>
 <td>not read</td>
-<td>Refused at start while set, also as <code>_FILE</code> or <code>_REF</code>: the backend takes no pool token from configuration. Every pool is created in the panel, which shows its token once, and <code>Plugins:Pools:Default:RequiredProcesses</code> is refused in the same way (<a href="../upgrading/#pools-are-created-in-the-panel">upgrading</a>)</td>
+<td>Refused at start while set, also as <code>_FILE</code> or <code>_REF</code>: the backend takes no pool token from configuration. Every pool is deployed in the panel, and Reeve generates and keeps its token. <code>Plugins:Pools:Default:RequiredProcesses</code> is refused in the same way (<a href="../upgrading/#plugin-pools-are-reeve-applications">upgrading</a>)</td>
 </tr>
 <tr>
 <td><code>Plugins:Pools:EgressProxy:ListenAddress</code></td>
@@ -1644,7 +1638,7 @@ plugin</a>.</p>
 <tr>
 <td><code>Plugins:Pools:EgressProxy:Port</code></td>
 <td>unset</td>
-<td>The port of the listener, 1 to 65535, and the port the pools are told to dial. It must be free on <code>ListenAddress</code> and must not be the backend's own port, and a Compose port mapping or a Kubernetes Service has to map it to the same number. The value 0 lets the system choose the port and is accepted only with a loopback <code>ListenAddress</code> such as <code>127.0.0.1</code>, for a pool that runs on the backend's own host, as in a developer's run; the pools are told the port that was bound</td>
+<td>The port of the listener, 1 to 65535, and the port the pools are told to dial. It must be free on <code>ListenAddress</code> and must not be the backend's own port, and a Compose port mapping or a Kubernetes Service has to map it to the same number. The value 0 lets the system choose the port and is accepted only with a loopback <code>ListenAddress</code> such as <code>127.0.0.1</code>, which no pool container reaches; the pools are told the port that was bound</td>
 </tr>
 <tr>
 <td><code>Plugins:Pools:EgressProxy:AdvertisedHost</code></td>
@@ -1663,14 +1657,12 @@ counts as a failed boot toward safe mode. The options are read once, so a change
 pool gets no proxy: a plugin of a pool that holds <code>http.outbound</code> fails its start with <code>egress_proxy_not_configured</code>;
 the backend's log and the instance's health show the text, which names the section, and not the code (<a href="../troubleshooting/#a-pool-or-assignment-refusal">what to
 do</a>); the request that assigns such a type to the pool is refused with
-the same code before anything changes (a type declared under <code>Managed:Pools</code> is written without that request, and its
-starts fail with the code until the section is set and the backend restarts), and this holds for a pool placed in the
-backend's own network namespace too, which needs the section with a loopback <code>ListenAddress</code> and <code>AdvertisedHost</code>. In
+the same code before anything changes. In
 safe mode the listener is not started. A clustered host takes the section on every replica, each advertising its own
 address. The listener has no authentication of its own beyond the per-binding password, so the port must be reachable
 from the pools' network only. The hop is not encrypted: the binding's credentials, every destination host name and port
-and the whole request and answer of a plain-HTTP target cross it in clear, and TLS on <code>REEVE_POOL_URL</code> does not cover
-this port. See the limitation on reaching the network through the proxy in <a href="../../architecture/security/known-limitations/">known
+and the whole request and answer of a plain-HTTP target cross it in clear, and TLS on the pool's gateway URL does not
+cover this port. See the limitation on reaching the network through the proxy in <a href="../../architecture/security/known-limitations/">known
 limitations</a>, and <a href="../plugin-pools/#network-egress-of-a-pool">plugin
 pools</a>.</p>
 <p><strong>What a pooled plugin carries.</strong> Every native plugin type runs in the pool. A pooled plugin has the baseline host
@@ -2358,8 +2350,8 @@ without a restart; a missing or unknown time-zone id falls back to UTC with a wa
 coordinates: while the home has no location (<code>latitude</code> and <code>longitude</code> are <code>null</code>) the trigger waits, never computed
 for the wrong place, and it plans again as soon as the home settings change; System status shows <code>home.location_missing</code>
 meanwhile.</p>
-<p><code>workflows.scripting</code> compiles and runs arbitrary code in-process with full host privileges and is granted to
-administrators alone. <strong>Treat it as equivalent to deploy access on the host.</strong> In-process sandboxing is not possible;
+<p><code>workflows.scripting</code> compiles and runs arbitrary code in the <code>csharp-script</code> plugin's pool, with the plugin's own
+grants and the workflow owner's permissions through the script host, and is granted to administrators alone. <strong>Treat it as equivalent to deploy access on the host.</strong> In-process sandboxing is not possible;
 the privilege level is the control. The automation model is in
 <a href="../../architecture/automation/">automation</a> and the blocks in
 <a href="../../reference/automation-and-workflows/">automation and workflows</a>.</p>
@@ -2473,11 +2465,6 @@ they worked.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>Features:MatterBridge</code></td>
-<td><code>false</code></td>
-<td>Shows the Matter bridge entry in the application. Client feature flags describe what is deployed, not permissions</td>
-</tr>
-<tr>
 <td><code>BabyMonitor:Enabled</code></td>
 <td><code>false</code></td>
 <td>See <a href="#baby-monitor">baby monitor</a></td>
@@ -2580,8 +2567,8 @@ broker works. The plugin derives its client id from the replica id
 host list and address check do not apply to it.</p>
 <h2 id="the-matter-bridge">The Matter bridge</h2>
 <p>The Matter bridge is a separate container that exposes Reeve's devices to Apple Home, Google Home, Amazon Alexa
-and Home Assistant as one Matter bridge node. Its backend settings, its own environment and its Helm values are
-in <a href="../matter-bridge/#settings-reference">Matter bridge</a>; how it works is in
+and Home Assistant as one Matter bridge node. Reeve deploys it as an application; its parameters and its own
+environment are in <a href="../matter-bridge/#settings-reference">Matter bridge</a>; how it works is in
 <a href="../../reference/matter-bridge/">the Matter bridge reference</a>.</p>
 <h2 id="cameras-and-media">Cameras and media</h2>
 <h3 id="camera-media">Camera media</h3>
@@ -2638,10 +2625,11 @@ viewer that cannot is served by the media plane, which answers with its own addr
 plane for a camera the plane carries. There is no TURN relay to operate: the plane does the multiplexing. The
 signalling path is in <a href="../../architecture/camera-webrtc-signalling/">camera WebRTC signalling</a>.</p>
 <h3 id="the-shared-media-plane">The shared media plane</h3>
-<p>Off unless deployed. <code>Cameras:MediaPlane</code> tells the backend where the optional shared media server (MediaMTX) is;
-the server itself is deployed by the chart or the Compose profile. Every setting, with its default, is in
-<a href="../media-plane/#backend-settings">Media plane</a>; how the plane works is in
-<a href="../../reference/media-plane/">the media plane reference</a>.</p>
+<p>Off unless deployed. The optional shared media server is the <code>media-plane</code> application, which Reeve deploys from
+Integrations, Media Plane and finds on its own (<a href="../media-plane/">Media plane</a>). <code>Cameras:MediaPlane</code> keeps only the
+settings of a backend replica: the viewers' STUN list, the replica's ingest address and three tuning values. They are
+listed, with the settings the backend refuses at start, in
+<a href="../../reference/media-plane/#backend-settings">the media plane reference</a>.</p>
 <h2 id="the-compose-stack">The Compose stack</h2>
 <p>The Compose stack lives in <code>deploy/</code>. <code>docker-compose.yml</code> is the base; overlays are added with further <code>-f</code> flags.
 How to bring it up is in <a href="../deployment/">deployment</a>.</p>
@@ -2761,46 +2749,10 @@ default may be left out.</p>
 <td>Seeds demo content; <code>deploy/demo.env.example</code> turns it on</td>
 </tr>
 <tr>
-<td><code>MATTER_BRIDGE_WORKLOAD_TOKEN</code></td>
-<td>empty</td>
-<td><code>MatterBridge__WorkloadToken</code> and the bridge's <code>REEVE_WORKLOAD_TOKEN</code></td>
-<td>The bridge's token. Set it together with <code>FEATURES_MATTER_BRIDGE</code> and the <code>matter-bridge</code> profile</td>
-</tr>
-<tr>
-<td><code>FEATURES_MATTER_BRIDGE</code></td>
-<td><code>false</code></td>
-<td><code>Features__MatterBridge</code></td>
-<td>Shows the bridge in the application</td>
-</tr>
-<tr>
-<td><code>CAMERAS_MEDIA_PLANE_ENABLED</code></td>
-<td><code>false</code></td>
-<td><code>Cameras__MediaPlane__Enabled</code></td>
-<td>Turn on with the <code>media-plane</code> profile</td>
-</tr>
-<tr>
-<td><code>CAMERAS_MEDIA_PLANE_PASSWORD</code></td>
-<td>empty</td>
-<td><code>Cameras__MediaPlane__Password</code> and the plane's <code>reeve</code> account</td>
-<td>The plane credential; mind MediaMTX's character set (<a href="../media-plane/#deploying-it">the shared media plane</a>)</td>
-</tr>
-<tr>
-<td><code>CAMERAS_MEDIA_PLANE_INGEST_SECRET</code></td>
-<td>empty</td>
-<td><code>Cameras__MediaPlane__IngestSecret</code></td>
-<td>Enables ingest of cameras the plane cannot dial</td>
-</tr>
-<tr>
-<td><code>CAMERAS_MEDIA_PLANE_READ_TIMEOUT_SECONDS</code></td>
-<td><code>14</code></td>
-<td>the plane's three timeouts and <code>Cameras__MediaPlane__PlaneReadTimeout</code></td>
-<td>Whole seconds, at most about 16</td>
-</tr>
-<tr>
-<td><code>CAMERAS_MEDIA_PLANE_VIEWER_STUN_URL_0</code>, <code>_1</code></td>
+<td><code>CAMERAS_VIEWER_STUN_URL_0</code>, <code>_1</code></td>
 <td>empty</td>
 <td><code>Cameras__MediaPlane__ViewerStunUrls__0</code>, <code>__1</code></td>
-<td>STUN servers for viewers outside the LAN; enable the same block in <code>mediamtx/mediamtx.yml</code></td>
+<td>STUN servers handed to viewers' browsers, for viewers outside the LAN with the media plane; set <code>stunUrls</code> on the plane too (<a href="../media-plane/#viewers-outside-the-home">viewers outside the home</a>)</td>
 </tr>
 <tr>
 <td><code>VIRTUAL_DEVICES_BASE_URL</code></td>
@@ -2851,22 +2803,10 @@ default may be left out.</p>
 <td></td>
 </tr>
 <tr>
-<td><code>REEVE_POOL_ID</code></td>
-<td>none; required by <code>docker-compose.plugin-pool.yml</code></td>
-<td>the pool container's <code>REEVE_POOL_ID</code></td>
-<td>The id of the plugin pool the overlay runs, as created in the panel. The token is never set here: it is the file <code>secrets/plugin-pool-token</code> (<a href="../plugin-pools/#run-it-beside-the-backends-compose-stack">plugin pools</a>)</td>
-</tr>
-<tr>
-<td><code>REEVE_POOL_GATEWAY_URL</code></td>
-<td><code>http://backend:8080</code></td>
-<td>the pools' <code>REEVE_POOL_URL</code></td>
-<td>The address the pool of the Compose files dials. With <code>docker-compose.multi.yml</code> set it to <code>http://balancer:8080</code> so a pool reaches any backend (<a href="../running-multiple-replicas/#plugin-pools">running multiple replicas</a>)</td>
-</tr>
-<tr>
 <td><code>REEVE_POOL_EGRESS_PORT</code></td>
 <td><code>1080</code></td>
 <td><code>Plugins__Pools__EgressProxy__Port</code></td>
-<td>The port of each backend's egress proxy for the pools, in <code>docker-compose.yml</code>, <code>docker-compose.multi.yml</code> and so for the pool of <code>docker-compose.plugin-pool.yml</code>. The port is published on no host interface. The pool host's own variables (<code>REEVE_POOL_URL</code>, <code>REEVE_POOL_TOKEN_FILE</code>, <code>REEVE_POOL_FILES_DIR</code>) are in <a href="../plugin-pools/#settings-of-the-pool">plugin pools</a></td>
+<td>The port of each backend's egress proxy for the pools, in <code>docker-compose.yml</code> and <code>docker-compose.multi.yml</code>. The port is published on no host interface. What Reeve gives a pool's workload is in <a href="../plugin-pools/#settings-of-the-pool">plugin pools</a></td>
 </tr>
 <tr>
 <td><code>DATABASE__POOL__MAXSIZE</code></td>
@@ -2905,42 +2845,6 @@ default may be left out.</p>
 <td>The one port to publish. Publish the frontend, never the backend: plugin pages embedded in the application need one origin</td>
 </tr>
 <tr>
-<td><code>MATTER_BRIDGE_NETWORK_MODE</code></td>
-<td><code>host</code></td>
-<td>the bridge's network mode</td>
-<td>mDNS is link-local, so commissioning needs the host network</td>
-</tr>
-<tr>
-<td><code>MATTER_BRIDGE_GATEWAY_URL</code></td>
-<td><code>ws://127.0.0.1:&lt;BACKEND_PORT&gt;/ws/workloads/&lt;bridge instance id&gt;</code></td>
-<td>the bridge's <code>REEVE_GATEWAY_URL</code></td>
-<td>Under host networking the bridge reaches the backend's loopback publish</td>
-</tr>
-<tr>
-<td><code>MATTER_BRIDGE_BACKEND_URL</code></td>
-<td><code>http://127.0.0.1:&lt;BACKEND_PORT&gt;</code></td>
-<td>the bridge's <code>REEVE_BACKEND_URL</code></td>
-<td>Service names do not resolve under host networking</td>
-</tr>
-<tr>
-<td><code>MATTER_BRIDGE_SPEC_HASH</code></td>
-<td><code>matter-bridge</code></td>
-<td>the bridge's <code>REEVE_SPEC_HASH</code></td>
-<td></td>
-</tr>
-<tr>
-<td><code>MATTER_BRIDGE_MEDIA_PORT</code></td>
-<td><code>5541</code></td>
-<td>the bridge's media port</td>
-<td></td>
-</tr>
-<tr>
-<td><code>MATTER_BRIDGE_HEALTH_PORT</code></td>
-<td><code>8090</code></td>
-<td>the bridge's health port</td>
-<td>Kept off 8080 and 8081, which the backend's publishes take on the host network</td>
-</tr>
-<tr>
 <td><code>SECRET_PROVIDER_ID</code>, <code>SECRET_PROVIDER_ADDRESS</code>, <code>SECRET_PROVIDER_KV_MOUNT</code>, <code>SECRET_PROVIDER_ALLOWED_PREFIX</code></td>
 <td>none</td>
 <td><code>SecretProviders__0__*</code> in the secret-provider overlay</td>
@@ -2974,35 +2878,15 @@ on port 5433, Redis on 6380 and the test broker fixture on 1884. <code>deploy/de
 <tbody>
 <tr>
 <td><code>docker-compose.yml</code></td>
-<td>The base stack: TimescaleDB, Redis, the backend and the frontend, plus the <code>matter-bridge</code> and <code>media-plane</code> profiles</td>
+<td>The base stack: TimescaleDB, Redis, the backend and the frontend. The Matter bridge and the media plane are not part of it: Reeve deploys them as applications (<a href="../matter-bridge/#deploying-it">Matter bridge</a>, <a href="../media-plane/#deploying-it">media plane</a>), the bridge through the Docker workloads overlay or, without it, the Manual provider, and the media plane only through the Docker workloads overlay</td>
 </tr>
 <tr>
 <td><code>docker-compose.docker-workloads.yml</code></td>
-<td>Opt-in. Gives the backend the Docker socket, the socket's group (<code>DOCKER_GID</code>) and the <code>reeve-workloads</code> network, so the Docker workload provider can run sidecars. Root on the host; single backend only. See <a href="../deployment/#the-docker-socket">the Docker socket</a></td>
-</tr>
-<tr>
-<td><code>docker-compose.matter-bridge-secrets.yml</code></td>
-<td>Reads the bridge token from <code>secrets/matter-bridge-workload-token</code> instead of <code>.env</code>, for both <code>MatterBridge__WorkloadToken_FILE</code> and the bridge's <code>REEVE_WORKLOAD_TOKEN_FILE</code></td>
-</tr>
-<tr>
-<td><code>docker-compose.matter-dac-key-secrets.yml</code></td>
-<td>Supplies the bridge's production attestation key as <code>MATTER_DAC_KEY_FILE</code></td>
-</tr>
-<tr>
-<td><code>docker-compose.media-plane-secrets.yml</code></td>
-<td>Reads the plane password and ingest secret from files (<code>Cameras__MediaPlane__Password_FILE</code>, <code>IngestSecret_FILE</code>). MediaMTX itself takes no <code>_FILE</code> form, so the plane's own copy stays an environment value</td>
-</tr>
-<tr>
-<td><code>docker-compose.plugin-pool.yml</code></td>
-<td>Opt-in. The plugin pool of the stack (the service <code>plugin-pool</code>), beside the backend, on the stack's default network, which the backend waits for when it stops. Reads <code>REEVE_POOL_ID</code> from <code>.env</code> and the pool's token from <code>secrets/plugin-pool-token</code>. Combines with the multi-replica overlay; set <code>REEVE_POOL_GATEWAY_URL</code> then</td>
+<td>Opt-in. Gives the backend the Docker socket, the socket's group (<code>DOCKER_GID</code>) and the <code>reeve-workloads</code> network, so the Docker workload provider can run sidecars and plugin pools, and advertises the egress proxy there as <code>reeve-backend</code>. Root on the host; single backend only. See <a href="../deployment/#the-docker-socket">the Docker socket</a></td>
 </tr>
 <tr>
 <td><code>docker-compose.multi.yml</code></td>
-<td>Three backend replicas behind a balancer. Each has its own egress proxy address and holds no pool token; see <a href="../running-multiple-replicas/">running multiple replicas</a></td>
-</tr>
-<tr>
-<td><code>docker-compose.multi.profile-secrets.yml</code></td>
-<td>The bridge token and media-plane secret files for <code>backend2</code> and <code>backend3</code> of the multi-replica overlay</td>
+<td>Three backend replicas behind a balancer. Each has its own egress proxy address; see <a href="../running-multiple-replicas/">running multiple replicas</a></td>
 </tr>
 <tr>
 <td><code>docker-compose.secret-providers.yml</code></td>
@@ -3022,7 +2906,7 @@ on port 5433, Redis on 6380 and the test broker fixture on 1884. <code>deploy/de
 </tr>
 <tr>
 <td><code>docker-compose.e2e.yml</code>, <code>docker-compose.roll.yml</code></td>
-<td>End-to-end and rolling-update test harnesses. They show working examples of a plain-HTTP registry (<code>host:port</code> in both <code>Repositories:AllowedHosts</code> and <code>Repositories:PlainHttpRegistries</code>); <code>docker-compose.roll.yml</code> also shows a <code>PrivateHost</code> entry under <code>Managed:Egress</code></td>
+<td>End-to-end and rolling-update test harnesses. <code>docker-compose.e2e.yml</code> shows a working example of a plain-HTTP registry (<code>host:port</code> in both <code>Repositories:AllowedHosts</code> and <code>Repositories:PlainHttpRegistries</code>)</td>
 </tr>
 <tr>
 <td><code>docker-compose.observation.yml</code></td>
@@ -3038,8 +2922,8 @@ own replica ids, plugin volumes and ports (8081, 8082) and the Manual workload p
 <code>WORKLOADS_OBSERVATION_POLL_MS</code>, <code>WORKLOADS_OBSERVATION_FOLLOWER_POLL_MS</code> (100 ms) and checkpoint interval (5 s) are
 test values; the product defaults are 250 ms and 60 s.</p>
 <h3 id="secret-files">Secret files</h3>
-<p><code>scripts/bootstrap-secrets.sh</code> creates the first seven files below in a directory only its owner can enter and never
-replaces an existing file. You create the Matter bridge and media-plane files yourself.</p>
+<p><code>scripts/bootstrap-secrets.sh</code> creates the files below in a directory only its owner can enter and never
+replaces an existing file.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -3072,14 +2956,6 @@ replaces an existing file. You create the Matter bridge and media-plane files yo
 <td><code>secrets/cluster-ask-key</code></td>
 <td><code>Cluster__Redis__AskAuthenticationKey_FILE</code>, the key that authenticates requests between replicas</td>
 </tr>
-<tr>
-<td><code>secrets/matter-bridge-workload-token</code></td>
-<td>With the bridge secrets overlays</td>
-</tr>
-<tr>
-<td><code>secrets/cameras-media-plane-password</code>, <code>secrets/cameras-media-plane-ingest-secret</code></td>
-<td>With the media-plane secrets overlays</td>
-</tr>
 </tbody>
 </table></div>
 <p>Moving these values to a secret store is in <a href="../secrets/">secrets</a>.</p>
@@ -3108,22 +2984,9 @@ replaces an existing file. You create the Matter bridge and media-plane files yo
 <td><code>frontend</code></td>
 <td>Built from <code>frontend/</code>; nginx serves the application and proxies <code>/api</code> and <code>/hubs</code> to the backend (camera sockets live under <code>/api</code>). Health check <code>/healthz</code>, memory limit 64 MiB</td>
 </tr>
-<tr>
-<td><code>matter-bridge</code> (profile <code>matter-bridge</code>)</td>
-<td>Built from <code>services/matter-bridge/Dockerfile</code>, like the backend. Host networking, no <code>sysctls</code> (runc refuses them under host networking with exit 125; enable IPv6 on the host instead), memory limit 512 MiB. Fabric state lives on the <code>matter-bridge-fabric</code> volume: losing it means commissioning every ecosystem again</td>
-</tr>
-<tr>
-<td><code>media-plane</code> (profile <code>media-plane</code>)</td>
-<td><code>bluenviron/mediamtx:1.21.4</code>, pinned because the backend's behaviour is verified against it. <code>mediamtx/mediamtx.yml</code> mounted read-only, the <code>reeve</code> account from <code>MTX_AUTHINTERNALUSERS_0_*</code>, the three timeouts from <code>CAMERAS_MEDIA_PLANE_READ_TIMEOUT_SECONDS</code>, port 8189 over UDP and TCP, user 1000:1000, read-only root, all capabilities dropped. It has no health check</td>
-</tr>
-<tr>
-<td><code>media-remux</code> (profile <code>media-plane</code>)</td>
-<td><code>alexxit/go2rtc:1.9.15</code> in the plane's network namespace (<code>network_mode: service:media-plane</code>). Its seed file is copied into a tmpfs <code>/config</code> owned by uid 1000</td>
-</tr>
 </tbody>
 </table></div>
-<p>Volumes: <code>postgres-data</code>, <code>redis-data</code>, <code>matter-bridge-fabric</code> and
-<code>reeve-plugins</code>. The Docker workload provider puts every workload on the <code>reeve-workloads</code> bridge network, which the
+<p>Volumes: <code>postgres-data</code>, <code>redis-data</code> and <code>reeve-plugins</code>. The Docker workload provider puts every workload on the <code>reeve-workloads</code> bridge network, which the
 Docker workloads overlay declares.</p>
 <p><strong>The Docker socket is root on the host.</strong> The base backend has no socket and no docker group, and Automatic then
 resolves to the Manual provider. <code>docker-compose.docker-workloads.yml</code> mounts <code>/var/run/docker.sock</code> and joins the
@@ -3131,8 +2994,6 @@ socket's group (<code>DOCKER_GID</code>) so the Docker workload provider can run
 process can then start a privileged container. Add it only when you run workloads on Docker; see
 <a href="../deployment/#the-docker-socket">the Docker socket</a>.</p>
 <h2 id="configuration-files">Configuration files</h2>
-<p>The media plane's <code>mediamtx/mediamtx.yml</code> and <code>mediamtx/go2rtc.yaml</code> are in
-<a href="../media-plane/#configuration-files">Media plane</a>.</p>
 <h3 id="balancernginxconf"><code>balancer/nginx.conf</code></h3>
 <p>The balancer of the multi-replica overlay. It round-robins with no session affinity, resolves replicas through
 Docker's DNS (<code>resolver 127.0.0.11 valid=5s</code>) and never marks a replica down (<code>max_fails=0</code>). A request that fails to
@@ -3317,7 +3178,7 @@ list item.</p>
 <tr>
 <td><code>securityContext.readOnlyRootFilesystem</code></td>
 <td><code>true</code></td>
-<td>Read-only root. The chart mounts <code>emptyDir</code> volumes at the writable paths: <code>/tmp</code> on the backend (also the WASM plugin compile cache, <code>XDG_CACHE_HOME=/tmp/.cache</code>, overridable through <code>backend.extraEnv</code>); <code>/tmp</code> (the PID file) and <code>/var/cache/nginx</code> (which also holds the server config the frontend image renders at start) on the frontend.</td>
+<td>Read-only root. The chart mounts <code>emptyDir</code> volumes at the writable paths: <code>/tmp</code> on the backend; <code>/tmp</code> (the PID file) and <code>/var/cache/nginx</code> (which also holds the server config the frontend image renders at start) on the frontend.</td>
 </tr>
 <tr>
 <td><code>securityContext.seccompProfile.type</code></td>
@@ -3390,16 +3251,6 @@ list item.</p>
 <td><code>resources.frontend.requests.{cpu,memory}</code></td>
 <td><code>100m</code>, <code>128Mi</code></td>
 <td>Frontend requests.</td>
-</tr>
-<tr>
-<td><code>resources.adapters.limits.{cpu,memory}</code></td>
-<td><code>500m</code>, <code>256Mi</code></td>
-<td>Shared default for chart-rendered adapter pods. The Matter bridge has its own (<code>adapters.matterBridge.resources</code>).</td>
-</tr>
-<tr>
-<td><code>resources.adapters.requests.{cpu,memory}</code></td>
-<td><code>50m</code>, <code>64Mi</code></td>
-<td>Shared adapter requests.</td>
 </tr>
 </tbody>
 </table></div>
@@ -3498,11 +3349,9 @@ read-only and passed to the backend as <code>&lt;Setting&gt;_FILE</code>.</p>
 </tbody>
 </table></div>
 <p>Auxiliary credentials use a <code>*Source</code> object that takes one of <code>value</code>, <code>existingSecret</code>, <code>externalSecret</code> or
-<code>file</code>. A provider <code>ref</code> is refused for them, because another consumer (the bridge, MediaMTX, the
-Prometheus scraper) must read the same value and does not resolve provider references: <code>redis.external.passwordSource</code>,
-<code>redis.builtin.passwordSource</code> (which also refuses <code>file</code>),
-<code>adapters.matterBridge.workloadTokenSource</code>, <code>adapters.matterBridge.dacKeySource</code>,
-<code>cameras.mediaPlane.auth.passwordSource</code>, <code>cameras.mediaPlane.ingest.secretSource</code> and <code>metrics.bearerTokenSource</code>.</p>
+<code>file</code>. A provider <code>ref</code> is refused for them, because another consumer (Redis, the Prometheus scraper) must read the
+same value and does not resolve provider references: <code>redis.external.passwordSource</code>,
+<code>redis.builtin.passwordSource</code> (which also refuses <code>file</code>) and <code>metrics.bearerTokenSource</code>.</p>
 <p>Startup secret references are resolved before the backend listens. Transient provider outages are retried for
 <code>backend.secretReferenceTimeoutSeconds</code>; past it the process exits and the pod restarts into <code>CrashLoopBackOff</code>
 until the provider returns. An invalid reference, an access denial or a TLS validation failure stops the
@@ -3914,8 +3763,8 @@ unless it speaks PROXY protocol to the controller, and so does a cloud load bala
 </tr>
 <tr>
 <td><code>pools</code></td>
-<td><code>[]</code></td>
-<td>The plugin pools the chart runs: one Deployment of one replica per entry and, for <code>token</code>, a Secret. An entry is <code>id</code> (the id of a pool created in the panel or in managed configuration) and exactly one of <code>token</code> (the token the panel showed; the backend reads no pool token from its configuration) and <code>existingSecret</code> (<code>name</code> and <code>key</code>), and may set <code>extraEnv</code> (the pool container's environment, rendered last so it wins; the pool gets none of <code>backend.extraEnv</code>, so a <code>DOTNET_*</code> setting goes here), <code>resources</code> (a request of <code>100m</code> and <code>256Mi</code> and no limit when absent; never taken from <code>resources.backend</code>), <code>hostNetwork</code> (which also sets <code>dnsPolicy: ClusterFirstWithHostNet</code>), <code>nodeSelector</code>, <code>tolerations</code> and <code>affinity</code>. The panel chooses the default pool; the chart has no setting for it, and <code>defaultPool</code> fails the render. Pools render with any number of backend replicas. See <a href="../helm-values/#plugin-pools">Plugin pools</a>.</td>
+<td>unset</td>
+<td>Refused: the chart runs no plugin pool. Reeve deploys each pool through the Kubernetes workload provider from the Pools tab; any <code>pools</code> value, an empty list included, and <code>defaultPool</code> fail the render. See <a href="../helm-values/#plugin-pools">Plugin pools</a>.</td>
 </tr>
 </tbody>
 </table></div>
@@ -4289,8 +4138,9 @@ artefacts again and deploy them). Npgsql, Redis, Kubernetes, Docker and the Loki
 </table></div>
 <h3 id="cameras-cameras-cameramotion">Cameras (<code>cameras</code>, <code>cameraMotion</code>)</h3>
 <p>Live view over WebRTC needs nothing here on a home network. The media plane is what an installation adds when a
-viewer outside the LAN, or a camera whose workload has no reachable address, has to work. Its <code>cameras.mediaPlane</code>
-values are in <a href="../media-plane/#helm-chart-values-camerasmediaplane">Media plane</a>. See
+viewer outside the LAN, or a camera whose workload has no reachable address, has to work. It is an application Reeve
+deploys from Integrations, Media Plane, with its own parameters (<a href="../media-plane/">Media plane</a>); the chart only sets
+the backend's side. See
 <a href="../../architecture/camera-media/">camera media</a> and
 <a href="../../architecture/camera-webrtc-signalling/">WebRTC signalling</a>.</p>
 <div class="table-wrap"><table>
@@ -4302,6 +4152,11 @@ values are in <a href="../media-plane/#helm-chart-values-camerasmediaplane">Medi
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><code>cameras.viewerStunUrls</code></td>
+<td><code>[]</code></td>
+<td><code>Cameras__MediaPlane__ViewerStunUrls__&lt;i&gt;</code>: the STUN servers handed to viewers' browsers, each <code>stun:&lt;host or IP&gt;[:&lt;port&gt;]</code>; the backend drops an entry that is not, with a warning. Empty turns viewer STUN and candidate trickle off, whatever the plane's <code>stunUrls</code> says (<a href="../media-plane/#viewers-outside-the-home">viewers outside the home</a>). The chart also sets <code>Cameras__MediaPlane__IngestAddress</code> to each backend pod's own IP.</td>
+</tr>
 <tr>
 <td><code>cameraMotion.ptzQuietSeconds</code></td>
 <td><code>10</code></td>
@@ -4454,10 +4309,9 @@ values are in <a href="../media-plane/#helm-chart-values-camerasmediaplane">Medi
 </tbody>
 </table></div>
 <p>See <a href="../observability/">observability</a>.</p>
-<h3 id="matter-bridge-adaptersmatterbridge">Matter bridge (<code>adapters.matterBridge</code>)</h3>
-<p>The bridge exposes Reeve's own devices to Apple Home, Google Home, Alexa and Home Assistant as one LAN Matter
-node, so it runs as exactly one instance. It owns no radio. Every <code>adapters.matterBridge</code> value is in
-<a href="../matter-bridge/#helm-chart-values-adaptersmatterbridge">Matter bridge</a>.</p>
+<h3 id="matter-bridge">Matter bridge</h3>
+<p>The chart does not deploy the Matter bridge. Reeve deploys it as an <a href="../matter-bridge/#deploying-it">application</a>
+through its Kubernetes workload provider, and the chart refuses any <code>adapters</code> value.</p>
 <h3 id="gitops-argocd">GitOps (<code>argocd</code>)</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -4471,7 +4325,7 @@ node, so it runs as exactly one instance. It owns no radio. Every <code>adapters
 <tr>
 <td><code>argocd.enabled</code></td>
 <td><code>false</code></td>
-<td>Declares that the chart is rendered by <code>helm template</code> (Argo CD), where <code>lookup</code> returns nothing and every generated secret would be minted anew on each sync. With it on, the render fails without <code>workloadTokenSource</code> (with the Matter bridge) and <code>cluster.ask.keySource</code>.</td>
+<td>Declares that the chart is rendered by <code>helm template</code> (Argo CD), where <code>lookup</code> returns nothing and every generated secret would be minted anew on each sync. With it on, the render fails without <code>cluster.ask.keySource</code>.</td>
 </tr>
 </tbody>
 </table></div>
@@ -4511,16 +4365,11 @@ or <code>redis.external</code> has both <code>password</code> and <code>existing
 is set without <code>configMap</code>;</li>
 <li><code>workloads.kubernetes.enabled</code> is on with <code>serviceAccount.create: false</code> and no <code>serviceAccount.name</code> (the
 backend would run as the namespace default account and every call would answer 403);</li>
-<li>the media plane is enabled with no password source, a username or password outside MediaMTX's character set,
-an unquoted numeric password, a host with a scheme, port or path, a non-numeric or colliding port, an
-<code>externalTrafficPolicy</code> other than <code>Cluster</code> or <code>Local</code> (or on a ClusterIP Service), a <code>stunUrls</code> or
-<code>viewerStunUrls</code> entry that is not a plain <code>stun:</code> URL, a <code>trackGatherTimeout</code> below <code>10s</code>, a
-<code>stunGatherTimeout</code> outside <code>1s</code>-<code>6s</code>, a <code>readTimeout</code> outside <code>10s</code>-<code>16s</code>, or ingest with no secret source;</li>
-<li>hardware encoding is half-built: <code>gpu.hostPath</code> without <code>gpu.enabled</code>, <code>gpu.enabled</code> without a device (no
-<code>hostPath</code> and no extended resource in <code>remux.resources.limits</code>), <code>hostPath</code> without <code>privileged: true</code> or
-<code>renderGroupId</code>, or an encoder other than <code>vaapi</code> with no <code>gpu.ffmpeg</code> entry;</li>
-<li><code>adapters.matterBridge.networkAttachment</code> is set with <code>hostNetwork: true</code>;</li>
-<li><code>argocd.enabled</code> with the bridge and no workload-token source;</li>
+<li>any <code>cameras.mediaPlane</code> value is set: the chart no longer deploys the media plane, which is an application
+(<a href="../media-plane/">Media plane</a>), or <code>backend.extraEnv</code> sets one of the <code>Cameras__MediaPlane__</code> settings the backend
+refuses (<a href="../../reference/media-plane/#refused-settings">refused settings</a>);</li>
+<li>any <code>adapters</code> value is set: the chart no longer deploys the Matter bridge;</li>
+<li>any <code>pools</code> value is set, an empty list included, or <code>defaultPool</code>: the chart runs no plugin pool;</li>
 <li><code>assetlinks.releaseFingerprint</code> is not 32 uppercase colon-separated hex pairs (lowercase <code>apksigner</code> output is
 refused too), <code>extraFingerprints</code> is set without <code>acknowledgeExtraSigningKeys</code>, without <code>ingress.tls</code>, or with a
 host that is not publicly resolvable, or an ingress annotation rewrites or redirects the request URI;</li>
@@ -4540,10 +4389,9 @@ host that is not publicly resolvable, or an ingress annotation rewrites or redir
 for <code>reeve.example.com</code> with <code>/</code>, <code>/api</code>, <code>/hubs</code>, <code>/ws/workloads</code> and <code>/ws/pools</code> and no <code>rewrite-target</code> annotation,
 <code>callbackBaseUrl: &quot;https://reeve.example.com&quot;</code>, and the JWT key, the bootstrap password and the OIDC state signing
 key taken from the <code>reeve-secrets</code> Secret. It sets no image tags.</li>
-<li><code>Chart.yaml</code>'s <code>appVersion</code> equals the host version in <code>backend/Directory.Build.props</code>. It also feeds the Matter bridge's default spec hash, so a version change restarts the
-bridge once.</li>
+<li><code>Chart.yaml</code>'s <code>appVersion</code> equals the host version in <code>backend/Directory.Build.props</code>.</li>
 <li><code>deploy/helm/package-chart.sh TAG OUTDIR</code> packages the chart for a release tag <code>vX.Y.Z</code>: <code>version</code> and
-<code>appVersion</code> become <code>X.Y.Z</code>, and the three image tags (backend, frontend, Matter bridge) stay empty, so each
+<code>appVersion</code> become <code>X.Y.Z</code>, and the two image tags (backend, frontend) stay empty, so each
 image defaults to the <code>appVersion</code>. A chart version therefore names its images, and you deploy a release by
 moving your pin to its chart version.</li>
 </ul>

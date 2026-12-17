@@ -87,6 +87,7 @@ GitHub
 <a href="../../architecture/plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
 <a href="../../architecture/integrations/" style="padding: 7px 12px; color: #475569">Integrations</a>
 <a href="../../architecture/workloads/" style="padding: 7px 12px; color: #475569">Workloads</a>
+<a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
 <a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
@@ -175,7 +176,7 @@ GitHub
 </ul>
 <h3 id="the-window-reeverollfrom">The window: <code>ReeveRollFrom</code></h3>
 <p>A build also carries <code>ReeveRollFrom</code>, the oldest host build it may serve beside. It is a plain <code>X.Y.Z</code> at or below the build's own core, and the build fails to compile otherwise. Empty means the exact build only. A build accepts every build whose version is at least its <code>ReeveRollFrom</code>, with build metadata ignored. The window has no upper bound.</p>
-<p>A release sets it with a <code>&lt;ReeveRollFrom&gt;</code> property in <code>backend/Directory.Build.props</code>, or with the <code>REEVE_ROLL_FROM</code> build argument of the backend Dockerfile, and states it in its <a href="../../changelog/">changelog</a> entry. Release 1.0.0 has no predecessor, leaves it unset, and runs only beside builds of its own version. Release 1.0.1 sets it to 1.0.0, so an upgrade from 1.0.0 rolls. Because 1.0.0 serves only beside its own build, going back from 1.0.1 to 1.0.0 is a full stop, and a 1.0.0 replica that restarts during that roll refuses until it is replaced. Release 1.1.0 sets it to 1.0.1, so an upgrade from 1.0.1 rolls, and so does going back to 1.0.1 while the floor stays at 1.0.1. Release 1.2.0 sets it to 1.1.0, so an upgrade from 1.1.0 rolls, and so does going back to 1.1.0. Release 1.3.0 sets it to 1.2.0, so an upgrade from 1.2.0 rolls, and so does going back to 1.2.0. The release that takes the plugin SDK as packages from its own repository sets it to its own core, so upgrading to it is a full stop (<a href="#the-plugin-sdk-comes-from-its-own-repository">the plugin SDK</a>).</p>
+<p>A release sets it with a <code>&lt;ReeveRollFrom&gt;</code> property in <code>backend/Directory.Build.props</code>, or with the <code>REEVE_ROLL_FROM</code> build argument of the backend Dockerfile, and states it in its <a href="../../changelog/">changelog</a> entry. Release 1.0.0 has no predecessor, leaves it unset, and runs only beside builds of its own version. Release 1.0.1 sets it to 1.0.0, so an upgrade from 1.0.0 rolls. Because 1.0.0 serves only beside its own build, going back from 1.0.1 to 1.0.0 is a full stop, and a 1.0.0 replica that restarts during that roll refuses until it is replaced. Release 1.1.0 sets it to 1.0.1, so an upgrade from 1.0.1 rolls, and so does going back to 1.0.1 while the floor stays at 1.0.1. Release 1.2.0 sets it to 1.1.0, so an upgrade from 1.1.0 rolls, and so does going back to 1.1.0. Release 1.3.0 sets it to 1.2.0, so an upgrade from 1.2.0 rolls, and so does going back to 1.2.0. The release that takes the plugin SDK as packages from its own repository sets it to its own core, so upgrading to it is a full stop (<a href="#the-plugin-sdk-comes-from-its-own-repository">the plugin SDK</a>). Release 1.5.0 sets it to its own core too, because the type forward between backends carries the run of a forwarded block, so upgrading to it is a full stop.</p>
 <p>A prerelease sorts below its own core, so a window at its own core would exclude the build itself. A prerelease of a full-stop release (1.4.0-rc.1 with <code>ReeveRollFrom</code> 1.4.0 in <code>Directory.Build.props</code>) is therefore built with an empty window: it starts only beside its own build, and upgrading to it, from it to the next prerelease or to the release is a full stop. It raises no version floor, so an older build started after it is not refused by the floor and would serve beside it: keep every replica of the previous release stopped, scaled to zero, while the prerelease runs. A <code>ReeveRollFrom</code> passed explicitly to the build at a prerelease's own core is still refused.</p>
 <p>Whether a release rolls follows from that window:</p>
 <ul>
@@ -189,10 +190,9 @@ GitHub
 <li>Back up retained workload volumes. Mark the claims worth keeping with the storage-retention annotation before the chart upgrade, or a pruning sync deletes them.</li>
 <li>Pin the release with a chart version from the registry, which fixes the chart and its images together, or with an image tag. Do not use <code>latest</code>. On a mutable tag with <code>imagePullPolicy: Always</code>, a pod re-created during the upgrade pulls whatever the tag points to by then.</li>
 <li>Check that no plugin update or install is running. While host builds are split, an install or update answers <code>409 host_builds_mixed</code>. One already running finishes or halts first (<a href="#a-plugin-update-that-halts">a plugin update that halts</a>).</li>
-<li>Plan to update the image of every <a href="../plugin-pools/#stops-upgrades-and-the-way-back">pool</a> together with the
-backend's. The pool Deployments of the chart and the Compose pool services run the image of the backend, <a href="#the-pools-of-the-chart">the chart
-roll</a> replaces them with the backends, and <a href="#compose">the Compose roll</a> recreates them before
-the backends.</li>
+<li>Expect each <a href="../plugin-pools/#updating-the-pools">pool</a> to be away while its image moves to the new build, which
+happens on its own as the new build applies its workload; a release that changes the pool's manifest also updates
+the pools, on its own unless the update needs more consent (<a href="#the-pools-during-a-roll">the pools during a roll</a>).</li>
 <li>Know which of your plugins have a release built on the Reeve SDK 1.4.0 or later, and what each plugin's publisher has
 released. This release <a href="#the-plugin-sdk-comes-from-its-own-repository">takes the plugin SDK as packages</a>: a plugin
 built before it is refused with <code>sdk_floor_missing</code> or <code>signature_retired</code> until you update it, and the upgrade is a
@@ -244,10 +244,10 @@ releases takes no release of a higher minor, so a plugin whose release raises th
 </tr>
 </tbody>
 </table></div>
-<p><strong>Pre-deploy workflow check.</strong> <code>dotnet Reeve.Api.dll --compilation-sweep</code> migrates, compiles every workflow's current and draft version under this host's block catalogue, prints those that do not compile, and exits without starting hosted services, so nothing runs a workflow. Blocks that WASM plugins provide register from a hosted service the sweep does not start, so a workflow that uses one reads as not compiling there. The sweep runs the start-up window check.</p>
+<p><strong>Pre-deploy workflow check.</strong> <code>dotnet Reeve.Api.dll --compilation-sweep</code> migrates, compiles every workflow's current and draft version under this host's block catalogue, prints those that do not compile, and exits without starting hosted services, so nothing runs a workflow. The sweep runs the start-up window check.</p>
 <p><strong>Plugin installs wait for the artifact store.</strong> While the plugin artifact store migrates, plugin approvals and installs answer 503. Rejecting an update is not blocked. It advances the baseline without installing.</p>
 <h3 id="plugin-signatures-move-to-ml-dsa-65">Plugin signatures move to ML-DSA-65</h3>
-<p>This release verifies plugin signatures with ML-DSA-65 only. It is a full stop: builds one release back read the key columns the migration drops and replaces, and the fields renamed from <code>publicKeyEd25519</code> to <code>publicKeyMlDsa65</code> (the repository REST contracts, a resource index's publisher block) carry the new name, which an older build does not read. A <code>Managed:TrustedKeys</code> entry keeps its <code>Key</code> setting, whose value must now be an ML-DSA-65 key. Replace Ed25519 keys in your own <code>Managed:TrustedKeys</code> with ML-DSA-65 keys (2604 base64 characters) in the same change that deploys this release, while the fleet is stopped: the build before it refuses an ML-DSA-65 key there and exits with code 78, and this release refuses an Ed25519 key the same way. In a resource index you publish, an older build ignores a publisher block without <code>publicKeyEd25519</code> and this release one without <code>publicKeyMlDsa65</code>, each with a sync warning, so the block may carry both fields across the upgrade. After the upgrade, trusted keys you added through the API are gone, a repository's pinned key that is the old official key is cleared, any other pinned Ed25519 key refuses that repository's releases (the repository's panel says so) until you pin an ML-DSA-65 key. A plugin release whose manifest carries an Ed25519 signature, at the top level or on any build, was signed before the SDK split with an algorithm Reeve no longer accepts. Reeve recognises it from the manifest text alone and refuses it with the reason <code>signature_retired</code>, whatever <code>Plugins:RequireSignature</code> says and whatever verdict was recorded for it: it does not load, it is not restored on a replica that lacks its files after a restart (the boot log names the reason and asks you to update the plugin), and this holds on every deployment shape, with or without a plugin volume, and for single-file and builds-list releases. Its recorded verdict is neither read nor rewritten to decide this. For a native plugin, an update check still treats the installed release as signed: a candidate that is unsigned, or that no trusted key verifies, raises <code>signature_dropped</code>, and auto-update parks it for your approval. WASM candidates are not covered by the update anomaly rules. A release with no <code>minSdkVersion</code> and no Ed25519 signature keeps <code>sdk_floor_missing</code>. The fix is to update the plugin to a release its publisher signed with ML-DSA-65, not to upgrade Reeve again.</p>
+<p>This release verifies plugin signatures with ML-DSA-65 only. It is a full stop: builds one release back read the key columns the migration drops and replaces, and the fields renamed from <code>publicKeyEd25519</code> to <code>publicKeyMlDsa65</code> (the repository REST contracts, a resource index's publisher block) carry the new name, which an older build does not read. A <code>Managed:TrustedKeys</code> entry keeps its <code>Key</code> setting, whose value must now be an ML-DSA-65 key. Replace Ed25519 keys in your own <code>Managed:TrustedKeys</code> with ML-DSA-65 keys (2604 base64 characters) in the same change that deploys this release, while the fleet is stopped: the build before it refuses an ML-DSA-65 key there and exits with code 78, and this release refuses an Ed25519 key the same way. In a resource index you publish, an older build ignores a publisher block without <code>publicKeyEd25519</code> and this release one without <code>publicKeyMlDsa65</code>, each with a sync warning, so the block may carry both fields across the upgrade. After the upgrade, trusted keys you added through the API are gone, a repository's pinned key that is the old official key is cleared, any other pinned Ed25519 key refuses that repository's releases (the repository's panel says so) until you pin an ML-DSA-65 key. A plugin release whose manifest carries an Ed25519 signature, at the top level or on any build, was signed before the SDK split with an algorithm Reeve no longer accepts. Reeve recognises it from the manifest text alone and refuses it with the reason <code>signature_retired</code>, whatever <code>Plugins:RequireSignature</code> says and whatever verdict was recorded for it: it does not load, it is not restored on a replica that lacks its files after a restart (the boot log names the reason and asks you to update the plugin), and this holds on every deployment shape, with or without a plugin volume, and for single-file and builds-list releases. Its recorded verdict is neither read nor rewritten to decide this. An update check still treats the installed release as signed: a candidate that is unsigned, or that no trusted key verifies, raises <code>signature_dropped</code>, and auto-update parks it for your approval. A release with no <code>minSdkVersion</code> and no Ed25519 signature keeps <code>sdk_floor_missing</code>. The fix is to update the plugin to a release its publisher signed with ML-DSA-65, not to upgrade Reeve again.</p>
 <h3 id="the-plugin-sdk-comes-from-its-own-repository">The plugin SDK comes from its own repository</h3>
 <p>The plugin SDK (<code>Reeve.PluginAbstractions</code>, <code>Reeve.PluginAuthoring</code>, <code>Reeve.Contracts</code> and the adapter protocol,
 packaging, deployment and observation libraries) is released from <a href="https://github.com/reeve-iot/reeve-sdk">its own
@@ -335,34 +335,43 @@ with the path type <code>Prefix</code> beside <code>/ws/workloads</code>. Withou
 connection still reaches the backend through the frontend's nginx, which proxies <code>/ws/pools/</code> with the long timeouts,
 but one hop further and under the ordinary timeouts of the first Ingress object in front of the frontend. An install
 that runs no pool needs nothing.</p>
-<h3 id="pools-are-created-in-the-panel">Pools are created in the panel</h3>
-<p>Every pool is a row of the panel, the default one included, and the backend takes no pool token from its own
-configuration. It refuses to start while <code>Plugins:Pools:Default:Token</code> (also as <code>Plugins__Pools__Default__Token_FILE</code>) or
-<code>Plugins:Pools:Default:RequiredProcesses</code> is set, and says so in the log. An install that ran with those settings:</p>
+<h3 id="plugin-pools-are-reeve-applications">Plugin pools are Reeve applications</h3>
+<p>A pool is an <a href="../plugin-pools/">application</a> of the type <code>plugin-pool</code> that Reeve deploys through its workload provider,
+with a token it generates and keeps. Nothing runs a pool by hand any more: <code>deploy/docker-compose.plugin-pool.yml</code> is
+gone, the chart refuses a <code>pools</code> value (<a href="../helm-values/#plugin-pools">the chart's plugin pools</a>), and the backend
+refuses to start while a <code>Managed:Pools</code> section is set. It also refuses to start while <code>Plugins:Pools:Default:Token</code>
+(also as <code>Plugins__Pools__Default__Token_FILE</code>) or <code>Plugins:Pools:Default:RequiredProcesses</code> is set. A pool row that
+Reeve did not deploy keeps its types, but its process can no longer connect: the gateway refuses it, and its card
+says so.</p>
+<p>A pool's workload has the parameters of the <code>plugin-pool</code> manifest and nothing else: the chart's per-pool
+<code>hostNetwork</code>, <code>nodeSelector</code>, tolerations, affinity, <code>extraEnv</code> and resources are gone, and a pool cannot be pinned
+to a node or given its devices. A native plugin that needs the node's network or hardware runs that part as a
+<a href="../../architecture/workloads/">workload</a> of its own.</p>
+<p>An install that ran pools of its own:</p>
 <ol>
-<li>Remove the settings (and the secret file or Secret that held the token), and remove <code>default-pool-token</code> from the
-Compose secrets you pass. <code>docker-compose.yml</code> runs no pool: run one with <code>docker-compose.plugin-pool.yml</code>.</li>
-<li>Start the backend. The log lists the native plugin types that are not in a pool, with one Warning. They do not run.</li>
-<li>In Settings &gt; Plugins &gt; Pools create a pool, copy its token into the pool's Secret or into
-<code>secrets/plugin-pool-token</code>, run its process (Compose: <code>docker-compose.plugin-pool.yml</code> with the id in
-<code>REEVE_POOL_ID</code>; chart: an entry of <code>pools</code>) and make the pool the default.</li>
-<li>Assign the types the start listed to the pool. Each one starts without a restart.</li>
+<li>Back up the database together with the Data Protection key ring: the pools' tokens are kept protected with it
+(<a href="../backup-and-restore/">backup and restore</a>).</li>
+<li>Configure a workload provider that can run a pool (<a href="../plugin-pools/#where-reeve-runs-a-pool">where Reeve runs a pool</a>):
+on a Compose install with one backend add <code>docker-compose.docker-workloads.yml</code>, on a Compose install with several
+backends the Manual provider (the Docker provider is refused with more than one backend), and on the chart the
+Kubernetes provider.</li>
+<li>Upgrade. Remove <code>docker-compose.plugin-pool.yml</code> from <code>-f</code> and <code>COMPOSE_FILE</code>, the chart's <code>pools</code> value and its token
+Secrets, <code>Managed:Pools</code> and the files of <code>deploy/secrets/</code> that held pool tokens, and stop the old pool containers.</li>
+<li>In Settings &gt; Plugins &gt; Pools deploy one pool for each old one, and make the new pool the default where the old one
+was.</li>
+<li>Move each old pool's types to its new pool, then delete the old rows. Each type starts in its new pool without a
+restart.</li>
 </ol>
 <p>With no pool, installing and updating a plugin from a repository is refused (<code>no_plugin_pool</code>). With pools and no default, a
 native install names its pool (<code>install_pool_required</code>). A plugin type stays in the pool it was placed in whichever pool
-is the default later (<a href="../plugin-pools/#a-type-that-is-in-no-pool">plugin pools</a>).</p>
-<p>The chart's part of the move, the Deployment of the pool, is in <a href="../helm-values/#plugin-pools">the chart's plugin pools</a>.
-A network policy of your own has to admit the pods with the component <code>plugin-pool</code> to the backend pods on 8080 and on
-<code>backend.poolEgressProxy.port</code> (default 1080), because every native plugin runs in a pool pod; without that rule every
-native plugin reads as not connected (<a href="../deployment/#network-policy">Network policy</a>).
-For Compose, take <code>docker-compose.default-pool.yml</code> out of <code>-f</code> and <code>COMPOSE_FILE</code> if you still name it: the file does not
-exist.</p>
+is the default later (<a href="../plugin-pools/#a-type-that-is-in-no-pool">plugin pools</a>). A network policy of your own has to let
+the pool workloads reach the backend and its egress proxy port (<a href="../deployment/#network-policy">Network policy</a>).</p>
 <h3 id="a-clustered-install-accepts-plugin-pools">A clustered install accepts plugin pools</h3>
 <p>A clustered install (<code>Coordination:Clustered</code>) accepts <a href="../plugin-pools/">plugin pools</a> from this
 release on: the replica that admits a pool's session hosts it (<a href="../plugin-pools/#a-pool-on-a-clustered-backend">a pool on a clustered
 backend</a>). Three things follow:</p>
 <ul>
-<li>Create or assign no pool until every replica runs this build. A replica of an earlier build of this release refuses
+<li>Deploy or assign no pool until every replica runs this build. A replica of an earlier build of this release refuses
 the dial of every pool and does not start while the database holds a pool row. The roll has no mechanism that tells
 the builds apart.</li>
 <li>The alert <code>plugin.pool_not_connected</code> is raised while no replica hosts the pool, whether or
@@ -372,6 +381,154 @@ new host reports, one or two status intervals after the pool connected, and it c
 <p>The migration adds the column <code>plugin_pools.required_processes</code>, 1 for every pool; an earlier build of this release
 ignores it. A clustered install takes <a href="../configuration/"><code>Plugins:Pools:EgressProxy</code></a> on every replica, each advertising
 its own address, so a type that holds <code>http.outbound</code> runs in a pool there.</p>
+<h3 id="the-matter-bridge-is-a-reeve-application">The Matter bridge is a Reeve application</h3>
+<p>The chart and the Compose files no longer run the Matter bridge: Reeve deploys it as an
+<a href="../matter-bridge/#deploying-it">application</a> through its workload provider. An install that ran the chart's bridge
+(<code>adapters.matterBridge</code>) or the Compose <code>matter-bridge</code> profile:</p>
+<p>An install upgraded with <code>--reuse-values</code> carries the previous chart's default <code>adapters</code> block even if it never
+enabled the bridge, and the new chart refuses it: upgrade with <code>-f values.yaml</code>, or with
+<code>--reset-then-reuse-values</code>.</p>
+<ol>
+<li>To keep the ecosystems' pairings, stop the old bridge first and keep it stopped: on the chart
+<code>kubectl scale deployment &lt;fullname&gt;-matter-bridge --replicas=0</code>, on Compose <code>docker compose stop matter-bridge</code>.
+Once it has exited, copy its <code>/data/matter-bridge</code> out before the upgrade (on the chart, the PersistentVolumeClaim
+<code>&lt;fullname&gt;-matter-bridge-fabric</code>; on Compose, the <code>matter-bridge-fabric</code> volume). A pairing made while the bridge
+still ran after the copy would be missing from it. A bridge that ran with a production attestation identity keeps
+no pairings this way: the application announces the test identity, and controllers pin a fabric's vendor identity,
+so commission it again in every ecosystem instead.</li>
+<li>Chart: remove the <code>adapters</code> block from your values. The chart refuses any <code>adapters</code> value and says so. The
+upgrade then deletes the bridge's Deployment, its token Secret and its PersistentVolumeClaim.</li>
+<li>Compose: remove <code>MATTER_BRIDGE_WORKLOAD_TOKEN</code>, <code>FEATURES_MATTER_BRIDGE</code> and the other <code>MATTER_BRIDGE_*</code> variables
+from <code>.env</code>, take <code>docker-compose.matter-bridge-secrets.yml</code> and <code>docker-compose.matter-dac-key-secrets.yml</code> out of
+<code>-f</code> and <code>COMPOSE_FILE</code>, and delete <code>secrets/matter-bridge-workload-token</code> and <code>secrets/matter-dac-key</code>. Run
+<code>docker compose up -d --remove-orphans</code> once to remove the old <code>matter-bridge</code> container. The <code>matter-bridge-fabric</code>
+volume stays until you remove it with <code>docker volume rm</code>.</li>
+<li>Deploy the bridge from <strong>Admin, Matter Bridge, Overview</strong>. It keeps its fabric on a volume of its own, the
+workload's <code>fabric</code> volume. To keep the pairings, stop it from the same card, put the copied contents on that
+volume and start it; otherwise commission it again in every ecosystem. What Reeve stored, such as which devices are
+exposed and their names, stays either way.</li>
+</ol>
+<p>The backend no longer reads <code>MatterBridge:WorkloadToken</code> or <code>Features:MatterBridge</code>. A
+<code>MatterBridge__WorkloadToken_FILE</code> left in the environment is named in the start-up warning about unknown secret files.
+The panel and the app show the bridge as deployed while its application exists. The application runs the test
+attestation chain only, so an install whose bridge ran with a production attestation identity cannot keep it.</p>
+<h3 id="the-media-plane-is-a-reeve-application">The media plane is a Reeve application</h3>
+<p>The chart and the Compose files no longer run the camera media plane: Reeve deploys it as the <code>media-plane</code>
+<a href="../media-plane/#deploying-it">application</a> through its workload provider, with one image,
+<code>ghcr.io/reeve-iot/reeve-media-plane</code>, that runs MediaMTX and the go2rtc remux in one container. It generates the
+plane's password and ingest secret and keeps them protected with the Data Protection key ring, so nothing about the
+plane is configured on the backend any more. What is gone:</p>
+<ul>
+<li>the chart's <code>cameras.mediaPlane</code> values, its MediaMTX and remux templates, the plane's Secrets and the backend
+variables the chart wrote for it;</li>
+<li>Compose's <code>media-plane</code> and <code>media-remux</code> services and the <code>media-plane</code> profile, <code>docker-compose.media-plane-secrets.yml</code>,
+<code>docker-compose.multi.profile-secrets.yml</code>, <code>deploy/mediamtx/</code> and the <code>CAMERAS_MEDIA_PLANE_*</code> variables;</li>
+<li>the backend settings <code>Cameras:MediaPlane:Enabled</code>, <code>ControlAddress</code>, <code>SignallingAddress</code>, <code>RemuxAddress</code>,
+<code>RtspAddress</code>, <code>Username</code>, <code>Password</code> (and <code>Password_FILE</code> and <code>Password_REF</code>), <code>IngestSecret</code> (and
+<code>IngestSecret_FILE</code> and <code>IngestSecret_REF</code>),
+<code>PlaneReadTimeout</code>, <code>IngestBudget</code>, <code>WhepWait</code> and <code>EncoderHardware</code>.</li>
+</ul>
+<p>What refuses, and how to fix it:</p>
+<ul>
+<li>The chart refuses a values file that still has a <code>cameras.mediaPlane</code> block, and a <code>backend.extraEnv</code> entry that sets
+one of the settings above as <code>Cameras__MediaPlane__&lt;Setting&gt;</code>. Remove them. Viewer STUN servers move from
+<code>cameras.mediaPlane.viewerStunUrls</code> to <code>cameras.viewerStunUrls</code>. An install upgraded with <code>--reuse-values</code> carries the
+old block: upgrade with <code>-f values.yaml</code>, or with <code>--reset-then-reuse-values</code>.</li>
+<li>The backend refuses to start while any of the settings above is set, naming each one. On Compose, remove the
+<code>CAMERAS_MEDIA_PLANE_*</code> variables from <code>.env</code>, rename <code>CAMERAS_MEDIA_PLANE_VIEWER_STUN_URL_0</code> and <code>_1</code> to
+<code>CAMERAS_VIEWER_STUN_URL_0</code> and <code>_1</code>, take the two secrets overlays out of <code>-f</code> and <code>COMPOSE_FILE</code>, and delete
+<code>secrets/cameras-media-plane-password</code> and <code>secrets/cameras-media-plane-ingest-secret</code>. Run
+<code>docker compose up -d --remove-orphans</code> once to remove the old <code>media-plane</code> and <code>media-remux</code> containers.</li>
+</ul>
+<p>Until the application is deployed, every camera plays through its plugin, as on an installation that never ran a
+plane; a camera the plane alone carried, such as a Matter camera, has only what its plugin offers. To deploy it:</p>
+<ol>
+<li>Have a workload provider that can run it: the Kubernetes provider on the chart, the Docker workloads overlay on
+Compose (<a href="../media-plane/#deploying-it">deploying it</a>). The Docker provider runs only with a single backend, so a
+multi-replica Compose install cannot deploy the plane.</li>
+<li>Open Integrations, Media Plane, Overview and carry the old values over as parameters: <code>lanHost</code>, <code>publicHost</code>,
+<code>stunUrls</code> (comma-separated now), <code>stunGatherTimeout</code>, <code>trackGatherTimeout</code> and <code>readTimeout</code> (whole seconds now),
+<code>logLevel</code>, and <code>camerasNetwork</code> for the old <code>networkAttachment</code>. Hardware encoding is <code>encoder</code> <code>vaapi</code> with <code>gpu</code>
+or, on Kubernetes, <code>gpuResource</code> for the device plugin's resource the old remux requested
+(<a href="../media-plane/#hardware-transcoding">hardware transcoding</a>).</li>
+<li>Publish port 8189 for viewers with <code>network.externalService</code>: <code>host</code> on Docker, <code>loadBalancer</code> on Kubernetes, with
+<code>network.loadBalancerIP</code>, <code>network.externalTrafficPolicy</code> and <code>network.serviceAnnotations</code> for what
+<code>cameras.mediaPlane.loadBalancerIP</code>, <code>externalTrafficPolicy</code> and <code>serviceAnnotations</code> set
+(<a href="../media-plane/#publishing-the-media-port">publishing the media port</a>). The published address is new: a new
+load balancer address on Kubernetes, the Docker host's own on Compose. Set <code>lanHost</code> and <code>publicHost</code> to the address
+viewers now reach, and move the router's forward of 8189 and any firewall rule to it; a network policy of your own
+names the plane's workload pod instead of the chart's <code>media-plane</code> component
+(<a href="../deployment/#network-policy">network policy</a>).</li>
+<li>Review and deploy. Confirm that live view plays over WebRTC from the local network and, where you published it,
+from outside.</li>
+</ol>
+<p>After the upgrade, delete what the chart left behind that Reeve no longer reads, if your tooling kept it: the plane's
+Secret with its password and ingest secret, and any PersistentVolumeClaim or Service named for the old <code>media-plane</code>
+component.</p>
+<h3 id="the-workloads-library-is-1100">The workloads library is 1.10.0</h3>
+<p>The library never refuses a product image for having no digest, and its <code>AllowUnpinnedImages</code> setting is gone from
+Reeve. Reeve's own images (<code>plugin-pool</code>, <code>media-plane</code>, <code>matter-bridge</code>) follow the backend's version tag, and
+<code>Workloads:ProductImages:Components:&lt;component&gt;:Digest</code> pins one
+(<a href="../workloads-configuration/#settings">workloads configuration</a>). A stored <code>allowUnpinnedImages</code> value in the workload
+settings is ignored and not written again. A <code>Managed:WorkloadOrchestrator</code> section that still holds an
+<code>AllowUnpinnedImages</code> key is refused with &quot;AllowUnpinnedImages was removed in 1.5.0 and has no effect; delete the
+key&quot;. The version applied before keeps serving, even when it holds the key, until you delete the key and the new
+declaration activates. No workload is applied again.</p>
+<h3 id="the-workloads-library-is-191">The workloads library is 1.9.1</h3>
+<p>The library adds the <code>network.externalService</code> parameter for a workload's external ports and
+<code>privileges.deviceResources</code> for a device plugin's resource on Kubernetes; the media plane is the workload that uses
+them (<a href="../media-plane/#publishing-the-media-port">publishing the media port</a>). A workload that uses neither keeps its
+spec hash, so nothing is applied again, and the schema migration only refreshes the model snapshot. On Kubernetes the
+provider now deletes a Service carrying a workload's instance label that its current render no longer names, so a
+Service an old render left behind goes at the next apply of that workload. Every application refuses a
+<code>workload.replicas</code> other than <code>1</code> on deploy and on a parameter edit. 1.9.1 stores the reserved parameters an operator sets on deploy, such as <code>network.externalService</code> and <code>nodeSelector</code>, which 1.9.0 dropped.</p>
+<h3 id="the-workloads-library-is-180">The workloads library is 1.8.0</h3>
+<p>A workload asks its provider for features, and a feature the provider lacks no longer blocks it: it runs with a
+fallback that the workload panel and the preflight report (<a href="../../architecture/workloads/#three-providers-one-manifest">workloads</a>).
+Some workloads are applied once after the upgrade:</p>
+<ul>
+<li>A workload under <code>health.mode: http</code> gets its HTTP probes on Kubernetes and on the Manual provider's Kubernetes
+manifest and Helm values; a Manual install gets them when you render the artifact again and redeploy it. A
+workload whose declared paths do not answer is restarted by its liveness probe and never becomes ready: fix the
+paths in the manifest.</li>
+<li>On Docker, a per-node workload runs as one instance, operator config-map mounts and an <code>unsupportedPodPatch</code> are
+skipped, and <code>http</code> health follows the container's state. A <code>scan-per-node</code> workload creates nothing and is
+<code>Healthy</code> with a message that the scan is skipped.</li>
+</ul>
+<p>A manifest that declares <code>health.mode: http</code> without a path, a health path that does not start with <code>/</code>, or <code>http</code>
+health on a <code>scan-per-node</code> workload is refused at install and update. An <code>unsupportedPodPatch</code> that sets a DaemonSet
+<code>updateStrategy.type</code> other than <code>RollingUpdate</code> is refused at its next apply, a rollback included: remove the
+strategy from the patch. Kubernetes reports a workload ready only once the applied revision has rolled out, so an
+update's health gate waits for the new pods.</p>
+<p>The migration adds a nullable column to the workload instances, which a build one release back ignores.</p>
+<h3 id="the-c-script-block-is-a-plugin">The C# Script block is a plugin</h3>
+<p>The backend no longer ships the C# Script block. The block <code>CSharpScript</code> is provided by the native plugin C# Script
+(<code>csharp-script</code>), which you install from the plugin catalogue. Until it is installed and the backend has registered
+its block, no workflow that holds the block runs:</p>
+<ul>
+<li>A start of such a workflow, or of one that calls it as a sub-workflow, is refused with the code
+<code>script-plugin-missing</code> (<code>403</code> on the execute endpoint, <code>409</code> on a debug-session start). The message says the block is
+not available and tells you to install the <code>csharp-script</code> plugin or check that its pool is running, since the block
+is also missing while the pool starts, after it crashed and when the registration was refused. A trigger start is
+logged as refused.</li>
+<li>While scripting is on and no <code>csharp-script</code> plugin is installed, the System status shows the Warning
+<code>workflow.script_plugin_missing</code> with the number of workflows whose current version holds the block, linking to the
+plugin catalogue. It clears once the plugin is installed.</li>
+<li>The editor marks the node with the <code>block-type-unknown</code> diagnostic. Saving a workflow that holds the block still needs
+<code>workflows.scripting</code>.</li>
+<li>A workflow import or a blueprint install that holds the block is refused with <code>400</code> and the message &quot;missing block
+types: CSharpScript&quot;. A workflow bundle import is refused the same way.</li>
+<li>A run that was in flight or parked (<code>WaitForTrigger</code>, a wait) under 1.4.x ahead of a <code>CSharpScript</code> node is abandoned
+when it wakes while the block is not registered. A resume is not admitted again, so the pinned version fails to
+compile with <code>block-type-unknown</code> and the resumer abandons the run with the reason <code>pinned_version_uncompilable</code>. The
+same holds after any later period in which the block is not registered, such as a crashed pool. Install the plugin
+right after the upgrade, before such runs wake.</li>
+</ul>
+<p>Grant the plugin <code>workflows.script-host</code> so scripts reach the home through <code>Host</code>, and <code>http.outbound</code> if a script calls
+<code>CreateHttpClient</code>. Scripts that ran on the built-in block may need changes, listed in the changelog: inputs and
+outputs crossing as JSON values, <code>HostCallFailedException</code>, the plugin's egress and the missing <code>Reeve.Api.Contracts</code>
+types. A rollback to 1.4.x runs that release's own built-in block, which holds the id even while the plugin is
+installed.</p>
 <h3 id="migrations-that-refuse">Migrations that refuse</h3>
 <p>A migration that meets data it cannot resolve stops rather than guess, and applies nothing. The changelog names a release whose migration can do that, with the query that finds the offending rows beforehand.</p>
 <p>A database outside the recognised schema states of the cluster library is refused at boot with <code>ClusterConfigurationException</code> (<code>UnknownSchemaState</code>). Restore a backup taken by a Reeve release, or start from an empty database.</p>
@@ -439,33 +596,29 @@ kubectl rollout status statefulset/&lt;fullname&gt;-backend --timeout=30m
 <h3 id="helm-deployment">Helm, Deployment</h3>
 <p>A clustered Deployment (<code>persistence.plugins.mode</code> not <code>perReplica</code>, <code>replicaCount</code> above 1) renders <code>RollingUpdate</code> with <code>maxSurge: 0</code> and <code>maxUnavailable: 1</code>. One pod is stopped, its replacement starts and must be ready, then the next pod follows. No spare pod starts, so the fleet never exceeds <code>replicaCount</code>. A single replica renders <code>Recreate</code>.</p>
 <p>The PodDisruptionBudget is rendered when <code>replicaCount</code> is above 1 (<code>podDisruptionBudget.enabled</code> overrides). It guards evictions only. Scaling to 0 and deleting pods, which the full stop does, ignore it.</p>
-<h3 id="the-pools-of-the-chart">The pools of the chart</h3>
-<p>An image change replaces the pool Deployments (<code>&lt;fullname&gt;-pool-&lt;id&gt;</code>) while the backends
-roll, because every pool runs the backend's image and tag. The chart orders nothing between them. A pool of the new build
-is refused with <code>build_mismatch</code> and dials again until the first backend of the new build serves, and a pool is admitted
-from then on; a type that runs in a pool is unavailable on the replicas of the other build until the roll ends. The roll
-waits on backend readiness only, so no pool holds it. With a token in an <code>existingSecret</code> the chart sees no change: after
-a rotation run <code>kubectl rollout restart deployment/&lt;fullname&gt;-pool-&lt;id&gt;</code>.</p>
+<h3 id="the-pools-during-a-roll">The pools during a roll</h3>
+<p>A pool's image is tagged with the version of the backend that renders its workload, and the tag is computed again at
+every reconcile, so a pool moves to the new image without an update once a replica of the new build applies its
+workload. Until then it runs its old build and is admitted only by the replicas of that build, and a type that runs in a
+pool is unavailable on the replicas of the other. A release whose built-in <code>plugin-pool</code> manifest changed also needs the
+pools' update: Reeve starts it within a minute once every replica runs the new build when it widens no consent, and
+otherwise after you review it in the Pools tab (<a href="../plugin-pools/#updating-the-pools">updating the pools</a>). The roll
+waits on backend readiness only, so no pool holds it.</p>
 <h3 id="gitops-argo-cd">GitOps (Argo CD)</h3>
 <p>Each release publishes its chart. A deploy is a change in your GitOps repository that moves the application's chart version (<code>targetRevision</code>) to it, as in the <a href="../deployment/#argo-cd">Argo CD example</a>. With <code>cluster.fullStopUpgrade</code> unset or <code>false</code>, the sync rolls the StatefulSet or the Deployment as above.</p>
 <p>Pin the next release only once every backend pod runs the previous one and is ready. A pin over an unfinished roll halts at its first new pod if the old build is below the new window. A rollback is a revert of that change. Leave self-heal on, and pause automated sync only for <a href="#the-full-stop">the full stop</a>, which scales to 0.</p>
 <h3 id="compose">Compose</h3>
 <p>Compose has no controller, so replace the backends yourself, one at a time. Pass the same <code>-f</code> files the stack runs with (<code>docker-compose.yml</code>, plus <code>docker-compose.multi.yml</code> and your overlays).</p>
-<p>The pool services come first. Each runs the image the backend builds, so they are recreated on the new image before any
-backend, and a pool of the new build is refused with <code>build_mismatch</code> and dials again until the first backend of the new
-build serves. A type that runs in a pool is then unavailable on the replicas of the other build until the roll ends.
-With <code>docker-compose.multi.yml</code> the pools must dial the balancer (<code>REEVE_POOL_GATEWAY_URL=http://balancer:8080</code> in
-<code>deploy/.env</code>, set before the roll): a pool that dials <code>backend</code> only meets the old build there, which refuses it until
-<code>backend</code>, the last replica of the loop, is replaced, while the balancer hands it to the first backend of the new build.</p>
+<p>The pools are not services of the stack: Reeve updates them after the roll (<a href="#the-pools-during-a-roll">the pools during a
+roll</a>).</p>
 <pre><code class="language-bash">docker compose -f … build            # builds the new release from your checkout
-docker compose -f … up -d --no-deps plugin-pool   # and every other pool service you added
 for svc in backend3 backend2 backend; do
   docker compose -f … up -d --no-deps &quot;$svc&quot;
   read -r -p &quot;wait until $svc is active on the Cluster tab, then press Enter &quot; _
 done
 docker compose -f … up -d            # the frontend, the balancer and anything else whose image changed
 </code></pre>
-<p><code>--no-deps</code> leaves the database, Redis and the other services running and replaces only that container. A clean stop takes up to 214 s, so the requests it was serving finish first. No roll with pools has been run: 1.4.0 is a full-stop release and no earlier release has a pool that dials the backend, so the first roll with pools is the one between 1.4.0 and the release after it. Replace the next replica only once the new one is <code>active</code>, which means it has joined, passed the start-up window check and serves.</p>
+<p><code>--no-deps</code> leaves the database, Redis and the other services running and replaces only that container. A clean stop takes up to 214 s, so the requests it was serving finish first. Replace the next replica only once the new one is <code>active</code>, which means it has joined, passed the start-up window check and serves.</p>
 <p>The final <code>up -d</code> also replaces the database container when a release moves the pinned TimescaleDB image. The database keeps the extension version it was created with, because the image still carries the libraries of older versions. After a backup, bring it to the image's version with <code>ALTER EXTENSION timescaledb UPDATE;</code> as the first command of a fresh session:</p>
 <pre><code class="language-bash">docker exec -it &lt;container&gt; psql -X -U &lt;user&gt; -d &lt;database&gt; -c 'ALTER EXTENSION timescaledb UPDATE;'
 </code></pre>
@@ -541,9 +694,9 @@ rolls forwards and back between the release a build's <code>ReeveRollFrom</code>
 <p>On a mutable image tag with <code>imagePullPolicy: Always</code>, any backend pod re-created after a full-stop image is pushed (an eviction, a crash) refuses to start while an old one still holds a lease. It is restarted until the full stop has happened. A published chart version or a pinned image removes the surprise.</p>
 <h3 id="full-stop-per-deployment">Full stop per deployment</h3>
 <p><strong>Helm Deployment.</strong> Set <code>cluster.fullStopUpgrade: true</code>, and the chart renders <code>strategy: Recreate</code>. On an unchanged tag an upgrade changes no pod template, so run <code>kubectl rollout restart deploy/&lt;fullname&gt;-backend</code>, which honours <code>Recreate</code>.</p>
-<p><strong>Helm pools.</strong> The pool Deployments are replaced at once by the apply, whatever the strategy of the backends, and with
-no backend of the new build serving they stay away and dial again for the whole stop; they are admitted when the first
-backend of the new build serves. The chart orders nothing.</p>
+<p><strong>Pools.</strong> The pools keep running through the stop and dial again until a backend serves. The first reconcile of the
+new build applies each pool's workload with the image of that build, and the pool connects then; until then the
+backend refuses it with <code>build_mismatch</code> (<a href="../plugin-pools/#updating-the-pools">updating the pools</a>).</p>
 <p><strong>Helm StatefulSet (<code>persistence.plugins.mode: perReplica</code>).</strong> With <code>cluster.fullStopUpgrade: true</code> the chart renders <code>updateStrategy: OnDelete</code>. A new chart or image then changes no pod by itself, and neither does <code>kubectl rollout restart</code>. A pod takes the new template whenever it is re-created, one that crashed or was evicted included. The full stop is:</p>
 <pre><code class="language-bash">kubectl scale statefulset/&lt;fullname&gt;-backend --replicas=0
 kubectl wait --for=delete pod -l app.kubernetes.io/instance=&lt;release&gt;,app.kubernetes.io/component=backend --timeout=240s
@@ -566,9 +719,9 @@ kubectl scale statefulset/&lt;fullname&gt;-backend --replicas=&lt;replicaCount&g
 <p>A GitOps application that ignores <code>.spec.updateStrategy</code> hides the StatefulSet's strategy from its diff. A change to <code>OnDelete</code> then reaches the cluster only when something else on the StatefulSet syncs. Remove that ignore entry.</p>
 <p><strong>Compose.</strong> Pass every command the <code>-f</code> files the stack runs with.</p>
 <ol>
-<li>Build and pull the release's images (<code>docker compose -f … build</code>, then <code>docker compose -f … pull --ignore-buildable</code>). The pool services and the multi-replica peers run the image <code>backend</code> builds and are never pulled.</li>
-<li>Stop only the backends and the pools, leaving the database and Redis running: <code>docker compose -f … stop backend plugin-pool</code>, adding <code>backend2 backend3</code> with the multi-replica overlay. The backends depend on the pools, so Compose ends the pools after the backends.</li>
-<li>Run <code>docker compose -f … up -d</code>, which recreates every service whose image changed, the pools before the backends that depend on them.</li>
+<li>Build and pull the release's images (<code>docker compose -f … build</code>, then <code>docker compose -f … pull --ignore-buildable</code>). The multi-replica peers run the image <code>backend</code> builds and are never pulled.</li>
+<li>Stop only the backends, leaving the database and Redis running: <code>docker compose -f … stop backend</code>, adding <code>backend2 backend3</code> with the multi-replica overlay. The pools are workloads, not Compose services: they lose their sessions and dial again.</li>
+<li>Run <code>docker compose -f … up -d</code>, which recreates every service whose image changed. The first reconcile of the new build moves the pools to its image; with the Manual provider apply each pool's artifact again (<a href="../plugin-pools/#with-the-manual-provider">with the Manual provider</a>).</li>
 </ol>
 <h3 id="shutdown-windows">Shutdown windows</h3>
 <div class="table-wrap"><table>
@@ -591,7 +744,7 @@ kubectl scale statefulset/&lt;fullname&gt;-backend --replicas=&lt;replicaCount&g
 </table></div>
 <p>A stopping replica first finishes the requests it took from peers (5/16 of the timeout), then the cluster library drains. A custom manifest needs a grace period above the sum of 5/16 of the timeout plus <code>StopBudget</code> + <code>ProxyReadTimeout</code> + 2 x <code>RenewTimeout</code> (131 s with the defaults), and a shutdown timeout of at least that sum. The compiled default is 204 s, so only the grace period needs setting. A chart <code>backend.shutdown</code> pair below the sum does not render. With the defaults, 191 and 206 are the least that render, and the grace period is checked less the preStop sleep.</p>
 <h3 id="the-published-chart">The published chart</h3>
-<p>Every release tag publishes the chart as an OCI artifact, <code>oci://ghcr.io/reeve-iot/charts/reeve</code>, at a version equal to the tag without its <code>v</code> (<code>1.0.0</code>, or <code>1.1.0-rc.1</code> for a release candidate). Its default image tags are the tag's images, so pinning the chart version pins the images too. Only a release moves <code>latest</code>, never a candidate. <code>image.backend.digest</code>, <code>image.frontend.digest</code> and <code>adapters.matterBridge.image.digest</code> name an image by digest instead of by tag. A registry without TLS, such as a mirror you run, needs <code>--plain-http</code> (<code>helm pull oci://… --plain-http</code>, or an insecure OCI repository in Argo CD).</p>
+<p>Every release tag publishes the chart as an OCI artifact, <code>oci://ghcr.io/reeve-iot/charts/reeve</code>, at a version equal to the tag without its <code>v</code> (<code>1.0.0</code>, or <code>1.1.0-rc.1</code> for a release candidate). Its default image tags are the tag's images, so pinning the chart version pins the images too. Only a release moves <code>latest</code>, never a candidate. <code>image.backend.digest</code> and <code>image.frontend.digest</code> name an image by digest instead of by tag. A registry without TLS, such as a mirror you run, needs <code>--plain-http</code> (<code>helm pull oci://… --plain-http</code>, or an insecure OCI repository in Argo CD).</p>
 <h3 id="rolling-back-after-a-floor-raise">Rolling back after a floor raise</h3>
 <p>A release that gates a change raises the cluster's version floor above the build before it, and a release with a <code>ReeveRollFrom</code> raises it at start-up. An older replica then stays <code>joining</code> with the readiness reason <code>activation.version-floor</code> and never serves (<code>reeve_cluster_activation_refusals_total{reason=&quot;activation.version-floor&quot;}</code> rises).</p>
 <p>If the old build is below the release's <code>ReeveRollFrom</code>, there is no rollback: <a href="../backup-and-restore/#restoring">restore the backup taken before the upgrade</a>. Otherwise rolling forward is preferred, and going back is a full stop:</p>
@@ -619,7 +772,6 @@ kubectl scale statefulset/&lt;fullname&gt;-backend --replicas=&lt;replicaCount&g
 <p>Auto-update is stricter: <code>Warn</code> is an override for an operator's own install. Auto-update judges every release as <code>Enforce</code> would, in both modes. It takes the newest release this host can load, and when none newer than the baseline is loadable, it holds the subscription on the newest one. The marketplace page shows the hold as <code>Needs a newer Reeve backend</code> (or <code>Needs a newer .NET runtime</code>) with Approve disabled. Upgrading the backend releases it on the next sync, and Reject skips that version. A release no upgrade of this backend can run (no declared floor, or built for an older SDK major) is held the same way, and the page says that no upgrade helps; a newer compatible release releases it.</p>
 <p>A native plugin instance whose version loaded only because of <code>Warn</code> and whose start then throws is faulted as <code>sdk_too_old</code>, naming the SDK floor, the SDK this backend provides and the start error. The host does not fall back to an earlier version, because the installation record pins one version and loading another would run code the cluster did not install. Run a backend the version supports, or install a release this host supports from the marketplace page. What an install reads for such an instance is in <a href="../../architecture/plugins/#an-install-reports-one-blocked-outcome-and-requires-restart-only-when-a-restart-could-help">the table of an install's outcome</a>.</p>
 <p>A reload the judgement refuses before it stops the instance leaves the running copy serving. <a href="../../architecture/plugins/#an-install-reports-one-blocked-outcome-and-requires-restart-only-when-a-restart-could-help">The table of an install's outcome</a> holds the conditions.</p>
-<p>A WASM instance whose installed version requires a configuration field its saved configuration lacks, with no default, does not start. Its health reads <code>Faulted</code> and names the fields. A required field with a default is filled at start without saving it.</p>
 <p>A plugin's floor, <code>minSdkVersion</code>, is derived from the plugin SDK its build resolved. Bumping the SDK raises that floor silently: nothing fails at build or publish, and the plugin refuses to install on a Reeve that provides an older SDK (<code>sdk_too_old</code>). A freshly published plugin that will not install on a Reeve that ran it before is almost always this; upgrade Reeve to a release that provides the SDK.</p>
 <p>An existing installation does not gain a newly requested permission on upgrade. The new code path is denied until an administrator re-grants it, so a plugin missing a capability degrades to an actionable unhealthy state. A release that newly marks a permission as required parks instead of installing.</p>
 <p>Auto-update is opt-in per instance and accepts only strict three-part versions. Following patch releases stays within the same minor, and following minor releases stays within the same major. Neither crosses a major, and a prerelease ranks below its release core, so a stable install is never moved onto one. Auto-update skips a candidate the host cannot run rather than retrying it every sync. A failure never marks the running instance broken: it is audited, the old version keeps running, and the loop continues.</p>
