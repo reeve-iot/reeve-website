@@ -177,7 +177,7 @@ GitHub
 </ul>
 <h3 id="the-window-reeverollfrom">The window: <code>ReeveRollFrom</code></h3>
 <p>A build also carries <code>ReeveRollFrom</code>, the oldest host build it may serve beside. It is a plain <code>X.Y.Z</code> at or below the build's own core, and the build fails to compile otherwise. Empty means the exact build only. A build accepts every build whose version is at least its <code>ReeveRollFrom</code>, with build metadata ignored. The window has no upper bound.</p>
-<p>A release sets it with a <code>&lt;ReeveRollFrom&gt;</code> property in <code>backend/Directory.Build.props</code>, or with the <code>REEVE_ROLL_FROM</code> build argument of the backend Dockerfile, and states it in its <a href="../../changelog/">changelog</a> entry. Release 1.0.0 has no predecessor, leaves it unset, and runs only beside builds of its own version. Release 1.0.1 sets it to 1.0.0, so an upgrade from 1.0.0 rolls. Because 1.0.0 serves only beside its own build, going back from 1.0.1 to 1.0.0 is a full stop, and a 1.0.0 replica that restarts during that roll refuses until it is replaced. Release 1.1.0 sets it to 1.0.1, so an upgrade from 1.0.1 rolls, and so does going back to 1.0.1 while the floor stays at 1.0.1. Release 1.2.0 sets it to 1.1.0, so an upgrade from 1.1.0 rolls, and so does going back to 1.1.0. Release 1.3.0 sets it to 1.2.0, so an upgrade from 1.2.0 rolls, and so does going back to 1.2.0. The release that takes the plugin SDK as packages from its own repository sets it to its own core, so upgrading to it is a full stop (<a href="#the-plugin-sdk-comes-from-its-own-repository">the plugin SDK</a>). Release 1.5.0 sets it to its own core too, because the type forward between backends carries the run of a forwarded block, so upgrading to it is a full stop.</p>
+<p>A release sets it with a <code>&lt;ReeveRollFrom&gt;</code> property in <code>backend/Directory.Build.props</code>, or with the <code>REEVE_ROLL_FROM</code> build argument of the backend Dockerfile, and states it in its <a href="../../changelog/">changelog</a> entry. Release 1.0.0 has no predecessor, leaves it unset, and runs only beside builds of its own version. Release 1.0.1 sets it to 1.0.0, so an upgrade from 1.0.0 rolls. Because 1.0.0 serves only beside its own build, going back from 1.0.1 to 1.0.0 is a full stop, and a 1.0.0 replica that restarts during that roll refuses until it is replaced. Release 1.1.0 sets it to 1.0.1, so an upgrade from 1.0.1 rolls, and so does going back to 1.0.1 while the floor stays at 1.0.1. Release 1.2.0 sets it to 1.1.0, so an upgrade from 1.1.0 rolls, and so does going back to 1.1.0. Release 1.3.0 sets it to 1.2.0, so an upgrade from 1.2.0 rolls, and so does going back to 1.2.0. The release that takes the plugin SDK as packages from its own repository sets it to its own core, so upgrading to it is a full stop (<a href="#the-plugin-sdk-comes-from-its-own-repository">the plugin SDK</a>). Release 1.5.0 sets it to its own core too, because the type forward between backends carries the run of a forwarded block, so upgrading to it is a full stop. Release 1.5.1 does the same, because the workloads library 1.11.0 changes the spec hash of every workload and the roll across 1.5.0 and 1.5.1 was not proven.</p>
 <p>A prerelease sorts below its own core, so a window at its own core would exclude the build itself. A prerelease of a full-stop release (1.4.0-rc.1 with <code>ReeveRollFrom</code> 1.4.0 in <code>Directory.Build.props</code>) is therefore built with an empty window: it starts only beside its own build, and upgrading to it, from it to the next prerelease or to the release is a full stop. It raises no version floor, so an older build started after it is not refused by the floor and would serve beside it: keep every replica of the previous release stopped, scaled to zero, while the prerelease runs. A <code>ReeveRollFrom</code> passed explicitly to the build at a prerelease's own core is still refused.</p>
 <p>Whether a release rolls follows from that window:</p>
 <ul>
@@ -449,7 +449,8 @@ Compose (<a href="../media-plane/#deploying-it">deploying it</a>). The Docker pr
 multi-replica Compose install cannot deploy the plane.</li>
 <li>Open Integrations, Media Plane, Overview and carry the old values over as parameters: <code>lanHost</code>, <code>publicHost</code>,
 <code>stunUrls</code> (comma-separated now), <code>stunGatherTimeout</code>, <code>trackGatherTimeout</code> and <code>readTimeout</code> (whole seconds now),
-<code>logLevel</code>, and <code>camerasNetwork</code> for the old <code>networkAttachment</code>. Hardware encoding is <code>encoder</code> <code>vaapi</code> with <code>gpu</code>
+<code>logLevel</code>, and for the old <code>networkAttachment</code> set <code>network.mode</code> to <code>operatorNetwork</code> and pick the network in
+<code>camerasNetwork</code>. Hardware encoding is <code>encoder</code> <code>vaapi</code> with <code>gpu</code>
 or, on Kubernetes, <code>gpuResource</code> for the device plugin's resource the old remux requested
 (<a href="../media-plane/#hardware-transcoding">hardware transcoding</a>).</li>
 <li>Publish port 8189 for viewers with <code>network.externalService</code>: <code>host</code> on Docker, <code>loadBalancer</code> on Kubernetes, with
@@ -466,6 +467,23 @@ from outside.</li>
 <p>After the upgrade, delete what the chart left behind that Reeve no longer reads, if your tooling kept it: the plane's
 Secret with its password and ingest secret, and any PersistentVolumeClaim or Service named for the old <code>media-plane</code>
 component.</p>
+<h3 id="the-workloads-library-is-1110">The workloads library is 1.11.0</h3>
+<p>Release 1.5.1 carries it and is <a href="#the-full-stop">a full stop</a>: <code>ReeveRollFrom</code> is 1.5.1, because the library changes the spec
+hash of every workload.</p>
+<p>Every Kubernetes resource of a workload gains the labels <code>reeve-iot.dev/workload</code> and <code>reeve-iot.dev/module</code>, which
+re-applies each workload once, so each restarts once on upgrade (<a href="../deployment/#network-policy">network policy</a>). A
+workload deployed with <code>network.mode</code> set to <code>operatorNetwork</code> and only an attachment slot filled is accepted and
+pinned under the slot's network. A slot filled under <code>cluster</code> or <code>hostNetwork</code> is not applied, and the workload shows a
+degradation.</p>
+<ul>
+<li><strong>Every workload re-applies once.</strong> This happens on Kubernetes and on Docker alike; Docker containers are recreated
+once.</li>
+<li><strong>Recovery for parked instances.</strong> An instance in <code>operatorNetwork</code> mode with both the reserved <code>network.attachments</code>
+and a slot filled was parked on 1.5.0 and stays parked. Recover it with two parameter edits that each change the
+network: clear the slot and save, then set it again and save. Alternatively, put the same name only in the slot.</li>
+<li><strong>Rollback to 1.5.0.</strong> A slot-only <code>operatorNetwork</code> workload created on 1.5.1 is halted by 1.5.0 until its reserved
+<code>network.attachments</code> is set, and every workload re-applies once more.</li>
+</ul>
 <h3 id="the-workloads-library-is-1100">The workloads library is 1.10.0</h3>
 <p>The library never refuses a product image for having no digest, and its <code>AllowUnpinnedImages</code> setting is gone from
 Reeve. Reeve's own images (<code>plugin-pool</code>, <code>media-plane</code>, <code>matter-bridge</code>) follow the backend's version tag, and
