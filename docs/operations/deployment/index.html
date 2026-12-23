@@ -168,7 +168,7 @@ GitHub
 <p>Reeve runs on Docker Compose on a single machine, or on Kubernetes through its Helm chart. Both read
 the same settings; <a href="../configuration/">Configuration</a> names every one of them, and
 <a href="../requirements/">Requirements</a> lists what the host must provide.</p>
-<p>Reeve is published as three container images and one Helm chart:</p>
+<p>Reeve is published as container images and one Helm chart:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -184,6 +184,10 @@ the same settings; <a href="../configuration/">Configuration</a> names every one
 <tr>
 <td>Frontend image</td>
 <td><code>ghcr.io/reeve-iot/reeve-frontend</code></td>
+</tr>
+<tr>
+<td>Plugin pool image</td>
+<td><code>ghcr.io/reeve-iot/reeve-plugin-pool</code></td>
 </tr>
 <tr>
 <td>Matter bridge image</td>
@@ -270,44 +274,66 @@ chart sets the backend Service's full name. To use your own nginx configuration,
 <h2 id="docker-compose">Docker Compose</h2>
 <p>The Compose stack runs the application and its dependencies and nothing else: no identity provider, no
 TLS terminator, no metrics stack, no tracing backend. Federate to your own provider, terminate TLS at your
-own edge, and point the trace endpoint at any collector. Optional services sit behind profiles.</p>
+own edge, and point the trace endpoint at any collector.</p>
 <h3 id="quick-start">Quick start</h3>
-<p>Compose builds the backend and frontend images from a checkout of the repository, so the first start takes a
-few minutes. From a fresh checkout:</p>
-<pre><code class="language-bash">git clone https://github.com/reeve-iot/reeve.git
+<p>On a Linux machine with Docker and the Compose plugin, as a user who may use Docker:</p>
+<pre><code class="language-bash">git clone --depth 1 --branch v1.6.0 https://github.com/reeve-iot/reeve.git
 cd reeve/deploy
-cp .env.example .env
-./scripts/bootstrap-secrets.sh
-docker compose up -d
+./scripts/setup.sh
+docker compose up -d --wait
 </code></pre>
-<p><code>bootstrap-secrets.sh</code> creates the missing files under <code>deploy/secrets/</code>, in a directory only its owner can enter,
-and never replaces an existing file. The stack brings up TimescaleDB, the backend
-and the frontend on <a href="http://localhost:5173">http://localhost:5173</a>, which proxies the API to the backend. The Swagger UI is served
-only by a backend in the Development environment, not by this stack. The default services bind their ports to loopback. The media plane, when Reeve deploys it as an <a href="../media-plane/#deploying-it">application</a> with <code>network.externalService</code> set to <code>host</code>, publishes port 8189 on all interfaces. The Matter bridge, when Reeve deploys it as an <a href="../matter-bridge/#deploying-it">application</a>, runs on the host network, so its ports (5540, 5541 and 8090) are on every interface. Set <code>FRONTEND_BIND</code> in <code>.env</code> to publish
-the frontend on another interface for your reverse proxy. Publish the frontend, never the backend:
-embedded pages need one shared origin. Behind that proxy set <code>FORWARDEDHEADERS__FORWARDLIMIT=2</code> in <code>.env</code>
-(<code>3</code> with the multi-replica overlay), or the per-address sign-in lock counts every client as the proxy, and
-narrow <code>TRUST_SUBNETS</code> to the frontend's network and your proxy; see
-<a href="../configuration/#forwarded-headers-and-the-counted-client-address">forwarded headers</a>. For passkeys on your
-host name, set <code>AUTHENTICATION__WEBAUTHN__RPID</code> and <code>AUTHENTICATION__WEBAUTHN__ORIGIN</code> in <code>.env</code> as well; see
-<a href="../configuration/#authentication">Authentication</a>.</p>
-<p><code>docker compose up -d</code> returns while the backend is still starting. The frontend does not wait for it, so the page opens
-early and shows an error until the backend answers. <code>docker compose up -d --wait</code> returns once every service is
-healthy, and <code>docker compose ps</code> shows the state at any time: the backend's health check asks <code>/health/ready</code>, gives the
-first start five minutes, and reports <code>unhealthy</code> after three failed checks in a row. Compose restarts a backend that
-exits, not one that is <code>unhealthy</code>.</p>
-<p>The loopback ports (<code>POSTGRES_PORT</code>, <code>BACKEND_PORT</code>,
-<code>FRONTEND_PORT</code>) can be moved in <code>.env</code> when another stack holds them, and the containers take Compose's own
-names, so a second stack under another project name (<code>docker compose -p &lt;name&gt;</code>) runs beside this one.</p>
-<p>For a seeded demo installation (rooms, virtual devices, scenes and workflows on first start) copy
-<code>demo.env.example</code> to <code>.env</code> instead, and add <a href="#the-docker-socket">the Docker workloads overlay</a>: the
-demo's simulator runs as a Docker workload.</p>
+<p><code>setup.sh</code> creates <code>.env</code> and the secret files, and never replaces a value or a file that exists. Compose pulls the
+published images of the release. Then, in the browser:</p>
+<ol>
+<li>Open <a href="http://localhost:5173">http://localhost:5173</a> and sign in as <code>admin</code> with the password from
+<code>secrets/bootstrap-admin-password</code>, then set your own. A short wizard asks for the time zone, the language and the
+currency.</li>
+<li>Switch the menu from <strong>Basic</strong> to <strong>Advanced</strong>, open <strong>Extensions &gt; Plugins &gt; Pools</strong> and choose <strong>Deploy pool</strong>. Give
+it an id and a name (<code>main</code> and <code>Main</code>, for example) and keep the settings it offers. The pool shows <strong>Connected</strong>
+within a minute.</li>
+<li>Choose <strong>Make default</strong> on the pool.</li>
+<li>Install plugins from the <strong>Marketplace</strong> tab on the same page. It fills within a few minutes of the first start.</li>
+</ol>
+<p>Nothing else has to be configured: Reeve finds the machine's Docker by itself, and pools and plugin containers reach it
+on their own network.</p>
+<h3 id="what-the-stack-runs">What the stack runs</h3>
+<p>TimescaleDB, the backend and the frontend, which serves the application on port 5173 and proxies the API to the
+backend. <code>REEVE_VERSION</code> in <code>.env</code> runs the images of another release than the one checked out. To run
+images built from the checkout, see <a href="../../development/getting-started/#running-the-stack">getting started</a>.</p>
+<p><code>setup.sh</code> generates the files under <code>deploy/secrets/</code>, in a directory only its owner can enter, and writes two
+settings to <code>.env</code>: <code>COMPOSE_FILE</code>, which adds <a href="#the-docker-socket">the Docker workloads overlay</a>, and <code>DOCKER_GID</code>, the
+group that owns the Docker socket.</p>
+<p><code>docker compose up -d --wait</code> returns once every service is healthy; without <code>--wait</code> it returns while the backend is
+still starting, and the page shows an error until the backend answers. <code>docker compose ps</code> shows the state at any time:
+the backend's health check asks <code>/health/ready</code>, gives the first start five minutes, and reports <code>unhealthy</code> after three
+failed checks in a row. Compose restarts a backend that exits, not one that is <code>unhealthy</code>.</p>
+<p>The loopback ports (<code>POSTGRES_PORT</code>, <code>BACKEND_PORT</code>, <code>FRONTEND_PORT</code>) can be moved in <code>.env</code> when another stack holds
+them. The Swagger UI is served only by a backend in the Development environment, not by this stack.</p>
+<p>For a furnished home to try things in, choose <strong>Seed demo content</strong> in <strong>System &gt; Home settings</strong> once a pool is the
+default. It adds rooms, simulated devices, scenes and workflows, and needs a pool because it installs the virtual devices
+plugin.</p>
+<h3 id="reaching-it-from-other-devices">Reaching it from other devices</h3>
+<p>The services bind their ports to loopback. Set <code>FRONTEND_BIND</code> in <code>.env</code> to the address the frontend is to be published
+on, for your reverse proxy or for the whole network (<code>0.0.0.0</code>). Publish the frontend, never the backend: embedded pages
+need one shared origin.</p>
+<ul>
+<li>Behind a reverse proxy set <code>FORWARDEDHEADERS__FORWARDLIMIT=2</code> in <code>.env</code> (<code>3</code> with the multi-replica overlay), or the
+per-address sign-in lock counts every client as the proxy, and narrow <code>TRUST_SUBNETS</code> to the frontend's network and
+your proxy; see <a href="../configuration/#forwarded-headers-and-the-counted-client-address">forwarded headers</a>.</li>
+<li>Browsers offer passkeys only over HTTPS, apart from <code>localhost</code>. For passkeys on your host name, set
+<code>AUTHENTICATION__WEBAUTHN__RPID</code> and <code>AUTHENTICATION__WEBAUTHN__ORIGIN</code> as well; see
+<a href="../configuration/#authentication">Authentication</a>.</li>
+<li>The media plane, when Reeve deploys it as an <a href="../media-plane/#deploying-it">application</a> with
+<code>network.externalService</code> set to <code>host</code>, publishes port 8189 on all interfaces. The Matter bridge
+(<a href="../matter-bridge/#deploying-it">application</a>) runs on the host network, so its ports (5540, 5541 and 8090) are on
+every interface.</li>
+</ul>
+<h3 id="checking-the-stack">Checking the stack</h3>
 <p><code>./scripts/smoke-quickstart.sh</code> boots the default stack as its own Compose project, <code>reeve-smoke</code>, and checks
 the URLs an operator reaches after the first <code>docker compose up -d</code>, exiting non-zero if a service does not
 become healthy or any check fails. On exit it removes that project with <code>docker compose down -v</code>, deleting its
 volumes, unless <code>--keep</code> is passed. It never touches a stack started with a plain <code>docker compose up -d</code>, but
-that stack's ports must be free while it runs. No CI job runs it: the first <code>docker compose up</code> of the base stack, which
-builds the backend image, is rendered by CI and started by hand only.</p>
+that stack's ports must be free while it runs. No CI job runs it.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -334,8 +360,8 @@ builds the backend image, is rendered by CI and started by hand only.</p>
 </tr>
 </tbody>
 </table></div>
-<p>It uses <code>deploy/.env</code>, creating it from <code>demo.env.example</code> when missing; <code>--no-build</code> skips the image
-build and <code>--keep</code> leaves the stack running.</p>
+<p>It uses <code>deploy/.env</code>, creating it from <code>demo.env.example</code> when missing; <code>--build</code> builds the images from the checkout
+instead of pulling them.</p>
 <h3 id="the-cluster-store">The cluster store</h3>
 <p>The backend keeps the state of its Orleans clusters in the PostgreSQL schema <code>cluster</code>: each plugin pool's membership and
 grain state, and the membership and reminders of the backend cluster, whose silos are the backend replicas themselves
@@ -376,35 +402,30 @@ shipped file sets <code>PGDATA=/var/lib/postgresql/data/pgdata</code>.</li>
 <code>max_connections=100</code>. <code>Database:Pool:MaxSize</code> draws on that budget; raise both together.</li>
 </ul>
 <h3 id="the-docker-socket">The Docker socket</h3>
-<p>The default file does not give the backend the Docker socket, and with the provider left on Automatic,
-workloads run on the Manual provider: Reeve renders their artifacts and you run them. To let the Docker
-workload provider run plugin sidecars on this machine, add the <code>docker-compose.docker-workloads.yml</code>
-overlay. It mounts <code>/var/run/docker.sock</code>, adds the socket's group to the backend and joins the backend to
-the <code>reeve-workloads</code> network. <strong>The socket gives the backend control of the host daemon, which is root on
-the host</strong>, and every native plugin and workflow script runs in that process; see
-<a href="../../architecture/security/plugin-trust/#the-docker-socket">the Docker socket</a> for what that means and the
-hardening options.</p>
-<pre><code class="language-bash">echo &quot;DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)&quot; &gt;&gt; .env
-echo &quot;COMPOSE_FILE=docker-compose.yml:docker-compose.docker-workloads.yml&quot; &gt;&gt; .env
-docker compose up -d
-</code></pre>
+<p>Reeve runs pools, plugin containers, the Matter bridge and the media plane on the machine's own Docker, which it reaches
+through the Docker socket. <code>docker-compose.docker-workloads.yml</code> mounts the socket into the backend, adds the socket's
+group to it and joins it to the network <code>reeve-workloads</code>. <code>setup.sh</code> turns the overlay on.</p>
+<p>Neither installing nor running Reeve needs root: the backend, the frontend and the pools run as unprivileged users. The
+socket itself is powerful, though. With Docker in its default mode, whoever controls the backend can start a privileged
+container and so control the machine. Plugins and workflow scripts run in the pool, which does not get the socket. See
+<a href="../../architecture/security/plugin-trust/#the-docker-socket">the Docker socket</a> for the details.</p>
+<p><strong>Without root on the machine at all.</strong> Install <a href="https://docs.docker.com/engine/security/rootless/">rootless Docker</a> and
+run the same quick start as the user it belongs to. <code>setup.sh</code> recognises it and sets <code>DOCKER_SOCKET</code> and <code>DOCKER_GID</code> for
+it. The socket then grants what that user may do, not root. Workloads that need the host's devices or are privileged are
+limited there.</p>
+<p><strong>Without the socket.</strong> Remove <code>COMPOSE_FILE</code> from <code>.env</code> before the first start. Reeve then uses the Manual provider: it
+renders each pool and plugin container, and you run them (<a href="../plugin-pools/#with-the-manual-provider">the Manual
+provider</a>).</p>
 <ul>
-<li><code>DOCKER_GID</code> is the group that owns the socket on the host. The image does not run as root, and the
-overlay refuses to start without the variable.</li>
-<li><code>COMPOSE_FILE</code> in <code>.env</code> makes every later <code>docker compose</code> command in <code>deploy/</code> include the overlay. A
-single <code>docker compose -f docker-compose.yml up -d</code> without it recreates the backend without the socket,
-and Docker workloads stop being managed until the overlay is back. Passing both files with <code>-f</code> on every
-command works too. With either, Compose no longer merges a <code>docker-compose.override.yml</code> on its own; list it
-too if you keep one.</li>
-<li>The backend reaches workloads by container name on the <code>reeve-workloads</code> bridge, and workloads reach the
-backend as <code>reeve-backend</code>, its alias on that bridge. If Compose reports that
-the network already exists with other properties, remove it once with <code>docker network rm reeve-workloads</code>
-and start the stack again.</li>
-<li>One stack per host can use the overlay. The <code>reeve-workloads</code> network has a fixed name, so a second stack
-with the overlay joins the same network and both backends answer to <code>reeve-backend</code> there.</li>
+<li><code>COMPOSE_FILE</code> in <code>.env</code> makes every <code>docker compose</code> command in <code>deploy/</code> include the overlay. With it, Compose does not
+merge a <code>docker-compose.override.yml</code> on its own; list that file too if you keep one. A command with <code>-f docker-compose.yml</code> alone recreates the backend without the socket, and Docker workloads stop being managed until the
+overlay is back.</li>
+<li><code>DOCKER_GID</code> is the group that owns the socket. The overlay refuses to start without it.</li>
+<li>If Compose reports that the network <code>reeve-workloads</code> already exists with other properties, remove it once with
+<code>docker network rm reeve-workloads</code> and start the stack again.</li>
+<li>One stack per host can use the overlay, because the network has a fixed name.</li>
 <li>The Docker provider drives the one daemon its backend reaches. The multi-replica overlay mounts no socket on its
 replicas, so do not combine the two; see <a href="#workload-providers">Workload providers</a>.</li>
-<li>The demo's simulator is itself a Docker workload, so a demo install needs the overlay as well.</li>
 </ul>
 <h3 id="supplying-secrets-from-files">Supplying secrets from files</h3>
 <p>Each secret setting accepts the setting itself or its <code>_FILE</code> counterpart. Compose mounts a Docker secret
@@ -455,14 +476,12 @@ in <a href="../secrets/">Secrets</a>.</p>
 <h3 id="applications-instead-of-profiles">Applications instead of profiles</h3>
 <p>No Compose file has a profile. The Matter bridge and the camera media plane are applications Reeve deploys through its
 workload provider (<a href="../matter-bridge/#deploying-it">Matter bridge</a>, <a href="../media-plane/#deploying-it">media plane</a>); the
-media plane needs the Docker workloads overlay.</p>
+media plane needs <a href="#the-docker-socket">the Docker workloads overlay</a>.</p>
 <h3 id="the-plugin-pool">The plugin pool</h3>
-<p><code>docker-compose.yml</code> runs no pool, and no native plugin runs until you have deployed a pool in the panel, made it the
-default and assigned the types. Reeve runs the pool through the Docker workload provider, so the stack needs
-<code>docker-compose.docker-workloads.yml</code> (<a href="#the-docker-socket">the Docker socket</a>); the pool's container is on the network
-<code>reeve-workloads</code> and not on the stack's default network. <a href="../plugin-pools/#the-pool-of-the-compose-stack">Plugin pools</a>
-says how to configure the provider for it and what the pool's workload runs with. A multi-replica stack deploys its
-pools with the Manual provider (<a href="../plugin-pools/#with-the-manual-provider">plugin pools</a>).</p>
+<p>The stack starts without a pool, and no plugin can be installed until you have deployed one in the panel (<a href="#quick-start">quick
+start</a>). What a pool runs with is in <a href="../plugin-pools/#the-pool-of-the-compose-stack">plugin pools</a>. A
+multi-replica stack deploys its pools with the Manual provider (<a href="../plugin-pools/#with-the-manual-provider">plugin
+pools</a>).</p>
 <h3 id="stopping-the-stack">Stopping the stack</h3>
 <p>The backend stops within 45 s (<code>Hosting:ShutdownTimeoutSeconds</code>), and its <code>stop_grace_period</code> is 55 s. Docker's default of
 10 s is shorter than the host's stop window, so a stack without it is killed part-way through stopping. Set both on a
@@ -474,13 +493,47 @@ starts its unit kinds one placement pass after it serves, grants no mutex before
 fenced, and a PostgreSQL outage long enough to fence it stops its unit kinds. Read
 <a href="../running-multiple-replicas/">Running multiple replicas</a> before scaling out.</p>
 <h2 id="kubernetes-and-helm">Kubernetes and Helm</h2>
-<h3 id="installing-the-chart">Installing the chart</h3>
-<pre><code class="language-bash">helm install reeve oci://ghcr.io/reeve-iot/charts/reeve --version 1.1.0 \
+<h3 id="quick-start-on-kubernetes">Quick start on Kubernetes</h3>
+<p>On a cluster with Kubernetes 1.30 or newer and a default StorageClass, with Helm 3.8 or newer:</p>
+<pre><code class="language-bash">BASE=https://raw.githubusercontent.com/reeve-iot/reeve/v1.6.0/deploy/helm/quickstart
+
+kubectl create namespace reeve
+kubectl -n reeve create secret generic reeve-secrets \
+  --from-literal=database-password=&quot;$(openssl rand -hex 32)&quot; \
+  --from-literal=jwt-signing-key=&quot;$(openssl rand -hex 64)&quot; \
+  --from-literal=oidc-state-signing-key=&quot;$(openssl rand -hex 48)&quot; \
+  --from-literal=bootstrap-admin-password=&quot;$(openssl rand -hex 16)&quot;
+kubectl -n reeve apply -f $BASE/database.yaml
+helm install reeve oci://ghcr.io/reeve-iot/charts/reeve --version 1.6.0 \
+  --namespace reeve -f $BASE/values.yaml
+</code></pre>
+<p>This runs PostgreSQL with TimescaleDB in a single pod, the backend and the frontend, all as unprivileged users. Wait for
+the backend, read the administrator's password and open the application:</p>
+<pre><code class="language-bash">kubectl -n reeve rollout status deployment/reeve-backend
+kubectl -n reeve get secret reeve-secrets -o jsonpath='{.data.bootstrap-admin-password}' | base64 -d; echo
+kubectl -n reeve port-forward service/reeve-frontend 5173:80
+</code></pre>
+<ol>
+<li>Open <a href="http://localhost:5173">http://localhost:5173</a> and sign in as <code>admin</code> with the password the second command printed, then set your
+own. A short wizard asks for the time zone, the language and the currency.</li>
+<li>Switch the menu from <strong>Basic</strong> to <strong>Advanced</strong>, open <strong>Extensions &gt; Plugins &gt; Pools</strong> and choose <strong>Deploy pool</strong>. Give
+it an id and a name (<code>main</code> and <code>Main</code>, for example) and keep the settings it offers. The pool shows <strong>Connected</strong>
+within a minute.</li>
+<li>Choose <strong>Make default</strong> on the pool.</li>
+<li>Install plugins from the <strong>Marketplace</strong> tab on the same page. It fills within a few minutes of the first start.</li>
+</ol>
+<p>Nothing else has to be configured: the values file switches the <a href="#enabling-the-workload-provider">workload provider</a> on,
+and Reeve finds the cluster it runs in and runs the pools and plugin containers in its own namespace.</p>
+<p>To reach Reeve under a host name, add an <a href="#ingress">Ingress</a>. The database of the quick start has one instance and no
+backup: for a standby and automatic failover use <a href="#postgresql-with-a-standby-cloudnativepg">CloudNativePG</a> instead of
+<code>database.yaml</code>. For more than one replica see <a href="../running-multiple-replicas/">running multiple replicas</a>.</p>
+<h3 id="installing-the-chart-with-your-own-values">Installing the chart with your own values</h3>
+<pre><code class="language-bash">helm install reeve oci://ghcr.io/reeve-iot/charts/reeve --version 1.6.0 \
   --namespace &lt;namespace&gt; --create-namespace \
   -f values.yaml
 </code></pre>
-<p><code>helm show values oci://ghcr.io/reeve-iot/charts/reeve --version 1.1.0</code> prints every value with its default,
-and <code>deploy/helm/reeve/values.example.yaml</code> in the repository is a starting point for your own <code>values.yaml</code>.
+<p><code>helm show values oci://ghcr.io/reeve-iot/charts/reeve --version 1.6.0</code> prints every value with its default, and the
+<a href="https://github.com/reeve-iot/reeve/blob/main/deploy/helm/reeve/README.md">chart README</a> builds a <code>values.yaml</code> for a production install step by step.
 Every value is described in <a href="../configuration/#helm-chart-values">Helm chart values</a>. The chart bundles no
 PostgreSQL: it points at a database you run. To install from a checkout instead, pass <code>./deploy/helm/reeve</code>
 in place of the OCI reference.</p>
@@ -525,8 +578,9 @@ key-encryption key.</p>
     existingSecret: reeve-dataprotection-kek-previous
 </code></pre>
 <h3 id="enabling-the-workload-provider">Enabling the workload provider</h3>
-<p>The Kubernetes workload provider is off by default, because it is a real expansion of what the backend may
-do in the cluster. Enabling it (<code>workloads.kubernetes.enabled</code>) renders a Role and RoleBinding for the
+<p>Pools, and so every plugin, need the Kubernetes workload provider. It is off by default in the chart, because it is a real
+expansion of what the backend may do in the cluster; the quick start switches it on. Enabling it
+(<code>workloads.kubernetes.enabled: true</code>) renders a Role and RoleBinding for the
 backend's ServiceAccount, in the release namespace unless <code>workloads.kubernetes.namespace</code> names another.
 The chart creates no network policy; under a default-deny policy of your own the backend pods need egress to the API
 server (ports 443 and 6443 for an in-cluster one, see <a href="#network-policy">Network policy</a>), or every provider call fails

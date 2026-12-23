@@ -238,21 +238,18 @@ plugin, the shared blueprints, the shared widgets and the plugin index live in t
 <a href="https://github.com/reeve-iot">github.com/reeve-iot</a> and release on their own cadence. Nothing here references them
 and nothing in the build assumes they are checked out next to this repository.</p>
 <h2 id="running-the-stack">Running the stack</h2>
-<p>From <code>deploy/</code>, copy <code>.env.example</code> to <code>.env</code>, generate the secret files under <code>deploy/secrets/</code> (signing keys, the
-database password and the initial admin password), and start the stack:</p>
+<p>The stack runs published images. <code>docker-compose.build.yml</code> builds the backend and the frontend from the checkout instead,
+under the tag that <code>REEVE_VERSION</code> names:</p>
 <pre><code class="language-bash">cd deploy &amp;&amp; cp .env.example .env
-./scripts/bootstrap-secrets.sh
-docker compose up -d     # TimescaleDB, backend, frontend
+echo &quot;REEVE_VERSION=local&quot; &gt;&gt; .env
+echo &quot;COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml:docker-compose.docker-workloads.yml&quot; &gt;&gt; .env
+./scripts/setup.sh              # the secret files and the Docker socket's group
+docker compose up -d --build    # TimescaleDB, backend, frontend
 </code></pre>
 <p>The stack runs no plugin pool, so no native plugin runs yet. A pool is a Reeve application that the workload provider
 runs (<a href="../../operations/plugin-pools/">plugin pools</a>), and it should run the backend's own build, so a development stack
 deploys a pool built from the same checkout:</p>
 <ol>
-<li>
-<p>Add <code>docker-compose.docker-workloads.yml</code> as <a href="../../operations/deployment/#the-docker-socket">the Docker socket</a>
-describes. In the orchestrator settings select the Docker provider with the network <code>reeve-workloads</code> and the gateway
-URL <code>ws://reeve-backend:8080</code>; the overlay advertises the egress proxy as <code>reeve-backend</code> there.</p>
-</li>
 <li>
 <p>Build the pool image from the checkout the backend was built from and push it to a registry your Docker daemon
 pulls from, such as a <code>registry:2</code> container on the host. Run this from the repository root, which is the build
@@ -269,7 +266,7 @@ of the backend's environment, or with <code>Workloads__ProductImages__Components
 (<a href="../../operations/workloads-configuration/">workloads configuration</a>).</p>
 </li>
 <li>
-<p>In Settings &gt; Plugins &gt; Pools deploy a pool, make it the default and assign the native types the backend's start
+<p>In Extensions &gt; Plugins &gt; Pools deploy a pool, make it the default and assign the native types the backend's start
 lists.</p>
 </li>
 </ol>
@@ -304,8 +301,7 @@ built from the same checkout. The web app and <code>reeve-plugindev watch</code>
 </li>
 </ul>
 <p>The simplest road to native plugins remains the Compose stack above with the backend in its container.</p>
-<p>That stack runs plugin workloads on the Manual provider until you add the Docker workloads overlay.
-<a href="../../operations/deployment/">Deployment</a> and <a href="../../operations/configuration/">configuration</a> describe every setting.</p>
+<p><a href="../../operations/deployment/">Deployment</a> and <a href="../../operations/configuration/">configuration</a> describe every setting.</p>
 <p>Reeve runs no MQTT broker, so an MQTT plugin needs one you start yourself; it connects with its own client to the
 address you enter, <code>localhost</code> included. A plugin's HTTP target or the core's own clients are different: an identity provider, registry mirror or webhook target on <code>localhost</code> needs its address listed.
 The <code>deploy/test-broker</code> image is the broker fixture the test stacks use.</p>

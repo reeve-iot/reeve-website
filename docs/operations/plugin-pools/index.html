@@ -218,9 +218,9 @@ while a replica is replaced, are listed in <a href="../../architecture/security/
 limitations</a>.</li>
 </ul>
 <h2 id="deploy-a-pool-in-the-panel">Deploy a pool in the panel</h2>
-<p>A fresh install has no pool, and no plugin can be installed or updated from a repository until one exists. Configure a
-workload provider first (<a href="../../architecture/workloads/">workloads</a>), then open Plugins and the Pools tab
-(<code>/app/admin/plugin-pools</code>). The tab needs the permission <code>integrations.manage</code>. Deploying a pool needs the capability
+<p>A fresh install has no pool, and no plugin can be installed or updated from a repository until one exists. After a <a href="../deployment/">quick
+start</a> Reeve finds its workload provider by itself, Docker or Kubernetes, and nothing has to be set for it.
+Switch the menu to <strong>Advanced</strong> and open <strong>Extensions &gt; Plugins &gt; Pools</strong> (<code>/app/admin/plugin-pools</code>). The tab needs the permission <code>integrations.manage</code>. Deploying a pool needs the capability
 <code>PluginInstall</code> and the permission <code>workloads.approve</code> as well; making a pool the default and assigning a type need the
 capability <code>PluginInstall</code>; a new token, clearing the default and deleting a pool need only <code>integrations.manage</code>
 (<a href="../../architecture/plugins/#what-a-pool-request-answers">what a pool request answers</a>). The tab lists every pool with
@@ -289,9 +289,10 @@ actions.</p>
 buttons that stop, start and configure it, and the reason and the message of the workload's state when there is one. Under
 <strong>Logs</strong> it shows the log of that workload where the workload provider offers it, and otherwise says why not. <strong>Follow
 live</strong> shows new lines as they come and resumes by itself after a lost connection; when it cannot, it turns off and says
-so. With more
-than one replica a <strong>Replica</strong> select chooses whose log is shown, by host name. The first listed one is chosen at first,
-and the choice stays when the page reads the replicas again. A replica that is gone or no longer listed is marked
+so. <strong>Previous container</strong> puts the log of the previous container above the current one; without a previous container the
+page says that the lines are the log of the current one. With more than one replica a <strong>Replica</strong> select chooses whose
+log is shown, by host name. The first listed one is chosen at first, and the choice stays when the page reads the
+replicas again. A replica that is gone or no longer listed is marked
 <code>(gone)</code>. When the replicas cannot be read, the log comes from one of them only, and the page says so.</p>
 <p>The page reads <code>GET api/plugins/pools/{id}/details</code> and reads it again every 10 seconds. The answer is the pool as the
 list gives it, the replicas, each identified by a key that says nothing about its address, and the instances. It is
@@ -306,7 +307,7 @@ instances, their placement or both are absent. A change of the pool's membership
 <p>A native type has a pool only when a row says so: the install writes it, and so does an assignment in the panel. A type
 that has no row, which is every development build that was never assigned and any type installed before
 placement existed, is <strong>not in a pool</strong> and does not run. Its instances show the health <code>Faulted</code> with the text &quot;The
-plugin type '&lt;type&gt;' is not assigned to a pool, so it does not run. Assign it to a pool in Settings &gt; Plugins &gt; Pools
+plugin type '&lt;type&gt;' is not assigned to a pool, so it does not run. Assign it to a pool in Extensions &gt; Plugins &gt; Pools
 (plugin_type_unplaced)&quot;, and the start of the backend logs one Warning that names every such type. Nothing starts a
 retry that you would have to wait for: assign the type in the Pools tab (&quot;Not assigned to a pool&quot;), and every
 replica starts its instances as soon as it applies the assignment, without a restart.</p>
@@ -319,9 +320,8 @@ reachable from where the pool's container runs.</p>
 <p>A Compose stack runs pools through the Docker workload provider, which needs the overlay
 <code>docker-compose.docker-workloads.yml</code> (<a href="../deployment/#the-docker-socket">the Docker socket</a>). The overlay mounts the
 Docker socket, joins the backend to the network <code>reeve-workloads</code> under the alias <code>reeve-backend</code>, and advertises the
-backend's egress proxy there as <code>reeve-backend</code> (<a href="#network-egress-of-a-pool">network egress</a>). Set the provider's network
-to <code>reeve-workloads</code> and its gateway URL to <code>ws://reeve-backend:8080</code> in the orchestrator settings, then deploy the pool
-in the panel. The pool's container is on <code>reeve-workloads</code> and not on the stack's default network, so it reaches the
+backend's egress proxy there as <code>reeve-backend</code> (<a href="#network-egress-of-a-pool">network egress</a>). The provider needs no
+settings: a blank network is <code>reeve-workloads</code>, and a blank gateway URL is <code>ws://reeve-backend:8080</code>. The pool's container is on <code>reeve-workloads</code> and not on the stack's default network, so it reaches the
 backend and its egress proxy and not the database.</p>
 <p>Only the backend that mounts the Docker socket drives the Docker provider (<a href="../running-multiple-replicas/#the-docker-workload-provider">running multiple
 replicas</a>), and the replicas of <code>docker-compose.multi.yml</code> mount none, so a stack with it deploys
@@ -329,8 +329,8 @@ its pools with the Manual provider (<a href="#with-the-manual-provider">below</a
 dials the balancer, <code>http://balancer:8080</code>, and each backend advertises its own egress proxy address (<code>backend</code>,
 <code>backend2</code>, <code>backend3</code>) on the stack's default network.</p>
 <h3 id="on-kubernetes">On Kubernetes</h3>
-<p>The Helm chart runs no pool of its own and refuses a <code>pools</code> value (<a href="../helm-values/#plugin-pools">the chart's plugin
-pools</a>). Reeve deploys each pool through the Kubernetes workload provider into the
+<p>The provider needs <code>workloads.kubernetes.enabled: true</code> in the chart's values and no settings in the panel. The Helm chart
+runs no pool of its own and refuses a <code>pools</code> value (<a href="../helm-values/#plugin-pools">the chart's plugin pools</a>). Reeve deploys each pool through the Kubernetes workload provider into the
 workloads namespace. The pool dials the provider's gateway URL, which is the backend Service inside the cluster, and
 reaches the egress proxy of any backend pod at that pod's own address; a network policy of your own has to let pool pods
 reach the backend Service and the backend pods' proxy port (<a href="../deployment/#network-policy">network policy</a>).</p>
@@ -576,7 +576,7 @@ shows the token. A user with <code>workloads.approve</code> can read it from the
 (<code>POST /api/workloads/{id}/artifacts/reveal</code>), which is how a pool run by the Manual provider gets it; anyone who read
 it that way is cleared by a new token. The copy is readable only with the backend's Data Protection key ring: back the
 key ring up with the database (<a href="../backup-and-restore/">backup and restore</a>). When the keys cannot read a pool's copy,
-the workload's credential is refused with a text that says to give the pool a new token in Settings &gt; Plugins &gt; Pools.</p>
+the workload's credential is refused with a text that says to give the pool a new token in Extensions &gt; Plugins &gt; Pools.</p>
 <p>Choosing New token in the panel rotates it. The backend stores the new hash and copy, and the old token stops working at once: the pool's next call to the cluster store is refused with 401 and the pool exits with code 5, and every backend replica refuses the certificate of a silo that still runs on the old token. Reeve then
 restarts the pool's workload, so the provider creates it again with the new token, and the pool starts with it. A
 stopped pool gets the new token when it is started. A pool on the Manual provider connects again once you apply its

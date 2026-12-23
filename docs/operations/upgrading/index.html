@@ -182,8 +182,8 @@ GitHub
 <li>Take a database backup and verify it, together with the Data Protection key ring (<a href="../backup-and-restore/#restoring">backup and restore</a>). Going back over a migration is a restore, and some releases encrypt data irreversibly on their first start.</li>
 <li>Back up retained workload volumes. Mark the claims worth keeping with the storage-retention annotation before the chart upgrade, or a pruning sync deletes them.</li>
 <li>Pin the release with a chart version from the registry, which fixes the chart and its images together, or with an image tag. Do not use <code>latest</code>. On a mutable tag with <code>imagePullPolicy: Always</code>, a pod re-created during the upgrade pulls whatever the tag points to by then.</li>
-<li>Finish every open plugin update on the release that still runs. <code>GET /api/workloads/updates</code> lists the updates; retry a
-halted one or give it up there. The new release has no Retry or Give up, and its migration drops the tables behind them.</li>
+<li>Finish every open plugin update on the release that still runs. <code>GET /api/workloads/updates?pluginInstanceId=&lt;id&gt;</code>
+lists those of one plugin instance; retry a halted one or give it up there. The new release has no Retry or Give up, and its migration drops the tables behind them.</li>
 <li>Expect each <a href="../plugin-pools/#updating-the-pools">pool</a> to be away while its image moves to the new build, which
 happens on its own as the new build applies its workload; a release that changes the pool's manifest also updates
 the pools, on its own unless the update needs more consent (<a href="#the-pools-during-a-roll">the pools during a roll</a>).</li>
@@ -383,7 +383,7 @@ backends the Manual provider (the Docker provider is refused with more than one 
 Kubernetes provider.</li>
 <li>Upgrade. Remove <code>docker-compose.plugin-pool.yml</code> from <code>-f</code> and <code>COMPOSE_FILE</code>, the chart's <code>pools</code> value and its token
 Secrets, <code>Managed:Pools</code> and the files of <code>deploy/secrets/</code> that held pool tokens, and stop the old pool containers.</li>
-<li>In Settings &gt; Plugins &gt; Pools deploy one pool for each old one, and make the new pool the default where the old one
+<li>In Extensions &gt; Plugins &gt; Pools deploy one pool for each old one, and make the new pool the default where the old one
 was.</li>
 <li>Move each old pool's types to its new pool, then delete the old rows. Each type starts in its new pool without a
 restart.</li>
@@ -402,7 +402,8 @@ Remove it when convenient. The backend no longer exits at boot when the workload
 <code>OpenTelemetry:EnableRedisInstrumentation</code> are no longer read. A value left in your configuration does not stop the
 start; a leftover <code>_FILE</code> or <code>_REF</code> variable is named in a warning. <code>/health/details</code> has no <code>redis</code> check any more.</p>
 <p><strong>Helm.</strong> Before the upgrade, remove the <code>redis</code> and <code>cluster.ask</code> blocks from your values. The chart refuses both,
-whatever they hold. The upgrade deletes the built-in Redis and the Secrets the chart generated for it (with Argo CD,
+whatever they hold. An install upgraded with <code>--reuse-values</code> carries the old blocks even after you removed them from
+your file: upgrade with <code>--reset-values -f values.yaml</code>. The upgrade deletes the built-in Redis and the Secrets the chart generated for it (with Argo CD,
 only when the sync prunes). These stay, and you may delete them once the new release runs:</p>
 <ul>
 <li>the volume claim of the built-in Redis: <code>kubectl delete pvc data-redis-0 -n &lt;namespace&gt;</code></li>
@@ -611,7 +612,7 @@ stopped pool, or press &quot;Update the pools&quot; once you have read the revie
 from its revealed artifact, which carries the variable.</p>
 <p><code>REEVE_POOL_READY_FILE</code> is gone. A pool no longer writes the file, and a variable of that name is ignored. A healthcheck
 that tests for the file asks the health endpoint instead.</p>
-<h3 id="the-workloads-library-is-1140">The workloads library is 1.14.0</h3>
+<h3 id="the-workloads-library-is-1141">The workloads library is 1.14.1</h3>
 <p>Release 1.6.0 carries it and is <a href="#the-full-stop">a full stop</a> already for the Orleans pools, so
 the one-time applies below happen while the fleet restarts on it.</p>
 <p>A provider that lacks what a workload asks for now degrades the workload instead of refusing it, and the workload shows
@@ -803,10 +804,19 @@ waits on backend readiness only, so no pool holds it.</p>
 <p>Each release publishes its chart. A deploy is a change in your GitOps repository that moves the application's chart version (<code>targetRevision</code>) to it, as in the <a href="../deployment/#argo-cd">Argo CD example</a>. The sync replaces the pods as <code>backend.strategy</code> says.</p>
 <p>Pin the next release only once every backend pod runs the previous one and is ready. A rollback is a revert of that change. Leave self-heal on: neither strategy needs a scale by hand.</p>
 <h3 id="compose">Compose</h3>
-<p>Compose has no controller, so replace the backends yourself, one at a time. Pass the same <code>-f</code> files the stack runs with (<code>docker-compose.yml</code>, plus <code>docker-compose.multi.yml</code> and your overlays).</p>
+<p>A stack with one backend moves to the release you check out. Run this in <code>deploy/</code>:</p>
+<pre><code class="language-bash">git fetch --depth 1 origin tag v1.6.0
+git checkout v1.6.0
+docker compose pull
+docker compose up -d --wait
+</code></pre>
+<p>A <code>REEVE_VERSION</code> set in <code>.env</code> wins over the checkout, so remove or change it. A stack without the
+Docker socket stays without it; <code>./scripts/setup.sh</code> adds it (<a href="../deployment/#the-docker-socket">the Docker
+socket</a>).</p>
+<p>With several backends, Compose has no controller, so replace them yourself, one at a time. Pass the same <code>-f</code> files the stack runs with (<code>docker-compose.yml</code>, plus <code>docker-compose.multi.yml</code> and your overlays).</p>
 <p>The pools are not services of the stack: Reeve updates them after the roll (<a href="#the-pools-during-a-roll">the pools during a
 roll</a>).</p>
-<pre><code class="language-bash">docker compose -f … build            # builds the new release from your checkout
+<pre><code class="language-bash">docker compose -f … pull             # the images of the release you checked out
 for svc in backend3 backend2 backend; do
   docker compose -f … up -d --no-deps &quot;$svc&quot;
   read -r -p &quot;wait until $svc is active on the Cluster tab, then press Enter &quot; _
@@ -865,7 +875,7 @@ and the clients connect to its silo once that image runs (<a href="../plugin-poo
 <ol>
 <li>Build and pull the release's images (<code>docker compose -f … build</code>, then <code>docker compose -f … pull --ignore-buildable</code>). The multi-replica peers run the image <code>backend</code> builds and are never pulled.</li>
 <li>Stop only the backends, leaving the database running: <code>docker compose -f … stop backend</code>, adding <code>backend2 backend3</code> with the multi-replica overlay. The pools are workloads, not Compose services: they keep running and wait for a backend.</li>
-<li>Run <code>docker compose -f … up -d</code>, which recreates every service whose image changed. The first reconcile of the new build moves the pools to its image; with the Manual provider apply each pool's artifact again (<a href="../plugin-pools/#with-the-manual-provider">with the Manual provider</a>).</li>
+<li>Run <code>docker compose -f … up -d</code>, which recreates every service whose image changed. Add <code>--remove-orphans</code> when the release drops a service, as <a href="#reeve-needs-no-redis">the removal of Redis</a> does. The first reconcile of the new build moves the pools to its image; with the Manual provider apply each pool's artifact again (<a href="../plugin-pools/#with-the-manual-provider">with the Manual provider</a>).</li>
 </ol>
 <h3 id="shutdown-windows">Shutdown windows</h3>
 <div class="table-wrap"><table>
