@@ -91,7 +91,6 @@ GitHub
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Applications</a>
 <a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -254,8 +253,10 @@ and start and stop it, and refuse to deploy, update or remove it with <code>409 
 </table></div>
 <p>An application's types and deployed applications carry their deployment manifest (<code>deploymentJson</code>): a type at the
 running build's version, a deployed application at the version its workload group runs. A client renders the
-parameter form from it. A deployed application also carries <code>availableVersion</code>, the type's version in this build
-when its workload group runs another, and <code>updateIntentId</code>, the workload update it is running.</p>
+parameter form from it. The <code>version</code> of a deployed application is that of the manifest its workload group runs; when
+that manifest is the one this build ships, it is this build's version, whichever build recorded it. A deployed
+application also carries <code>availableVersion</code>, the type's version in this build when its workload group runs another
+version with a different manifest, and <code>updateIntentId</code>, the workload update it is running.</p>
 <p>An application's parameters are edited on its workloads with <code>PUT api/workloads/{id}/parameters</code>, under the same
 rules as a plugin workload's (<a href="../workloads/#parameters">workloads</a>). The edit is judged against the consent recorded
 on the application, and an approved edit that needs more records it there.</p>
@@ -285,14 +286,9 @@ on the application, and an approved edit that needs more records it there.</p>
 <td>deploy after the switch</td>
 </tr>
 <tr>
-<td>a single type is deployed already, including one recorded while this deploy materialized</td>
+<td>a single type is deployed already, or another deploy of it recorded its owner first</td>
 <td><code>409 invalid</code></td>
-<td>change or remove the deployed one. The refused deploy's workloads have no owner; the <a href="../../operations/troubleshooting/#workload-rows-without-a-plugin-instance">orphaned-workload sweep</a> removes them unless it is disabled or refuses its pass</td>
-</tr>
-<tr>
-<td>another deploy of the same single type is in progress</td>
-<td><code>409 busy</code></td>
-<td>try again once it finishes</td>
+<td>change or remove the deployed one</td>
 </tr>
 <tr>
 <td>a removed application of the same single type still has workloads being torn down</td>
@@ -315,11 +311,12 @@ on the application, and an approved edit that needs more records it there.</p>
 (<a href="../workloads/#the-consented-profile">the consented profile</a>), and recorded on the application. A deploy also
 records the manifest it deployed in <code>core.workload_application_releases</code>, keyed by type and version; a version
 recorded already keeps its record. A single type's
-owner is recorded in a transaction that holds a per-type advisory lock and checks again that none is recorded, so
-two deploys never both record one, even when the cluster lock held across the deploy expires. A deploy validates the
-application before it materializes anything, and stores each workload's share of the parameters before the reconciler
-first applies it and before it records the owner. A deploy whose parameters could not be stored records no
-application; its workloads have no owner and the orphaned-workload sweep removes them.</p>
+owner is recorded in a transaction that holds a per-type advisory lock and checks again that none is recorded, so of
+two simultaneous deploys one is refused before it creates a workload. A deploy records the owner first, then creates
+the workloads and stores each workload's share of the parameters before the reconciler first applies it. When the
+workloads are refused or a step fails, the owner is removed again; workloads that exist already then have no owner, and the
+<a href="../../operations/troubleshooting/#workload-rows-without-a-plugin-instance">orphaned-workload sweep</a> removes them. When
+the replica dies in between, the application is listed without workloads: remove it and deploy it again.</p>
 <h2 id="updating">Updating</h2>
 <p>An application keeps the manifest it was deployed with until the operator updates it. When the running build has
 another version of the type whose manifest differs from the recorded one, the application lists it as
@@ -337,15 +334,15 @@ one, and a rolled-back update stays covered by them. Operator networks are not j
 workload the new version declares are the ones its new values attach it to, and they stay recorded after a rollback.
 The joined consent is recorded before the update starts. When
 no update has started, whether the library refused it or its start failed, the consent the application had is put
-back, unless another change recorded a consent since, which is then kept. A version recorded already keeps its record
+back, unless an update that another request started runs or another change recorded a consent since; the recorded consent is
+then kept. A version recorded already keeps its record
 in <code>core.workload_application_releases</code>, and the build's version is recorded before the update starts.</p>
-<p>An update, a start or stop and a removal of one application are admitted one at a time across the cluster, and an
-application is neither started, stopped nor removed while an update of it runs: the request ends in <code>409 busy</code>. A
-replica that loses its hold on the application answers <code>409 busy</code> too. Before its first write it writes nothing.
-After an update recorded its consent it starts no update and keeps that consent, which covers the running version as
-well. After a removal began the teardown it leaves the application in place, and removing it again finishes it.</p>
+<p>One update of an application runs at a time: the workload library admits it. An application is neither updated again,
+started, stopped nor removed while an update of it runs: the request ends in <code>409 busy</code>. No lock is held across the
+other changes. Of two simultaneous ones the last write stands, and a change to an application removed meanwhile is
+refused.</p>
 <p>The update is a workload update: <code>api/workloads/updates</code> reads its progress by the application's id and abandons it,
-which needs <code>workloads.approve</code> and, unlike a plugin update, not the <code>PluginInstall</code> switch. The plugin roll stage of
+which needs <code>workloads.approve</code> and, unlike a plugin update, not the <code>PluginInstall</code> switch. The host stage of
 the walk passes at once for an application, which loads no plugin code into the backend; like that stage for a plugin, it is the
 update's point of no return.</p>
 <p>An update is refused, and starts nothing, when:</p>
@@ -369,19 +366,9 @@ update's point of no return.</p>
 <td>nothing to update; with no version recorded, remove the application and deploy it again</td>
 </tr>
 <tr>
-<td>replicas run different builds of Reeve</td>
-<td><code>409 held</code></td>
-<td>update once every replica runs one build</td>
-</tr>
-<tr>
 <td>what the new version requires of a workload conflicts with its recorded consent (kind, network mode, node-local state, group or volumes)</td>
 <td><code>409 invalid</code></td>
 <td>remove the application and deploy it again</td>
-</tr>
-<tr>
-<td>another change to the application is in progress</td>
-<td><code>409 busy</code></td>
-<td>try again once it finishes</td>
 </tr>
 <tr>
 <td>the application is stopped</td>
@@ -439,8 +426,9 @@ the running build, see below.</p>
 concrete image (<a href="../../operations/workloads-configuration/#settings">workloads configuration</a>). Reeve fills in the
 entries of its own types when the configuration leaves them out: <code>Ref</code> defaults to
 <code>ghcr.io/reeve-iot/reeve-matter-bridge</code> for <code>matter-bridge</code>, <code>ghcr.io/reeve-iot/reeve-plugin-pool</code> for
-<code>plugin-pool</code> and <code>ghcr.io/reeve-iot/reeve-media-plane</code> for <code>media-plane</code> and, with no <code>Digest</code>, <code>Tag</code> to the running Reeve version. A tag alone renders as it is; set <code>Digest</code> to pin the image. A pool must be the backend's own build, so an override of
-<code>plugin-pool</code> names an image built from the same source as the backend.</p>
+<code>plugin-pool</code> and <code>ghcr.io/reeve-iot/reeve-media-plane</code> for <code>media-plane</code> and, with no <code>Digest</code>, <code>Tag</code> to the running Reeve version. A tag alone renders as it is; set <code>Digest</code> to pin the image. A pool should run the backend's own build,
+because calls between two builds may fail, so an override of <code>plugin-pool</code> names an image built from the same source as
+the backend.</p>
 <h2 id="the-gateway-session">The gateway session</h2>
 <p>An application's workload connects to the <a href="../workloads/#the-gateway-session">workload gateway</a> with the token Reeve
 issues for its workload row, like any other workload. Its frames are not device frames: the ingestion pipeline
@@ -465,16 +453,17 @@ instance Secret, the <code>env</code>, <code>compose</code> and <code>helm-value
 artifact refers to the Secret its one-liner creates.</p>
 <p><code>POST api/plugins/pools</code> writes the pool row with a new application id and then deploys the application through the
 same deploy as above, with the same preview, consent and refusals; a refused deploy removes the row again. Deleting the
-pool tears the application down, its files volume included, and then removes the row. A new token restarts the
-pool's workload, so the provider creates it again with the token; with the Manual provider the operator applies the
-artifact again. A new token is refused while the pools are being updated. A pool deploy and a pool delete hold the same
-change admission of the application, and a deploy whose pool row was deleted meanwhile is refused.</p>
+pool tears the application down and then removes the row. A new token restarts the pool's workload, so the provider
+creates it again with the token; with the Manual provider the operator applies the artifact again. A new token is
+refused while the pools are being updated. A deploy whose pool row was deleted meanwhile is refused.</p>
 <p>A pool's image follows the backend without an update: the default of the product image <code>plugin-pool</code> is tagged with
 the running Reeve version, computed again at every reconcile. An update is needed only when the built-in manifest of
 <code>plugin-pool</code> differs between builds, and the pools are updated together. The workload group keeps one installed
 version per type, so the update of the type <code>plugin-pool</code> is one cohort of every pool's application, never one pool on
 its own.</p>
-<p>The cluster unit <code>plugin-pool-follower</code> (one replica, not in safe mode) checks at its start and every minute. With no
+<p>The <a href="../../reference/plugin-installs/#the-plugin-upkeep">plugin upkeep</a> (one replica) checks every minute. It does
+nothing while the active replicas run different builds, so a replica of the older build never moves the pools back. A pool
+without workloads is left out of the update. With no
 update of the pools running, when every pool is enabled, its consent is in order and it has a requirements
 fingerprint, and nothing widens a pool's consent or needs a privileged install, it starts the cohort as the system
 administrator user; otherwise the update waits for a review.</p>
@@ -488,7 +477,7 @@ administrator user; otherwise the update waits for a review.</p>
 <tbody>
 <tr>
 <td><code>GET api/plugins/pools/update</code> (<code>integrations.manage</code>)</td>
-<td>200 with the preview (<code>fromVersion</code>, <code>toVersion</code>, <code>deploymentJson</code>, <code>automatic</code>, and <code>pools</code>, each with <code>applicationId</code>, <code>name</code>, <code>enabled</code>, <code>lastUpdateFailed</code>, <code>consent</code>, <code>requirementsFingerprint</code>, <code>widensConsent</code> and <code>requiresPrivilegedInstall</code>); 204 when there is nothing to update; 409 while the replicas run different builds</td>
+<td>200 with the preview (<code>fromVersion</code>, <code>toVersion</code>, <code>deploymentJson</code>, <code>automatic</code>, and <code>pools</code>, each with <code>applicationId</code>, <code>name</code>, <code>enabled</code>, <code>lastUpdateFailed</code>, <code>consent</code>, <code>requirementsFingerprint</code>, <code>widensConsent</code> and <code>requiresPrivilegedInstall</code>); 204 when there is nothing to update</td>
 </tr>
 <tr>
 <td><code>POST api/plugins/pools/update</code> (also <code>workloads.approve</code>) with <code>{ pools: [{ applicationId, requirementsFingerprint }] }</code></td>

@@ -91,7 +91,6 @@ GitHub
 <a href="../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -239,7 +238,7 @@ See <a href="../device-drivers/#source-removal-notices">device-drivers.md</a>.</
 (<a href="../constraints/#telemetry-carries-no-foreign-key">constraints</a>), and a sweep removes it (<a href="../data/">data.md</a>).</li>
 </ul>
 <h3 id="a-down-plugin-instance-holds-its-sources-offline">A down plugin instance holds its sources Offline</h3>
-<p>When a plugin instance is disabled, or fails to start on a single-node host, the host records each of its sources that is
+<p>When a plugin instance is disabled, or an instance of a type that runs in a pool fails to start, the host records each of its sources that is
 not Offline as Offline and sets <code>OfflineByHost</code> on it. The instance's next successful start returns exactly the marked
 sources to Online. Any health report, discovery or state update from the driver clears the mark first, so the host never
 overwrites what the driver itself reported. A source held over a Degraded comes back Online.</p>
@@ -250,22 +249,18 @@ the availability change with the device change, once, when a health write moves 
 write. A rehome of one source sends it for the old device and for a target it returns to when the move changed their
 availability; a collapse sends none.</p>
 <ul>
-<li><strong>Session plugins.</strong> For a plugin whose workload declares <code>health.mode: adapter-session</code>, the presence sweep marks the
-sources once the session has read absent on every tick for 180 s (<code>InstallFenceMaxHoldSeconds</code> + 30 s +
-<code>PresenceSweepSeconds</code>). It skips any source reported on since that tick's read. A replica that takes the sweep unit over
+<li><strong>Session plugins.</strong> For a plugin whose workload declares <code>health.mode: adapter-session</code>, the adapter outage
+singleton marks the sources once the session has read absent on every pass for 90 s. It runs one pass every 30 s on one
+replica of the home, and skips any source reported on since that pass's read. A replica that takes the singleton over
 starts the grace afresh. A start lifts marks only while the session is up, and only for sources reported on at or after
 the live session connected. The reconnect snapshot lifts the rest, so a session plugin must report every device it knows
-when it connects. A device goes Offline within 210 s of a clean stop and 300 s of a crash.</li>
-<li><strong>Clustered fleets</strong> record an outage on a disable only, with one exception: an instance of a type that runs in a pool
-that connects exists on the pool's host only, so a start of such an instance that fails there records the outage, and so
-does the restart after a lost pool that finds this replica no longer hosts the pool (the instance's sources go Offline
-at the replica that held the pool). The start of the instance on whichever replica admits the pool lifts it, unless the outage record the host queued lands after that lift: then the sources read Offline while the instance runs, until the plugin's next report or the instance's next start. For any
-other instance a peer may still run an instance whose start failed here, so an
-instance that fails to start on every replica keeps its sources' last health. Several replicas with
-<code>Coordination:Clustered</code> unset or false is a misconfiguration the peer monitor reports. There, one replica's failed start
-takes the sources Offline for every replica.</li>
+when it connects. A device goes Offline within 120 s of a clean stop and 240 s of a crash.</li>
+<li><strong>An outage</strong> is recorded on a disable. A failed start records it only for an instance of a type that runs in a pool:
+it runs in its pool and nowhere else, and so does the restart after a pool that is lost everywhere (the instance's
+sources go Offline). The failed start of an instance of a type with no pool assignment on one replica records nothing,
+because a peer may still serve it; an instance that fails to start on every replica keeps its sources' last health. The start of the instance lifts it, unless the outage record queued by the failed start lands after that lift: then the sources read Offline while the instance runs, until the plugin's next report or the instance's next start.</li>
 <li><strong>A stop records nothing.</strong> A stop for a reload, an update or a host shutdown leaves health alone. A disable counts only
-once the instance's event sink is disposed. A read the sweep cannot make (a Redis fault, an unreadable manifest) writes
+once the instance's event sink is disposed. A read the sweep cannot make (a database fault, an unreadable manifest) writes
 nothing and ends the count.</li>
 </ul>
 <h2 id="naming">Naming</h2>
@@ -313,7 +308,7 @@ the token's scope, answers 404 on both routes. A merge or a model collapse drops
 <ul>
 <li>Names change only through change tracking (<a href="../constraints/#device-names-change-only-through-change-tracking">constraints</a>).
 One EF interceptor validates every rename the save makes and wakes the helpers a committed rename broke, so a new write
-site cannot forget either. Cluster change capture is registered after it.</li>
+site cannot forget either. The interceptor that announces configuration changes is registered after it.</li>
 <li>Device names have one writer. A metadata form that also carried the name would revert a rename behind a success
 response.</li>
 <li>Per-capability friendly names and critical-capability keys must hold no control characters and fit their column, so a bad
@@ -335,7 +330,7 @@ vendor vocabulary onto that set and cannot invent a capability or a token. Addin
 <h3 id="device-types">Device types</h3>
 <p><code>Switch</code>, <code>Light</code>, <code>Outlet</code>, <code>Sensor</code>, <code>Climate</code>, <code>Cover</code>, <code>Lock</code>, <code>Fan</code>, <code>SmokeCoDetector</code>, <code>GasDetector</code>, <code>Valve</code>,
 <code>Coordinator</code>, <code>Siren</code>, <code>Humidifier</code>, <code>WaterHeater</code>, <code>Vacuum</code>, <code>SceneController</code>, <code>MediaPlayer</code>, <code>AlarmControlPanel</code>,
-<code>Unknown</code>, <code>Camera</code>, <code>Chime</code>, <code>Appliance</code>, in ordinal order.</p>
+<code>Unknown</code>, <code>Camera</code>, <code>Chime</code>, <code>Appliance</code>, <code>AirPurifier</code>, <code>EvCharger</code>, in ordinal order.</p>
 <ul>
 <li><code>SceneController</code> is stateless. <code>Unknown</code> is the absence of a classification.</li>
 <li>Smoke and carbon monoxide share one record.</li>
@@ -347,6 +342,24 @@ refrigerator, named by the read-only <code>appliance.deviceClass</code>. <code>a
 set, so a scene never captures it and a state-change trigger refuses it, and <code>appliance.mode</code> is the programme.
 <code>phase</code>, <code>remainingTime</code> (seconds, at most three days), <code>error</code> and the <code>isOn</code> power switch complete it.</li>
 <li>A water heater reports its tank, not the room, so it starts excluded from room and home temperature averages.</li>
+<li>An <code>AirPurifier</code> is a fan with air readings and filters. It carries the fan members of a <code>Fan</code> (<code>isOn</code>, <code>fanMode</code>,
+<code>percent</code>, <code>oscillating</code>, <code>direction</code>, <code>presetMode</code>), the readings of a <code>Sensor</code> (<code>temperature</code>, <code>humidity</code>, <code>co2</code>,
+<code>voc</code>, <code>pm1</code>, <code>pm25</code>, <code>pm10</code>, <code>formaldehyde</code>, <code>airQualityIndex</code>) and a read-only <code>airQuality</code> (<code>good</code>, <code>fair</code>,
+<code>moderate</code>, <code>poor</code>, <code>very_poor</code>, <code>extremely_poor</code>). The HEPA and activated carbon filters are separate:
+<code>hepaFilterLife</code> and <code>carbonFilterLife</code> are the percentage left, <code>hepaFilterChange</code> and <code>carbonFilterChange</code> the change
+indication (<code>ok</code>, <code>warning</code>, <code>critical</code>). <code>airpurifier.command</code> (<code>reset_hepa_filter</code>, <code>reset_carbon_filter</code>) is a
+write-only verb set, so a scene never captures it and a state-change trigger refuses it.</li>
+<li>An <code>EvCharger</code> reports <code>evcharger.state</code> (<code>not_plugged_in</code>, <code>plugged_in_no_demand</code>, <code>plugged_in_demand</code>,
+<code>plugged_in_charging</code>, <code>plugged_in_discharging</code>, <code>session_ending</code>, <code>fault</code>); a charger declares only the members it
+has. <code>chargingEnabled</code> is a switch and <code>maximumChargeCurrent</code> a setting, <code>circuitCapacity</code>, <code>sessionEnergy</code>,
+<code>sessionDuration</code>, <code>power</code>, <code>energy</code>, <code>fault</code> and <code>stateOfCharge</code> are readings, and <code>mode</code> is an open set. A charger has
+no temperature, so it takes no part in room and home temperature averages. A scene captures <code>chargingEnabled</code> and
+<code>mode</code> and leaves the other settings and the readings out.</li>
+<li>A <code>Camera</code> can have a <code>light</code> and its <code>lightBrightness</code>. A <code>WaterHeater</code> can have a <code>boost</code> and its <code>boostDuration</code>
+in seconds. A boost is one command: <code>boost</code> on is accepted only together with <code>boostDuration</code>, and <code>boostDuration</code> only
+together with <code>boost</code> on; <code>boost</code> off is accepted alone. A scene never captures either, and scene and automation
+actions do not offer them. A <code>MediaPlayer</code> can have an <code>isOn</code>
+power switch.</li>
 </ul>
 <p><code>Sensor</code> is deliberately wide: one record with the curated set of home-relevant measurements plus one named typed toggle
 per binary meaning (<code>contactOpen</code>, <code>leakDetected</code>, <code>rainDetected</code>, <code>freezeDetected</code>, <code>occupancyDetected</code>, <code>presenceDetected</code>, <code>motionDetected</code>,
@@ -438,10 +451,21 @@ come from the availability descriptor.</p>
 <p>The bracketed number is the channel number the plugin assigned, verbatim, with no offset. Do not assume it starts at zero:
 <code>channels[0]</code> may not exist. A display that needs an ordinal derives it from the channel's position in the list. The bare
 channel-list key is never settable, so command a specific member.</p>
-<p>The generated catalog has a single <code>Channel</code> entry with no per-channel leaf keys. A per-channel command key is therefore
-validated structurally: the base capability is present and controllable, the kind matches, and the number addresses a
-declared channel. Channel identity across re-description is in
-<a href="../device-drivers/#re-description-and-channel-identity">device-drivers.md</a>.</p>
+<p>The catalog has a single <code>Channel</code> entry for the list and lists the members a channel can carry per device type:
+<code>isOn</code> on a switch; <code>isOn</code> and <code>brightness</code> (percent) on an outlet; <code>targetTemperature</code>, <code>currentTemperature</code>,
+<code>temperatureLevel</code> and <code>isOn</code> on an appliance. A scene controller's buttons carry none. A per-channel command key is
+validated against the channel's own declaration: the member is one the type lists, the channel declares it and marks it
+controllable, the kind matches, and a number fits the range the channel declared. Channel identity across
+re-description is in <a href="../device-drivers/#re-description-and-channel-identity">device-drivers.md</a>.</p>
+<p>A channel's <code>members</code> list is the complete set of members of that channel. A channel without one has exactly <code>isOn</code>,
+governed by the channel's own controllable flag, so a payload from before members existed keeps its meaning. A channel
+with a list has <code>isOn</code> only when the list names it: a cabinet that declares no <code>isOn</code> exposes none, a state key for it is
+absent, a command to it is refused, and a trigger on it is refused. The ranges and tokens of a member are those of its
+channel and narrow the catalog's range; a change of a member's range, tokens or controllability, or its appearing or
+disappearing, is a change of the descriptor like any other and is reported with the member's key. A stored scene or
+automation value that no longer fits the member's new range gets the same finding as one on a root key. A member's key
+is never a room reading: an appliance's <code>currentTemperature</code> per channel takes no part in room and home temperature
+averages and needs no exclusion.</p>
 <h3 id="generated-artefacts-and-append-only-rules">Generated artefacts and append-only rules</h3>
 <p>The typed records are the single source of truth. The backend capability catalog and the frontend TypeScript mirror are
 generated from them (<a href="../device-drivers/#canonical-model-code-generation">device-drivers.md</a>). Records and the
@@ -606,7 +630,7 @@ are readable from a read-only history endpoint scoped to the caller's accessible
 channel that exists only so each physical button is addressable and nameable. It has no value, so do not look for it in
 canonical state. A picker that offers only channels with canonical state is right for commands and wrong for a naming
 panel, which must reach every declared channel.</p>
-<p>A device event goes to its viewers in one call. A replica that does not serve sends nothing. A removed device has no access
+<p>A device event goes to its viewers in one call. A replica that has not loaded the access rules yet sends nothing. A removed device has no access
 rules left, so a holder of <code>devices.manage</code> can read its events even if it was hidden from them while it lived.</p>
 <h2 id="discovery">Discovery</h2>
 <p>Providers emit candidates into one table with a stable identifier per source type, a time to live and a dismiss action. A
@@ -625,10 +649,12 @@ Host's <code>/dev/serial</code> and <code>/dev/dri</code>). Other records are dr
 <li><strong>Freshness.</strong> Candidates are deduplicated by type and identifier. Hardware inventory is idempotent on node name and
 device path. Freshness is stamped from the backend clock, never the publisher's observed-at, because a node running ahead
 would keep dead devices fresh. A wizard is not offered a vanished path.</li>
-<li><strong>Replicas and cleanup.</strong> Workload-session candidates wait in memory until the next scan, at most 1,000. Past that a new
-candidate is refused and counted in a warning at the next scan. The daily cleanup removes expired candidates after a grace
+<li><strong>Replicas and cleanup.</strong> Workload-session candidates wait in the memory of the replica that holds the session, at most
+1,000, and that replica writes them every 30 s. Past the limit a new candidate is refused and counted in a warning at the
+next write. The daily step <code>discovery-clean-up</code> removes expired candidates after a grace
 period, so a rediscovered one does not flap.</li>
-<li><strong>Scans are operator actions.</strong> Manual scans are rate-limited per user. A scan is not a polling mechanism.</li>
+<li><strong>Scans.</strong> The step <code>discovery-scan</code> scans every <code>Discovery:IntervalSeconds</code>, once in the home. A manual scan runs the same
+step at once and is rate-limited per user.</li>
 </ul>
 <h2 id="device-onboarding-sessions">Device onboarding sessions</h2>
 <p>Onboarding (commissioning a new device through a plugin, for example a Matter pairing started from the phone) runs as a
@@ -703,20 +729,19 @@ reported by the scan.</li>
 <li>Rewrites touch only drafts. A published version is immutable. A draft that gains a reference after locking, or one the
 model no longer reads, is skipped, logged and reported, and never fails the collapse. Rewrites are all-or-nothing per
 trigger or block and do not touch wired ports.</li>
-<li>Writes that change capture cannot see append their change-log entries once, as the gate's last statement before commit.</li>
 <li>A re-home commits alone. Any collapse it rides on is queued in the same transaction as a job that later runs,
 idempotently, against whichever device then owns the source. A deferred collapse that keeps failing raises
 <code>device.collapse_stuck</code> per collapse row after five attempts.</li>
 </ul>
 <h3 id="model-jobs-and-retention">Model jobs and retention</h3>
 <ul>
-<li>Model jobs (redescribe, collapse, revalidation) are claimed through a lease decided on the database clock. A worker claims
-nothing unless its replica is Serving. A job kind written by a newer build stays queued for that build.
+<li>Model jobs (redescribe, collapse, revalidation) are claimed through a lease decided on the database clock. Every
+replica runs a worker. A job kind written by a newer build stays queued for that build.
 <code>DeviceModel:RedescribeCallTimeout</code> may not exceed <code>DeviceModel:LeaseDuration</code>.</li>
 <li>A job that applied a model event reads pending until its paired revalidation is done. A source whose device link was
 cleared has nothing to re-describe against.</li>
 <li>Model events and terminal model jobs are kept for <code>DeviceModel:EventRetention</code>, thirty days by default (1 to 3650 days),
-and purged each minute in bounded amounts by the owner of the <code>device-model-retention</code> kind. Removing a device or source
+and purged hourly in bounded amounts by the <code>device-model-retention</code> maintenance step. Removing a device or source
 leaves its model history readable until the period ends. Once purged, the diff behind an older finding is gone and a
 rediscover job reads <code>404</code>. An operator who needs longer history raises the option.</li>
 </ul>
@@ -763,7 +788,7 @@ only by a standby source, is not offered.</li>
 <li>The vendor-shaped <code>core.device_capabilities</code> rows are derived from the canonical descriptor. Only <code>Enum</code>, <code>OpenEnum</code> and
 <code>TokenSet</code> carry allowed values. An operator-set friendly name survives. A source's report removes only the rows of keys
 no source of the device declares, so on a merged device one source's discovery keeps the other sources' rows.</li>
-<li>The device reconciler state is one immutable value, so readers never lock. A change in a device's id is always
+<li>The device state held in memory is one immutable value, so readers never lock. A change in a device's id is always
 announced, because the Matter bridge rebuilds on every one.</li>
 <li>The per-device exposure document is shared by plugin metadata writes and the Matter bridge. Each writer owns its
 top-level keys and writes one key at a time with an atomic upsert, so concurrent writers on any replica cannot drop each

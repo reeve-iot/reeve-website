@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -170,7 +169,7 @@ GitHub
 Amazon Alexa and Home Assistant commission it once per ecosystem and then control the devices on the
 LAN: no Reeve cloud, no per-vendor OAuth fulfilment, no public HTTPS endpoint. It is the way Reeve
 reaches voice assistants and ecosystem apps; Reeve has no Google Home or Alexa cloud integration.</p>
-<p>The bridge can expose 21 of Reeve's 23 canonical device types, all but Coordinator and Unknown, and an appliance only
+<p>The bridge can expose 22 of Reeve's 25 canonical device types, all but Coordinator, EvCharger and Unknown, and an appliance only
 when it is a washer, dryer or dishwasher. Nothing
 is exported until you mark it: a device is bridged only when it is marked exported on the Devices tab,
 and a scene only when it is marked exported in the Scenes section of the same page.</p>
@@ -405,8 +404,8 @@ commissioned is healthy, awaiting commissioning. The integration status on that 
 <code>GET api/integrations</code>) of an enabled bridge is <code>ConfiguredNotChecked</code>, shown as Configured (not checked),
 with no last-successful-check time, because saving the settings does not contact the bridge; a disabled
 bridge is Not configured. On a multi-replica backend, saved settings and identity
-changes apply on the replica holding the Matter link when the <code>matter_bridge</code> configuration generation
-reaches it, and at the latest at its 30-second configuration pass.</p>
+changes apply on the replica holding the Matter link when that replica has reloaded
+them, and at the latest at its 30-second configuration pass.</p>
 <p>The page shows two panels. <strong>Readiness checks</strong> are what the backend evaluates, and a fail there gates
 discovery: the bridge has an identity to act as, and some backend replica holds the single-owner link.
 The <strong>Deployment checklist</strong> lists host and network requirements you verify on the bridge host (IPv6, one
@@ -569,6 +568,12 @@ cluster that Home Assistant can read and the other ecosystems ignore; see
 <td>full transport</td>
 </tr>
 <tr>
+<td>AirPurifier</td>
+<td>Matter Air Purifier (on/off, fan mode and speed percent, oscillation, direction, preset) with HEPA and activated carbon filter monitoring (remaining life, change indication, reset) when the purifier reports them, plus a separate sensor endpoint for its readings</td>
+<td>controller-dependent</td>
+<td>controller-dependent</td>
+</tr>
+<tr>
 <td>Chime</td>
 <td>Matter Chime (installed sounds, selected sound, enabled); PlayChimeSound sets the requested sound (when <code>chime.sound</code> is controllable) and then plays it through <code>chime.command</code>; an index outside the installed sounds is refused, and a chime without a controllable sound plays its current sound</td>
 <td>controller-dependent</td>
@@ -697,7 +702,7 @@ because Matter requires distinct descriptions. Floor maps are not modelled.</p>
 keeps its token. Only the shown name follows the label: the area id and the mapping of a controller's
 selection stay on the token, so renaming never repoints a stored selection or automation. A name equal to
 another area's shown name is dropped for every area that would share it, and so is a name over 128 bytes.
-A change reaches the bridge through the change log like an exposure change, and a changed name rebuilds the
+A change reaches the bridge like an exposure change, and a changed name rebuilds the
 vacuum's endpoint under the same endpoint number. While the vacuum is offline the bridge keeps its stored
 shape and applies new names when it is back. A label for an area the device does not report is ignored.</p>
 <p>Other Matter bridges report that Apple's Home app handles a robot vacuum endpoint badly when it shares a
@@ -744,8 +749,8 @@ groups of devices through what the bridge identity may see and which devices are
 separation between groups of devices or controllers, run a separate Reeve installation, each with its own
 bridge, bridge identity and exposed set.</p>
 <h2 id="how-commands-behave-across-replicas">How commands behave across replicas</h2>
-<p>Commissioning, rotation and fabric removal run on the replica that owns the bridge link; another replica
-asks the owner, and a non-owner never answers 200 for something it did not do. The answers mean:</p>
+<p>The bridge link runs on the replica the bridge is connected to. Commissioning, rotation and fabric removal run there;
+another replica asks it, and never answers 200 for something that was not confirmed. The answers mean:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -759,25 +764,22 @@ asks the owner, and a non-owner never answers 200 for something it did not do. T
 <td>The bridge reported the result. For a window, the response carries the new code</td>
 </tr>
 <tr>
+<td>400</td>
+<td>The bridge is not connected, or the replica that held its connection has stopped. Nothing was sent. Check that the integration is enabled and the bridge's container runs; it reconnects by itself, then retry</td>
+</tr>
+<tr>
 <td>503</td>
-<td>No replica holds the link, or the owning replica was busy, and nothing was sent. Retry; nothing can apply twice</td>
+<td>This replica does not know yet where the bridge is connected, and nothing was sent. Retry; nothing can apply twice</td>
 </tr>
 <tr>
 <td>504</td>
-<td>The request reached the owner and no confirmation came back in time; it may or may not have applied. For a window, the page hides the code: press the button again and use only a code from an answer that succeeded. For an unpair, the Ecosystems tab reloads; if the fabric is still listed, unpair again</td>
-</tr>
-<tr>
-<td>400</td>
-<td>No live session: enable the bridge first</td>
+<td>No confirmation came back in time; the action may or may not have applied. For a window, the page hides the code: press the button again and use only a code from an answer that succeeded. For an unpair, the Ecosystems tab reloads; if the fabric is still listed, unpair again</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>The Matter bridge link</strong> holds the tenure itself: a command the bridge forwards from a controller has no idempotency
-key, so the link checks ownership immediately before each canonical command it sends and each scene it activates.
-Once the stop has begun nothing is sent or answered, however long the link takes to close; the bridge never resends a
-command, so one refused there is dropped. A fence or a drain ends the tenure; for a moment after a fence the old link
-can still be open while it refuses to send, as a peer builds its own. Peers reach the holder over the library's keyed
-ask to <code>matter-bridge-link</code>.</p>
+<p>When the replica that holds the connection stops, the bridge connects to another one and the link starts there. A
+command a controller sends in between is lost; the bridge never resends it. The readiness list names the replica the
+bridge is connected to.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -788,11 +790,11 @@ ask to <code>matter-bridge-link</code>.</p>
 <tbody>
 <tr>
 <td>Matter bridge state</td>
-<td>The link owner sends exposed-device state for devices with an active source on link start or session open, heals database differences on bus reconnect, probes at most every 45 s, and resends every exposed device within 90 s of a bridge reconnect on any replica and at the latest 10 min 45 s after its previous resend, which bounds a state frame lost on the last hop. Publishers filter through their cached exposure set</td>
+<td>The link sends exposed-device state for devices with an active source on link start or session open, heals database differences when a replica appears, probes at most every 45 s, and resends every exposed device within 90 s of a bridge reconnect on any replica and at the latest 10 min 45 s after its previous resend, which bounds a state frame lost on the last hop. The other replicas publish the state changes they see, and the link drops those of devices that are not exposed</td>
 </tr>
 <tr>
 <td>Matter button presses</td>
-<td>A press ingested on a replica that does not hold the link is forwarded to the holder and dropped if it waited 3 s in the forward queue; it is lost while no holder is known, while the holder moves and while Redis is down. <code>reeve_matter_bridge_button_presses_total{outcome}</code> counts the outcomes</td>
+<td>A press seen by a replica the bridge is not connected to is published to the one it is connected to. It is lost while the bridge is connecting to another replica and when the two replicas cannot reach each other. <code>reeve_matter_bridge_button_presses_total{outcome}</code> counts the outcomes</td>
 </tr>
 </tbody>
 </table></div>

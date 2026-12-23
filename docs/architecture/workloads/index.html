@@ -91,7 +91,6 @@ GitHub
 <a href="../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -193,7 +192,7 @@ extension, the <code>adapter-session</code> health mode, consent, and the plugin
 <tr>
 <td><code>docker</code></td>
 <td>one local daemon socket</td>
-<td>a single backend instance; a clustered host refuses it</td>
+<td>the daemon the backend reaches; no replicas</td>
 </tr>
 <tr>
 <td><code>manual</code></td>
@@ -205,30 +204,37 @@ extension, the <code>adapter-session</code> health mode, consent, and the plugin
 <p>One active provider per installation, overridable per instance. All three consume the same typed
 manifest. Each provider declares, per feature of the workloads library's catalog, whether it supports it, supports it
 where the installation has what it needs, or does not. A workload that asks for a feature its provider lacks still
-deploys: it runs with the feature's fallback (a per-node workload runs once on Docker, a pod patch or a config-map
-mount is skipped, <code>http</code> health follows the container's state), and the fallback is reported, never silent. The
-instance carries its degradations, each with the feature, the reason, what it costs (<code>security</code>, <code>functional</code>,
-<code>performance</code> or <code>none</code>) and an operator-facing message, and the workload panel shows them. The preflight carries a
-<code>feature-degraded:&lt;feature&gt;</code> check per degradation: a warning when the workload loses function or isolation, a passing
-note otherwise, never a blocking error. The orchestrator settings list each provider's feature support. A settings
-write naming a provider that is not compiled in is refused.</p>
+deploys: it runs with the feature's fallback, and the fallback is reported, never silent. The fallbacks:</p>
+<ul>
+<li>A per-node workload runs once on Docker, and <code>http</code> health follows the container's state.</li>
+<li>A config-map mount is skipped on Docker.</li>
+<li>A scratch directory of <code>medium: disk</code> mounts an anonymous volume on Docker, without the size bound.</li>
+<li>A <code>scan-per-node</code> workload runs on Docker as one run-once container per triggered scan.</li>
+<li>A pod patch is skipped on Docker, and on Kubernetes when the installation does not allow unsupported overrides or
+when the patch would grant more than the resolved spec.</li>
+<li>A workload without CPU or memory requests runs on Kubernetes with small defaults when a namespace <code>ResourceQuota</code>
+requires them (a <code>LimitRange</code>'s defaults win).</li>
+</ul>
+<p>The instance carries its degradations, each with the feature, the reason, what it costs and an operator-facing message.
+The cost is a weight: <code>security</code> and <code>functional</code> mean the workload loses isolation or function; <code>performance</code> and
+<code>none</code> mean it runs differently with nothing lost that matters (for example <code>health.http</code> and <code>storage.diskScratch</code> are
+<code>none</code>, <code>workload.replicas</code> and <code>resources.unbounded</code> are <code>performance</code>). A degradation is decided from the spec and
+again when the provider applies, and the instance shows both. The workload panel shows a <code>none</code> or <code>performance</code>
+degradation as a blue note, &quot;Reeve adjusted this automatically; you do not need to do anything&quot;, and a <code>functional</code> or
+<code>security</code> one as an amber warning. The preflight carries a <code>feature-degraded:&lt;feature&gt;</code> check per degradation: a
+passing note for <code>none</code> and <code>performance</code>, a warning for the others, never a blocking error. The install wizard shows
+the passing ones in blue and the warnings in amber, and neither offers a re-run, since re-running cannot change a
+degradation. The orchestrator settings list each provider's feature support. A settings write naming a provider that is
+not compiled in is refused.</p>
 <p>A saved remote kubeconfig must carry embedded certificate and token data. File references, exec or
 auth-provider credential plugins, and skip-TLS-verify are refused at save time.</p>
 <p>Inspecting a remote cluster degrades per read. A <code>403</code> means the identity is RBAC-limited but the cluster is reachable, so only that field is unavailable and the remaining reads still run. A <code>401</code> or a transport failure (a TLS or certificate-authority error is named separately) ends the inspection at once, instead of stacking every read's timeout against an unreachable API server.</p>
-<h3 id="the-docker-provider-runs-on-one-backend-and-a-clustered-host-refuses-it">The Docker provider runs on one backend, and a clustered host refuses it</h3>
-<p>The Docker provider drives the one daemon its backend reaches. A second backend, or a leader that moves
-machine, would fork containers and their gateway sessions onto another daemon. A clustered host
-(<code>Coordination:Clustered=true</code>) therefore:</p>
-<ul>
-<li>does not register Docker's auto-detect probe, so Automatic resolves to Kubernetes in a cluster and to
-Manual elsewhere;</li>
-<li>answers 400 to a settings save that selects Docker;</li>
-<li>refuses to boot, with exit code 75, when the active provider is Docker or a workload row bound to
-Docker is not frozen.</li>
-</ul>
-<p>The boot check reads the stored <code>workload-providers</code> and <code>workload-orchestrator</code> snapshots before the
-replica serves. Frozen rows (externally managed after a switch to Manual) do not count, a row mid-switch
-does. A single backend is unaffected.</p>
+<h3 id="the-docker-provider-drives-the-one-daemon-its-backend-reaches">The Docker provider drives the one daemon its backend reaches</h3>
+<p>Reeve registers Docker's auto-detect probe on every backend, so Automatic resolves to Docker where the socket is
+reachable, and accepts a settings save that selects Docker. Docker has no replicas, and Reeve writes no rule of its own
+about it. Only the leader applies container workloads, and a leader that moves to a machine with another daemon cannot
+adopt the previous host's containers or volumes. Either every backend replica
+reaches the same Docker socket, or only one replica runs.</p>
 <h2 id="the-manifest">The manifest</h2>
 <p>Workloads are declared under the <code>deployment</code> section of a release manifest and by nothing else. Its JSON
 schema is a closed contract: unknown keys are refused. The parser collects all errors, fails closed at install
@@ -326,9 +332,11 @@ update is active. An update keeps every override except for workloads named in
 <p><code>security.userNamespace</code> (default false) runs a workload in its own user namespace. Only Kubernetes offers
 it. The value is stored and validated on every provider; elsewhere the workload runs without one and reports it as a
 degradation.</p>
-<p><code>workload.replicas</code> is reserved by the workloads library for a <code>service</code> workload, but Reeve does not offer it: the
-install and edit forms do not show it and the provider feature list leaves it out, so every workload runs one
-replica.</p>
+<p><code>workload.replicas</code> is reserved by the workloads library for a <code>service</code> workload. Reeve offers it for the plugin pool
+alone, through the pool's replica count (<a href="../../operations/plugin-pools/#a-pools-replicas">a pool's replicas</a>); for every
+other workload the install and edit forms do not show it and the provider feature list leaves it out, so every workload
+runs one replica. A provider without the workloads library's
+<code>WorkloadFeature.Replicas</code>, such as Docker, is not offered a pool's replica count, so a pool there runs one process.</p>
 <p><code>security.runAsUser</code>, <code>security.runAsGroup</code> and <code>security.fsGroup</code> set the user, the primary group and the volume
 group a workload's container runs with, on every provider. They are the operator's choice: a manifest may suggest
 values (<code>privileges.runAsRoot</code> suggests user 0, <code>privileges.fsGroup</code> a group) or declare the parameter with a default
@@ -337,7 +345,9 @@ image names, which may be root; Reeve does not read the image to decide. On Dock
 <p><code>security.readOnlyRootFilesystem</code> (default false) makes the container's root filesystem read-only. A manifest that
 suggests it lists the directories its program writes outside its volumes under <code>scratch</code>, each with a size: a
 memory-backed <code>tmpfs</code> on Docker and an <code>emptyDir</code> with <code>medium: Memory</code> on Kubernetes, counted against the workload's
-memory.</p>
+memory. <code>memory</code> is the default medium; <code>disk</code> is an <code>emptyDir</code> without a medium on Kubernetes, bounded by the size and
+counted against ephemeral storage. On Docker it is an anonymous volume per container without the bound, made writable
+by the helper image, and reported as a <code>storage.diskScratch</code> degradation.</p>
 <p><code>security.appArmorProfile</code> (default empty) names an AppArmor profile the operator loaded on the host or
 node, and the workload runs confined by it instead of the runtime's default. Docker and Kubernetes offer
 it; a manifest cannot give it a default, and pinning or changing it needs consent, which the
@@ -387,7 +397,7 @@ the spec hash of every workload that references it.</p>
 list that does not parse stops the start.</p>
 <p>The host trusts the list after the system roots for its own outbound TLS: its HTTP clients and secret
 providers, and so the plugins that use them. A plugin that opens its own
-TLS asks for <code>IHostTlsTrust</code>. Database, Redis, Kubernetes and Docker clients keep their own settings.</p>
+TLS asks for <code>IHostTlsTrust</code>. Database, Kubernetes and Docker clients keep their own settings.</p>
 <p>A workload that declares <code>trustedCaCertificates</code> receives the PEM in an env. The value is not part of
 the spec hash, so a change needs a host restart and rolls out no workload: a workload sees it on its next
 apply, or when the operator redeploys it.</p>
@@ -571,79 +581,55 @@ before a session is constructed:</p>
 <li>Protocol overlap: <code>m.minSupported &lt;= s.version</code> and <code>s.minSupported &lt;= m.version</code>. A non-numeric or
 blank version fails closed.</li>
 </ol>
-<p>Registration supersedes any prior session of the instance. The durable command backlog is sent only
-after HELLO_ACK, because the client drops a COMMAND that arrives before it.</p>
+<p>Registration supersedes any prior session of the instance.</p>
 <p>Handshake attempts are rate-limited per connection source by a per-replica, in-memory fixed-window
 limiter, with IPv6 sources sharing a window per /64. A permit is refunded on success or when the refusal
-is the host's own (a reload fence, a drain), so a healthy reconnect is never charged.</p>
+is the host's own (a drain, a failed registration), so a healthy reconnect is never charged.</p>
 <p>Inbound frames are de-duplicated and acked before dispatch, so a sink fault does not tear the session
-down. Each frame except a command response is dispatched as one configuration action with its own pin. A frame that arrives while the replica does not serve ends the session, so the adapter reconnects and resyncs; a Matter bridge notification refused in such a window (for example a fabric event) is not replayed by the reconnect. The close is recorded as a transport error and named in the replica's log. A command response still completes its command, and its requester times out as after an aborted socket if the response never arrives. A tagged frame (<code>dataKind</code>) whose payload does not bind is logged and dropped. For a pooled plugin on a cluster the plugin's ingestor runs at the host of its pool, and the frame's call to it is <a href="../cluster/#a-call-for-a-pooled-instance-goes-to-the-host-of-its-pool">forwarded</a>: what the plugin writes while it handles the frame is written at the host, under the host's own handling, and not in the unit of work and the pin of the replica that holds the session. A fenced replica closes its session as for any other frame.</p>
-<p>Token expiry closes the session. A sweep first sends a <code>reauth</code> frame so the sidecar reconnects with a
-freshly read token instead of the socket dropping.</p>
-<h3 id="a-plugin-reload-fences-new-sessions-on-this-replica">A plugin reload fences new sessions on this replica</h3>
-<p>During a plugin reload this replica declines new session registrations for the instance. The WebSocket is
-accepted and closed with 1001 (<code>EndpointUnavailable</code>), and the adapter reconnects on its own backoff.
-Before it closes each session it evacuates, the reload tries to send a CLOSE frame (best effort, bounded at
-2 s), so the session client starts that backoff again from the first step. The declines during the fence
-climb it only for that one reload.</p>
-<p>The fence is per process, not in Redis, so a replica that dies holding one wedges no install. It is
-raised before evacuation and lifted only after the swap, because a session registered in between would
-bind to the instance about to be replaced. A wedged socket does not stop the reload. After an instance
+down. A frame is handled outside any request, and what handles it reads the configuration as it is when the frame arrives, not as it was when the socket opened. A frame whose handling fails is logged and dropped. A tagged frame (<code>dataKind</code>) whose payload does not bind is logged and dropped. For a pooled plugin the frame's call to the plugin's ingestor is a call on the instance's grain: what the plugin writes while it handles the frame is written at the host, under the host's own handling, and not in a unit of work of the replica that holds the session.</p>
+<p>Each session looks after its own token, on the replica that holds its socket:</p>
+<ul>
+<li><strong>Renewal.</strong> Once the token is within <code>ReauthWindowSeconds</code> of its expiry, the next heartbeat is followed by
+one <code>reauth</code> frame, so the sidecar reconnects with a freshly read token instead of the socket dropping. A
+session is asked once: its expiry is the one its handshake read, and a renewed token arrives with a new
+session. Expiry closes the session.</li>
+<li><strong>Revocation.</strong> Revoking or rotating a token asks the replica that holds the session to close it. That
+request can fail, so every second heartbeat interval (50 s by default) the session also reads its token
+from the database and closes with the cause <code>ServerRevokedToken</code> when the token is no longer valid. The read
+runs beside the heartbeat, never ahead of it, and is given up after 5 s. A database that does not answer
+closes nothing: the session stays open and the next check asks again.</li>
+</ul>
+<h3 id="an-instance-start-asks-its-adapters-for-a-fresh-snapshot">An instance start asks its adapters for a fresh snapshot</h3>
+<p>A plugin reload leaves the adapter sessions of the instance open and refuses no new one. After an instance
 starts, session resync sends a CLOSE frame to each session this replica holds so each sidecar reconnects
-with a full snapshot. For a pooled plugin the host sends it for the sessions it holds, and every other replica sends it for
-its own sessions when its host table first shows a new incarnation of the instance, one or two status intervals after the start;
-the host cannot ask, because its message would arrive before the other replica's table knows the new incarnation, and the
-re-asserted snapshot would be answered <code>gone</code>. The frames that reach a host while a plugin is reloading or restarting there end
-<code>gone</code> and are dropped with the sink's rate-limited error, and the resync that follows the start re-asserts them. A replica
-that stopped a pooled instance because its pool was lost keeps that instance's workload frames blocked until it is told
-otherwise: its own start that ends not hosting the pool lifts the block on this replica, and so does the status table
-showing another host's new incarnation, which lifts the block before it asks the sessions to reconnect. The restart
-that follows the lost pool is a reload, so it evacuates the sessions this replica holds first: when the pool moves to
-another replica, a session the former host holds is asked to reconnect at that restart, and again when the table shows
-the new incarnation if it is connected by then. The lift
-asks no session to reconnect when it comes from a local start, because the table decides when another host's copy runs. How the swap is placed across replicas is on <a href="../cluster/">cluster</a>.</p>
-<h3 id="presence-is-shared-the-socket-is-local">Presence is shared; the socket is local</h3>
-<p>A session terminates on exactly one replica, but presence lives in Redis. The health gate and the
-reconciler read presence as ground truth, never local socket state.</p>
+with a full snapshot. For a pooled plugin every replica sends it for the sessions it holds when the pool's observation first lists the instance as running, or in another incarnation than before (<a href="../plugins/#the-pool-supervisor-and-the-instance-lifecycle">the supervisor's observation</a>). Before it does, the replica lifts the block it put on the instance's workload frames when it stopped the instance or when the pool released the binding this replica had issued. The pool may take the new spec from a peer, and only the replica that answers a spec lifts the block itself, so without this the sessions held here would reconnect into a replica that drops every frame they send. An instance the observation lists as running again in the same incarnation once its pool is reached again has the block lifted without a resync. A frame that reaches the instance while it is reloading or restarting fails its call and is dropped with the sink's rate-limited log line, and the resync that follows the start re-asserts it. How the swap is placed across replicas is on <a href="../cluster/">cluster</a>.</p>
+<h3 id="every-replica-knows-where-a-session-is">Every replica knows where a session is</h3>
+<p>A session terminates on exactly one replica, and only that replica holds its socket. One grain per workload instance
+knows which one it is (<a href="../cluster/#one-grain-per-adapter-knows-which-replica-holds-its-session">cluster</a>). A session is
+<em>here</em>, <em>at</em> a named replica, <em>nowhere</em> or <em>not known yet</em>. The health gate, the reconciler and the device state read
+that answer.</p>
 <ul>
-<li>A presence read fault is never mistaken for absence.</li>
-<li>An unreachable store is not a missed heartbeat. After a faulted read the sweep evicts nothing until the
-store has answered for one liveness window.</li>
-<li>Superseding is ordered: the previous owner is told to drop its socket before presence is overwritten,
-and heartbeat and removal are conditional on the stored session id, so a superseded session cannot
-clobber the new owner.</li>
-<li>A local socket whose presence is gone, or names another replica or session, is force-closed only after
-two consecutive known-good orphan observations.</li>
+<li>Not known yet is never taken for absence. It is the answer while the grain cannot be reached.</li>
+<li>When a sidecar reconnects, the newest session wins. The replica that holds an older one is asked to close it, and
+closes it at the latest when it misses its heartbeats.</li>
+<li>The replica that holds the socket ends a session that missed its heartbeats. When a replica stops, its sessions end
+with it and their sidecars reconnect to another one.</li>
 <li>The server's own work is not peer silence. A sink call still running after three liveness windows (270 s
-at the default heartbeat) is stalled: the session closes with the cause <code>DispatchStalled</code>. Where
-observation replication runs, a reconnected session's frames wait for the stalled call, but only up to
-<code>HandoverDrainTimeout</code> (the grace plus 5 s by default).</li>
-<li>Locality is Unknown on a fault, never Remote. Callers of a locality query fail open.</li>
+at the default heartbeat) is stalled: the session closes with the cause <code>DispatchStalled</code>.</li>
 </ul>
-<p>The session-outage pass marks a session plugin's devices offline once the session has been absent for the
-grace period.</p>
-<h3 id="commands-cross-replicas-through-durable-rows">Commands cross replicas through durable rows</h3>
-<p>A command to an adapter whose session another replica holds uses a durable row in
-<code>integration.workload_commands</code> plus hint-grade bus nudges. The caller writes a Pending row, nudges the
-owner and awaits the terminal row.</p>
+<p>The adapter outage singleton runs the session-outage pass every 30 s on one replica of the home. It marks a session
+plugin's devices offline once the session has been absent for 90 s, and it lifts the marks when the session is back
+by the time they are written. A reading that is not known or fails starts the count again.</p>
+<h3 id="a-command-is-sent-once">A command is sent once</h3>
+<p>A command to an adapter goes to the replica that holds its session: over the local socket, or as one request to the
+other replica, whose answer carries the adapter's response. It is stored nowhere and never sent again.</p>
 <ul>
-<li>Payloads and responses are encrypted with Data Protection under their own purpose, because they can
-carry secrets such as a Matter setup code
-(<a href="../constraints/#secrets-at-rest-use-purpose-isolated-protectors">secrets at rest</a>). An undecryptable
-value comes back Failed. A payload is never logged.</li>
-<li>Delivery is an atomic claim: one conditional Pending-to-Delivered UPDATE wins for exactly one caller.
-Delivered rows are never re-sent. The message id is the row id, so the sidecar's de-duplication stops a
-redelivered row from executing twice.</li>
-<li>The nudge is lossy and the poll is the backstop. Every row carries the caller's deadline (the command's
-own expiry when earlier), judged on the database's clock, and an owner neither claims nor keeps a
-Pending row past it. When the session a row was written to closes, the owner fails the row as session
-lost. A retention sweep deletes terminal and abandoned rows after <code>CompletedCommandRetentionHours</code>
-(default 24).</li>
-<li>A local socket is used only while presence names this replica and session. A half-dead socket that
-lingers after the sidecar reconnected to a peer fails the gate, and the command goes through the
-durable plane. Only a genuinely offline instance answers NoSession.</li>
+<li>When the session ends, or the replica that holds it stops, before the response arrives, the caller gets no session.
+The adapter may have carried the command out.</li>
+<li>A replica that does not answer in time gives a timeout, with the same doubt.</li>
+<li>While it is not known where the session is, the caller gets no session after at most 2 s and nothing was sent.</li>
 </ul>
-<p>Cluster messages use pinned wire names, because a mixed-version fleet drops a hint whose key moved.</p>
+<p>A payload is never logged, because it can carry secrets such as a Matter setup code.</p>
 <h3 id="adapter-frames-enter-the-device-pipeline">Adapter frames enter the device pipeline</h3>
 <p>Authenticated, de-duplicated frames from an adapter feed the same device pipeline the plugin
 path feeds, attributed to the owning plugin instance. A frame for an unresolvable workload is dropped,
@@ -655,30 +641,22 @@ has no removal message.</li>
 <li>Plugin-specific DATA frames go to the plugin's ingestor uninterpreted. An unclaimed kind is dropped,
 but observably.</li>
 <li>For a pooled plugin on a cluster, the snapshot entries, states, discoveries and data frames of a
-session at any replica reach the one copy at the host of the pool, each as one forwarded call that is awaited before the
-next frame is read. The order within a session holds. Across two sessions of one workload (a handover between replicas
-while frames are in flight) it does not, and the new session's snapshot re-asserts. A snapshot of k entries is k calls
-that share the host's 64 inbound slots with every other forwarded request; entries that find them full end
-<code>forward_not_taken</code> and are dropped, and the next reconnect re-asserts them. One call is bounded by its own 30 s, well
-inside the 270 s after which the gateway closes a stalled session. A snapshot is one dispatch: when a hanging host makes
-its entries each wait their 30 s, the gateway closes the session after the stall bound and the reconnect sends the
-snapshot again. A failed call drops its frame, logs one error per
+session at any replica reach the one copy in the pool, each as one call on the instance's grain that is awaited before
+the next frame is read. The order within a session holds. Across two sessions of one workload (a handover between
+replicas while frames are in flight) it does not, and the new session's snapshot re-asserts. One call is bounded by
+its own 30 s, well inside the 270 s after which the gateway closes a stalled session. A snapshot is one dispatch: when
+a hanging pool makes its entries each wait their 30 s, the gateway closes the session after the stall bound and the
+reconnect sends the snapshot again. A failed call drops its frame, logs one error per
 plugin instance every 10 minutes, and again after the instance's lifecycle changes on this replica (a local start or
-stop, or a new incarnation at the host), and leaves the session open. A call that failed because the pool has no host or is not
-connected (a pool restarting) logs at Warning instead, under its own 10-minute mute per plugin instance, so that
-it does not hide an Error of the same instance. So does a call the relay refused while the cluster changes: <code>gone</code>,
-<code>not-host</code> and <code>not-admitted</code> (a plugin roll or an instance restart), <code>forward_not_taken</code> and <code>build_mismatch</code> (a backend
-rolling upgrade, which clears when the upgrade finishes; System status flags mixed builds) and <code>host_fenced</code> (the host
-replica is fenced, which clears when it is readmitted). The start of the instance after the pool returns resyncs the
-sessions and re-asserts the dropped frame. A plugin's observation delivery, checkpoint creation and restore calls
-follow the same Warning rule, and the observation gap that follows recovers them. <code>forward_too_large</code>,
-<code>forward_refused</code> and <code>forward_failed</code> stay at Error.</li>
-<li>A frame for an instance whose pool has no host this replica knows is dropped with a warning that names the pool and says
-no replica hosts it or the host is not known. When another replica hosts the pool but this replica's table does not yet
-hold the instance, the warning says the instance is not running.</li>
-<li>When a pooled instance is deleted, a replica that neither served the delete nor runs a copy keeps its cached owner and
-sink for the instance until it restarts. No frames arrive for them, because the workloads are torn down before the row
-is deleted.</li>
+stop, or a new incarnation in the pool), and leaves the session open. A call that failed because the pool is not
+connected or could not be reached (a pool restarting, for example) logs at Warning instead, under its own 10-minute
+mute per plugin instance, so that it does not hide an Error of the same instance: the start of the instance after the
+pool returns resyncs the sessions and re-asserts the dropped frame.</li>
+<li>A frame for an instance that is not running is dropped with a warning that names the instance and says nothing can
+interpret the frame.</li>
+<li>When a pooled instance is deleted, a replica that neither served the delete nor answered the instance's spec keeps its
+cached owner and sink for the instance until it restarts. No frames arrive for them, because the workloads are torn
+down before the row is deleted.</li>
 <li>An undeliverable frame warns once per (session, reason), then logs at Debug. Logs never carry the
 device id or payload, because the adapter controls the device id.</li>
 </ul>
@@ -694,12 +672,10 @@ snapshot above the gateway's 1 MiB frame cap goes out as several SNAPSHOT frames
 for a frame of its own fails the session. The outbound queue is bounded and drops the newest frame when
 full, reporting the drop to the caller. Every SNAPSHOT is followed by the last health the adapter
 published. Backoff is bounded exponential with jitter, and a session that served for the backoff cap
-resets it. A CLOSE frame from the gateway after the handshake, such as the resync after an instance start
-or the evacuation before a reload, also resets it, so the sidecar's first reconnect attempt comes within the
-first backoff step.</li>
+resets it. A CLOSE frame from the gateway after the handshake, such as the resync after an instance start,
+also resets it, so the sidecar's first reconnect attempt comes within the first backoff step.</li>
 <li>Private data kinds: <code>PublishAsync(payload, dataKind, typeInfo)</code> (<code>publishData(payload, dataKind)</code> in
-Node) sends a kind the gateway hands to the plugin's <code>IAdapterDataFrameIngestor</code> and replicates to the
-replicas listing it in <code>ObservedDataKinds</code>. A blank kind, a well-known one (<code>state</code>, <code>discovered</code>,
+Node) sends a kind the gateway hands to the plugin's <code>IAdapterDataFrameIngestor</code>. A blank kind, a well-known one (<code>state</code>, <code>discovered</code>,
 <code>health</code>), <code>snapshot</code>, and a frame above the 1 MiB cap are refused with an argument error. A data frame
 is best-effort: no snapshot carries it, so a frame the queue dropped is not re-sent. A kind that holds
 current state is re-published from <code>OnSnapshotSent</code> (<code>onSnapshotSent</code>), which runs after every connect.</li>
@@ -719,77 +695,6 @@ non-consented instance. Batches are capped at 1000 items. A hardware-inventory r
 path the operator consented the reporting workload to inspect (<code>privileges.hostPaths</code>, which under <code>/dev</code>
 can only be <code>/dev/serial</code> or <code>/dev/dri</code>). The node name is still the reporter's own claim: one credential
 serves every node of a per-node scan.</p>
-<h2 id="observation-replication">Observation replication</h2>
-<p>An adapter's session terminates on one replica, chosen by the session registry's presence. When replication is on, the
-owner appends the frames its plugin opts into to one Redis stream chain per workload instance, and every other replica
-reads that chain into its own copy of the plugin, where it has one. Replication is opt-in per session and follows the
-resolved coordination setting unless <code>Workloads:ObservationReplication:Enabled</code> says otherwise. Which frames a plugin
-may opt in is on <a href="../integrations/">integrations</a>. Operating it is in <a href="../../operations/running-multiple-replicas/">running multiple
-replicas</a>.</p>
-<h3 id="a-plugin-with-one-copy-replicates-nothing">A plugin with one copy replicates nothing</h3>
-<p>Replication exists so that several copies of a plugin see one session. A pooled plugin has one copy when the
-installation is clustered and its type is placed in a pool
-(<a href="../plugins/#a-pooled-instances-adapter-observation-and-checkpoints">plugins</a>). For such an owner the opt-in
-resolves Off on every backend, the pool's host included: its session appends no frame and builds no checkpointer and no
-dispatch gate, no replica follows its workloads, and the plugin gets no observation, gap notice or checkpoint call. No
-frames are replicated. An in-process plugin and an installation of one backend keep the setting's answer.</p>
-<p>The observation view follows from the same fact. For a plugin with one copy it answers <code>Local</code> while any backend holds
-the session, and <code>Unavailable</code> while none is known to hold it. It cannot know the holes of a session another backend
-holds. The same holds for the admin diagnostics of an instance, which read the view of the owning plugin on whichever
-backend serves the request; a backend that knows no host of the pool reads <code>Unavailable</code>.</p>
-<h3 id="replication-is-data-not-coordination">Replication is data, not coordination</h3>
-<p>The stream's cursor orders the sessions of an instance and owns nothing. Presence and the durable command
-rows decide which replica holds the socket and who executes a command. A write from a session the cursor
-does not name is refused. No ownership decision reads the stream (see <a href="../cluster/">cluster</a>).</p>
-<h3 id="entries-are-sequenced-and-gaps-are-reported">Entries are sequenced, and gaps are reported</h3>
-<p>The owner tags each entry with a sequence number. A follower reads the chain in order and records gaps
-(cold start, Redis restart, a non-replicating owner, queue overflow, undecodable entries). Only a plugin
-checkpoint, published by the owner on request, closes a gap. A plugin that cannot restore one keeps the
-gap and behaves as a non-owner without replication.</p>
-<h3 id="appends-are-fenced-by-stream-ids-and-a-write-permission">Appends are fenced by stream ids and a write permission</h3>
-<p>An append is one transaction: the entries as <code>XADD</code>, then <code>HSETEX … FXX</code> on the cursor, which succeeds only
-while the session's permission <code>w:&lt;session&gt;:&lt;nonce&gt;</code> exists. Both halves are needed. Id order alone lets a
-stale cursor write land on a successor's cursor, and the permission alone lets time-based ids land after the
-successor's marker. A writer whose write ended ambiguously swaps the nonce and fences the stream with
-<code>XSETID</code> before it writes again. No Lua is used
-(<a href="../constraints/#redis-runs-no-server-side-code">constraints</a>).</p>
-<p>Rules to keep:</p>
-<ul>
-<li>A session's entries all carry its open (or last re-arm) marker's millisecond, so a stream id says where
-an entry stands, not when it was written. No <code>MINID</code> or age-based retention may be added.</li>
-<li>The cursor and stream-id shape is not additive. A change to it is gated or re-keyed before builds roll
-(<a href="../constraints/#a-release-rolls-inside-its-window-and-a-full-stop-is-kept-for-the-rest">constraints</a>).</li>
-</ul>
-<p>The store uses a dedicated Redis connection, because a conditioned transaction holds the shared
-multiplexer's write lock for a round trip. Stream sizes are bounded by byte shares of a budget derived from
-Redis <code>maxmemory</code> (20 percent by default). A small share only shortens history, reported as gaps.</p>
-<h3 id="readers-default-to-adaptive">Readers default to Adaptive</h3>
-<p>A non-owning replica's reader runs in one of three modes. The owner publishes a lossy hint on the cluster
-bus after each committed append. Correctness never rests on the hint.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Mode</th>
-<th>Behaviour</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>Polling</code></td>
-<td>reads on the fixed poll interval</td>
-</tr>
-<tr>
-<td><code>Interrupt</code></td>
-<td>reads a hinted instance at once; a full round at the long idle interval is the backstop</td>
-</tr>
-<tr>
-<td><code>Adaptive</code></td>
-<td>waits on hints while quiet, polls after deliveries, returns to hints after eight empty rounds</td>
-</tr>
-</tbody>
-</table></div>
-<p>An unset mode resolves to <code>Adaptive</code> when the idle interval is at least the poll interval, otherwise to
-<code>Polling</code>.</p>
 <h2 id="updates">Updates</h2>
 <pre><code class="language-text">stage.params -&gt; stage.sidecar -&gt; stage.health-gate -&gt; stage.operator-redeploy
              -&gt; stage.commit-version -&gt; stage.host.plugin-roll -&gt; stage.commit-params
@@ -808,26 +713,23 @@ fragile step.</p>
 echoes the applied spec hash. Protocol compatibility is checked against the running and the incoming
 module. A workload that never opens a session is certified by its declared health contract (provider-ready,
 or the apply itself for scan-style workloads).</p>
-<p>The rollout certifier reads the presence store and is required for <code>adapter-session</code>. It is asked under
+<p>The rollout certifier reads the session registry and is required for <code>adapter-session</code>. It is asked under
 every mode, so a session with the wrong identity fails the gate under provider-ready too. It reports the
 first failing reason of <code>SpecHashMismatch</code>, <code>AppVersionMismatch</code>, <code>ApiSchemaMismatch</code>,
 <code>ProtocolIncompatible</code>.</p>
 <p>A session that echoes the outgoing spec hash is the replaced workload still answering. It is neither a
 failure nor a pass: under <code>adapter-session</code> the gate keeps waiting, under a provider-ready mode it passes
-on provider Ready. A presence store fault pauses the gate's clock.</p>
+on provider Ready. While it is not known where the session is, the gate's clock is paused.</p>
 <h3 id="parameters-and-the-profile-commit-last">Parameters and the profile commit last</h3>
 <p>Parameter values are committed only at completion, so a rollback never renders the old manifest against new
 parameters. The consented profile is the exception: the candidate's requirements are recorded at the start,
 because rolling workloads already run the candidate's spec. If the update ends without completing, the
 earlier profile is put back, unless consent changed again meanwhile.</p>
-<h3 id="the-plugin-roll-is-a-one-way-door">The plugin roll is a one-way door</h3>
-<p>The roll records the new version on the grant and the installation, then reloads the fleet one replica at a time, peers
-first and the leader last. Once entered it cannot be rolled back. A replica whose registered parts of the type are
-behind the version (alert subscribers that answered after restart, or blocks a swap left at the earlier version) reports
-&quot;loaded at V, needs a restart&quot; and the roll counts it as done.</p>
-<p>Replica placement is on <a href="../cluster/">cluster</a>, the operator's actions on a halted roll in
-<a href="../../operations/upgrading/">upgrading</a>. Until the roll finishes, every workload of the group carries the
-<code>plugin.roll_incomplete</code> alert.</p>
+<h3 id="the-commit-of-the-plugin-version-is-a-one-way-door">The commit of the plugin version is a one-way door</h3>
+<p><code>stage.host.plugin-roll</code> records the new version on the grant and the installation. Once entered it cannot be rolled back.
+It waits for no replica: each replica loads the committed version by itself after the update has ended
+(<a href="../cluster/#a-plugin-update-across-the-replicas">a plugin update across the replicas</a>). A commit that fails, such as a version
+whose release row is missing, is tried again on the next pass and shows as the update's <code>walkFault</code>.</p>
 <h3 id="edits-during-an-update-and-write-conflicts">Edits during an update, and write conflicts</h3>
 <p>Parameter edits, token rotation and workload commands are rejected while an update is in flight on that
 instance. A parameter edit that loses a write race on the instance row is retried up to three times while
@@ -871,8 +773,9 @@ conflicting field manager. Forcing is allowed only during adoption, once, after 
 so mirrors must retain the previous release's digests or rollback is impossible.</li>
 <li>Every managed object carries prune-suppressing metadata, so a declarative sync does not delete it.</li>
 <li>Volume claims are create-only except an upward size change.</li>
-<li>Desired state comes from the plugin's installed grant version. When that version's directory is absent,
-hold. Never fall back to a newer parked or rolled-back manifest on disk.</li>
+<li>Desired state comes from the plugin's installed grant version. When neither the installation record nor a
+release row holds a readable manifest of that version, hold. Never fall back to the manifest of a newer parked or a
+rolled-back version.</li>
 <li>A failure inside an authorization or gating path resolves to deny or hold. Secret masking fails closed.</li>
 <li>Every image requires an authored digest.</li>
 </ul>
@@ -971,15 +874,17 @@ attachment exists again. An unreadable listing is not drift and blocks no unrela
 URL left out of the body is kept, a null clears it, and the value is stored verbatim. The library never
 sees them: the host removes the three keys from the document it serves. With no settings saved there is no
 URL (<a href="../constraints/#the-workload-settings-are-reeves-rows">constraints</a>).</p>
-<h3 id="the-workload-settings-are-two-rows-and-a-pause">The workload settings are two rows and a pause</h3>
+<h3 id="the-workload-settings-are-rows-and-a-pause">The workload settings are rows and a pause</h3>
 <p><code>integration.workload_settings</code> holds one jsonb document per feature key: <code>providers</code> (the provider
-entries) and <code>selection</code> (the selected provider and the registry mirrors). Every
+entries) and <code>selection</code> (the selected provider and the registry mirrors). While the deployment declares the
+provider entries, a third document, <code>configured-providers</code>, lists the providers the declaration names. It is
+ignored, and removed by the next write of the entries, when they are no longer declared. Every
 secret is protected per field (<code>enc:</code> plus a data-protection payload), and a stored secret without the
-prefix is refused. The global reconciliation pause lives in <code>core.runtime_settings</code>. A write appends a
-<code>workload_settings</code> change entry in its transaction, and every replica then refreshes its snapshot.</p>
-<p>The two records are the feature configs <code>workload-providers</code> and <code>workload-orchestrator</code>. The database is
-their source unless the deployment declares the feature
-(<a href="#managed-workload-settings-are-applied-snapshots">managed workload settings</a>). There is no
+prefix is refused. The global reconciliation pause lives in <code>core.runtime_settings</code>. After a write
+has committed, every replica refreshes its snapshot.</p>
+<p>The two records are the feature configs <code>workload-providers</code> and <code>workload-orchestrator</code>. The rows are
+their only source, also when the deployment declares the feature
+(<a href="#declared-workload-settings-are-written-into-the-rows">declared workload settings</a>). There is no
 single-document write:</p>
 <div class="table-wrap"><table>
 <thead>
@@ -1009,26 +914,35 @@ written (<a href="#the-settings-are-judged-on-write">the settings are judged on 
 after a provider or selection write, never after the pause.</p>
 <p>Every write runs one transaction under the advisory lock <code>WorkloadGatewaySettings_Writers</code>. Helm <code>workloads.defaultStorageClassName</code> seeds the Kubernetes provider's default StorageClass only while
 the settings have never been saved. From the first save onward the settings page owns it.</p>
-<h3 id="managed-workload-settings-are-applied-snapshots">Managed workload settings are applied snapshots</h3>
-<p><code>Managed:WorkloadProviders</code> and <code>Managed:WorkloadOrchestrator</code> are two applied-snapshot features
-(<a href="../applied-snapshots/">applied snapshots</a>). Per feature the host serves the active snapshot's projection
-when the feature is managed and a version is active, and the database rows otherwise. When this replica
-cannot serve the active version, the pass fails naming the feature and the library retries. The pause is
-always read from the database.</p>
-<p>Each feature has a judge that checks the candidate beside the other feature's served part. Its verdict maps
-to a pending code, or to <code>declaration_invalid</code> when the content check of a resolved secret fails. With
-several broken rules, the code is the first of <code>target_not_configured</code>, <code>provider_switch_blocked</code> and
-<code>provider_in_use</code>. A reason names instances and volumes, never a secret. The selection answers 400
-<code>provider_not_declared</code> for a provider the declared list lacks.</p>
-<p>A declaration is the operator's consent to the orchestrator settings and to nothing about a workload: an
-activation that widens a workload's spec suspends it until consent is given in the panel.</p>
+<h3 id="declared-workload-settings-are-written-into-the-rows">Declared workload settings are written into the rows</h3>
+<p><code>Managed:WorkloadProviders</code> and <code>Managed:WorkloadOrchestrator</code> declare the two features. A home singleton
+(<a href="../constraints/#exactly-one-in-the-home-is-a-home-singleton">exactly one in the home</a>) compares each declaration with
+the stored rows when it starts and every 60 seconds, and is the only writer of a declared part. The panel refuses to
+edit one. Every replica serves the rows, so no replica serves a declaration that another one does not.</p>
+<p>For each declared part the writer takes the lock of the panel's writes, reads the rows with their secrets decrypted and
+compares them with the declaration, whose file and reference secrets are resolved first. Equal means nothing is
+written. Otherwise it asks the judge beside the other feature's stored part, in the same transaction:</p>
+<ul>
+<li>An allowed declaration is written like a panel save, and consent is enforced afterwards.</li>
+<li>A refused declaration, an invalid one, or one with a secret that does not resolve leaves the rows as they are and
+raises one <code>configuration.pending</code> alert with the reason. The next pass tries again and clears the alert once the
+declaration is written.</li>
+</ul>
+<p>A declaration that waits for the other part is judged again in the same pass after that part was written.</p>
+<p>The alert carries the code of the refusal: <code>declaration_invalid</code> for a declaration that cannot be read or whose content
+check fails, otherwise the first of <code>target_not_configured</code>, <code>provider_switch_blocked</code> and <code>provider_in_use</code>. A reason
+names instances and volumes, never a secret. The selection answers 400 <code>provider_not_declared</code> for a provider the
+declared list lacks. The pause is never declared.</p>
+<p>Removing a declaration needs no step: the rows hold what was declared and become editable at the next start.</p>
+<p>A declaration is the operator's consent to the orchestrator settings and to nothing about a workload: a
+declaration that widens a workload's spec suspends it until consent is given in the panel.</p>
 <p>While the managed selection names a provider other than the one in force, the host holds a pending switch.
 Installs and updates of plugins that declare workloads, restores from a retained volume and adoption answer
 409 <code>provider_switch_pending</code>, and consent materialisation waits. Purge, retained volumes, orphans,
 relocation, per-instance commands and the pause are never held.</p>
 <h3 id="the-settings-are-judged-on-write">The settings are judged on write</h3>
 <p>The library's settings judge decides and the host acts on its verdict. The host hands it the proposed
-settings and the providers that cannot be a target: Docker is one while the backend runs clustered. A
+settings and the providers that cannot be a target, which Reeve leaves empty. A
 refusal writes nothing.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -1047,7 +961,7 @@ refusal writes nothing.</p>
 <td>409, each entry with its reason, instances and retained volumes</td>
 </tr>
 <tr>
-<td>A target that is unavailable (<code>target_not_configured</code>), such as Docker while clustered</td>
+<td>A target that is unavailable (<code>target_not_configured</code>), such as a provider with no configured entry</td>
 <td>400</td>
 </tr>
 </tbody>
@@ -1113,30 +1027,14 @@ evidence and relabels rather than matching a name.</li>
 it.</p>
 <h2 id="the-chart-and-plugin-artifact-storage">The chart and plugin artifact storage</h2>
 <p>The chart is restricted by default (non-root, read-only root filesystem, default seccomp, no capabilities).
-Built-in plugins ship inside the image. Marketplace installs need a writable directory, offered two ways:</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Shape</th>
-<th>Behaviour</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>per-replica scratch directory (<code>ephemeral</code>)</td>
-<td>self-healed at boot by re-pulling the recorded installed set</td>
-</tr>
-<tr>
-<td>per-replica persistent volume (<code>perReplica</code>)</td>
-<td>through a stateful workload kind</td>
-</tr>
-</tbody>
-</table></div>
+No plugin ships inside the image. An installed plugin's artifact is in object storage, and a backend pod unpacks it below
+<code>/tmp</code>, so the chart mounts no volume for plugins.</p>
 <h2 id="the-container-provider">The container provider</h2>
-<p>Only the leader, the holder of the <code>workloads-engine</code> mutex, applies container workloads. There is no
-failover: a leader on another machine would talk to a different daemon and could not adopt the previous
-host's containers or volumes, so a clustered host refuses this provider
-(<a href="#the-docker-provider-runs-on-one-backend-and-a-clustered-host-refuses-it">above</a>). A remote TCP daemon is
+<p>Only the leader applies container workloads: the replica that holds the engine's home singleton
+(<a href="../../operations/running-multiple-replicas/#the-workloads-engine">running multiple replicas</a>). The leadership can move
+to any replica, and a leader on another machine that talks to a different daemon could not adopt the previous
+host's containers or volumes, so either every backend replica reaches the same daemon, or only one replica runs
+(<a href="#the-docker-provider-drives-the-one-daemon-its-backend-reaches">above</a>). A remote TCP daemon is
 not supported. Capabilities start from a full drop and add back exactly the consented set. With root not
 consented, the image default decides the user.</p>
 <h3 id="updates-are-a-journaled-rename-first-recreate">Updates are a journaled rename-first recreate</h3>
@@ -1162,10 +1060,6 @@ operator-triggered restart causes exactly one recreate.</li>
 </tr>
 </thead>
 <tbody>
-<tr>
-<td>A clustered backend exits with code 75 at boot</td>
-<td>The stored provider is Docker, or a non-frozen workload row is bound to Docker. Switch to Kubernetes or Manual.</td>
-</tr>
 <tr>
 <td>Adapter pods run but never reach healthy in a default-deny cluster</td>
 <td>Sidecar pod labels match no existing policy, so egress to the backend is denied. Host-network adapters are not covered by pod-selector rules.</td>
@@ -1195,7 +1089,7 @@ operator-triggered restart causes exactly one recreate.</li>
 <h2 id="see-also">See also</h2>
 <ul>
 <li><a href="../integrations/">integrations.md</a>: the session plane a sidecar speaks.</li>
-<li><a href="../cluster/">cluster.md</a>: ownership across replicas and the plugin roll.</li>
+<li><a href="../cluster/">cluster.md</a>: ownership across replicas and a plugin update across them.</li>
 <li><a href="../security/authorization/">security/authorization.md</a>: permission codes, including <code>workloads.approve</code>.</li>
 <li><a href="../security/network-egress/">security/network-egress.md</a>: outbound guarding.</li>
 <li><a href="../camera-media/">camera-media.md</a>: how a camera workload is reached.</li>

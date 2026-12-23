@@ -91,7 +91,6 @@ GitHub
 <a href="../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Camera media</a>
 <a href="../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -249,8 +248,8 @@ with no Reeve session is refused a step earlier, with 401, by the access-token p
 media stream) is checked once when it opens, and then registered in the replica's credential index with an
 abort, as a hub connection is (<a href="../security/authentication/#live-signalr-revocation">live revocation</a>). A
 revocation hint for the viewer's session or user aborts it on whichever replica serves it; a change to the
-viewer's override or time windows on a camera publishes a user hint once the write is acknowledged (every
-serving replica has applied it), so the viewer's open streams end and a reopen is checked against the new access. When the viewer's access to the camera rests on
+viewer's override or time windows on a camera publishes a user hint once the change is saved,
+so the viewer's open streams end and a reopen is checked against the access the replica holds then. When the viewer's access to the camera rests on
 a time window, the stream is aborted when the window closes, as computed at open in the home time zone.
 Event clips and stills are bounded and are not tracked.</p>
 <h3 id="a-snapshot-has-an-end-to-end-deadline-a-live-stream-has-none">A snapshot has an end-to-end deadline; a live stream has none</h3>
@@ -267,14 +266,11 @@ front end's sign-out interceptor, a 429 is indistinguishable from the viewer lim
 stream name or a trace. A 429 limit verdict is never cacheable: a stored one would pin a surface at the limit
 after a slot frees.</p>
 <h3 id="a-long-stream-holds-a-viewer-slot-a-snapshot-takes-none">A long stream holds a viewer slot; a snapshot takes none</h3>
-<p>A stream holds and renews a viewer slot for as long as the viewer watches, and releases it on the disconnect
-path; the release runs in a <code>finally</code> and must never fault. A clean close frame, a deadline or host stop all
-return the slot promptly. A renewal after expiry reclaims within the budget or refuses. Refusal ends an HTTP
-stream by ending its body, since no status can be sent after streaming starts; the media WebSocket sends close
-status 1008 with reason <code>viewer limit</code> under a two-second deadline, then cancels the stream; WebRTC queues an
-<code>end</code> with reason <code>viewer limit</code> and the relay cancels the session if it cannot be sent within two seconds. A
-snapshot never takes a slot, or a poll would lock a camera out of its own preview: a poll gets a deadline, a
-stream does not.</p>
+<p>A stream holds a viewer slot for as long as its response is open. The slot is registered for disposal with the
+response, so every way a response can end gives it back: a disconnect, a clean close frame, a deadline, a host
+stop or an exception. The limit is decided once, before the camera is dialled, and a viewer who was admitted is
+never evicted. A snapshot never takes a slot, or a poll would lock a camera out of its own preview: a poll gets
+a deadline, a stream does not.</p>
 <h3 id="a-closed-privacy-shutter-withholds-the-still">A closed privacy shutter withholds the still</h3>
 <p>The live snapshot is refused while the camera's privacy shutter is closed or livestream privacy is on, with
 409 and an <code>errorCode</code> of <code>PrivacyShutterClosed</code> or <code>LivestreamPrivacyOn</code>, and without asking the workload.
@@ -342,25 +338,23 @@ player can classify itself (MediaSource finding no supported type, <code>addSour
 or decoder error, a handshake with no <code>mimeTypes</code>) is reported as <code>unplayable</code> and settles on stills at once.
 A failed still frame is not a transport failure and never spends the transport's escalation.</p>
 <h2 id="viewer-slots-and-admission">Viewer slots and admission</h2>
-<h3 id="viewer-budgets-are-held-slots-on-postgresql-and-the-gate-degrades-open">Viewer budgets are held slots on PostgreSQL, and the gate degrades open</h3>
-<p>Viewer budgets are the cluster library's held slots on PostgreSQL, judged on the database clock: three viewers
-per camera by default (<code>Cameras:Media:MaxViewersPerCamera</code>). A slot is the viewer's socket on one replica; it
-lives 30 seconds, a live viewer renews it every 10, and a crashed replica's slots free within the slot
-lifetime. The gate admits on an unknown commit or a database error, while a replica that is not serving refuses.
-A caller told it holds a slot must renew and release it; no caller releases a slot it was never told it holds.
-The general rule is
-<a href="../constraints/#postgres-arbitrates-ownership-windows-are-redis-claims">Postgres arbitrates ownership, liveness and held slots</a>.</p>
-<h3 id="event-media-has-a-budget-of-its-own-and-the-two-never-share-a-key">Event media has a budget of its own, and the two never share a key</h3>
+<h3 id="viewer-budgets-are-counted-in-the-memory-of-each-replica">Viewer budgets are counted in the memory of each replica</h3>
+<p>A replica admits three viewers per camera by default (<code>Cameras:Media:MaxViewersPerCamera</code>) and counts them in
+memory. A slot is an open response of that process, so it needs no renewal and no expiry: a crashed replica's
+viewers are gone with it, and the count starts at zero after a restart. Replicas do not know each other's viewers, so
+three replicas together admit three times the limit. The limit protects a camera and the household network from an
+accidental pile-up of open pages; it is not an exact quota, and that is not worth a database write per viewer.</p>
+<h3 id="event-media-has-a-budget-of-its-own">Event media has a budget of its own</h3>
 <p>The event routes take no viewer slot: a link opened from a notification must not be able to evict a live
 viewer or lock the household out of its live view. They draw on a separate per-camera budget, four by default
-(<code>Cameras:Media:MaxEventMediaPerCamera</code>), under its own key. The API-wide concurrency limiter does not count
+(<code>Cameras:Media:MaxEventMediaPerCamera</code>), counted apart. The API-wide concurrency limiter does not count
 camera media: it holds a permit until the response ends, so a live socket or stream, or a sixty-second clip, would
 hold one for its whole duration and an ordinary household's viewers would answer 429 to every other request on the
 API. The viewer and event-media budgets are what bound camera media.
 A non-positive setting of either budget falls back to its default rather than locking everyone out.</p>
 <h3 id="a-negotiation-is-a-viewer-like-any-other">A negotiation is a viewer like any other</h3>
-<p>A WebRTC negotiation takes a slot from the same per-camera budget as a stream, renewed and released on the same
-terms. A camera that only negotiates is still served, and the plugin alone decides its transport. The camera's
+<p>A WebRTC negotiation takes a slot from the same per-camera budget as a stream and holds it as long as its socket is
+open. A camera that only negotiates is still served, and the plugin alone decides its transport. The camera's
 own encoder budget is invisible to this gate and is the plugin's to enforce.</p>
 <h3 id="a-camera-with-no-transport-is-explained-only-by-a-deployment-fact">A camera with no transport is explained only by a deployment fact</h3>
 <p><code>stream-info</code> answers 503 for a camera with no transport at all, which reads as an outage to wait out. Two causes
@@ -501,8 +495,9 @@ the owner through its event sink, any other plugin through the event contributio
 For a camera whose own plugin reports <code>camera.motion</code> as state, the host's ingest sends the same heartbeats while
 that source's accepted state says true, with one repeater per source. A repeat reads the camera from the device's
 cached ingest view and looks the source up in the database only when that view no longer lists it, so a source moved
-to another device repeats onto that device and a deleted device ends the repeater. One motion gate handles every heartbeat and
-keeps a per-camera Redis key for the motion stretch, which expires 6 seconds after the last heartbeat from any
+to another device repeats onto that device and a deleted device ends the repeater. Each repeat also reads the stored
+state, so it ends when another replica stored that the motion is over or that the source is offline. One motion gate takes every
+heartbeat to the camera's motion grain, which ends the motion stretch 6 seconds after the last heartbeat from any
 source (two lost repeats). A counted stretch is announced by two host-published device events,
 <code>camera.motionStarted</code> and <code>camera.motionStopped</code>, carrying the stretch id, so the feed, the &quot;Camera — motion&quot;
 trigger, the badge push and the event history see one pair per stretch. An event with a hold needs no writer order,
@@ -511,36 +506,23 @@ motion ends 6 seconds later. No rule reads which plugin sent a heartbeat; see
 <a href="../constraints/#a-camera-events-source-does-not-matter">A camera event's source does not matter</a>.</p>
 <p><code>camera.motion</code> state stays what the owning plugin reports. The device page, the phone's camera sheet, the Matter
 bridge and <code>StateChange</code> triggers on <code>camera.motion</code> show the owning plugin's sensor only; motion from any source
-shows in the dashboard badge, the event history, the motion trigger and the baby monitor, which reads the gate key.
+shows in the dashboard badge, the event history, the motion trigger and the baby monitor, which asks the grain.
 A camera whose owner declares no motion gains no capability. Because the state adapter is not opt-in, a
 &quot;DeviceEvent, any event&quot; trigger on a camera whose own plugin reports motion fires on both edges of every stretch.
 Heartbeats never appear on the event feed, where such a trigger would fire every 2 seconds.</p>
-<h3 id="a-stretch-is-opened-extended-and-closed-atomically-in-redis">A stretch is opened, extended and closed atomically in Redis</h3>
-<p>Redis holds the only state, every store method throws when Redis does not answer, and an undecidable heartbeat is
-dropped. A stretch's expected end only moves later (<code>XX</code> so none precedes the opening, <code>GT</code> so a repeated opening
-cannot pull it back, <code>NX</code> so a new key gets a lifetime), and of two concurrent openers one wins. A new stretch is
-always announced; waiting up to a second for the previous close is only a courtesy to edge order. When the replica
-that started a run's key could not open its stretch (the opening failed before its started event reached the
-device-event feed, or the start itself got no answer after the key may have been written), it remembers that stretch
-for the camera, replacing any it remembered before, and its next heartbeat that finds the same run still going opens it
-then, with the run's first onset; a heartbeat that starts a new run forgets it. The next heartbeat does not repeat an opening
-whose started event reached the feed; when only marking it announced failed, the closer publishes the start again
-before the stop. The stop is
-published by whoever closes the stretch: normally the announcing replica on a local timer; if it died, the next
-stretch's opener or a 30-second probe of the gate's index of open stretches, which every replica runs on every
-deployment, after a 10-second grace so the owner's timer goes first. A per-stretch claim admits one closer and a dead
-closer's claim lapses after a minute; a failed close is retried with backoff (1 s doubling to 30 s). The gate key, not
-the index score, decides whether a stretch ended; an index member without a record gets no stop, nor does a deleted
-camera, and the closer does not depend on the database (when it cannot answer, the camera counts as existing).
-Delivery is at least once, and a repeated edge carries the same identity, which the trigger deduplicates. Re-arm
-timings have a one-second floor against clock skew, and gate, opener, closer and probe share one wall clock, not the
-workflow clock.</p>
-<h3 id="while-redis-is-unreachable-there-is-no-camera-motion">While Redis is unreachable there is no camera motion</h3>
-<p>Heartbeats are dropped, no stretch opens or closes, and automations and the baby monitor see none; no per-process
-fallback copy exists, because one would hide continuous motion from the baby monitor once taken. A stretch open when
-the outage began is closed by the probe once Redis answers, so motion spanning the outage shows as a late stop and a
-new start. The rule is <a href="../constraints/#redis-runs-no-server-side-code">Redis runs no server-side code</a> applied with
-native commands only.</p>
+<h3 id="one-grain-per-camera-holds-the-stretch-in-memory">One grain per camera holds the stretch in memory</h3>
+<p><code>CameraMotionGrain</code> is keyed by the camera's id, so every replica reaches the same activation. It holds the running
+stretch, its last heartbeat and the pan-tilt-zoom quiet window, all in memory. The first heartbeat starts a stretch and
+publishes <code>camera.motionStarted</code>; a grain timer closes it 6 seconds after the last heartbeat and publishes
+<code>camera.motionStopped</code> with the same stretch id. A heartbeat older than 6 seconds is dropped. Both edges leave through
+the event feed of the replica the grain runs on, in order and outside the grain's turn, so a slow database never holds
+back a heartbeat or a read.</p>
+<p>A call to the grain has 2 seconds to answer. A heartbeat that fails is dropped and logged once per outage; the next one
+follows 2 seconds later. A camera move whose signal fails goes ahead without masking motion. A read that fails is an
+error and never &quot;no motion&quot;: the baby monitor then treats motion as unknown.</p>
+<p>A replica that stops in an orderly way closes its open stretches first; motion that goes on starts a new one on another
+replica. A replica that dies during motion loses the stretch: its <code>camera.motionStopped</code> is never sent, so a light that
+an automation turns off on that event stays on until the camera's next stretch ends.</p>
 <h3 id="a-pan-tilt-zoom-move-suppresses-motion">A pan-tilt-zoom move suppresses motion</h3>
 <p>A stretch that starts inside the camera's pan-tilt-zoom quiet window (<code>PtzQuietSeconds</code>, 10 seconds after the last
 move signal by default, 0 to turn it off) is masked until it lapses and publishes neither edge; motion that starts
@@ -565,7 +547,7 @@ keeps the payload detail, so a projection that drops fields on the history path 
 its own event rather than a richer object detection, because recognition resolves after the detection; it is
 canonical-only and has no Matter counterpart.</p>
 <p>Detection and plate events carry the camera's own event id, which builds the links to that detection's snapshot and
-clip and tells two detections apart in the fire-dedup key. Two dedicated camera trigger types read these events; the
+clip and tells two detections apart. Two dedicated camera trigger types read these events; the
 generic device-event trigger's picker keeps its scene-controller filter, which every existing button automation
 depends on, so it is not widened to cameras. Detection projection runs before deduplication, or a message refused as a
 false positive consumes the tracked object's identity and swallows the corrected follow-up.</p>
@@ -678,8 +660,7 @@ says how the viewer reached its peer: <code>host</code> on the LAN, <code>srflx<
 reads as a fault.</p>
 <h2 id="measured-constraints">Measured constraints</h2>
 <ul>
-<li>Concurrent viewers per camera default to three; event media to four, under its own key. Slots expire 30 seconds
-after the last renewal and a live viewer renews every 10.</li>
+<li>Concurrent viewers per camera and replica default to three; event media to four, counted apart.</li>
 <li>An event clip has an end-to-end deadline of sixty seconds; an event snapshot shares the live snapshot's five. The
 proxy's connect timeout is five seconds.</li>
 <li>A camera socket lags by roughly 0.8 seconds at the live edge; it speeds up by 8% above 0.8 seconds behind and seeks

@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -522,7 +521,7 @@ the <code>403</code>, shows the checkbox with the named nodes and sends the acti
 </tr>
 </tbody>
 </table></div>
-<p>A background service re-validates every active installation daily and flips stale ones to <code>BindingError</code>. An
+<p>The maintenance step <code>blueprint-validation</code> re-validates every active installation daily and flips stale ones to <code>BindingError</code>. An
 installation whose blueprint left the catalogue keeps its status, and update and repair answer <code>404</code> for it. A manual
 endpoint runs the same pass on demand, rate-limited per user.</p>
 <p>Update re-renders with the same bindings when the inputs schema is unchanged. A new required input returns <code>409</code>
@@ -627,10 +626,10 @@ failed fetch look the same by row count.</p>
 manifest entry that is not valid or a blueprint id listed twice, leaves the catalogue byte-identical and records only
 the error. A failure in one repository does not stop the others. A manual or index-triggered sync runs the same cycle
 and also fetches a repository whose upstream revision cannot be resolved.</p>
-<p>One sync of a repository runs at a time across the cluster. A manual sync answers <code>409</code> when another sync holds the
-repository or the replica cannot take the cluster lock (it is not serving, or the lock store did not answer), and the
-background cycle skips that repository until its next tick. The sync service runs under distributed leader election,
-and disabled repositories are skipped.</p>
+<p>One sync of a repository runs at a time across the cluster. A sync asked for while another one runs waits for it, runs
+again and finds nothing changed. A manual sync answers <code>202</code>, also when it failed or still runs after ten minutes; the
+repository row shows how it ended. The maintenance step <code>catalogue</code> syncs every enabled repository six hours after its
+last success, and a failed one after 5, 10, 20 minutes and so on, up to six hours.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -640,16 +639,6 @@ and disabled repositories are skipped.</p>
 </tr>
 </thead>
 <tbody>
-<tr>
-<td><code>Blueprints:SyncIntervalHours</code></td>
-<td><code>6</code></td>
-<td>Periodic sync</td>
-</tr>
-<tr>
-<td><code>Blueprints:ValidationHourOfDay</code></td>
-<td><code>3</code></td>
-<td>Hour of the daily re-validation pass</td>
-</tr>
 <tr>
 <td><code>Blueprints:MaxManifestSizeBytes</code></td>
 <td><code>2097152</code></td>

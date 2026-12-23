@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -396,11 +395,11 @@ installation's id, repository, widget id, display name (from the installation's 
 </tr>
 </tbody>
 </table></div>
-<p>Preview sessions live in Redis only. No installation row is written, and the iframe's file requests are served by
-whichever replica they reach. A session has a time-to-live that Redis enforces, so the store stays bounded even when
-a caller never returns, and a per-user cap evicts the oldest session when it is exceeded.</p>
+<p>Preview sessions live encrypted in PostgreSQL (<code>auth.one_time_tokens</code>). No installation row is written, and the
+iframe's file requests are served by whichever replica they reach, only to the user who started the preview. A session
+ends when the preview is closed or its lifetime is over, and starting a later one removes expired rows.</p>
 <p>Audit events are <code>widget.installed</code>, <code>widget.updated</code> (with the versions before and after) and <code>widget.uninstalled</code>. Browsing the gallery, previewing and checking for updates write no row.</p>
-<pre><code class="language-json">{ &quot;Widgets&quot;: { &quot;GalleryPageSize&quot;: 30, &quot;PreviewSessionTtlMinutes&quot;: 15, &quot;MaxPreviewSessionsPerUser&quot;: 5 } }
+<pre><code class="language-json">{ &quot;Widgets&quot;: { &quot;GalleryPageSize&quot;: 30, &quot;PreviewSessionTtlMinutes&quot;: 15 } }
 </code></pre>
 <p>The values shown are the defaults. <code>GalleryPageSize</code> accepts 1 to 200 and <code>PreviewSessionTtlMinutes</code> 1 to 120.</p>
 <h2 id="troubleshooting">Troubleshooting</h2>

@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -227,8 +226,12 @@ and a length of at least 32 characters, and the initial password for presence on
 <td>The only persistent store. PostgreSQL 18 or newer with TimescaleDB, with <code>transaction_timeout</code> and <code>statement_timeout</code> at 0 for the role, the database and the session (see below)</td>
 </tr>
 <tr>
+<td><code>ConnectionStrings:ClusterStore</code> (optional)</td>
+<td>Another database for the cluster store (the plugin pools' clusters and the backend cluster); without it the store is the schema <code>cluster</code> of the application database (<a href="#the-cluster-store">the cluster store</a>)</td>
+</tr>
+<tr>
 <td><code>REPLICA_ID</code> (or <code>Workflow:Engine:ReplicaId</code>)</td>
-<td>Names this process in the cluster library's membership, recovery and the workflow store. Required on every start, a single replica and <code>--migrate-only</code> included; a host without one exits before it is built. The chart sets it from the pod name and the migration Job uses <code>reeve-migrate</code>; Compose sets it already</td>
+<td>Names this process in the cluster library's membership and the workflow store. Required on every start, a single replica included; a host without one exits before it is built. The chart sets it from the pod name; Compose sets it already</td>
 </tr>
 <tr>
 <td>An MQTT broker, if an integration needs one</td>
@@ -241,21 +244,21 @@ and a length of at least 32 characters, and the initial password for presence on
 <code>StatementTimeoutNotZero</code>. That fails the boot migration, and a replica that does not migrate never
 joins. A server-level value counts too, and the application role is held to <code>statement_timeout</code> as
 well: its fenced and claim transactions refuse at begin.</p>
-<p>Everything else has a working default, but Redis must be reachable on every deployment, one replica
-included: the backend opens the connection eagerly and every authenticated request reads its session
-from it. The chart holds the backend pod in an init container until Redis answers <code>PING</code>, and Compose
-starts the backend after Redis's healthcheck passes. After a host reboot the Docker daemon restarts
-containers in no particular order, so the backend also retries Redis for <code>Redis:StartupWaitSeconds</code>
-(90 s by default) before it counts a failed boot, and PostgreSQL for <code>Database:StartupWaitSeconds</code>
-(90 s by default) before it exits without counting one. Once the database has answered, an error during
+<p>Reeve needs one writable PostgreSQL primary that every backend replica connects to. Standbys are for failover and for the
+optional read-only connection (<code>ConnectionStrings:ReplicaDatabase</code>). Multi-primary PostgreSQL is not supported, and
+neither is a proxy that sends reads of the main connection to a standby, such as Pgpool-II with load balancing.</p>
+<p>Everything else has a working default. The chart holds the backend pod in an init container until PostgreSQL accepts
+connections, and Compose starts the backend after PostgreSQL's healthcheck passes. After a host reboot the Docker
+daemon restarts containers in no particular order, so the backend also retries PostgreSQL for
+<code>Database:StartupWaitSeconds</code> (90 s by default) before it exits with code 75. Once the database has answered, an error during
 start, such as losing the connection while the migration advisory lock is held, ends the process; the
 container restart policy or the pod brings it back.</p>
-<p>Above one replica Redis is also the coordination transport; see
+<p>To run more than one replica, see
 <a href="../running-multiple-replicas/">Running multiple replicas</a>. Tracing is off until a collector endpoint is
 configured. The Kubernetes workload provider, the Matter bridge, the camera media plane, external
 secret providers and GitOps annotations are all off.</p>
 <p>Leave the frontend's API base address empty so the single-page application calls the API on its own origin.</p>
-<p>The frontend container's nginx proxies <code>/api/</code>, <code>/hubs/</code> and <code>/ws/pools/</code> to <code>REEVE_BACKEND_UPSTREAM</code> (<code>host:port</code>,
+<p>The frontend container's nginx proxies <code>/api/</code> and <code>/hubs/</code> to <code>REEVE_BACKEND_UPSTREAM</code> (<code>host:port</code>,
 <code>backend:8080</code> by default) and re-resolves that name every 5 seconds through the nameservers in the
 container's own <code>/etc/resolv.conf</code>, so a backend recreated on another address is reached again without
 restarting the frontend. The name is looked up through DNS only, never <code>/etc/hosts</code>: a backend known only
@@ -278,7 +281,7 @@ cp .env.example .env
 docker compose up -d
 </code></pre>
 <p><code>bootstrap-secrets.sh</code> creates the missing files under <code>deploy/secrets/</code>, in a directory only its owner can enter,
-and never replaces an existing file. The stack brings up TimescaleDB, Redis, the backend
+and never replaces an existing file. The stack brings up TimescaleDB, the backend
 and the frontend on <a href="http://localhost:5173">http://localhost:5173</a>, which proxies the API to the backend. The Swagger UI is served
 only by a backend in the Development environment, not by this stack. The default services bind their ports to loopback. The media plane, when Reeve deploys it as an <a href="../media-plane/#deploying-it">application</a> with <code>network.externalService</code> set to <code>host</code>, publishes port 8189 on all interfaces. The Matter bridge, when Reeve deploys it as an <a href="../matter-bridge/#deploying-it">application</a>, runs on the host network, so its ports (5540, 5541 and 8090) are on every interface. Set <code>FRONTEND_BIND</code> in <code>.env</code> to publish
 the frontend on another interface for your reverse proxy. Publish the frontend, never the backend:
@@ -287,7 +290,13 @@ embedded pages need one shared origin. Behind that proxy set <code>FORWARDEDHEAD
 narrow <code>TRUST_SUBNETS</code> to the frontend's network and your proxy; see
 <a href="../configuration/#forwarded-headers-and-the-counted-client-address">forwarded headers</a>. For passkeys on your
 host name, set <code>AUTHENTICATION__WEBAUTHN__RPID</code> and <code>AUTHENTICATION__WEBAUTHN__ORIGIN</code> in <code>.env</code> as well; see
-<a href="../configuration/#authentication">Authentication</a>. The loopback ports (<code>POSTGRES_PORT</code>, <code>REDIS_PORT</code>, <code>BACKEND_PORT</code>,
+<a href="../configuration/#authentication">Authentication</a>.</p>
+<p><code>docker compose up -d</code> returns while the backend is still starting. The frontend does not wait for it, so the page opens
+early and shows an error until the backend answers. <code>docker compose up -d --wait</code> returns once every service is
+healthy, and <code>docker compose ps</code> shows the state at any time: the backend's health check asks <code>/health/ready</code>, gives the
+first start five minutes, and reports <code>unhealthy</code> after three failed checks in a row. Compose restarts a backend that
+exits, not one that is <code>unhealthy</code>.</p>
+<p>The loopback ports (<code>POSTGRES_PORT</code>, <code>BACKEND_PORT</code>,
 <code>FRONTEND_PORT</code>) can be moved in <code>.env</code> when another stack holds them, and the containers take Compose's own
 names, so a second stack under another project name (<code>docker compose -p &lt;name&gt;</code>) runs beside this one.</p>
 <p>For a seeded demo installation (rooms, virtual devices, scenes and workflows on first start) copy
@@ -327,6 +336,36 @@ builds the backend image, is rendered by CI and started by hand only.</p>
 </table></div>
 <p>It uses <code>deploy/.env</code>, creating it from <code>demo.env.example</code> when missing; <code>--no-build</code> skips the image
 build and <code>--keep</code> leaves the stack running.</p>
+<h3 id="the-cluster-store">The cluster store</h3>
+<p>The backend keeps the state of its Orleans clusters in the PostgreSQL schema <code>cluster</code>: each plugin pool's membership and
+grain state, and the membership and reminders of the backend cluster, whose silos are the backend replicas themselves
+(<a href="../../architecture/cluster/#the-backend-cluster">the backend cluster</a>). By default that schema is in the application database, beside the application's own tables, and
+<code>ConnectionStrings:ClusterStore</code> is not set. The backend creates the schema if it is missing and installs everything the store
+needs into it (the tables and functions of Microsoft.Orleans' PostgreSQL scripts and one version table) by itself at
+boot under the boot lock, so the store needs no migration. The application's role needs <code>CREATE</code> on the database; in
+the default layout it owns the database, which is enough.</p>
+<p>Set <code>ConnectionStrings:ClusterStore</code> to keep the store in another database, on this server or another one. The schema is
+still <code>cluster</code>. The role in that string needs <code>CREATE</code> on that database, and it has a password of
+its own, never the application's:</p>
+<pre><code class="language-sql">CREATE ROLE reeve_cluster_store LOGIN PASSWORD '&lt;password&gt;';
+CREATE DATABASE reeve_cluster_store OWNER reeve_cluster_store TEMPLATE template0;
+</code></pre>
+<p>Without a password in the connection string, set <code>ClusterStore:Password</code>; it accepts the same sources as the other secret
+settings (<code>ClusterStore__Password</code>, <code>_FILE</code> or <code>_REF</code>) and is merged into <code>ConnectionStrings:ClusterStore</code> only.</p>
+<p>Whatever is in the schema <code>cluster</code> belongs to the store: when the store changes, the backend drops the schema with
+<code>CASCADE</code> and creates it again. Only that schema is dropped, with whatever was made to depend on it (views, foreign keys), and the backend checks nothing else in the
+database: what else the database holds is yours to decide.</p>
+<p>The store is disposable, so it needs no backup. The backup script leaves the schema out, and after a restore the
+backend installs it again at its start (<a href="../backup-and-restore/#restoring">after a restore</a>).</p>
+<p>The Compose stacks use the default layout and set nothing for the store. On Helm the default is the same; a database of
+its own is <code>postgresql.clusterStore.database</code> (<a href="../helm-values/#the-cluster-store">the cluster store on Helm</a>).</p>
+<p>Every replica is a silo and listens on <code>BackendCluster:SiloPort</code> (11111), which the replicas must reach on each other. The
+Compose stacks need nothing, because the replicas share a network and each advertises its container address; the chart sets the
+pod address and <code>backend.silo.port</code>. Set <code>BackendCluster:AdvertisedAddress</code> to an IP address (never a host name) when a replica has
+more than one non-loopback address and the first is not the one its peers reach.</p>
+<p>A change of Microsoft.Orleans' PostgreSQL scripts or of Reeve's store revision changes the store, and the release that carries it is a
+full stop (<a href="../upgrading/#the-full-stop">upgrading</a>): a backend that finds the store at another version while other
+replicas are running refuses to change it.</p>
 <h3 id="two-traps-on-compose">Two traps on Compose</h3>
 <ul>
 <li><strong>Point the database data directory at a subdirectory of the mount</strong>, not at the mount root. The
@@ -334,8 +373,7 @@ PostgreSQL 18 image refuses to initialise at the root and exits non-zero, while 
 created under another layout keeps working, so the failure appears only on a from-nothing boot. The
 shipped file sets <code>PGDATA=/var/lib/postgresql/data/pgdata</code>.</li>
 <li><strong>Raise <code>max_connections</code> together with the pools.</strong> The shipped database runs with
-<code>max_connections=100</code>. <code>Database:Pool:MaxSize</code> and <code>Database:ObjectStoragePool:MaxSize</code> both draw on
-that one budget; raise all three together.</li>
+<code>max_connections=100</code>. <code>Database:Pool:MaxSize</code> draws on that budget; raise both together.</li>
 </ul>
 <h3 id="the-docker-socket">The Docker socket</h3>
 <p>The default file does not give the backend the Docker socket, and with the provider left on Automatic,
@@ -364,8 +402,8 @@ the network already exists with other properties, remove it once with <code>dock
 and start the stack again.</li>
 <li>One stack per host can use the overlay. The <code>reeve-workloads</code> network has a fixed name, so a second stack
 with the overlay joins the same network and both backends answer to <code>reeve-backend</code> there.</li>
-<li>The Docker provider runs on a single backend instance only. Do not combine the overlay with the
-multi-replica overlay: a clustered backend refuses Docker; see <a href="#workload-providers">Workload providers</a>.</li>
+<li>The Docker provider drives the one daemon its backend reaches. The multi-replica overlay mounts no socket on its
+replicas, so do not combine the two; see <a href="#workload-providers">Workload providers</a>.</li>
 <li>The demo's simulator is itself a Docker workload, so a demo install needs the overlay as well.</li>
 </ul>
 <h3 id="supplying-secrets-from-files">Supplying secrets from files</h3>
@@ -382,10 +420,8 @@ secrets:
   bootstrap_admin_password: { file: ./secrets/bootstrap-admin-password }
 </code></pre>
 <ul>
-<li>The stack reads <code>deploy/secrets/postgres-password</code>, <code>jwt-signing-key</code>, <code>bootstrap-admin-password</code>,
-<code>oidc-state-signing-key</code>, <code>redis-password</code> and <code>cluster-ask-key</code>. The last one authenticates the requests replicas
-send each other through Redis; every backend reads the same file, and the upgrade that introduces it on a running
-multi-replica stack is in <a href="../upgrading/#introducing-the-cluster-ask-key">upgrading</a>. The database password file is
+<li>The stack reads <code>deploy/secrets/postgres-password</code>, <code>jwt-signing-key</code>, <code>bootstrap-admin-password</code> and
+<code>oidc-state-signing-key</code>. The database password file is
 shared by PostgreSQL and the backend; the backend receives a non-secret connection string plus
 <code>Database__Password_FILE</code>. The script creates no pool token: Reeve generates each pool's token and keeps it
 (<a href="../plugin-pools/#the-token-and-its-rotation">plugin pools</a>).</li>
@@ -428,18 +464,15 @@ default and assigned the types. Reeve runs the pool through the Docker workload 
 says how to configure the provider for it and what the pool's workload runs with. A multi-replica stack deploys its
 pools with the Manual provider (<a href="../plugin-pools/#with-the-manual-provider">plugin pools</a>).</p>
 <h3 id="stopping-the-stack">Stopping the stack</h3>
-<p>The backend's <code>stop_grace_period</code> is 214 s, 10 s past <code>Hosting:ShutdownTimeoutSeconds</code> (204 s, set beside
-it). Docker's default of 10 s is shorter than the host's stop window, so a stack without it is killed
-part-way through stopping. A backend you add or a compose file you write keeps the pair together: a walk
-that starts saving at the host's deadline has to land before the container is killed.</p>
-<h3 id="single-node-coordination-costs">Single-node coordination costs</h3>
-<p>A single-node installation leaves <code>Coordination:Clustered</code> unset or false, which keeps off the
-coordination only a fleet needs (the Matter bridge's live-state relay, the plugin roll's census). The
+<p>The backend stops within 45 s (<code>Hosting:ShutdownTimeoutSeconds</code>), and its <code>stop_grace_period</code> is 55 s. Docker's default of
+10 s is shorter than the host's stop window, so a stack without it is killed part-way through stopping. Set both on a
+backend you add or in a Compose file you write.</p>
+<h3 id="single-replica-coordination-costs">Single-replica coordination costs</h3>
+<p>A single-replica installation runs as a cluster like any other. The
 cluster library's lease, its unit kinds and its held mutexes run at every replica count: a single node
 starts its unit kinds one placement pass after it serves, grants no mutex before it serves or while it is
-fenced, and a PostgreSQL outage long enough to fence it stops its unit kinds. A plugin connection lease is
-therefore refused while the replica is not serving, and plugins retry. Read
-<a href="../running-multiple-replicas/">Running multiple replicas</a> before enabling coordination or scaling out.</p>
+fenced, and a PostgreSQL outage long enough to fence it stops its unit kinds. Read
+<a href="../running-multiple-replicas/">Running multiple replicas</a> before scaling out.</p>
 <h2 id="kubernetes-and-helm">Kubernetes and Helm</h2>
 <h3 id="installing-the-chart">Installing the chart</h3>
 <pre><code class="language-bash">helm install reeve oci://ghcr.io/reeve-iot/charts/reeve --version 1.1.0 \
@@ -453,7 +486,11 @@ PostgreSQL: it points at a database you run. To install from a checkout instead,
 in place of the OCI reference.</p>
 <p>The chart fails the render when a production-critical secret is missing or still holds a shipped
 placeholder. Render the chart with the real values before every upgrade; the render catches that
-before anything changes. A database migration Job runs as a pre-install and pre-upgrade hook before the backend starts.</p>
+before anything changes.</p>
+<p>The backend is one Deployment. An update stops every backend pod before the new ones start
+(<code>backend.strategy: Recreate</code>, the default); <code>RollingUpdate</code> replaces the pods one by one and is for a release without a
+migration (<a href="../helm-values/#updates-of-the-backend">updates of the backend</a>). The first new pod migrates the database
+under a lock, and the others wait for it (<a href="../helm-values/#database-migration">database migration</a>).</p>
 <pre><code class="language-bash">kubectl get pods -n &lt;namespace&gt;
 kubectl logs -n &lt;namespace&gt; deployment/reeve-backend
 </code></pre>
@@ -479,9 +516,8 @@ provider credentials, client secrets included, are configured in the administrat
 database, or declared as <code>Managed:Oidc</code> managed configuration; the chart has no OIDC provider values.</p>
 <p>The Data Protection current and previous KEKs use the same source shapes under <code>dataProtection.kek</code> and
 <code>dataProtection.kekPrevious</code>, limited to an operator-created <code>existingSecret</code>, a mounted <code>file</code> or a
-provider <code>ref</code>. The chart supplies them to the backend and to the pre-upgrade migration Job; Helm refuses
-<code>value</code> and <code>externalSecret</code> there, because those resources are created during the normal sync, after the
-hook has to start.</p>
+provider <code>ref</code>. Helm refuses <code>value</code> and <code>externalSecret</code> there, because the chart renders no Secret for a
+key-encryption key.</p>
 <pre><code class="language-yaml">dataProtection:
   kek:
     ref: vault:reeve/dataprotection#kek
@@ -547,8 +583,13 @@ with &quot;cannot reach API server&quot;.</p>
 </tr>
 <tr>
 <td>ResourceQuotas</td>
-<td>list</td>
-<td>Deciding whether a workload must declare requests and limits</td>
+<td>get, list</td>
+<td>Deciding whether a workload needs default requests and limits, and how much room the quota leaves</td>
+</tr>
+<tr>
+<td>LimitRanges</td>
+<td>get, list</td>
+<td>Honouring the namespace's default requests and limits when a quota requires them; without it a LimitRange is assumed absent</td>
 </tr>
 <tr>
 <td>NetworkAttachmentDefinitions</td>
@@ -572,26 +613,9 @@ alongside a certificate authority. Anything else is a named validation error at 
 then test the connection: the test builds from the stored settings. Apply the workloads Role and binding
 on the remote cluster, bound to the kubeconfig identity.</p>
 <h3 id="installed-plugin-artifacts">Installed plugin artifacts</h3>
-<p>Built-in plugins ship inside the image at <code>/app/plugins</code>. Marketplace installs need a writable directory
-(<code>persistence.plugins</code>), in one of two shapes:</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Shape</th>
-<th>Trade</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Per-replica scratch directory (<code>mode: ephemeral</code>)</td>
-<td>Self-heals at boot from the recorded installed set, reading the cluster's copy in object storage before the plugin's source. It depends on a source being reachable at start only for artifacts that copy cannot supply, and a missing source never blocks boot</td>
-</tr>
-<tr>
-<td>Per-replica persistent volume (<code>mode: perReplica</code>)</td>
-<td>Needs a dynamic provisioner. Renders a StatefulSet, so switching an existing install to it swaps the workload kind with brief downtime</td>
-</tr>
-</tbody>
-</table></div>
+<p>Installed plugins live in the cluster's object storage, and the database records what is installed. No plugin ships inside
+the image, and none needs a volume: a pod that starts with an empty disk offers every installed plugin
+(<a href="../../reference/plugin-installs/#where-an-installed-artifact-lives">where an installed artifact lives</a>).</p>
 <h3 id="node-preparation">Node preparation</h3>
 <p>Label the nodes that carry hardware, then pin the workloads that need it: <code>reeve-iot.dev/ble</code>,
 <code>reeve-iot.dev/has-thread-radio</code>, <code>reeve-iot.dev/lan-reachable</code>.</p>
@@ -620,7 +644,7 @@ policy.</p>
 <p>Every pod the chart ships wears the same <code>app.kubernetes.io/name</code> and <code>app.kubernetes.io/instance</code> labels (the
 instance is the release name), and a label selector matches any superset of the labels it lists. Select by
 <code>app.kubernetes.io/component</code> as well, or a policy captures every pod of the release. The components are
-<code>backend</code> (the backend pods), <code>db-migration</code> (the migration Job), <code>redis</code> (the built-in Redis) and <code>frontend</code>. A
+<code>backend</code> (the backend pods) and <code>frontend</code>. A
 plugin pool, the media plane and the Matter bridge are not pods of the chart: the Kubernetes workload provider runs it, like
 every workload, in the workloads namespace (<code>workloads.kubernetes.namespace</code>, the release namespace by default).</p>
 <p>Every Kubernetes resource of a Reeve workload (its pods, Service and the rest) wears two labels of its own:
@@ -688,27 +712,15 @@ either end.</p>
 </tr>
 <tr>
 <td>Backend pods</td>
+<td>Other backend pods</td>
+<td>TCP 11111 (<code>backend.silo.port</code>): the backend cluster's silo, mutual TLS, dialled by every replica to every other, to the pod address</td>
+<td>Always</td>
+</tr>
+<tr>
+<td>Backend pods</td>
 <td>PostgreSQL</td>
 <td>The port in the CNPG Secret with <code>useCnpgSecret</code>, else <code>postgresql.external.port</code> (default TCP 5432)</td>
 <td>Always</td>
-</tr>
-<tr>
-<td>Migration Job</td>
-<td>PostgreSQL</td>
-<td>The same port</td>
-<td>Always</td>
-</tr>
-<tr>
-<td>Backend pods</td>
-<td>Built-in Redis pod</td>
-<td>TCP 6379</td>
-<td><code>redis.builtin.enabled</code></td>
-</tr>
-<tr>
-<td>Backend pods</td>
-<td>External Redis</td>
-<td><code>redis.external.port</code></td>
-<td><code>redis.external.enabled</code></td>
 </tr>
 <tr>
 <td>Backend pods</td>
@@ -717,7 +729,7 @@ either end.</p>
 <td>An MQTT integration</td>
 </tr>
 <tr>
-<td>Backend and migration pods</td>
+<td>Backend pods</td>
 <td>Cluster DNS (the <code>kube-system</code> namespace)</td>
 <td>UDP and TCP 53</td>
 <td>Always</td>
@@ -779,7 +791,19 @@ either end.</p>
 <tr>
 <td>Pool workload pods</td>
 <td>Backend pods</td>
-<td>TCP 8080 on the Service's target, and <code>backend.poolEgressProxy.port</code> (default TCP 1080) on the pod address of the backend that holds the pool's session</td>
+<td>TCP 8080 on the Service's target, and <code>backend.poolEgressProxy.port</code> (default TCP 1080) on the pod address of the backend replica that holds the binding</td>
+<td>A pool is deployed</td>
+</tr>
+<tr>
+<td>Backend pods</td>
+<td>Pool workload pods</td>
+<td>TCP 30000, the pool's Orleans gateway port</td>
+<td>A pool is deployed</td>
+</tr>
+<tr>
+<td>Pool workload pods</td>
+<td>Pool workload pods of the same pool</td>
+<td>TCP 11111, the silo port, and TCP 30000, the gateway port</td>
 <td>A pool is deployed</td>
 </tr>
 <tr>
@@ -802,40 +826,14 @@ either end.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Nothing dials the pool pods. The proxy listens on every address of each backend pod and a pool dials the pod address of
-the backend that holds its session, so the pool hop is to a backend pod's address on the proxy port, not to the backend
+<p>The backend pods dial the gateway port of every pool pod and the pool pods of one pool dial each other's silo and gateway ports; both ports speak mTLS (<a href="../plugin-pools/#the-pools-silo-and-its-ports">the pool's silo and its ports</a>). The readiness probe of a pool pod on TCP 8081 comes from the kubelet of its node, which a network policy does not block, so it needs no rule. The proxy listens on every address of each backend pod and a pool dials the pod address of
+the backend replica that holds the binding, so the pool hop is to a backend pod's address on the proxy port, not to the backend
 Service, which does not carry the port. A host-network pod (the Matter bridge, a host-network adapter) egresses from the
 node's own namespace, and pod-selector rules do not cover it. The chart ships no policy and sets none.</p>
 <h4 id="examples-to-adapt">Examples to adapt</h4>
 <p>The policies below are examples, not a recommended configuration. Each one cuts off traffic that your
 installation may need, as stated with it. Replace <code>my-release</code> with your release name and check the namespace.</p>
-<p>Reach the built-in Redis from the backend pods only. This cuts off an exporter or debugging pod and plugin
-workloads, which is the point; a host-network pod on the Redis node is not covered by a pod
-selector, and <code>redis.builtin.passwordSource</code> covers it.</p>
-<pre><code class="language-yaml">apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: my-release-redis
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: reeve
-      app.kubernetes.io/instance: my-release
-      app.kubernetes.io/component: redis
-  policyTypes:
-    - Ingress
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: reeve
-              app.kubernetes.io/instance: my-release
-              app.kubernetes.io/component: backend
-      ports:
-        - protocol: TCP
-          port: 6379
-</code></pre>
-<p>Allow the workload pods to reach only the backend and DNS, and nothing to reach them. It assumes a workloads namespace
+<p>Allow the workload pods to reach only the backend and DNS, and accept no connection, which also blocks the backend's calls to the pools' gateway port: the pool policy below opens that port and the pool rows of the table above add the rest. It assumes a workloads namespace
 of its own, <code>reeve-workloads</code> here, with the release in <code>my-namespace</code>, and selects every pod in it: the pools, so every native plugin runs under it, and
 the sidecar workloads. It cuts off every socket a plugin or a sidecar opens itself to a device or service on the site
 network, and any name server other than the cluster's: what such a plugin needs has to go through the backend's egress
@@ -876,10 +874,12 @@ spec:
         - protocol: TCP
           port: 53
 </code></pre>
-<p>Select the pool alone and give it the egress it needs. A pool dials the backend pods' port and the backend's egress
-proxy (<code>backend.poolEgressProxy.port</code>, 1080 by default) on the pod address of the backend that holds its session, cluster
-DNS, and every device and MQTT broker its plugins talk to directly, so a default-deny installation adds a rule for each
-of them: the example opens the MQTT ports to a broker address and leaves the plugins' device ports to you.</p>
+<p>Select the pool alone and give it the traffic it needs. A pool dials the backend pods' port and the backend's egress
+proxy (<code>backend.poolEgressProxy.port</code>, 1080 by default) on the pod address of the backend replica that holds the
+binding, cluster DNS, the silo and gateway ports of the other pool pods, and every device and MQTT broker its plugins
+talk to directly, so a default-deny installation adds a rule for each of them: the example opens the MQTT ports to a
+broker address and leaves the plugins' device ports to you. It accepts the backend pods on the gateway port and the
+other pool pods on both ports; the pool's certificates keep the pods of another pool out.</p>
 <pre><code class="language-yaml">apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -893,7 +893,40 @@ spec:
   policyTypes:
     - Ingress
     - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: my-namespace
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: reeve
+              app.kubernetes.io/instance: my-release
+              app.kubernetes.io/component: backend
+      ports:
+        - protocol: TCP
+          port: 30000
+    - from:
+        - podSelector:
+            matchLabels:
+              reeve-iot.dev/module: plugin-pool
+              reeve-iot.dev/workload: plugin-pool
+      ports:
+        - protocol: TCP
+          port: 11111
+        - protocol: TCP
+          port: 30000
   egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              reeve-iot.dev/module: plugin-pool
+              reeve-iot.dev/workload: plugin-pool
+      ports:
+        - protocol: TCP
+          port: 11111
+        - protocol: TCP
+          port: 30000
     - to:
         - namespaceSelector:
             matchLabels:
@@ -961,8 +994,8 @@ workload-instance label. Never open broker egress for a sidecar: its control pla
 WebSocket session, not a broker topic.</p>
 <h3 id="ingress">Ingress</h3>
 <p>The chart renders two Ingress objects, because ingress-nginx reads timeouts per Ingress: one for the
-application and <code>/api</code>, one for <code>/hubs</code>, <code>/ws/workloads</code> and <code>/ws/pools</code>, which stay open for hours. A path without a
-<code>service</code> sends the backend-owned prefixes (<code>/api</code>, <code>/hubs</code>, <code>/ws/workloads</code>, <code>/ws/pools</code>) to the backend and
+application and <code>/api</code>, one for <code>/hubs</code> and <code>/ws/workloads</code>, which stay open for hours. A path without a
+<code>service</code> sends the backend-owned prefixes (<code>/api</code>, <code>/hubs</code>, <code>/ws/workloads</code>) to the backend and
 everything else to the frontend. Your <code>ingress.annotations</code> win on both.</p>
 <ul>
 <li><strong>No session affinity is needed, but WebSocket upgrades are.</strong> Clients open the hub WebSocket without a
@@ -971,13 +1004,8 @@ negotiate call, so plain round-robin across replicas works and nothing falls bac
 <li><strong>Raise the reverse proxy's read and idle timeout above the heartbeat interval.</strong> The workload gateway
 pings about every 25 seconds, inside a stock 60-second default, but a shorter proxy timeout drops
 sessions at a fixed interval.</li>
-<li><strong>Retry a 503 on another replica, never a timeout, and read for <code>cluster.proxyReadTimeoutSeconds</code> on
-<code>/api</code>.</strong> A 503 of an idempotent method may be resent to another replica. The chart sets this on its
-ingress-nginx objects (<code>proxy-next-upstream: &quot;error http_503&quot;</code>, <code>proxy-next-upstream-tries: &quot;3&quot;</code>,
-<code>proxy-read-timeout</code> equal to <code>cluster.proxyReadTimeoutSeconds</code>, at most 120 seconds; the hub object
-gets 3600 seconds), and the Compose balancer and frontend proxy do the same. ingress-nginx's default,
-<code>error timeout</code>, retries on a timeout and must be replaced. A proxy you supply yourself needs the same
-rules, and its read timeout must not be shorter than <code>cluster.proxyReadTimeoutSeconds</code>.</li>
+<li><strong>Skip a backend that does not answer, and never repeat a slow request.</strong> The rules below are for any proxy
+between a client and the backend, the one you supply yourself included.</li>
 <li><strong>Camera streams need the application's origin, response buffering off and long read timeouts</strong>: a
 motion-JPEG response never ends.</li>
 <li><strong>Do not enable compression on the API or hub paths</strong> (<code>use-gzip</code>, <code>enable-brotli</code>, or a proxy's own
@@ -987,35 +1015,105 @@ gzip). The backend compresses JSON itself and leaves secret-bearing responses un
 trusted hops; with the wrong trust every client appears as one address and rate limits and the sign-in
 lock hit everyone. See <a href="../configuration/#forwarded-headers-and-the-counted-client-address">Forwarded headers</a>.</li>
 </ul>
+<h4 id="what-a-proxy-in-front-of-the-backend-must-do">What a proxy in front of the backend must do</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Give a backend about 2 s to accept a connection</td>
+<td>A backend on a machine that lost its power refuses nothing, it only stays silent. Common defaults wait 5 to 60 s</td>
+</tr>
+<tr>
+<td>Send the request to another backend when the connection failed, or when the answer is a 503 and the method is idempotent (a GET)</td>
+<td>In both cases nothing was done yet: the request never arrived, or the backend refused it. Three tries are enough</td>
+</tr>
+<tr>
+<td>Never send a request again after a few seconds (the shipped files use 5 s), and never after a read timeout</td>
+<td>A slow request may still be running, and one that timed out may have been carried out. Sent again, it happens twice</td>
+</tr>
+<tr>
+<td>Wait for an answer on <code>/api</code> for at least <code>cluster.proxyReadTimeoutSeconds</code> (120 s), and keep <code>/hubs</code> and <code>/ws/workloads</code> open for an hour</td>
+<td>A shorter wait cuts off a change that was saved</td>
+</tr>
+</tbody>
+</table></div>
+<p>The balancer of the multi-replica Compose overlay (<code>deploy/balancer/nginx.conf</code>) follows these rules. The nginx of the
+frontend has a single backend address, so it has the 2 s and nothing to send a request to again.</p>
+<p>The chart sets the rules as annotations of ingress-nginx on both of its Ingress objects:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Annotation (<code>nginx.ingress.kubernetes.io/</code>)</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>proxy-connect-timeout</code></td>
+<td><code>2</code></td>
+</tr>
+<tr>
+<td><code>proxy-next-upstream</code></td>
+<td><code>error timeout http_503</code></td>
+</tr>
+<tr>
+<td><code>proxy-next-upstream-tries</code></td>
+<td><code>3</code></td>
+</tr>
+<tr>
+<td><code>proxy-next-upstream-timeout</code></td>
+<td><code>5</code></td>
+</tr>
+<tr>
+<td><code>proxy-read-timeout</code></td>
+<td><code>cluster.proxyReadTimeoutSeconds</code>; <code>3600</code> for <code>/hubs</code> and <code>/ws/workloads</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>ingress-nginx is no longer maintained, and every other controller ignores its annotations. With another controller, or a
+load balancer of your own, set the same rules in the way that product offers.</p>
 <h3 id="postgresql-with-a-standby-cloudnativepg">PostgreSQL with a standby (CloudNativePG)</h3>
 <p>The chart ships no <code>Cluster</code> manifest; point it at a database you run, such as a CloudNativePG cluster.
-With a standby, the cluster library waits for synchronous replication before it acknowledges a write, so
-the database has to offer it:</p>
+With a standby, choose one of two ways to replicate:</p>
+<ul>
+<li><strong>Asynchronous</strong>, which is CloudNativePG's default and needs no setting. A commit never waits for the standby. A
+crash of the primary may lose the last second of changes.</li>
+<li><strong>Synchronous with <code>dataDurability: preferred</code>.</strong> A commit waits for the standby while there is a healthy one, and
+goes on without it while there is none. A crash of the primary may lose the last second of changes only while the
+standby is away.</li>
+</ul>
 <pre><code class="language-yaml">spec:
   instances: 2
   postgresql:
     synchronous:
       method: any
       number: 1
-      dataDurability: required
+      dataDurability: preferred
     parameters:
       wal_receiver_status_interval: &quot;1s&quot;
 </code></pre>
+<p>Do not use <code>dataDurability: required</code> with two instances: every write then blocks while the only standby is
+unavailable, including CloudNativePG's own restart of it during an operator upgrade or a node drain.</p>
 <ul>
-<li><strong><code>wal_receiver_status_interval: &quot;1s&quot;</code>.</strong> With PostgreSQL's default of 10 seconds a synchronous commit
-stalls for about that long, and every write waits behind it.</li>
+<li><strong><code>wal_receiver_status_interval: &quot;1s&quot;</code></strong> belongs to synchronous replication. With PostgreSQL's default of 10 seconds
+a synchronous commit stalls for about that long, and every write waits behind it.</li>
+<li><strong>The replication warning.</strong> With asynchronous replication every replica logs a warning and shows it in its
+<code>replication</code> status section, because <code>synchronous_standby_names</code> is empty. It changes nothing else, readiness
+included. Set <code>cluster.checkSynchronousReplication: false</code> to turn it off.</li>
 <li><strong>No extra role for the application.</strong> The library's synchronous-replication check reads only what every
 role may read; the application role needs no <code>pg_read_all_stats</code> and should not hold it.</li>
-<li><strong><code>cluster.checkSynchronousReplication</code> stays on.</strong> It only warns: with a standby and
-<code>synchronous_standby_names</code> empty or <code>synchronous_commit</code> <code>local</code> or <code>off</code>, every replica logs a warning
-and shows it in its <code>replication</code> status section. A single instance has no standby to check. Readiness
-never depends on it.</li>
-<li><strong>Two instances stall writes while the standby is down.</strong> With <code>dataDurability: required</code> and
-<code>instances: 2</code> every write blocks while the only standby is unavailable, including CloudNativePG's own
-restart of it during an operator upgrade or a node drain. Use <code>instances: 3</code> where that matters.</li>
 <li><strong>A failover is a short pause.</strong> The library detects the promotion within about the renewal interval
-plus its timeout, 6 s with the defaults, then fences and rejoins with a full load; the pause lasts until
-that load ends.</li>
+plus its timeout, 6 s with the defaults, then fences and rejoins; the pause lasts until
+it has rejoined.</li>
+<li><strong>A network split can lose more than a crash.</strong> When the primary's node is cut off from the other nodes but clients
+still reach it, changes confirmed in about the first 10 seconds after the cut may be lost when the standby takes
+over. This holds for asynchronous replication and for <code>dataDurability: preferred</code>, because the cut-off primary has
+no healthy standby to wait for.</li>
 </ul>
 <p>A read replica for the read context is optional (<code>ConnectionStrings:ReplicaDatabase</code>, the <code>-ro</code> Service);
 see <a href="../configuration/#database">Database</a>.</p>
@@ -1061,22 +1159,19 @@ spec:
 chart need none. To keep your values in a Git repository instead of inline, use a multi-source Application:
 the chart as one source, your repository as a second source with <code>ref: values</code>, and
 <code>valueFiles: [$values/&lt;path&gt;/values.yaml]</code> on the chart source.</p>
-<p>Set <code>argocd.enabled: true</code> in the values, as above. The chart then carries sync-wave and hook annotations:
-the migration Job runs as a PreSync hook ahead of the secrets, then the backend and frontend, then the
-ingress. Without it the migration Job still runs as a Helm hook, which Argo CD translates itself, but the
-ordering of the other objects is left to Argo CD's defaults.</p>
+<p>Set <code>argocd.enabled: true</code> in the values, as above. The chart then carries sync-wave annotations: the secrets come
+first, then the backend and frontend, then the ingress. Without it the order is left to Argo CD's defaults.</p>
 <p>Three details matter for a Reeve Application:</p>
 <ul>
 <li><strong>Server-side apply and diff.</strong> The Application syncs with <code>ServerSideApply=true</code> and compares with
-<code>argocd.argoproj.io/compare-options: ServerSideDiff=true</code>. Where the API server's <code>MaxUnavailableStatefulSet</code>
-feature is off it drops a field the backend StatefulSet renders, and only a diff on the API server sees that
-as in sync. Argo CD 3.6 and later does this by itself with <code>ServerSideApply=true</code>.</li>
+<code>argocd.argoproj.io/compare-options: ServerSideDiff=true</code>, so a field the API server fills in or drops is not
+reported as a difference. Argo CD 3.6 and later does this by itself with <code>ServerSideApply=true</code>.</li>
 <li><strong>Replica counts.</strong> Do not ignore differences on <code>/spec/replicas</code>: a sync then reverts a replica count
 changed by hand. Pause automated sync while you scale for a <a href="../upgrading/#the-full-stop">full stop</a>.</li>
 <li><strong>Workload objects.</strong> Every object the workload orchestrator creates carries prune-suppressing metadata, so
 a sync never deletes workload objects it does not know.</li>
 </ul>
-<p>To upgrade, change <code>targetRevision</code> to the next release and let the sync roll the backend; see
+<p>To upgrade, change <code>targetRevision</code> to the next release and let the sync update the backend; see
 <a href="../upgrading/#gitops-argo-cd">Upgrading</a>.</p>
 <h2 id="passkeys-on-the-android-app">Passkeys on the Android app</h2>
 <p>Passkeys in the Android app depend on <code>https://&lt;your-host&gt;/.well-known/assetlinks.json</code>, which the frontend
@@ -1137,8 +1232,8 @@ per installation, overridable per instance, and all three consume the same typed
 </tr>
 <tr>
 <td><code>docker</code></td>
-<td>One local socket, a single backend instance</td>
-<td>Host-local volumes; a clustered backend refuses it</td>
+<td>One local socket, no replicas</td>
+<td>Host-local volumes</td>
 <td>No</td>
 </tr>
 <tr>
@@ -1149,19 +1244,17 @@ per installation, overridable per instance, and all three consume the same typed
 </tr>
 </tbody>
 </table></div>
-<p>A manifest feature the provider lacks does not block the workload: it runs with a fallback, the workload's
-panel lists what was left out, and the install wizard's Preflight step shows a <code>feature-degraded:&lt;feature&gt;</code> note or
-warning for it. On Docker a per-node workload runs once, raw pod patches and ConfigMap mounts are skipped, and HTTP
-health follows the container's state. The orchestrator settings list each provider's feature support. Managed providers pull by immutable digest: a registry mirror that cannot serve the
-pinned digest fails the apply, and one that does not keep the previous release's digests makes rollback
-impossible.</p>
+<p>A manifest feature the provider lacks does not block the workload: it runs with a fallback, the workload's panel lists
+what was left out, and the install wizard's Preflight step shows a <code>feature-degraded:&lt;feature&gt;</code> note or warning for it.
+Each provider's fallbacks are listed in
+<a href="../../architecture/workloads/#three-providers-one-manifest">three providers, one manifest</a>. The orchestrator settings
+list each provider's feature support. Managed providers pull by immutable digest: a registry mirror that cannot serve the pinned digest fails
+the apply, and one that does not keep the previous release's digests makes rollback impossible.</p>
 <p>The Docker provider manages the one daemon its backend reaches and has no identity for that daemon, so a
-second backend, or a leader that moves machine, would talk to another daemon and fork the containers and
-their gateway sessions. A clustered backend (<code>Coordination:Clustered=true</code>) therefore refuses to start
-while the stored provider is Docker or a live workload is managed on it, and refuses a save that selects
-Docker; on a clustered backend Automatic resolves to Kubernetes in a cluster and to Manual elsewhere. A
-remote daemon over the network is not supported; Podman works best-effort through its Docker-compatible
-socket. Moving off Docker before clustering is in <a href="../troubleshooting/">Troubleshooting</a>.</p>
+leader that moves to another machine would talk to another daemon and fork the containers and their gateway
+sessions: either every backend replica reaches the same Docker socket, or only one replica runs. Docker has no replicas, so a plugin pool on
+Docker runs one process. A remote daemon over the network is not supported; Podman works best-effort through its
+Docker-compatible socket.</p>
 <h3 id="what-the-workload-controls-do">What the workload controls do</h3>
 <div class="table-wrap"><table>
 <thead>

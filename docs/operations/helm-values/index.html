@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -169,7 +168,7 @@ GitHub
 <p>The settings of the Reeve Helm chart that need an explanation beyond the value's name. The install steps are in the
 <a href="https://github.com/reeve-iot/reeve/blob/main/deploy/helm/reeve/README.md">chart README</a>, and every value with its default is in the
 <a href="../configuration/#helm-chart-values">Helm chart values</a> reference.</p>
-<p>The chart sets <code>REPLICA_ID</code> from each pod name at every replica count, and the migration Job uses <code>reeve-migrate</code>. The
+<p>The chart sets <code>REPLICA_ID</code> from each pod name at every replica count. The
 backend refuses to start without one. Entries you add under <code>backend.extraEnv</code> must not assign duplicate ids, because
 membership records and exclusive ownership use the id of each live replica.</p>
 <h2 id="resource-names">Resource names</h2>
@@ -189,12 +188,11 @@ contain <code>reeve</code>. <code>fullnameOverride</code> replaces it. The backe
 </code></pre>
 <p>An empty tag runs the release the chart belongs to (the chart's <code>appVersion</code>). Do not run <code>latest</code>: it is the newest
 release, which can move past the chart. <code>image.backend.digest</code> and <code>image.frontend.digest</code>
-(<code>sha256:&lt;64 hex&gt;</code>) name an image by digest instead of by tag. The pod image, and
-the migration Job's, is then <code>repository@digest</code>, and a digest wins over a tag that is also set. A malformed digest
+(<code>sha256:&lt;64 hex&gt;</code>) name an image by digest instead of by tag. The pod image
+is then <code>repository@digest</code>, and a digest wins over a tag that is also set. A malformed digest
 fails the render.</p>
 <p>Installing or upgrading the chart does not roll anything you did not ask for. You move to a release by moving your
-pin to its chart version (<code>helm upgrade --version</code>, or the chart version in your GitOps application). With
-<code>cluster.fullStopUpgrade</code> off, the new release then rolls replica by replica.</p>
+pin to its chart version (<code>helm upgrade --version</code>, or the chart version in your GitOps application).</p>
 <h2 id="database">Database</h2>
 <h3 id="the-cloudnativepg-cluster-default">The CloudNativePG cluster (default)</h3>
 <p>The defaults read everything from the CloudNativePG application Secret, so nothing needs setting when the cluster is
@@ -221,9 +219,74 @@ database:
     existingSecret: { name: reeve-db-password, key: password }
 </code></pre>
 <p>A superuser must create the TimescaleDB extension before the first start.</p>
+<h3 id="the-cluster-store">The cluster store</h3>
+<p>The plugin pools' clusters keep their state (membership and grain state), and the backend cluster its membership and reminders, in the PostgreSQL schema <code>cluster</code>. By default
+that schema is in the application database: the backend creates it there with the application's role, which owns the
+database, installs the store into it and needs no setting from the chart. The <code>postgresql.clusterStore</code> block stays empty,
+and with CloudNativePG nothing is added beside the <code>Cluster</code> resource.</p>
+<p>Set <code>postgresql.clusterStore.database</code> to keep the store in another database on the server of <code>postgresql.external</code>. The
+schema is still <code>cluster</code>. The backend then gets <code>ConnectionStrings__ClusterStore</code>, which the chart
+builds without a password from that server, <code>postgresql.clusterStore.database</code> and <code>postgresql.clusterStore.username</code>, and the
+chart hands the backend the role's password the way it hands it the application's: mounted as a file and set as
+<code>ClusterStore__Password_FILE</code>, or as <code>ClusterStore__Password_REF</code>, so it never travels in an environment variable and the backend
+merges it into the string whatever characters it holds. The role needs <code>CREATE</code> on that
+database (the owner of the database has it); the database needs no extension and no particular template.</p>
+<p><code>postgresql.clusterStore.password</code> takes the same sources as <code>database.password</code>, exactly one of <code>value</code>, <code>existingSecret</code>,
+<code>externalSecret</code>, <code>file</code> or <code>ref</code>. With none of them set, the password comes from the Secret
+<code>postgresql.clusterStore.existingSecret</code> under <code>postgresql.clusterStore.existingSecretPasswordKey</code>, which is the basic-auth Secret
+of the CloudNativePG managed role below, the counterpart of <code>reeve-db-app</code> for the application role:</p>
+<pre><code class="language-yaml">postgresql:
+  clusterStore:
+    database: reeve_cluster_store
+    username: reeve_cluster_store
+    existingSecret: &quot;reeve-cluster-store-role&quot;
+    existingSecretPasswordKey: password
+</code></pre>
+<p>A pod whose Secret does not exist stays in <code>CreateContainerConfigError</code>; create the Secret before the install.</p>
+<p>With the default CloudNativePG install, add a <code>Database</code> resource and a managed role beside the cluster. The password
+Secret of the role is of type <code>kubernetes.io/basic-auth</code>, which is the Secret the chart reads:</p>
+<pre><code class="language-yaml">apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: reeve-cluster
+spec:
+  name: reeve_cluster_store
+  owner: reeve_cluster_store
+  template: template0
+  cluster:
+    name: reeve-db
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: reeve-cluster-store-role
+type: kubernetes.io/basic-auth
+stringData:
+  username: reeve_cluster_store
+  password: &quot;&lt;password&gt;&quot;
+</code></pre>
+<p>and in the <code>Cluster</code>:</p>
+<pre><code class="language-yaml">spec:
+  managed:
+    roles:
+      - name: reeve_cluster_store
+        ensure: present
+        login: true
+        passwordSecret:
+          name: reeve-cluster-store-role
+</code></pre>
+<p>On an external server, an operator runs two statements and puts the role's password in a Secret that the chart reads, or sets another source of <code>postgresql.clusterStore.password</code>:</p>
+<pre><code class="language-sql">CREATE ROLE reeve_cluster_store LOGIN PASSWORD '&lt;password&gt;';
+CREATE DATABASE reeve_cluster_store OWNER reeve_cluster_store TEMPLATE template0;
+</code></pre>
+<p>The backend installs the store when it starts. Everything in the schema is
+disposable, so it needs no backup. When Microsoft.Orleans' PostgreSQL scripts or the Reeve store revision change, the release is
+a full stop: the backend refuses to change the store while other replicas are running, and the first start after the
+stop drops the schema <code>cluster</code> and installs it again; whatever was made to depend on the schema (views, foreign keys) goes with it, and nothing else in the database is touched. After a restore of the
+application database the schema has to be dropped (<a href="../backup-and-restore/#restoring">backup and restore</a>).</p>
 <h3 id="read-replica-routing">Read-replica routing</h3>
 <p>Off by default. With <code>postgresql.external.readReplica.enabled</code>, the backend also receives a
-<code>ConnectionStrings__ReplicaDatabase</code> variable. Services that tolerate replica lag (analytics, history, listings) read
+<code>ConnectionStrings__ReplicaDatabase</code> variable. Services that tolerate replica lag (analytics, history) read
 from the CloudNativePG <code>-ro</code> Service, while all writes and reads that need the latest state (authentication, tokens,
 second factors, permissions) stay on the primary. The replica differs from the primary by host only: port, database,
 user and password are reused.</p>
@@ -239,79 +302,19 @@ user and password are reused.</p>
 back to the primary. The <code>postgresql-replica</code> health check, tagged <code>degraded</code>, confirms with <code>pg_is_in_recovery()</code>
 that the endpoint is a standby and never fails the pod. See <a href="../../architecture/data/">Data and persistence</a>
 for which reads may use the standby.</p>
-<h2 id="redis">Redis</h2>
-<p>Configure exactly one Redis mode. The render fails if neither <code>redis.builtin.enabled</code> nor <code>redis.external.enabled</code> is
-true, and if both are.</p>
-<h3 id="built-in-redis">Built-in Redis</h3>
-<pre><code class="language-yaml">redis:
-  builtin:
-    enabled: true
-    persistence:
-      size: 2Gi
-</code></pre>
-<p>The built-in Redis accepts unauthenticated connections unless you give it a password. It holds the session store, and
-plugin workloads run in the release namespace by default, so set a password, and add a
-<a href="../deployment/#network-policy">network policy</a> of your own that admits only the backend pods:</p>
-<pre><code class="language-yaml">redis:
-  builtin:
-    enabled: true
-    passwordSource:
-      existingSecret:
-        name: redis-credentials
-        key: password
-</code></pre>
-<p><code>passwordSource</code> also takes <code>value</code> or <code>externalSecret</code>. <code>file</code> and <code>ref</code> are refused, because the Redis pod mounts
-the same Secret. The server reads the password as <code>requirepass</code> once at start and its probes use that copy. The
-backend's <code>wait-for-redis</code> authenticates with it, and the backend reads it as <code>Redis__Password_FILE</code>. An empty value
-stops Redis from starting.</p>
-<p>Turning the password on or off over a running release causes a short Redis outage until the backend has rolled. A
-changed <code>value</code> rolls Redis and the backend together. Rotating an <code>existingSecret</code> or <code>externalSecret</code> needs a restart
-of Redis and then of the backend, as <a href="../configuration/#redis-redis">Configuration</a> describes.</p>
-<h3 id="external-redis">External Redis</h3>
-<p>An external Redis must be 8.4 or newer. The backend refuses to start against an older server.</p>
-<pre><code class="language-yaml">redis:
-  external:
-    enabled: true
-    host: redis.example.com
-    port: 6379
-    password: &quot;your-password&quot;
-</code></pre>
-<p>To read the password from a Kubernetes Secret, leave <code>password</code> empty and name the Secret:</p>
-<pre><code class="language-yaml">redis:
-  external:
-    enabled: true
-    host: redis.example.com
-    port: 6379
-    existingSecret: redis-credentials
-    existingSecretPasswordKey: auth-token   # defaults to &quot;password&quot;
-</code></pre>
-<p>The Secret must exist in the release namespace and contain the key. Set either <code>existingSecret</code> or the inline
-<code>password</code>, not both.</p>
-<h3 id="start-up-ordering">Start-up ordering</h3>
-<p>The backend pod starts only once Redis answers. A <code>wait-for-redis</code> init container, beside <code>wait-for-postgres</code>, repeats
-<code>PING</code> against the configured Redis until it gets <code>PONG</code> and logs each failed reply. With a password it authenticates
-from the same Secret or file as the backend (a <code>file</code> source reaches it through <code>backend.extraVolumeMounts</code>). A wrong
-password keeps the pod in its init phase with <code>WRONGPASS</code> in that container's log. The init container uses
-<code>redis.waitImage</code> (it needs <code>redis-cli</code>). The chart has no Redis TLS setting, so the <code>PING</code> is plain TCP like the
-backend's connection.</p>
-<p>The init container runs only when the pod is created, not when the backend container restarts inside it. For those
-restarts, and for a Redis that restarts during an upgrade, the backend retries the <code>PING</code> itself for
-<code>Redis:StartupWaitSeconds</code> (90 s by default) before it fails the boot, waiting 2 s after each failed <code>PING</code>, which
-takes up to its 5 s timeout. The start-up watchdog (<code>Bootstrap__MaxStartupSeconds</code>) does not count that wait. This
-relies on the <code>abortConnect=false</code> that the chart adds to the connection string.</p>
-<p>PostgreSQL is waited for in the same way: by <code>wait-for-postgres</code> when the pod is created, and by the backend on every
-start before anything else touches the database. The wait is <code>backend.postgresStartupWaitSeconds</code> (90 s by default,
-0 to 600), rendered as <code>Database__StartupWaitSeconds</code> on the backend and the migration Job. <code>backend.extraEnv</code> cannot
-override it. A start that runs out of the wait exits with code 75 and does not count toward safe mode.</p>
+<h2 id="waiting-for-postgresql">Waiting for PostgreSQL</h2>
+<p>PostgreSQL is waited for twice: by the <code>wait-for-postgres</code> init container when the pod is created, and by the backend on
+every start, before anything else touches the database. The wait is <code>backend.postgresStartupWaitSeconds</code> (90 s by default,
+0 to 600), rendered as <code>Database__StartupWaitSeconds</code> on the backend. <code>backend.extraEnv</code> cannot
+override it. A start that runs out of the wait exits with code 75, and the kubelet starts the container again.</p>
 <h2 id="starting-and-stopping-the-backend">Starting and stopping the backend</h2>
 <p>The backend bounds its own start with <code>Hosting__StartupTimeoutSeconds</code> (300; it accepts 30 to 3600). Past it the
-process exits with code 75. The Redis wait and the cluster join both run inside that bound. The Kubernetes probe counts
+process exits with code 75. The cluster join runs inside that bound. The Kubernetes probe counts
 from the container's start and the timeout from the host's, so the probe must also cover what runs before the host
 starts: the PostgreSQL wait (up to <code>backend.postgresStartupWaitSeconds</code> plus one connect timeout, about 107 s by
-default), and with the migration Job a few seconds more. The enabled <code>startupProbe</code> (10 s plus 41 x 10 s, about 420 s)
-covers that and the 300 s together, so the kubelet and the process agree on when a start has failed. A backend that
-migrates on start can wait up to 2 minutes for the migration lock as well, so raise the probe for it. Raising only one
-of the two leaves the lower in force. Set the timeout with <code>backend.extraEnv</code>.</p>
+default) and the migrations. The <code>startupProbe</code> allows about 30 minutes (10 s plus 180 x 10 s), so the pod that migrates
+is not killed in the middle of a long migration. Raise <code>startupProbe.failureThreshold</code> when a migration of a very large
+database needs longer. Set the timeout with <code>backend.extraEnv</code>.</p>
 <p><code>backend.shutdown</code> holds the two deadlines that bound a stopping replica:</p>
 <div class="table-wrap"><table>
 <thead>
@@ -324,12 +327,12 @@ of the two leaves the lower in force. Set the timeout with <code>backend.extraEn
 <tbody>
 <tr>
 <td><code>timeoutSeconds</code></td>
-<td><code>199</code></td>
+<td><code>45</code></td>
 <td>Reaches the backend as <code>Hosting__ShutdownTimeoutSeconds</code> (it accepts 5 to 600). One budget for the whole stop</td>
 </tr>
 <tr>
 <td><code>gracePeriodSeconds</code></td>
-<td><code>214</code></td>
+<td><code>60</code></td>
 <td>The pod's <code>terminationGracePeriodSeconds</code> (15 to 3600). The kubelet kills what is left when it runs out</td>
 </tr>
 <tr>
@@ -340,24 +343,19 @@ of the two leaves the lower in force. Set the timeout with <code>backend.extraEn
 </tbody>
 </table></div>
 <p>The timeout is one budget, not one per service. The host stops its hosted services one after another under it, so what
-the earlier ones spend is gone. The services that spend it include the trigger-run dispatcher draining its workers,
-plugin shutdown stopping every running instance in turn, the blocked-egress writer draining its buffer, and the
-workflow library's durable-sleep waker saving the runs it resumed. Several reach third-party code, so size the window
+the earlier ones spend is gone. The services that spend it include the fire queues draining,
+plugin shutdown stopping every running instance in turn, and the blocked-egress writer draining its buffer. Several reach third-party code, so size the window
 against the plugins and triggers you actually run.</p>
 <p>A service that honours the shutdown token is cut off when the budget runs out, but stopping and disposing a trigger
 plugin does not, and a unit stop can run past its own budget. The stop can therefore outlast <code>timeoutSeconds</code>, and the
-grace period is what bounds it. A save that begins at the host's deadline would otherwise land on the kill.</p>
+grace period is what bounds it.</p>
 <p>The <code>preStop</code> sleep gives the gateway time to learn that the endpoint was removed. Endpoint removal and <code>SIGTERM</code>
 start together, so without the sleep new requests can reach a pod that has already stopped accepting. The kubelet
 counts the sleep inside the grace period.</p>
 <p>The render fails unless:</p>
 <ul>
 <li>The three values are whole numbers inside their ranges.</li>
-<li>The grace period less the <code>preStop</code> sleep exceeds the timeout by at least 10 s.</li>
-<li>The grace period exceeds, and the timeout reaches, the cluster library's drain. That drain starts after the
-member-request drain (5/16 of <code>timeoutSeconds</code>, rounded up) and takes <code>cluster.stopBudgetSeconds</code> +
-<code>cluster.proxyReadTimeoutSeconds</code> + 2 x <code>cluster.renewTimeoutSeconds</code>. With the defaults that is 63 s + 131 s, 194 s
-in all.</li>
+<li>The grace period is longer than the timeout and the <code>preStop</code> sleep together.</li>
 </ul>
 <p>A pod that finishes stopping exits at once, so a longer grace period costs a rollout nothing. <code>backend.extraEnv</code>
 renders after these values and wins: a <code>Hosting__ShutdownTimeoutSeconds</code> set there is not checked against the grace
@@ -367,7 +365,7 @@ as a database row instead of holding it in memory. Set it on every replica in on
 parking support admits fires blind to parked runs. To turn parking off, set the value to <code>null</code> or <code>&quot;&quot;</code> (the chart then
 sends an empty value). To do that safely, first set <code>86400</code>, wait until no parked sleep is left, then set <code>null</code>; see
 <a href="../../reference/automation-and-workflows/">automation and workflows</a>.</p>
-<h2 id="cluster-timings-and-upgrades">Cluster timings and upgrades</h2>
+<h2 id="cluster-timings">Cluster timings</h2>
 <p>The <code>cluster</code> block carries the cluster library's timings as <code>Cluster__*</code> variables on every replica (seconds in the
 values, <code>hh:mm:ss</code> on the wire). The defaults are sized for a Raspberry Pi 4 and work unchanged on faster nodes.</p>
 <p><code>cluster.checkSynchronousReplication</code> (default <code>true</code>) warns in the log and in the <code>replication</code> status section when a
@@ -376,45 +374,32 @@ The check never changes readiness and needs no extra database role.</p>
 <p><code>cluster.proxyReadTimeoutSeconds</code> (default 120) is the single source of the read timeout. It is sent to the cluster
 library and rendered as the <code>/api</code> Ingress <code>proxy-read-timeout</code>. The render fails above 120, the fixed read timeout of
 the frontend nginx and the Compose balancer, and when <code>ingress.annotations</code> sets a <code>proxy-read-timeout</code> below it.</p>
-<p><code>cluster.fullStopUpgrade</code> (default <code>false</code>) controls how a release rolls. Off, the backend Deployment uses <code>strategy: RollingUpdate</code> with <code>maxSurge: 0</code> and <code>maxUnavailable: 1</code> (a clustered backend only, a single replica always renders
-<code>Recreate</code>), and the backend StatefulSet (<code>persistence.plugins.mode: perReplica</code>) uses <code>updateStrategy: RollingUpdate</code>.
-A release inside the running build's window then rolls replica by replica with no full stop, see
-<a href="../upgrading/#upgrading-a-release-rolls-replica-by-replica">Upgrading</a>. The controller replaces the next StatefulSet pod
-only after the new one is ready, and readiness is the cluster library's serving state. <code>cluster.rollingUpdate.partition</code> (default <code>0</code>) becomes the
-StatefulSet's <code>rollingUpdate.partition</code>, so only pods with an ordinal at or above it take the new template. It is
-ignored under the full stop. <code>podDisruptionBudget</code> renders by default above one replica.</p>
-<p>Set <code>cluster.fullStopUpgrade: true</code> for a release that needs the full stop, or a jump from a build below the new
-build's window. The Deployment then renders <code>Recreate</code> and the StatefulSet <code>OnDelete</code>. Under <code>OnDelete</code>, a new chart or
-image changes no pod, and neither does <code>kubectl rollout restart</code>: a pod takes the new template whenever it is
-re-created. The full stop scales the StatefulSet to 0, waits until every backend pod has terminated, applies the chart,
-then scales back (<a href="../upgrading/#the-full-stop">Upgrading</a>):</p>
-<pre><code class="language-bash">kubectl scale statefulset/&lt;fullname&gt;-backend --replicas=0
-kubectl wait --for=delete pod -l app.kubernetes.io/instance=&lt;release&gt;,app.kubernetes.io/component=backend --timeout=240s
-# upgrade the chart or sync, then restore the replica count
-kubectl scale statefulset/&lt;fullname&gt;-backend --replicas=&lt;replicaCount&gt;
-</code></pre>
-<p>With the migration Job on (<code>databaseMigration.enabled</code>, the default), the Job is a hook that runs before any pod is
-replaced. It meets the old pods and is refused (exit 76) unless they are already gone or inside its window. Wait
-<code>LeaseTtl</code> (30 s) after they are gone, and repeat the upgrade if a lease still refused the Job. With the Job off
-(<code>databaseMigration.enabled: false</code>, <code>databaseMigration.runMigrationsOnStartup: true</code>), apply the chart first and then
-delete every backend pod at once: a new pod refuses to start while an old one still drains, and is restarted until it
-has gone.</p>
-<p>Flipping <code>cluster.fullStopUpgrade</code> needs no manual patch, under a client-side apply (Helm 3) or a server-side apply
-(Argo CD with <code>ServerSideApply=true</code>, Helm 4). A GitOps controller has to compare the chart with the live StatefulSet
-on the API server, because the API server may drop a field the chart renders. In Argo CD that is server-side diff: the
-annotation <code>argocd.argoproj.io/compare-options: ServerSideDiff=true</code> on the Application (Argo CD 2.10 and later), or
-<code>ServerSideApply=true</code> on Argo CD 3.6 and later. Below 3.6, <code>ServerSideApply=true</code> alone compares locally, and the
-StatefulSet stays OutOfSync on an API server that drops <code>maxUnavailable</code>.</p>
-<p>One server-side apply is refused with <code>only allowed for updateStrategy 'RollingUpdate'</code>: the first one that turns the
-full stop on over a StatefulSet whose <code>rollingUpdate</code> fields no server-side apply of this chart owns yet. Sync once
-server-side with the full stop off, then turn it on in a later sync. Where the release itself needs the full stop,
-pause automated sync first, as
-<a href="../upgrading/#full-stop-per-deployment">Upgrading</a> shows for an Application and an
-ApplicationSet, and run once before the sync:</p>
-<pre><code class="language-bash">kubectl patch statefulset/&lt;fullname&gt;-backend --type=json \
-  -p '[{&quot;op&quot;:&quot;remove&quot;,&quot;path&quot;:&quot;/spec/updateStrategy/rollingUpdate&quot;}]'
-</code></pre>
-<p>A deployment whose values set <code>cluster.fullStopUpgrade: true</code> keeps the full stop until it sets <code>false</code>.</p>
+<h2 id="updates-of-the-backend">Updates of the backend</h2>
+<p>The backend is one Deployment, and <code>backend.strategy</code> says how a new chart, image or setting replaces its pods:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Value</th>
+<th>What happens</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Recreate</code> (default)</td>
+<td>Every backend pod stops, then the new ones start. Reeve is away for one stop and one start, at any replica count</td>
+<td>Every release</td>
+</tr>
+<tr>
+<td><code>RollingUpdate</code></td>
+<td>One extra pod starts, and an old one stops when it is ready (<code>maxSurge: 1</code>, <code>maxUnavailable: 0</code>), so Reeve stays reachable</td>
+<td>A release without a migration, or a settings change</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two builds run side by side during a <code>RollingUpdate</code>. A build that has to migrate the database refuses to start beside
+them (<a href="../upgrading/#which-releases-need-every-replica-stopped">which releases need every replica stopped</a>). The extra pod needs room on a node.</p>
+<p><code>kubectl rollout restart deployment/&lt;fullname&gt;-backend</code> follows the same strategy.</p>
 <h2 id="workload-gateway-address">Workload gateway address</h2>
 <p>Adapter pods the Kubernetes provider deploys connect back to the backend at
 <code>ws://&lt;backend Service&gt;.&lt;namespace&gt;.svc.cluster.local</code>, unless the Gateway URL under Integrations, Workloads says
@@ -435,111 +420,55 @@ the UI, or <code>workloads.kubernetes.clusterRole.enabled: true</code> so Reeve 
 <pre><code class="language-yaml">workloads:
   defaultStorageClassName: longhorn
 </code></pre>
-<h2 id="observation-replication">Observation replication</h2>
-<p><code>workloads.observationReplication</code> configures the budgets and reader timing of the observation streams. The chart
-renders each knob as <code>Workloads__ObservationReplication__&lt;Key&gt;</code> on the backend, and a knob set to <code>null</code> is not
-rendered. Every number is a default you may override, not a fixed limit. The defaults match the backend's.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Value</th>
-<th>Default</th>
-<th>Meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>enabled</code></td>
-<td><code>null</code></td>
-<td>Follows <code>Coordination__Clustered</code>. Set <code>true</code> or <code>false</code> to override, including on one replica</td>
-</tr>
-<tr>
-<td><code>perStreamBudgetBytes</code></td>
-<td><code>8388608</code> (8 MiB)</td>
-<td>Most history one adapter stream keeps</td>
-</tr>
-<tr>
-<td><code>totalBudgetBytes</code></td>
-<td><code>null</code></td>
-<td>All streams together. <code>null</code> derives it from Redis maxmemory (capped at 64 MiB)</td>
-</tr>
-<tr>
-<td><code>totalBudgetPercentOfMaxmemory</code></td>
-<td><code>20</code></td>
-<td>Share of Redis maxmemory the derived total may use</td>
-</tr>
-<tr>
-<td><code>handoverGraceMilliseconds</code></td>
-<td><code>5000</code></td>
-<td>How long a new owner waits for the previous session to close</td>
-</tr>
-<tr>
-<td><code>pollIntervalMilliseconds</code></td>
-<td><code>250</code></td>
-<td>How often a non-owning replica polls Redis (50 to 10000)</td>
-</tr>
-<tr>
-<td><code>readerMode</code></td>
-<td><code>null</code> (Adaptive)</td>
-<td><code>Polling</code>, <code>Interrupt</code> or <code>Adaptive</code>, spelled exactly like that. How a non-owning replica decides when to read</td>
-</tr>
-<tr>
-<td><code>idlePollIntervalMilliseconds</code></td>
-<td><code>5000</code></td>
-<td>Full-round interval of <code>Interrupt</code>, and of <code>Adaptive</code> while quiet (250 to 30000)</td>
-</tr>
-<tr>
-<td><code>checkpointIntervalSeconds</code></td>
-<td><code>60</code></td>
-<td>How often the owner writes a checkpoint</td>
-</tr>
-<tr>
-<td><code>dormantAfterHours</code></td>
-<td><code>24</code></td>
-<td>How long a closed stream is kept before the sweep removes it</td>
-</tr>
-<tr>
-<td><code>redisMaxmemoryBytes</code></td>
-<td><code>null</code></td>
-<td>Redis maxmemory in bytes, from which the derived total is computed</td>
-</tr>
-</tbody>
-</table></div>
-<p>With <code>redis.builtin.enabled</code>, the chart passes <code>redis.builtin.maxmemory</code> through as <code>RedisMaxmemoryBytes</code>, converted
-to bytes the way Redis reads it (<code>k</code>, <code>m</code> and <code>g</code> are powers of 1000, <code>kb</code>, <code>mb</code> and <code>gb</code> powers of 1024, so the
-default <code>256mb</code> is <code>268435456</code>). A value Redis would reject fails the render. A size string reaches <code>redis.conf</code> as
-written, and a bare number reaches it as a whole number of bytes, so Redis and the backend always get the same size.</p>
-<p>The render also refuses a knob outside the range the backend accepts at start-up, instead of leaving the backend to
-crash-loop. A built-in <code>maxmemory</code> above 1 TiB is refused, and so is an <code>idlePollIntervalMilliseconds</code> below
-<code>pollIntervalMilliseconds</code>, but only when <code>readerMode</code> is <code>Interrupt</code> or <code>Adaptive</code> (the backend never compares the
-two while <code>Polling</code>). For an external Redis the chart cannot see the server's configuration and leaves
-<code>redisMaxmemoryBytes</code> unset, so the derived total falls back to its ceiling. Set <code>redisMaxmemoryBytes</code> to that Redis's
-maxmemory. An explicit <code>redisMaxmemoryBytes</code> always wins. Options the chart does not surface can be set through
-<code>backend.extraEnv</code>.</p>
-<h2 id="plugin-roll-target">Plugin roll target</h2>
-<p>On a clustered host the chart emits <code>Workloads__PluginRoll__FleetSize</code> from <code>replicaCount</code>. A roll needs a fixed fleet
-size, so the chart supports no autoscaling. Membership below the target
-delays the roll, while every current census member is processed. Set <code>workloads.pluginRoll.fleetSize</code> when the fleet
-is not <code>replicaCount</code>.</p>
 <h2 id="mqtt-integrations">MQTT integrations</h2>
 <p>The chart deploys no MQTT broker and the backend needs none. An MQTT integration (Zigbee2MQTT, Home Assistant
 discovery, Frigate events and the like) connects to the broker named in its plugin instance's configuration. Any
 MQTT 3.1.1 or 5 broker works. Under a <a href="../deployment/#network-policy">network policy</a> of your own, the backend pods
 need egress to the broker's port.</p>
 <h2 id="ingress">Ingress</h2>
-<p>The chart renders two Ingress objects. The first carries <code>/</code> and <code>/api</code> with <code>proxy-next-upstream: error http_503</code>,
-<code>proxy-next-upstream-tries: &quot;3&quot;</code> and a <code>proxy-read-timeout</code> of <code>cluster.proxyReadTimeoutSeconds</code>. The controller's
-default also retries on a timeout, which breaks the cluster library's rule, and ingress-nginx never retries a <code>POST</code>
-or <code>PATCH</code>. The second object, <code>&lt;fullname&gt;-long</code>, carries <code>/hubs</code>, <code>/ws/workloads</code> and <code>/ws/pools</code> with the same retry
+<p>The chart renders two Ingress objects. The first carries <code>/</code> and <code>/api</code> with these annotations of ingress-nginx:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Annotation</th>
+<th>Value</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>proxy-connect-timeout</code></td>
+<td><code>2</code></td>
+<td>A pod that does not accept a connection within 2 s is skipped</td>
+</tr>
+<tr>
+<td><code>proxy-next-upstream</code></td>
+<td><code>error timeout http_503</code></td>
+<td>What sends a request to the next pod. A <code>POST</code> or <code>PATCH</code> is sent again only when the connection failed</td>
+</tr>
+<tr>
+<td><code>proxy-next-upstream-tries</code></td>
+<td><code>3</code></td>
+<td>At most three pods</td>
+</tr>
+<tr>
+<td><code>proxy-next-upstream-timeout</code></td>
+<td><code>5</code></td>
+<td>After 5 s a request is not sent again, so a slow request is not repeated</td>
+</tr>
+<tr>
+<td><code>proxy-read-timeout</code></td>
+<td><code>cluster.proxyReadTimeoutSeconds</code></td>
+<td>How long an answer may take</td>
+</tr>
+</tbody>
+</table></div>
+<p>The second object, <code>&lt;fullname&gt;-long</code>, carries <code>/hubs</code> and <code>/ws/workloads</code> with the same retry
 settings and a 3600 s read and send timeout. A key set in <code>ingress.annotations</code> wins on both objects.</p>
-<p>Paths whose prefix is <code>/api</code>, <code>/hubs</code>, <code>/ws/workloads</code> or <code>/ws/pools</code> go to the backend Service, and every other path
+<p>Paths whose prefix is <code>/api</code>, <code>/hubs</code> or <code>/ws/workloads</code> go to the backend Service, and every other path
 goes to the frontend. <code>/ws/workloads/{instanceId}</code> is the raw-WebSocket workload gateway: sidecars connect to
 <code>wss://&lt;host&gt;/ws/workloads/{instanceId}</code> on the same origin as the API. nginx-ingress performs the WebSocket upgrade
-without extra configuration, and the gateway pings every 25 s or so, far inside the 3600 s read timeout.
-<code>/ws/pools</code> is the gateway of the plugin pools Reeve deploys, and the chart's default
-paths list it. An install with its own <code>hosts[].paths</code> adds it itself so that the Ingress sends the path straight to
-the backend. Without it the pool's connection reaches the backend through the frontend's nginx (<code>location /ws/pools/</code>,
-with the same one-hour timeouts as <code>/hubs/</code>), one hop more.</p>
+without extra configuration, and the gateway pings every 25 s or so, far inside the 3600 s read timeout.</p>
 <p>A request that reaches the frontend Service directly is proxied by the frontend's nginx to the backend Service by its
 fully qualified name, <code>&lt;fullname&gt;-backend.&lt;namespace&gt;.svc.&lt;clusterDomain&gt;</code>, re-resolved every 5 seconds. Set
 <code>clusterDomain</code> (default <code>cluster.local</code>) when the cluster's DNS domain differs.</p>
@@ -581,8 +510,8 @@ backend options.</p>
 <h2 id="secrets">Secrets</h2>
 <p>The chart validates secrets at render time (<code>helm template</code>, <code>helm install</code>, <code>helm upgrade</code>). The render fails when a
 required secret is missing, empty or a known placeholder, so a release cannot go out with an insecure default.</p>
-<p>The JWT signing key, the bootstrap administrator password, the OIDC state signing key and the database password each
-take exactly one source:</p>
+<p>The JWT signing key, the bootstrap administrator password, the OIDC state signing key, the database password and the
+cluster database role password (<code>postgresql.clusterStore.password</code>) each take exactly one source:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -626,15 +555,14 @@ database:
 container environment variables. Two configured sources for one setting fail the render.</p>
 <p>The chart holds no credential of the media plane: Reeve generates the plane's password and ingest secret and keeps them
 (<a href="../media-plane/#credentials">media plane</a>).</p>
-<p><code>ref</code> is refused for <code>redis.external.password</code> and <code>metrics.bearerToken</code>: the values have no consumer that resolves
-provider references. With the ServiceMonitor enabled, Prometheus reads the metrics bearer
+<p><code>ref</code> is refused for <code>metrics.bearerToken</code>: the value has no consumer that resolves provider references. With the ServiceMonitor enabled, Prometheus reads the metrics bearer
 token from a Kubernetes Secret, so the chart rejects a <code>file</code> source there.</p>
 <h3 id="placeholders-the-chart-rejects">Placeholders the chart rejects</h3>
 <p>An inline <code>secrets.jwtSigningKey.value</code> is rejected when it is one of <code>changeme</code>, <code>your-secret-here</code>,
 <code>your-jwt-signing-key</code>, <code>your-jwt-signing-key-min-32-chars</code>, <code>your-secure-password</code>, <code>placeholder</code>, <code>replace-me</code>,
 <code>todo</code>, <code>&lt;changeme&gt;</code> or <code>&lt;placeholder&gt;</code>, compared case-insensitively. An inline <code>secrets.bootstrapAdminPassword.value</code>
 is rejected for the same strings except the two <code>your-jwt-signing-key</code> ones, and also for <code>admin</code>, <code>admin123</code>,
-<code>admin123!</code>, <code>password</code>, <code>devpassword</code> and <code>devpassword123</code>. An inline <code>database.password.value</code> is rejected for <code>changeme</code>,
+<code>admin123!</code>, <code>password</code>, <code>devpassword</code> and <code>devpassword123</code>. An inline <code>database.password.value</code> and an inline <code>postgresql.clusterStore.password.value</code> are rejected for <code>changeme</code>,
 <code>your-secret-here</code>, <code>your-secure-password</code>, <code>placeholder</code>, <code>replace-me</code>, <code>todo</code>, <code>&lt;changeme&gt;</code> and <code>&lt;placeholder&gt;</code>. The
 other secrets are not compared with these lists, so generate every value.</p>
 <p>To check that the gate is active, render with a placeholder. The command must exit non-zero with
@@ -646,9 +574,8 @@ other secrets are not compared with these lists, so generate every value.</p>
 </code></pre>
 <h3 id="data-protection-key-encryption-keys">Data Protection key-encryption keys</h3>
 <p><code>dataProtection.kek</code> and <code>dataProtection.kekPrevious</code> take the same source shapes, limited to an operator-created
-<code>existingSecret</code>, a mounted <code>file</code> or a provider <code>ref</code>. The chart supplies them to the backend and to the pre-upgrade
-migration Job. It rejects <code>value</code> and <code>externalSecret</code> there, because those resources are created during the normal
-sync, after the migration hook has to start.</p>
+<code>existingSecret</code>, a mounted <code>file</code> or a provider <code>ref</code>. It rejects <code>value</code> and <code>externalSecret</code> there, because the chart
+renders no Secret for a key-encryption key.</p>
 <pre><code class="language-yaml">dataProtection:
   kek:
     ref: vault:reeve/dataprotection#kek
@@ -658,8 +585,8 @@ sync, after the migration hook has to start.</p>
 <p>To rotate a provider-backed key, write a new provider version and restart Reeve with the same unpinned reference. Keep
 older versions until no key-ring row refers to them.</p>
 <h3 id="secrets-from-a-provider">Secrets from a provider</h3>
-<p>The database password, the JWT signing key, the bootstrap administrator password, the OIDC state signing key and the
-optional plugin index token accept provider references. Configure the providers with <code>secretProviders</code>. The chart
+<p>The database password, the cluster database role password (<code>postgresql.clusterStore.password</code>), the JWT signing key, the bootstrap
+administrator password, the OIDC state signing key and the optional plugin index token accept provider references. Configure the providers with <code>secretProviders</code>. The chart
 mounts authentication material as files and passes the index token through <code>backend.extraEnv</code>:</p>
 <pre><code class="language-yaml">secretProviders:
   - id: vault
@@ -680,10 +607,6 @@ secrets:
     ref: vault:reeve/bootstrap#password
   oidcStateSigningKey:
     ref: vault:reeve/oidc-state#signing_key
-cluster:
-  ask:
-    keySource:
-      ref: vault:reeve/cluster#ask_key
 database:
   password:
     ref: vault:reeve/db#password
@@ -693,10 +616,9 @@ references before it starts listening. It retries transient outages for at most
 <code>backend.secretReferenceTimeoutSeconds</code> (240 s by default) and logs the retries to the console logger before the host
 logging pipeline starts. When the timeout expires the process exits, and Kubernetes restarts the pod into
 <code>CrashLoopBackOff</code> until the provider returns. Invalid references, access denials and TLS validation failures stop at
-once with a diagnostic naming the setting, the provider and the failure kind. When any backend or migration Job
-environment name ending in <code>_REF</code> is configured, <code>backend.extraEnv</code> included, the render requires that
-<code>backend.secretReferenceTimeoutSeconds</code> plus <code>backend.postgresStartupWaitSeconds</code> plus a 60 s margin fits into the
-enabled <code>startupProbe</code>.</p>
+once with a diagnostic naming the setting, the provider and the failure kind. When any backend environment name ending
+in <code>_REF</code> is configured, <code>backend.extraEnv</code> included, the render requires that <code>backend.secretReferenceTimeoutSeconds</code>
+plus <code>backend.postgresStartupWaitSeconds</code> plus a 60 s margin fits into the enabled <code>startupProbe</code>.</p>
 <h3 id="external-secrets">External Secrets</h3>
 <p>An <code>externalSecret</code> source (<code>{storeRef: {name, kind}, remoteRef: {key, property}}</code>) renders an
 <a href="https://external-secrets.io">External Secrets Operator</a> <code>ExternalSecret</code> for that setting. The operator syncs it every
@@ -713,12 +635,10 @@ enabled <code>startupProbe</code>.</p>
 its own outbound TLS, and a workload that declares <code>bootstrap:trustedCaCertificates</code> receives it as
 <code>REEVE_TRUSTED_CA_CERTIFICATES</code>. A block that does not parse stops the backend at start. The chart fails to render
 when both forms are set.</p>
-<p>An inline change rolls a backend Deployment by itself, and a StatefulSet unless <code>cluster.fullStopUpgrade</code> is on. A
-ConfigMap change rolls neither, so restart the backend workload: <code>kubectl rollout restart deployment/&lt;fullname&gt;-backend</code>, or with <code>persistence.plugins.mode=perReplica</code> delete the backend pods one at a time.
-Either way, the change never reaches a running workload: redeploy each workload that should see the new list (on the
-Manual provider, render the artifacts again and deploy them). Npgsql, Redis, Kubernetes, Docker and the Loki sink are
-not covered; see
-<a href="../../architecture/security/network-egress/#tls-trust-for-a-private-ca">Network egress</a>.</p>
+<p>An inline change replaces the backend pods by itself. A ConfigMap change does not, so restart the backend: <code>kubectl rollout restart deployment/&lt;fullname&gt;-backend</code>. Either way, the change never reaches a running workload: redeploy each
+workload that should see the new list (on the Manual provider, render the artifacts again and deploy them). Npgsql,
+Kubernetes, Docker and the Loki sink are not covered; see <a href="../../architecture/security/network-egress/#tls-trust-for-a-private-ca">Network
+egress</a>.</p>
 <h2 id="oidc">OIDC</h2>
 <p>The chart has no <code>oidc</code> values for providers. Identity providers (authority, client ID, scopes, role claim and client
 secret) are configured through the administration UI or API and stored in the database. A deployment can instead
@@ -774,8 +694,7 @@ securityContext:
       - ALL
 </code></pre>
 <p>The root filesystem is read-only. The chart mounts <code>emptyDir</code> volumes at the paths that must be writable: <code>/tmp</code> on
-the backend (ASP.NET Core temporary files), and
-<code>/tmp</code> (the PID file) and <code>/var/cache/nginx</code> (the cache and the server configuration the image renders at start) on the
+the backend (ASP.NET Core temporary files and unpacked <a href="#plugin-files">plugin files</a>), and <code>/tmp</code> (the PID file) and <code>/var/cache/nginx</code> (the cache and the server configuration the image renders at start) on the
 frontend. The frontend container listens on port 8080; the frontend Service keeps its own <code>service.frontend.port</code>.</p>
 <p>The backend pod sets <code>automountServiceAccountToken: false</code>, and the backend container mounts what the platform's
 automount would give it (<a href="https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/">service accounts</a>),
@@ -784,19 +703,27 @@ cluster's CA bundle (<code>ca.crt</code>, from the <code>kube-root-ca.crt</code>
 <h2 id="scaling">Scaling</h2>
 <pre><code class="language-yaml">replicaCount: 3
 </code></pre>
-<p>The chart renders no HorizontalPodAutoscaler: a plugin roll waits for a fixed fleet size, so you scale by changing
-<code>replicaCount</code>. <code>coordination.clustered</code> is on above one replica; set it only to override that.
-<code>workloads.pluginRoll.fleetSize</code> defaults to <code>replicaCount</code>; set it if the fleet is a different size. Rate-limit
-counters live in Redis, so a per-user limit holds across replicas with no setting.</p>
+<p>The chart renders no HorizontalPodAutoscaler: you scale by changing <code>replicaCount</code>. Rate limits
+count per replica, so N replicas allow up to N times as many tries.</p>
 <p><code>replicaCount</code> controls the backend and is also the frontend default. Set <code>frontend.replicaCount</code> to scale the
-stateless frontend independently. Frontend pods have a preferred hostname anti-affinity by default: <code>frontend.affinity</code>
-replaces it, and <code>{}</code> disables it. The top-level <code>affinity</code> applies to backend pods only.</p>
+stateless frontend independently. The pods of each prefer different nodes (a preferred hostname anti-affinity):
+<code>affinity</code> replaces that rule for the backend pods and <code>frontend.affinity</code> for the frontend pods, and <code>{}</code> disables it.</p>
+<p>Backend and frontend pods leave a node that is lost after 30 s, where Kubernetes waits 300 s: the chart adds a
+<code>NoExecute</code> toleration of 30 s for <code>node.kubernetes.io/not-ready</code> and <code>node.kubernetes.io/unreachable</code>. For another time,
+name the key in <code>tolerations</code>, and the chart leaves its own out:</p>
+<pre><code class="language-yaml">tolerations:
+  - key: node.kubernetes.io/unreachable
+    operator: Exists
+    effect: NoExecute
+    tolerationSeconds: 120
+</code></pre>
 <pre><code class="language-yaml">podDisruptionBudget:
-  enabled: null     # null: rendered when replicaCount is above 1; true or false overrides
+  enabled: null     # null: rendered above one replica; true or false overrides
   minAvailable: 1
 </code></pre>
-<p>The budget limits evictions such as a node drain. Scaling the StatefulSet to 0 and deleting pods, which is how the full
-stop works, are not evictions and ignore it.</p>
+<p>The chart renders one budget for the backend and one for the frontend, each only above one replica of its own. A budget
+limits evictions such as a node drain; an update of the Deployment and a deleted pod ignore it. With <code>enabled: true</code> a
+single replica gets one too, and a drain of its node then waits until you delete the pod.</p>
 <p>Default resources:</p>
 <pre><code class="language-yaml">resources:
   backend:
@@ -814,12 +741,16 @@ values. The pool runs the image <code>ghcr.io/reeve-iot/reeve-plugin-pool</code>
 <code>Workloads:ProductImages:Components:plugin-pool</code> (<code>Ref</code>, <code>Tag</code>, <code>Digest</code>, see <a href="../workloads-configuration/">workloads
 configuration</a>) names another, for instance through <code>backend.extraEnv</code>. <a href="../plugin-pools/">Plugin
 pools</a> describes the pool's settings, its token and its updates.</p>
+<p>Each pod of a pool runs one silo of the pool's cluster and listens on three ports, 11111 for the silo, 30000 for the gateway and 8081 for its health endpoint (<a href="../plugin-pools/#the-pools-health-endpoint">the health endpoint</a>), which the <code>plugin-pool</code> application sets and exposes. Only the first two carry cluster traffic. Neither is a chart value, and the chart renders no Service and no NetworkPolicy for them. Every backend pod has to reach the gateway port of each pool pod, and the pods of one pool each other's two ports (<a href="../plugin-pools/#the-pools-silo-and-its-ports">the pool's silo and its ports</a>, <a href="../deployment/#network-policy">network policy</a>). The pools' clusters are stored in the schema <code>cluster</code> of the application database, or of the database that <code>postgresql.clusterStore.database</code> names (<a href="#the-cluster-store">the cluster store</a>).</p>
 <p>The chart refuses to render when:</p>
 <ul>
 <li><code>pools</code> is set, even as an empty list: the chart runs no pool, so remove the block and deploy each pool in
 Settings &gt; Plugins &gt; Pools (<a href="../upgrading/#plugin-pools-are-reeve-applications">upgrading</a>);</li>
 <li><code>defaultPool</code> is set: the Pools tab chooses the default pool;</li>
-<li><code>backend.poolEgressProxy.port</code> is not a port or is 8080, the backend's own HTTP port; on the clustered render too;</li>
+<li><code>backend.poolEgressProxy.port</code> is not a port or is 8080, the backend's own HTTP port; on a multi-replica render too;</li>
+<li><code>backend.silo.port</code> is not a port, is 8080, or equals <code>backend.poolEgressProxy.port</code>;</li>
+<li><code>backend.extraEnv</code> sets a <code>BackendCluster__*</code> variable: the chart sets the silo's port and advertised address (the pod
+address, from <code>REEVE_POD_IP</code>) and <code>backend.extraEnv</code> renders last and wins;</li>
 <li><code>backend.extraEnv</code> sets a <code>Plugins__Pools__Default__*</code> or <code>Plugins__Pools__EgressProxy__*</code> variable: <code>backend.extraEnv</code>
 renders last and wins, and those are set by the chart and <code>backend.poolEgressProxy</code>.</li>
 </ul>
@@ -828,90 +759,32 @@ listens on every address on <code>backend.poolEgressProxy.port</code> (default 1
 address, which the chart gives the backend container as <code>REEVE_POD_IP</code> (the downward API's <code>status.podIP</code>; a <code>$(VAR)</code>
 reference expands only from a variable earlier in the list, <a href="https://kubernetes.io/docs/tasks/inject-data-application/define-interdependent-environment-variables/">define interdependent environment
 variables</a>). A
-binding's credentials live in the memory of the backend that holds the pool's session, so a pool reaches the proxy of
-that backend and no other, at that pod's address; a Service name would send the pool to any backend. The port is not on
+binding's credentials live in the memory of the backend replica that holds the binding, so a pool reaches the proxy of
+that backend and no other, at that pod's address; a Service name would send the pool to any backend, not the one that holds the binding. The port is not on
 the backend Service, and the chart ships no network policy: a pool pod in the workloads namespace must be able to reach
 the backend pods' port, see <a href="../deployment/#network-policy">Network policy</a>. Only the credentials of a live grant admit a
 dial. The proxy listens on <code>0.0.0.0</code> only, so a cluster whose pod addresses are IPv6 (IPv6-only, or dual-stack with IPv6
 as the primary family) advertises a pod address the proxy does not answer on, and a plugin that needs the network
 through the proxy cannot reach it there.</p>
-<h2 id="plugin-storage-across-replicas">Plugin storage across replicas</h2>
-<p>Built-in plugins ship in the image. Only installed (marketplace) plugins need a writable volume, and each replica owns
-its plugin root. With <code>persistence.plugins.enabled: true</code>, choose a mode:</p>
-<ul>
-<li><code>persistence.plugins.mode: perReplica</code> renders the backend as a StatefulSet in which every replica gets its own
-<code>ReadWriteOnce</code> PVC (<code>size</code>, <code>storageClassName</code>). Installed plugins survive a restart. More than one replica needs
-<code>coordination.clustered=true</code>.</li>
-<li><code>persistence.plugins.mode: ephemeral</code> gives each replica its own <code>emptyDir</code>. On boot the backend restores the
-installed plugin set recorded in the database from the cluster's copy in object storage, and from each plugin's
-source for any artifact that copy cannot supply. An unreachable source never blocks the boot: the plugin is
-restored on the next install broadcast or restart.</li>
-</ul>
+<h2 id="plugin-files">Plugin files</h2>
+<p>No plugin ships in the image. Installed plugins live in the cluster's object storage, and the database records what is
+installed, so the chart has no volume for them. A backend pod unpacks what it needs of a plugin below <code>/tmp</code>. A replica
+that finds no usable copy in object storage downloads the plugin from its source again, and an unreachable source never
+blocks the boot (<a href="../../reference/plugin-installs/#where-an-installed-artifact-lives">where an installed artifact
+lives</a>).</p>
 <h2 id="database-migration">Database migration</h2>
-<p>A Kubernetes Job runs the database migration as a pre-install and pre-upgrade hook, before the backend starts:</p>
-<pre><code class="language-yaml">databaseMigration:
-  enabled: true
-  serviceAccountName: &quot;&quot;
-  createServiceAccount: true
-  backoffLimit: 3
-  restartPolicy: Never
-  runMigrationsOnStartup: false
+<p>The backend migrates the database when it starts. The first pod applies the migrations under a database lock, and the
+others wait for the lock and find nothing left to do. A pod that has waited 2 minutes goes on without the lock, so set
+<code>replicaCount: 1</code> for an upgrade whose migration takes longer. A migration that fails ends the process with a message
+in the log of that pod, and Kubernetes starts it again:</p>
+<pre><code class="language-bash">kubectl logs -l app.kubernetes.io/instance=&lt;release&gt;,app.kubernetes.io/component=backend --prefix --tail=200
 </code></pre>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Value</th>
-<th>Meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>enabled</code></td>
-<td>Run the migration Job</td>
-</tr>
-<tr>
-<td><code>serviceAccountName</code></td>
-<td>An operator-created ServiceAccount for the Job. Empty uses the chart-created hook account, <code>&lt;fullname&gt;-db-migrate</code></td>
-</tr>
-<tr>
-<td><code>createServiceAccount</code></td>
-<td>Create that hook account when <code>serviceAccountName</code> is empty. Set it to <code>false</code> only when you pre-create <code>&lt;fullname&gt;-db-migrate</code></td>
-</tr>
-<tr>
-<td><code>backoffLimit</code></td>
-<td>Retries of the Job</td>
-</tr>
-<tr>
-<td><code>runMigrationsOnStartup</code></td>
-<td>Also migrate during pod start. With <code>false</code>, only the Job migrates. With <code>enabled: false</code>, set it to <code>true</code>, or nothing migrates and the serving replica exits with code 75</td>
-</tr>
-</tbody>
-</table></div>
-<p>The Job runs <code>--migrate-only</code>, which reads the database password, the bootstrap administrator password and the Data
-Protection key-encryption keys when they are set. It mounts neither the JWT, the
-OIDC state key nor the cluster Ask key (<code>cluster.ask.keySource</code>), but the render still requires <code>secrets.oidcStateSigningKey</code> to have a source. The backend keeps its
-regular release ServiceAccount, and the Job uses the separate hook account. For Vault Kubernetes auth, bind the role to
-<code>system:serviceaccount:&lt;namespace&gt;:&lt;fullname&gt;</code> and <code>system:serviceaccount:&lt;namespace&gt;:&lt;fullname&gt;-db-migrate</code>. For
-OpenBao JWT auth, use <code>type: jwt</code>, <code>user_claim: sub</code>, <code>bound_claims.sub</code> containing both subjects, and
-<code>bound_audiences</code> matching the configured audience. With a shared identity, set
-<code>databaseMigration.serviceAccountName</code> to the name from <code>serviceAccount.name</code>. The hook account is needed only while
-the Job runs.</p>
-<p>Helm removes the generated migration Secret and ExternalSecret hook resources after a successful run. A failed upgrade
-can leave them until the next upgrade's <code>before-hook-creation</code> cleanup. Argo CD keeps these hook resources and their
-owned ExternalSecret targets until the next sync, because deleting a PreSync Secret on its own success could race the
-migration Job. The migration ServiceAccount also remains until the next install or upgrade. After a failed or
-uninstalled release, remove the leftover <code>&lt;fullname&gt;-db-migrate</code> ServiceAccount, the <code>*-db-migrate-database</code> and
-<code>*-db-migrate-bootstrap</code> Secrets and the <code>*-db-migrate-*-source</code> ExternalSecrets, once you have confirmed that no
-migration Job uses them.</p>
+<p>With <code>backend.strategy: Recreate</code> no pod of the old build is running by then.</p>
 <h2 id="health-checks">Health checks</h2>
 <ul>
 <li>The liveness probe (<code>/health/live</code>) checks that the pod is alive.</li>
-<li>The readiness probe (<code>/health/ready</code>) covers the primary database and the cluster library's check, which passes while
-the replica serves (it has joined and applied what was acknowledged). The synchronous-replication check only warns and
-never takes a pod out. A replica that is loading, fenced or running in safe mode is out of rotation, and a lone
-safe-mode replica leaves the Service without an endpoint, see
-<a href="../troubleshooting/#a-single-replica-in-safe-mode-on-kubernetes">Troubleshooting</a>. Redis and
-the read replica never take a pod out.</li>
+<li>The readiness probe (<code>/health/ready</code>) covers the start and the stop of the host. The synchronous-replication check
+only warns. A fence, PostgreSQL and the read replica never take a pod out.</li>
 </ul>
 </article>
 </main>

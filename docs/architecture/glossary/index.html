@@ -91,7 +91,6 @@ GitHub
 <a href="../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -198,7 +197,7 @@ availability alone.</p>
 <p><strong>Merge</strong> — attaching an existing standalone logical device onto another as an additional source.
 Permitted only between the same device type. <strong>Detach</strong> is the inverse: the remainder keeps the
 original logical device id, so scenes and automations referencing it keep working.</p>
-<p><strong>Device type</strong> — one of twenty-three canonical types. The set is closed and append-only, because its
+<p><strong>Device type</strong> — one of twenty-five canonical types. The set is closed and append-only, because its
 ordinals are the on-disk format.</p>
 <p><strong>Capability</strong> — a named member of the closed canonical vocabulary that a device type may expose, such
 as on/off, brightness or alarm state. Identified by a dotted, contract-stable capability key rooted at
@@ -279,8 +278,8 @@ but never configured is not yet an integration.</p>
 <p><strong>Plugin type</strong> — the identity a plugin declares. Permission grants are keyed to it, and peer calls
 address it. <strong>Plugin instance</strong> — one configured, running copy of a type; the unit of settings, health,
 issues, views, sidecars and tokens. <strong>Dispatch check</strong> — the test a replica applies before handing a running plugin instance to a
-request or to background work: the pinned generation must hold an enabled row for it, at a configuration revision the running
-copy has reached. A refusal reads as &quot;not running&quot;.</p>
+request or to background work: the replica must be eligible for work, and the instance must run in the pool its type is
+assigned to. A refusal reads as &quot;not running&quot;.</p>
 <p><strong>Manifest</strong> — the plugin's declaration: entry assembly, requested permissions and hosts,
 compatibility range, optional signature, discovery matchers, configuration schema, and any workload
 deployment section.</p>
@@ -297,24 +296,15 @@ versions, digests and yanked flags; takes precedence over standalone registratio
 signing key that verifies nothing until an operator pins it.</p>
 <p><strong>Update anomaly</strong> — an identity or privilege change between versions that stops an install and demands
 an acknowledgement bound to that exact release.</p>
-<p><strong>Requires restart / Rejected / Backend too old</strong> — the three outcomes an install reports for a version it left
-inactive, at most one per install or per instance: the response carries one, and the instance carries one marker, which
-a later judgement replaces or clears and a successful start clears. A peer's activation writes no <em>Requires restart</em> and
-no <em>Rejected</em> marker; a start or reload on any replica can write <em>Backend too old</em>. <em>Requires restart</em>: a restart of
-this replica could complete the install. <em>Rejected</em>: the replica refused the artifact in a way that repeats on boot, so
-a restart is not a promise, and the reason names the refusal; install a different version, or remove the conflict the
-reason names where it names one. <em>Backend too old</em>: this backend is outside the host range the version declares, or does
-not support the build, and the reason names the bound or the .NET version the build requires; run a backend the version
-supports, or install a version this backend supports, because a restart does not change what this backend supports. The
-conditions of each, including the case where the install reads none of the three and the instance's health shows the
-failure, are in <a href="../plugins/#an-install-reports-one-blocked-outcome-and-requires-restart-only-when-a-restart-could-help">the table of an install's
+<p><strong>Rejected / Backend too old</strong> — the two outcomes an install reports for an installed version this backend does not offer, at
+most one per install or per instance: the response carries one, and the instance carries one marker, which a later install
+replaces or clears and a successful start clears. <em>Backend too old</em>: this backend does not provide the SDK or the .NET
+version the build needs; run a backend the version supports, or install a version this backend supports. <em>Rejected</em>: the
+version is refused for another reason, which the marker names; install a different version. A restart cures neither. The
+conditions are in <a href="../plugins/#an-install-reports-why-its-version-is-not-offered">the table of an install's
 outcome</a>.</p>
 <p><strong>Config flow</strong> — an opt-in multi-step interactive setup a plugin drives, in place of a flat form.
-<strong>Flow owner</strong> is the process that started a config or repair flow and runs its every submit; another
-process <strong>adopts</strong> the flow — becomes its owner — once that one no longer runs (its replica stopped, crashed and its
-lease expired, or now runs another process), or when none is recorded.</p>
-<p><strong>Safe mode</strong> — a degraded boot that skips plugin loading, repository sync and workflow execution,
-engaged automatically after repeated boot failures.</p>
+Any replica runs its steps, one at a time; the flow ends when the replica that holds its state stops.</p>
 <p><strong>Instance action flow</strong> — a flow a running plugin instance offers on its action menu (&quot;Pair device&quot;,
 &quot;Manage admins&quot;). The plugin decides at run time which flows exist; the host draws their steps with no
 plugin knowledge.</p>
@@ -380,16 +370,8 @@ switch's current value reveals it. Its values are delivered either way.</p>
 <p><strong>Sidecar</strong> — the container a workload materialises as. Holds exactly one credential and exactly one
 egress: back to the backend.</p>
 <p><strong>Runtime provider</strong> — what materialises a workload: Kubernetes, Docker or manual rendering.</p>
-<p><strong>Roll window</strong> — the builds one host build may run beside, checked once at start-up before any migration. By default it
-is the <strong>exact window</strong>: only members with an identical informational version (<code>1.0.0</code> and <code>1.0.0+4211</code> are different builds).
-A build that sets <strong><code>RollFrom</code></strong> (the MSBuild property <code>ReeveRollFrom</code>, stamped into the host assembly) accepts every build whose
-version is at least that, by SemVer precedence with build metadata ignored. A replica outside the window of a member that holds
-a lease refuses to start (exit code 76); a refusal is not a boot failure and never counts toward safe mode. What a build in the window may change is <a href="../constraints/#a-change-is-measured-against-every-build-in-the-window">the overlap rule</a>.</p>
-<p><strong>Contract step</strong> — a removal or tightening in a migration (a dropped column, a unique index, a column made required) that a build older than it cannot survive. It carries <code>// CONTRACT (expand X.Y.Z)</code>, and ships in a release whose <code>RollFrom</code> is above that core (<a href="../constraints/#a-contract-step-waits-two-releases-and-carries-a-marker">constraints</a>).</p>
-<p><strong>Expand</strong> — the earlier step of a contract step: the release, by its core, in which builds stopped reading or writing the object the contract step later removes.</p>
-<p><strong>Full-stop release</strong> — a release whose <code>RollFrom</code> is its own core, because its change cannot overlap an older build (a hot-table index build, a frozen name renamed, a library jump that does not roll): every build in the old fleet stops before the first new replica starts.</p>
-<p><strong>Hot table</strong> — a table every replica writes continuously (the telemetry hypertables, the workflow journal, the change log); building an index on one or rewriting it locks every replica's writes, so it is a full-stop release.</p>
-<p><strong>Frozen name</strong> — a name two builds share by spelling (a change-log type, a unit kind, an Ask kind, a bus channel, a claim or slot key formula, a hub method); renaming it is a full-stop release.</p>
+<p><strong>Full stop</strong> — an upgrade in which every replica of the old build stops before the first replica of the new one starts. A release with a migration needs it, and the start check refuses to migrate while another replica is alive (<a href="../../operations/upgrading/#the-full-stop">the full stop</a>). A release without a migration may replace the replicas one at a time.</p>
+<p><strong>Frozen name</strong> — a name two builds share by spelling (a unit kind, a bus channel, a claim or slot key formula, a hub method); it is renamed only by a release with a migration (<a href="../constraints/#a-frozen-name-is-renamed-only-by-a-release-with-a-migration">constraints</a>).</p>
 <p><strong>Session plane</strong> (workload gateway) — the backend-terminated WebSocket over which a sidecar talks to
 the backend. The authority on whether a workload is present.</p>
 <p><strong>Gateway URL</strong> — the base address a sidecar dials back on, one per provider: Docker's and
@@ -411,57 +393,35 @@ asserts the desired spec is a subset of it.</p>
 Bluetooth bind keys. Never auto-deleted, matched by label, single-owner.</p>
 <p><strong>Adoption</strong> — binding pre-existing labelled resources to a new workload instance after ownership
 evidence is verified.</p>
-<p><strong>Change log</strong> — the cluster library's record of configuration changes: one entry per changed aggregate type and key,
-appended in the transaction that commits the change. <strong>Reconciler</strong> — Reeve's code that rebuilds one aggregate type's
-state from a database snapshot and schedules the work that converges components from it. <strong>Generation</strong> — a replica's
-immutable set of those states, one per type; a request reads the generation it pinned at admission.</p>
-<p><strong>Write acknowledgement</strong> — the cluster library's confirmation that every serving replica has applied a configuration
-write. The write's request is answered after it, or with <code>202 write_unconfirmed</code> when the wait runs out.</p>
-<p><strong>Fenced replica</strong> — a replica that has stopped serving because a fact about itself, its lease or its applier, says it
-cannot keep the acknowledgement's promise. It refuses requests outside a small reachable set and rejoins with a full
-load. <strong>Skip</strong> — an operator's decision, opened with <code>--cluster-skip</code>, to let replicas pass change-log entries of one type
-that its reconciler cannot apply.</p>
+<p><strong>Configuration group</strong> — a part of the configuration (the devices, the access data, the workflows) that a replica loads,
+holds in memory and replaces as a whole. A change reloads it on every replica.</p>
+<p><strong>Fenced replica</strong> — a replica that has stopped its exclusive work because its lease could not be renewed, a fatal fault
+occurred or the database moved to a new timeline. It fails its readiness check and rejoins by itself.</p>
 <p><strong>Running replica</strong> — one whose member row in the cluster library reads <code>joining</code> or <code>active</code> with a valid lease, or
 <code>fenced</code>. A stopped replica keeps a <code>draining</code> row and a crashed one an expired lease, and neither is running.</p>
-<p><strong>Process id</strong> — the id <code>ReplicaProcessIdentity</code> draws once per process. It names one run of a replica for the plugin
-roll, the module-swap acknowledgement and requests between replicas, and unlike the library's epoch it survives a fence and rejoin.</p>
-<p><strong>Host-build check</strong> — Reeve's comparison of this replica's full build string with every leased <code>joining</code> or <code>active</code>
-member's version; any difference, a read fault or this replica's absence is a split, and work that needs one build waits.</p>
-<p><strong>Member ask</strong> — the cluster library's request to one replica by its id, answered by that replica's one member handler;
-Reeve's flow steps and ends, redescribe, replica logs and the recovery restart travel on it. <strong>Keyed ask</strong> — the library's
-request to whichever replica owns a unit kind's key, answered by the handler registered for that kind; the Matter
-bridge's commissioning verbs, its resync and its holder question travel on it to <code>matter-bridge-link</code>. <strong>Keyed
-resource</strong> — a unit kind whose keys the application creates and ends instead of the placer; <code>plugin-pool-host</code> is one,
-keyed by the pool id and owned by the backend that hosts the pool.</p>
+<p><strong>Process id</strong> — the id <code>ReplicaProcessIdentity</code> draws once per process. It names one run of a replica for
+requests between replicas, and unlike the library's epoch it survives a fence and rejoin.</p>
+<p><strong>Keyed resource</strong> — a unit kind whose keys the application creates and ends instead of the placer.</p>
 <p><strong>Unit kind</strong> — a named piece of exclusive background work that the cluster library places on one serving replica
-and moves when that replica drains, fences or dies. <strong>Held kinds</strong> — the Reeve unit kinds a replica holds right now, published
-in its status report and listed on the Cluster tab; advisory, so a kind may briefly appear on two replicas.
+and moves when that replica drains, fences or dies. Its row in <code>reeve_cluster.owned</code> names the holder.
 <strong>Unit host</strong> — Reeve's adapter between its own work and a unit kind: <code>ReeveUnit</code> starts a Reeve unit when the replica
 takes the kind and stops it when the kind is lost, and <code>JobUnit</code> runs a periodic job's loop only while the kind is
 owned. Both retry a start that throws, with a growing backoff, until the kind is lost.</p>
+<p><strong>Maintenance step</strong> (also background step) — one piece of periodic work of the home, such as a clean-up or the repository
+sync: a class that does the work once, with a period and a time limit. <strong>Maintenance grain</strong> — the one grain that runs all
+steps for the whole home, on one replica at a time. The box &quot;Background work&quot; on the Cluster tab lists the steps.</p>
+<p><strong>Repository sync grain</strong> — the grain that runs every sync of one repository or index, one after another.</p>
+<p><strong>Storage switch</strong> — the move of all objects from the active object storage provider to another one. While it is open, writes
+to the object storage are refused.</p>
 <p><strong>Held mutex</strong> (<code>ClusterMutex</code>) — a per-key exclusion whose holder lives outside a unit: a held slot of the cluster
 library with a limit of one, a 30 s time to live and a renewal every 10 s. Its <code>Lost</code> token fires, for good, at a fence,
 at drain start, when its renewal is refused or overdue, and at disposal; the holder stops its work and then releases.
-A drain does not end its slot. Plugin connection leases, the workflow run lock, the workloads
-engine's leadership and the plugin operation locks are held mutexes.</p>
+A drain does not end its slot. The lock of a workflow sweep is a held mutex.</p>
 <p><strong>Tenure</strong> — one holding of exclusive work: a unit kind's ownership, with its fencing token, or a held mutex. It is never
 extended, and a readmitted replica takes a new one.</p>
-<p><strong>Turn</strong> — one replica's reload of a plugin type during an update's plugin roll. The leader sends it; the
-replica runs it, claims it, and releases it with an outcome: succeeded, failed, interrupted, or did not run.</p>
-<p><strong>Claim</strong> — a replica's lease on its turn, held in the plugin type's row of <code>cluster.plugin_roll_turns</code> on the
-database clock. It is renewed while the turn runs, checked before each fence the turn raises, and released when
-the turn ends. A claim succeeds only on a released row of its own update that is neither halted nor given up.</p>
-<p><strong>Halt</strong> — the plugin roll stopped at a failure: a failed turn, a turn that did not finish, or an
-unacknowledged fault at the target version. It is recorded in the claim row with a <code>haltId</code>; a restart, a
-crash or a leader failover leaves it standing, and an operator's Retry or Give up ends it.</p>
-<p><strong>Acknowledgement set</strong> — the faults at the target version an operator has retried past, each with the highest
-sequence acknowledged. A fault in it does not halt again unless it recurs with a higher sequence. It belongs to
-one update and starts empty for the next.</p>
-<p><strong>Fleet size</strong> — <code>Workloads:PluginRoll:FleetSize</code>, the number of live replicas the plugin roll waits for before
-it sends a turn or answers done. It comes from configuration alone (one on an unclustered host). The chart supports no autoscaling, so the count is fixed by <code>replicaCount</code>.</p>
 <h2 id="alerts-and-system-status">Alerts and system status</h2>
 <p><strong>Alert</strong> — one row on the shared alert store for one problem that needs a person: a severity, a message, an
-optional fix route and the count of its repeats. Plugin issues, workload and roll conditions, egress denials,
+optional fix route and the count of its repeats. Plugin issues, workload conditions, egress denials,
 certificate rejections, cluster faults and disabled automations are all alerts. A <strong>plugin issue</strong> is the alert a
 plugin raises through the issue registry.</p>
 <p><strong>Alert kind</strong> — an entry in the catalogue that fixes an alert's code, lifecycle, permissions, box and destination.
@@ -488,11 +448,12 @@ it (cluster, plugins, workloads, key ring, egress, and so on) with a one-line fa
 own permission.</p>
 <p><strong>Bubble</strong> — the bell at the top right that lists the alerts that started needing attention since the user's previous
 sign-in. &quot;Dismiss for now&quot; hides one from this user's bubble only; &quot;dismiss forever&quot; silences it for everyone.</p>
-<p><strong>Replica status report</strong> — what each replica reports about itself every 3 seconds as the <code>reeve</code> section of the cluster status registry (no report once 45 seconds old): its
-safe mode, faulted plugin instances, secret health, held kinds, process id and hosted pools; its build is its member row's version. The owner of the <code>replica-status-alert</code> kind turns the reports into alerts and
+<p><strong>Replica status report</strong> — what a replica says about itself when it is asked: its faulted plugin instances and plugin health,
+secret health, refused managed configuration, declared snapshots and faulted pool clients, with its build and start time. <code>IFleetReports</code> asks
+every active replica of the backend cluster and waits at most 4 seconds; nothing is stored. The <a href="../../reference/alerts/#the-health-pass">health pass</a> turns the reports into alerts and
 clears them only on positive evidence that a condition is gone. <strong>Status registry</strong> — the cluster library's per-member status
-sections on PostgreSQL, read through <code>IClusterStatus</code> and at <code>/api/admin/cluster/status</code>. <strong>Silent replica</strong> — one the status
-page expects that has no fresh report; its boxes read incomplete.</p>
+sections on PostgreSQL, read through <code>IClusterStatus</code> and at <code>/api/admin/cluster/status</code>. <strong>Silent replica</strong> — an active
+replica that did not answer in time; the Cluster tab says &quot;Did not answer&quot;, and no alert clears meanwhile.</p>
 <h2 id="interface">Interface</h2>
 <p><strong>Dashboard</strong> — a customisable recursive layout of containers and widgets: personal, shared or pinned.
 <strong>Widget</strong> — a leaf element in that layout.</p>
@@ -528,10 +489,10 @@ allowed to use it. Created and edited under <code>babymonitor.manage</code>, whe
 90 seconds without one.</p>
 <p><strong>Baby monitor episode</strong> — one alarm's lifetime, from its first confirmed detection until the quiet
 period passes without activity; acknowledging it stops the ringing but does not end it.</p>
-<p><strong>Baby monitor problem notification</strong> — the one quiet notification a phone shows while it cannot vouch
-for the monitor (server lost, evaluator stale, camera fault, the dead-man switch firing). It follows
-silent mode and Do Not Disturb and never rings; only a detection rings. A problem that comes back to the same room within
-ten minutes of clearing is posted silently.</p>
+<p><strong>Baby monitor problem notification</strong> — the one quiet notification a phone shows while it cannot vouch for the
+monitor (server lost, evaluation stale, camera fault, the dead-man switch firing). It follows silent mode and Do Not
+Disturb. A problem that lasts five minutes also rings once. A problem that comes back to the same room within ten
+minutes of clearing is posted silently.</p>
 <p><strong>Baby monitor dead-man switch</strong> — an exact Android alarm about three minutes ahead, re-armed by every successful
 contact with the server. It fires only when the app stopped checking in, and then posts the problem notification, or
 ends the sessions of a killed app with one notice. It never rings.</p>

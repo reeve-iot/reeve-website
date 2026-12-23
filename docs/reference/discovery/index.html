@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -172,11 +171,13 @@ irreversible happens on a guess.</p>
 <h2 id="model">Model</h2>
 <p>A provider emits candidates into one table. Each row carries a provider type tag, an identifier stable for that source
 type, allowlisted metadata, first- and last-seen timestamps, a time-to-live, an optional suggested plugin type, and a
-dismissal timestamp. A background service calls every registered provider on a timer, and one provider throwing does
-not abort the scan. Candidates are ephemeral runtime data. A plugin claims
+dismissal timestamp. The background step <code>discovery-scan</code> asks every provider at once, one scan at a time in the whole
+home. What the other providers found is kept when one fails; the scan fails only when every provider failed or nothing
+could be saved. Candidates that workloads report over their sessions need no scan: each replica writes what its sessions
+reported every 30 s. Candidates are ephemeral runtime data. A plugin claims
 candidates by declaring <strong>matchers</strong>; a matched candidate pre-fills a suggested plugin type so the operator creates
 the instance in one action.</p>
-<p>The TTL slides forward on every observation: each scan advances <code>LastSeenUtc</code> and refreshes <code>ExpiresAtUtc</code>, including
+<p>The TTL slides forward on every observation: each one advances <code>LastSeenUtc</code> and refreshes <code>ExpiresAtUtc</code>, including
 when the candidate content has not changed. Unchanged allowlisted metadata is not rewritten to object storage.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -308,7 +309,7 @@ matcher on whatever metadata that source emits, such as a hardware-address block
 <tr>
 <td>POST</td>
 <td><code>/api/discovery/scan</code></td>
-<td>Manual scan; <code>202 Accepted</code> with a job id. Rate-limited to 5 per hour per user.</td>
+<td>Runs a scan and answers when it is over: <code>200</code> with <code>completedAtUtc</code> and <code>candidatesSeen</code>, <code>502</code> with the reason when it failed, <code>503</code> while the replica has no silo in the backend cluster. Rate-limited to 5 per hour per user.</td>
 </tr>
 </tbody>
 </table></div>
@@ -321,8 +322,7 @@ unfiltered view when devices were found but none are claimed.</p>
 </code></pre>
 <p>The values shown are the defaults. <code>InventoryTtlMinutes</code> is how long a hardware-inventory row counts as present.</p>
 <p><code>MaxCandidates</code> is a hard cap; the oldest rows are evicted when it is exceeded. Setting <code>Mdns.ServiceTypes</code> to <code>[]</code>
-disables multicast discovery entirely. The health check reports healthy when the last scan finished within twice the
-interval, degraded when it is older or no scan has run.</p>
+disables multicast discovery entirely.</p>
 <h2 id="traps">Traps</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -333,7 +333,7 @@ interval, degraded when it is older or no scan has run.</p>
 </thead>
 <tbody>
 <tr>
-<td>Discovery finds nothing on a clustered deployment</td>
+<td>Discovery finds nothing on a Kubernetes deployment</td>
 <td>Multicast does not traverse pod network overlays. Use the per-node discovery component, put the backend on the host network on a single-node install, or disable the multicast service types and configure instances by hand.</td>
 </tr>
 <tr>

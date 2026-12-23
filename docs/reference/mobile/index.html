@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -181,16 +180,25 @@ GitHub
 <h2 id="shell-and-lifecycle">Shell and lifecycle</h2>
 <p>The app has four bottom tabs: Home, Devices, Map and Settings. The app uses its own tab host, not the navigation drawer or the framework shell, so that bottom sheets can open over the tab bar. The host handles the back button and the modal stack.</p>
 <h3 id="realtime-connection">Realtime connection</h3>
-<p>One lifecycle manager stops the realtime hub connection when the phone sleeps and restarts it on resume. The reconnect policy retries forever instead of giving up after four attempts as the SignalR default does. Hub trouble is logged to logcat under the tag <code>DeviceUpdatesClient</code>: a failed connect, a dropped connection, a reconnect that gave up and the first failed stream change of an outage.</p>
+<p>One lifecycle manager stops the realtime hub connection when the phone sleeps and restarts it on resume. While the connection is wanted, one loop holds it: whatever ended it (a failed first start, a dropped connection, a server stop), the loop opens a new one. It waits 5 seconds between tries while the app is on screen or the controls panel shows, and 30 seconds in the background. It tries at once when the app comes to the front, when the phone's network becomes available and when a screen asks for the connection. A try without an answer is given up after 15 seconds.</p>
+<p>Only two things end the loop: the app stops the connection, or the server answers a try with 401. A 401 ends a signed-in session like a 401 of any other call. Any other answer, a 503 included, is followed by the next try.</p>
+<p>After more than 5 seconds without a connection, Home shows &quot;Not connected. Showing the state from HH:MM.&quot; with the time of the last load or push. The line goes when the connection is back. While Home shows a saved copy, the offline banner says so instead.</p>
+<p>Hub trouble is logged to logcat under the tag <code>DeviceUpdatesClient</code>: the first failed try of an outage, a dropped connection, a refused session and the first failed stream change of an outage.</p>
 <p>Three things keep the connection up while the app is in the background:</p>
 <ul>
 <li>The setting <strong>Notify me when the app is closed</strong> (Settings, This phone; off by default).</li>
 <li>A live baby monitor session, because the monitor's messages use the same connection. While one runs, automation notifications reach the phone even with the setting off.</li>
 <li>Nothing else. A signed-out app hangs up.</li>
 </ul>
-<p>Automation notifications arrive over this connection and become OS notifications whether or not the app is visible. They are not replayed: a notification sent to a frozen phone is lost, not delayed. That is why the process has to stay running.</p>
-<p><strong>Muting.</strong> When the app is hidden, the client calls the hub's <code>SetDeviceStream(false)</code>, which removes the connection from its user's device group. Automation notifications go to the user, not the group, so they still arrive. Every new server connection joins the group again, so the client applies the mute after every start and reconnect. Any other failure leaves the state uncertain, so the next change sends again. A failed unmute is also retried every five seconds, because a muted foreground app is the one state that must not persist. The controls feed holds the stream open while the panel shows.</p>
-<p><strong>Resync.</strong> The client raises <code>Resynchronised</code> when frames may have been missed: after an unmute, a reconnect or a restart, never on the first connection. The device sheet, controls feed and baby monitor reload on it at once. The Home and Devices tabs and the widgets reload on <code>ListRefreshDue</code>. After a resync caused by a hub reconnect, the client raises it once at a random moment within 5 seconds, as the web app does, so a server restart does not make every phone reload at the same instant. Any other resync raises it at once. While minimised, widgets fall back to their 15-minute refresh.</p>
+<p>Automation notifications arrive over this connection and become OS notifications whether or not the app is visible. Only a running process gets them at once.</p>
+<p><strong>Missed messages.</strong> The app reads the messages it missed from <code>GET /api/notifications?after={id}</code> and shows each once. It does so at start-up, at every resume, after a sign-in and on every <code>Resynchronised</code> (see Resync below). A reconnect while the app is hidden raises that only when the app is opened again, so a message missed in the background appears then, not at the reconnect. A message older than five minutes starts with the time it was sent.</p>
+<ul>
+<li>The phone keeps, for the signed-in user, the id it has read up to and at least the last 200 ids it has shown, so a message seen live is not shown again. Sign-out clears both, and another user's copy is never used.</li>
+<li>The first run after a sign-in on this phone stores the newest id and shows nothing, so messages sent while signed out do not appear.</li>
+<li>Only a successful read moves the id. A failed read is repeated at the next of these moments. A server without this list delivers live messages only.</li>
+</ul>
+<p><strong>Muting.</strong> When the app is hidden, the client calls the hub's <code>SetDeviceStream(false)</code>, which removes the connection from its user's device group. Automation notifications go to the user, not the group, so they still arrive. Every new server connection joins the group again, so the client applies the mute to every new connection. Any other failure leaves the state uncertain, so the next change sends again. A failed unmute is also retried every five seconds, because a muted foreground app is the one state that must not persist. The controls feed holds the stream open while the panel shows.</p>
+<p><strong>Resync.</strong> The client raises <code>Resynchronised</code> when frames may have been missed: after an unmute, a reconnect or a restart, never on a first connection made at the first try. The device sheet, controls feed and baby monitor reload on it at once. The Home and Devices tabs and the widgets reload on <code>ListRefreshDue</code>. After a resync caused by a hub reconnect, the client raises it once at a random moment within 5 seconds, as the web app does, so a server restart does not make every phone reload at the same instant. Any other resync raises it at once. While minimised, widgets fall back to their 15-minute refresh.</p>
 <p><strong>Commands.</strong> A command re-reads the device it was sent to. A toggle sends the inverse of what it shows, so a missed push would make every later tap resend the same value. After a successful command the device sheet reads the device and its history, waits two seconds and reads the device again. The controls panel reads the household once right after the command and once two seconds later, and commands in quick succession share the later read. A device that reports its write more than about two seconds after the command answered stays stale until a push, a resync or a pull-to-refresh.</p>
 <p>A read and a push are ordered by when the phone saw them, never by their timestamps. A post-command read takes every field from the server, except one the phone took from a push or a later read after this read was sent. State, availability, the capability descriptor and each command's status are judged separately. A pull-to-refresh, a resync and opening the panel apply the server's answer whole. A failed post-command read keeps the last known state. A sheet that has left the screen applies nothing until it is shown and loaded again.</p>
 <h3 id="background-service">Background service</h3>
@@ -302,14 +310,14 @@ GitHub
 </tr>
 <tr>
 <td>Alarm</td>
-<td>Phase Alarming, or an alarm awaiting this phone's OK</td>
+<td>Phase Alarming (an episode or test ring), or an alarm awaiting this phone's OK</td>
 <td>red</td>
 <td>row Stop</td>
 <td>no</td>
 </tr>
 <tr>
 <td>CameraLost</td>
-<td>Connection lost for camera health, or Active with the camera offline or no picture</td>
+<td>Connection lost for a camera fault (offline, no picture, not heard, or another), or Active with the camera offline or no picture</td>
 <td>red</td>
 <td>row Stop</td>
 <td>no</td>
@@ -347,7 +355,7 @@ GitHub
 <tbody>
 <tr>
 <td><code>reeve.babymonitor.alert.v{n}</code></td>
-<td>The alarm. High importance, no sound of its own (the player is the sound), Do Not Disturb bypass.</td>
+<td>The alarm and the ring for broken monitoring. High importance, no sound of its own (the player is the sound), Do Not Disturb bypass.</td>
 </tr>
 <tr>
 <td><code>reeve.babymonitor.status</code></td>
@@ -361,7 +369,7 @@ GitHub
 </table></div>
 <p>Do Not Disturb bypass sticks only to a channel created with notification-policy access. After a grant, the readiness check replaces the alarm channel with the next version, and only while no alarm notification shows. Readiness tells a blocked or missing alarm channel (&quot;turned off&quot;) from one lowered below high importance (&quot;set too low&quot; to open the full-screen alarm). Both are red.</p>
 <p>Notification ids are 6101 to 6104 for a profile's alarm, 6200 to 6249 for notices (skipping ids still showing) and 6300 for the problem notification. Automation notifications skip 6100 to 6399.</p>
-<p>The alarm is a looping <code>USAGE_ALARM</code> player with alarm vibration, capped at 60 seconds per ring. Where <code>canUseFullScreenIntent()</code> allows it, a native full-screen activity (not the MAUI activity) shows over the lock screen. Otherwise a heads-up notification shows, and the sound plays either way.</p>
+<p>The alarm is a looping <code>USAGE_ALARM</code> player with alarm vibration, capped at 60 seconds per ring. The ring for monitoring that has been broken for 5 minutes uses the same player, channel and screen with the chime, capped at 20 seconds. <strong>Ring when monitoring is broken for 5 minutes</strong> in the alarm settings turns it off. It is on by default and applies to a running session at once. Where <code>canUseFullScreenIntent()</code> allows it, a native full-screen activity (not the MAUI activity) shows over the lock screen. Otherwise a heads-up notification shows, and the sound plays either way.</p>
 <p><strong>Alarm level.</strong> At each start the player reads the alarm stream's index, maximum, lowest step and decibel curve (<code>getStreamVolumeDb</code> on the built-in speaker, API 28 and later) and sets its own volume to the gain computed for the configured level. Android 8.x has no curve and uses a fixed one that is linear in decibels. The app never calls <code>setStreamVolume</code>, so a kill mid-ring leaves no system state behind. The level is relative to the alarm stream, so the system alarm volume is a ceiling, and the readiness volume light says when the stream is below the level. Its fix raises the stream one step with the system volume panel showing.</p>
 <p>The settings slider has 41 positions: every percent from 0 to 25, then steps of 5 up to 100. A number field beside it takes an integer from 0 to 100, stores it as typed, and ignores anything else. It shows the stored level again on Done, on losing focus and when the page closes. A level of 0 % plays no sound, only vibration, and asks for no audio focus. The readiness volume light is amber for it. Below the stream's lowest non-zero step, where the decibel curve ends, the gain continues with amplitude proportional to the level: the target is the lowest step's decibels plus 20·log10(p / p_low), where p_low is the lowest step as a percent of the maximum.</p>
 <h3 id="known-effects">Known effects</h3>
@@ -396,7 +404,7 @@ GitHub
 <li>A device whose flags cannot be read (no capability descriptor) is treated as critical throughout: the sheet asks, the Device Controls panel marks every command key critical, and a tile or favourite offers no one-tap switch.</li>
 </ul>
 <p>The generic Control sheet shows every part the device declares: a dial or vessel for the first number, a primary button (the device's own <code>.isOn</code> or <code>.isOpen</code> when it declares exactly one, else &quot;Apply&quot; for the vessel), the colour surface, and a row for each other enum (chips), number (stepper, or an entry without a range), text and on/off. An account that cannot control the device sees the rows read-only, without the dial, button or colour surface. A channel row and a second colour are not rendered here.</p>
-<p>A control shows and sends the value the device reported, verbatim. Only the control's geometry (fill fraction, needle angle) may clamp. A number with no resolved range is never shown as a percentage or any other invented scale. For a lock, &quot;on&quot; means locked. Locks and security devices always require authentication on the system controls panel, while lights, switches, outlets, fans and covers do not. Channel and gang numbers are device-reported and may start at one.</p>
+<p>A control shows and sends the value the device reported, verbatim. Only the control's geometry (fill fraction, needle angle) may clamp. A number with no resolved range is never shown as a percentage or any other invented scale. For a lock, &quot;on&quot; means locked. Locks and security devices always require authentication on the system controls panel, while lights, switches, outlets, fans, air purifiers and covers do not. Channel and gang numbers are device-reported and may start at one.</p>
 <p>Scenes can be listed and run. There is no undo and no prior-state capture. A strip reporting how many things changed fades after a few seconds.</p>
 <h2 id="tiles-and-basic-visibility">Tiles and Basic visibility</h2>
 <p>Every tile has a category, an icon, a tone and, where the device has one, a hero reading above a single status line. Everything comes from the capabilities the device declares.</p>
@@ -438,6 +446,10 @@ GitHub
 <td>&quot;Ready&quot;, or &quot;Disabled&quot; when its enabled switch is off; never &quot;Off&quot;</td>
 </tr>
 <tr>
+<td>Air purifier</td>
+<td>&quot;On&quot; with its air quality (&quot;On · Good&quot;), or &quot;Off&quot;</td>
+</tr>
+<tr>
 <td>Appliance</td>
 <td>Its programme state and the time left (&quot;Running · 31 min left&quot;), or &quot;On&quot; or &quot;Off&quot; from its power switch when it reports no state</td>
 </tr>
@@ -473,7 +485,7 @@ GitHub
 <ul>
 <li><code>auto</code> picks the category's first controllable action (light, fan, valve, siren, humidifier, water heater, or the only gang of a switch or outlet). A device with several gangs gets one grouped switch only when two or more are controllable. <code>none</code> draws no switch. A chosen key drives only that key, if it still qualifies.</li>
 <li>The switch shows, and a tap inverts, the keys it drives and no others. It is disabled until the device has reported that on/off.</li>
-<li>A tap shows the result at once. A refusal, failure or timeout puts the tile back, even after an availability push, and the Devices page says so under the search field in the error tone. A committed but unconfirmed write stays, with its own message in the warning tone. Either way the device is re-read unless a newer tap or push has landed.</li>
+<li>A tap shows the result at once. A refusal, failure or timeout puts the tile back, even after an availability push, and the Devices page says so under the search field in the error tone. The device is re-read unless a newer tap or push has landed.</li>
 <li>A device with a critical on/off keeps its switch in the sheet, where the confirmation lives.</li>
 </ul>
 <p>An offline tile has no tone and no switch. It shows a status dot, &quot;Offline · 3 h ago&quot;, and the name and hero in the supporting colour. It never shows an off icon.</p>
@@ -497,7 +509,7 @@ GitHub
 <p>The dial is tinted by the tile's tone (terracotta heating, slate cooling, neutral otherwise) and muted when the system is off or the device unreachable. It shows the setpoint as the device reported it, &quot;Now 25,5 °C&quot; and a badge (&quot;Cooling&quot;, &quot;Heating&quot;, &quot;Off&quot;, else the mode). Every declared mode is one chip in a scrolling row with the active one ringed, and the canonical and vendor off tokens are one mode.</p>
 <p>There is no Apply button. A run of taps or a drag is sent as one canonical climate command 800 ms after the last change (not while a finger is down). A mode or segment choice is sent at once. The dial holds the chosen value until the device reports it or six seconds pass. A refusal, timeout or cancellation puts the control back on the reported value and shows a notice for eight seconds. A push never moves a value mid-edit. A touch on the dial changes nothing by itself: a drag points the dial while the finger is down, and a tap or release chooses the value. A gesture the scroll view takes over is dropped and sends nothing. A view-only account or a read-only part shows without acting.</p>
 <p>A capability marked critical is not changed on this sheet. Its dial, stepper, chip or segment shows the reported value and is disabled. When at least one declared part is critical and the account could otherwise set it, &quot;Full controls&quot; appears under the parts. It switches the sheet body to the Control sheet of the same device, which asks for per-capability, per-value confirmation. &quot;Back to climate&quot; returns, and the switch also ends when the sheet closes or another device loads. Switching first sends any change still waiting in its quiet period.</p>
-<p>Closing the sheet or opening another device sends a waiting change to the device it was made for and lets a send already in flight finish. What happens after the sheet is gone (a refusal, a timeout, a write the server could not confirm) is shown as a toast over whatever screen is up, prefixed with the device's name. While the sheet is open, the notice stays under the controls. A notice for the previous device is never shown on the next one.</p>
+<p>Closing the sheet or opening another device sends a waiting change to the device it was made for and lets a send already in flight finish. What happens after the sheet is gone (a refusal, a timeout) is shown as a toast over whatever screen is up, prefixed with the device's name. While the sheet is open, the notice stays under the controls. A notice for the previous device is never shown on the next one.</p>
 <h3 id="vacuum-sheet">Vacuum sheet</h3>
 <p>The sheet is used for any device whose canonical type is Vacuum, and follows the web's vacuum control. The hero is the state (&quot;Docked&quot;, or &quot;Offline&quot; for an unreachable device), the battery (&quot;Battery 100 %&quot;, amber at 20 % or below, absent when undeclared or unreported) and, while cleaning, the room under way.</p>
 <ul>
@@ -530,38 +542,9 @@ GitHub
 <li>The chart response reports a step series' mean, minimum and maximum differently from other series (the bucket's last value instead of the average). The app ignores those fields.</li>
 <li>The WebView's first paint downloads a bundle of about 900 kB, which took about 23 seconds on an emulator.</li>
 </ul>
-<h2 id="cluster-refusals">Cluster refusals</h2>
-<p>The API handler chain has a cluster handler on top, which reads the backend's <a href="../requirements/#data-history-and-operations">refusals</a>.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Answer</th>
-<th>Meaning</th>
-<th>What the app does</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>503</code> with <code>replica_fenced</code>, <code>replica_behind</code> or <code>replica_not_serving</code></td>
-<td>Refused at admission, nothing ran</td>
-<td>Waits <code>Retry-After</code> (1 second when absent) and retries once, resending the buffered body. A second refusal becomes an ordinary <code>ApiException</code>.</td>
-</tr>
-<tr>
-<td><code>503</code> <code>write_refused</code></td>
-<td>Nothing took effect</td>
-<td>No retry. Becomes <code>WriteRefusedException</code>.</td>
-</tr>
-<tr>
-<td><code>202</code> <code>write_unconfirmed</code></td>
-<td>The write was committed and not every replica has confirmed it yet</td>
-<td>Becomes <code>WriteUnconfirmedException</code>.</td>
-</tr>
-</tbody>
-</table></div>
-<p>Both exceptions derive from <code>ApiException</code>, so a call site that does not handle them shows its ordinary error. <code>ApiException</code> carries <code>ErrorCode</code> and <code>RetryAfter</code> from the problem document.</p>
+<h2 id="retries-and-timeouts">Retries and timeouts</h2>
 <ul>
-<li>Sites that handle them show a notice and re-read, worded for the action where the user needs its state: a monitor start, backup codes, an action-flow submit. A refused submit returns to the step and the user submits again. An unconfirmed one is done and the flow is not aborted. A committed passkey enrolment whose answer was lost is reported as added, with a note to regenerate the backup codes.</li>
-<li>Idempotent requests are re-sent by design: the location reporter, the Matter hold relay, and the baby monitor acknowledgement and heartbeats. An unconfirmed heartbeat is not a failure (no backoff) but is not contact either, because it carries no state, so a run of them still raises the connection-lost warning.</li>
+<li>Idempotent requests are re-sent by design: the location reporter, the Matter hold relay, and the baby monitor acknowledgement and heartbeats.</li>
 <li>The shared client timeout is 130 seconds, the action-flow submit client allows 200 seconds and the onboarding complete client 3 minutes.</li>
 </ul>
 <h2 id="android-system-surfaces">Android system surfaces</h2>
@@ -622,7 +605,7 @@ GitHub
 <tr>
 <td>An automation notification never arrives</td>
 <td>The notification permission was declined, or the app was backgrounded with <strong>Notify me when the app is closed</strong> off (which closes the hub connection), or Android killed the process, which stays silent until the app is opened</td>
-<td>Grant notifications in system settings, turn the setting on, and open the app once after a kill. None of these raises an error anywhere.</td>
+<td>Grant notifications in system settings, turn the setting on, and open the app once after a kill. Opening the app also shows the messages missed meanwhile, but not those sent while notifications were declined and the app was running. None of these raises an error anywhere.</td>
 </tr>
 <tr>
 <td>The phone reads stale, and geofence automations fire late or never</td>
@@ -643,11 +626,6 @@ GitHub
 <td>A command reports neither success nor failure</td>
 <td>A client or adapter timeout surfaced as a server error</td>
 <td>The app cannot know whether the device executed it and does not claim either way.</td>
-</tr>
-<tr>
-<td>A notice says a change was refused or not yet confirmed by every server</td>
-<td><code>write_refused</code> or <code>write_unconfirmed</code> from a cluster replica</td>
-<td>The app re-reads the state. Check it before repeating the change. See <a href="#cluster-refusals">Cluster refusals</a>.</td>
 </tr>
 <tr>
 <td>Pairing offers nothing</td>
@@ -671,7 +649,7 @@ GitHub
 </tr>
 <tr>
 <td>The baby monitor shows &quot;Sign in to Reeve again&quot; during the night</td>
-<td>A request answered 401. That is not a sign-out: the sessions keep running and the problem notification is quiet</td>
+<td>A request answered 401. That is not a sign-out: the sessions keep running and the problem notification is quiet. After 5 minutes the phone rings once</td>
 <td>Sign in as the same user and the sessions carry on. Only Settings, Sign out ends them.</td>
 </tr>
 <tr>

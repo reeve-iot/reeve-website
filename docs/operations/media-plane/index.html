@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -433,12 +432,14 @@ viewer list.</li>
 <p>A Matter camera has no address anything can pull; it negotiates. The plane pulls such a camera from the backend, which
 negotiates with the device on its behalf, with a per-camera credential derived from the plane's ingest secret. The
 backend serves this only when it knows its own address, <code>Cameras:MediaPlane:IngestAddress</code>: the chart sets it to the
-pod's own IP, because a negotiation lives on the replica that answered and its teardown has to find it there, and the
+pod's own IP, because a negotiation lives on the replica that answered and its teardown has to find it there (the
+camera's path stays on the replica that registered it while that replica runs, whichever replica a viewer reaches:
+<a href="../../architecture/camera-webrtc-signalling/#replicas-share-one-path-per-camera">replicas share one path</a>), and the
 Compose files set it to the backend service: <code>http://backend:8080/</code> in the base file, <code>http://reeve-backend:8080/</code>
 (the backend's alias on the <code>reeve-workloads</code> network) with the Docker workloads overlay. The multi-replica overlay
-sets <code>http://backend2:8080/</code> and <code>http://backend3:8080/</code> for its other replicas, but the Docker workload provider runs
-only with a single backend (<a href="../running-multiple-replicas/">running multiple replicas</a>), so a multi-replica Compose
-install cannot deploy the plane. A backend without it
+sets <code>http://backend2:8080/</code> and <code>http://backend3:8080/</code> for its other replicas, but it mounts no Docker socket on
+them (<a href="../running-multiple-replicas/">running multiple replicas</a>), so a multi-replica Compose install cannot deploy the
+plane. A backend without it
 registers no such camera, and the camera keeps the transport it had.</p>
 <p>It opens one more path: the plane reaches the backend's port 8080, in the direction the backend's own calls to the
 plane do not cover. A denied hop is not an error anywhere (the registration succeeds, the pull never connects, the
@@ -520,10 +521,10 @@ stored by Reeve, they need no restart, and they can only <strong>narrow</strong>
 AND the switch, so a switch stored on for a part the plane does not provide stays inert. A rung the deployment
 silenced reads as switched on and disabled, with the reason beside it. Changing them takes <code>cameras.media.manage</code>;
 reading the page takes <code>cameras.media.view</code>. Each change is audited with all three booleans.</p>
-<p>Each replica reads them from its applied <code>media_plane</code> generation, so a change is in force on every serving replica
-once the save is acknowledged. A switch unregisters nothing: the plane paths and remux streams already registered stay.
-What a switch releases is the cameras: with both live rungs off, nothing reads a plane path, and the hourly path sweep
-patches each held-open path back to on demand, which drops the plane's pull. That happens per path and only once
+<p>Each replica reads them from the configuration it holds in memory, so a change is in force at once on the replica that
+saved it and within moments on the others. A switch unregisters nothing: the plane paths and remux streams already registered stay.
+What a switch releases is the cameras: with both live rungs off, nothing reads a plane path, and the path sweep, every five
+minutes, patches each held-open path back to on demand, which drops the plane's pull. That happens per path and only once
 nothing is reading it, so a viewer already watching keeps their stream to its end
 (<a href="../../reference/media-plane/#the-sweep">the sweep</a>).</p>
 <h2 id="backend-settings">Backend settings</h2>

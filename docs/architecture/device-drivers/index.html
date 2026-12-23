@@ -91,7 +91,6 @@ GitHub
 <a href="../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -287,13 +286,14 @@ an undeclared or read-only key is refused. The caller's device control, time win
 and the write is audited.</li>
 <li>Alias spellings of canonical tokens are rewritten to the canonical token before validation.</li>
 </ul>
-<h3 id="idempotency">Idempotency</h3>
-<p>With an <code>Idempotency-Key</code> header, the command-log id is a deterministic, UUIDv5-style derivation scoped
-by device, principal and (when named) target physical device. Two replicas handling a retry compute
-the same primary key and the database collapses the race; a read-before-insert fast path exists, and a
-collision surfaces the winner, so nothing is dispatched twice. Without a key every request inserts its
-own row. A replay answers what the original did, except that a replayed <code>Failed</code> row re-runs the live
-refusal checks, because it may have been a refusal.</p>
+<h3 id="a-command-outlives-its-caller">A command outlives its caller</h3>
+<p>The command endpoints, scene activation and the phone's location report run under a limit of their own of 30 seconds
+(<code>AcceptedAction</code> in <code>Reeve.Api/Http</code>), linked neither to the HTTP request nor to the host's stop. A request already
+cancelled when the action starts is not accepted. After that, a closed connection stops nothing: the command reaches
+the device and its log entry is completed. When the limit ends the action the answer is <code>504</code>.</p>
+<p>Every request is a command of its own with its own log row. There is no deduplication, so a client asks for the
+device's state before it repeats a command whose answer it did not see. The <code>idempotencyKey</code> parameter of the plugin
+SDK's <code>IDeviceService</code> is accepted and ignored.</p>
 <h3 id="error-classes">Error classes</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -325,7 +325,7 @@ refusal checks, because it may have been a refusal.</p>
 </tr>
 <tr>
 <td><code>504</code></td>
-<td>The adapter deadline passed (a timeout, or an <code>HttpClient</code> cancellation while the caller's token is still live). The command log is marked <code>TimedOut</code> first, as outcome unknown, so it never shows as pending</td>
+<td>The adapter deadline passed (a timeout, or an <code>HttpClient</code> cancellation while the caller's token is still live). The command log is marked <code>TimedOut</code> first, as outcome unknown, so it never shows as pending. Or the 30-second limit of the request passed; then the command cleanup marks the log entry</td>
 </tr>
 <tr>
 <td><code>500</code></td>
@@ -499,10 +499,8 @@ it to the canonical model instead
 (<a href="../constraints/#unmapped-vendor-properties-are-an-escape-hatch-not-a-promotion-path">constraints</a>).</p>
 <h2 id="re-description-and-channel-identity">Re-description and channel identity</h2>
 <p>A plugin may re-read a source's current model through <code>RedescribeDeviceAsync</code>, and opts in by
-overriding <code>SupportsRedescribe</code> to <code>true</code>. It is a replica-level call: a replica that does not hold the
-source's connection lease returns <code>NotOwner</code>, so the host can ask the owner. A plugin never returns
-<code>Unreachable</code> for a peer-owned connection; a plugin without a per-source lease never returns
-<code>NotOwner</code>, and a non-clustered host reads <code>NotOwner</code> as <code>Unreachable</code>. Returned descriptors follow
+overriding <code>SupportsRedescribe</code> to <code>true</code>. The host asks the one running instance of the plugin. <code>NotOwner</code> and
+<code>Unreachable</code> both end the job as <code>unreachable</code>. Returned descriptors follow
 the ordinary discovery validation and application path, and the result runs through the model change
 pipeline (<a href="../device-model/#device-model-changes">device-model.md</a>).</p>
 <p>Channel declarations carry a stable opaque <code>SourceId</code> assigned by the plugin and a host-facing channel
@@ -551,8 +549,9 @@ to any administrator and to the database; never put secrets in it.</li>
 <h2 id="reaching-another-plugins-devices">Reaching another plugin's devices</h2>
 <p>A plugin always has full access to the devices it owns. Access to any <em>other</em> plugin's devices
 requires <strong>both</strong> a permission (read or control) and a device-type scope. An in-memory ownership index
-maps a source's external id to its owning plugin instance; it is seeded from the database at start and
-maintained on discover and remove.</p>
+maps a source's external id to its owning plugin instance. It holds nothing of its own: it reads the
+device configuration this replica has loaded, so a source is known as soon as that configuration
+contains it.</p>
 <p>An <strong>absent or empty</strong> device-type list means all types. An operator narrowing a specific requested set
 down to nothing means deny every other plugin's devices. The two are never conflated, and the
 empty-narrowing case fails closed.</p>
@@ -637,7 +636,7 @@ bypass it turn a green suite into cover for a shipped protocol break.</li>
 <h2 id="see-also">See also</h2>
 <ul>
 <li><a href="../device-model/">device-model.md</a>: the vocabulary and its invariants.</li>
-<li><a href="../plugins/">plugins.md</a>: plugin lanes, loading and distribution.</li>
+<li><a href="../plugins/">plugins.md</a>: plugin pools, loading and distribution.</li>
 <li><a href="../integrations/">integrations.md</a>: sidecars, the session plane and protocol-level traps.</li>
 <li><a href="../../development/plugin-authoring/">development/plugin-authoring.md</a>: the authoring guide, lifecycle,
 configuration and discovery matchers.</li>

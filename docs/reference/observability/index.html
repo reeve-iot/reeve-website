@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -200,8 +199,7 @@ meters, instruments, traces, logs and alert rules are described in
 <p>A blank endpoint means that channel is off. Each metrics channel is its own reader with its own copy of every
 stream, so enable only the ones something consumes.</p>
 <p><code>Metrics:BearerToken</code>, when non-empty, requires <code>Authorization: Bearer &lt;token&gt;</code> on <code>/metrics</code>; without it the
-endpoint answers 401. <code>OpenTelemetry:EnableRedisInstrumentation</code> adds Redis client spans when tracing is enabled and
-defaults to false.</p>
+endpoint answers 401.</p>
 <h2 id="health-endpoints">Health endpoints</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -220,17 +218,17 @@ defaults to false.</p>
 <tr>
 <td><code>GET /health/ready</code></td>
 <td><code>200</code> when every <code>ready</code> check passes, else <code>503</code></td>
-<td>Readiness: PostgreSQL, safe mode and the replica's cluster state</td>
+<td>Readiness: the replica has started and is not stopping</td>
 </tr>
 <tr>
 <td><code>GET /health/details</code></td>
-<td><code>200</code> <code>application/json</code>. Anonymous: <code>{ status, safeMode, checks[{ name, status }] }</code>. With <code>home.manage</code>: <code>{ status, duration, safeMode, safeModeReason, unresolvedSecretReferenceCount, unresolvedSecretReferencesAsOf, checks[{ name, status, description, duration }] }</code></td>
+<td><code>200</code> <code>application/json</code>. Anonymous: <code>{ status, checks[{ name, status }] }</code>. With <code>home.manage</code>: <code>{ status, duration, unresolvedSecretReferenceCount, unresolvedSecretReferencesAsOf, checks[{ name, status, description, duration }] }</code></td>
 <td>Report for monitors and dashboards, including checks that do not affect readiness. A caller who is unauthenticated or lacks <code>home.manage</code> gets the anonymous form, never a 401 or 403. The secret count is per replica; <code>null</code> means that replica's scan failed or has not completed</td>
 </tr>
 </tbody>
 </table></div>
-<p>A replica in safe mode, or one that is fenced or not yet admitted by the cluster library, fails readiness. Redis,
-discovery, the read replica, secret providers and observation replication only degrade <code>/health/details</code>. The
+<p>A replica that is starting or stopping fails readiness; a fenced one does not. PostgreSQL,
+the read replica and secret providers only degrade <code>/health/details</code>. The
 checks and their tags are listed in <a href="../../operations/observability/#health-checks">operations: health checks</a>.</p>
 <p>Unmatched routes, a bare <code>/health</code> included, return an RFC 7807 <code>application/problem+json</code> document carrying a
 trace id, not a health response.</p>

@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -187,12 +186,12 @@ floor the SDK of this Reeve does not meet refuses the reload and the running ins
 <p>The .NET 11 SDK. The SDK packages and the dev tool restore from nuget.org, so no feed configuration is needed.</p>
 </li>
 <li>
-<p>For step 3, a checkout of the <a href="https://github.com/reeve-iot/reeve">Reeve repository</a> and the database and Redis the
-backend needs, because the reload loop runs the backend from source. Start only those two from <code>deploy/</code>:</p>
+<p>For step 3, a checkout of the <a href="https://github.com/reeve-iot/reeve">Reeve repository</a> and the database the
+backend needs, because the reload loop runs the backend from source. Start only the database from <code>deploy/</code>:</p>
 <pre><code class="language-bash">cd deploy
 cp .env.example .env
 ./scripts/bootstrap-secrets.sh
-docker compose up -d timescaledb redis
+docker compose up -d timescaledb
 </code></pre>
 <p>The backend run from source reads <code>Password=reeve</code> from its <code>appsettings.json</code>, while the script writes a random
 database password to <code>deploy/secrets/postgres-password</code>. Pass it to the backend with the environment variable
@@ -209,11 +208,13 @@ beside the one you start from source.</p>
 <pre><code class="language-bash">dotnet new install Reeve.PluginTemplate::&lt;sdk-version&gt;
 </code></pre>
 <p>The template is the <code>Reeve.PluginTemplate</code> package, released from <a href="https://github.com/reeve-iot/reeve-sdk/tree/main/templates/Reeve.PluginTemplate">the SDK repository</a>
-on the SDK's version; use the SDK version you build against, 1.4.0 or later. Five variants
-are bundled: <code>Input</code>, <code>Output</code>, <code>Trigger</code>, <code>Block</code>, <code>Notification</code>. <code>Input</code>, <code>Output</code> and <code>Notification</code>
-generate an <code>IPluginFactory</code> with the matching primary interface; <code>Trigger</code> and <code>Block</code> generate an
-<code>ITriggerPluginFactory</code> or <code>IWorkflowBlockFactory</code> with its registration. Each comes with a manifest stub
-whose <code>capabilities[]</code> is already populated.</p>
+on the SDK's version; use the SDK version you build against, 1.4.0 or later. Use one of
+the variants <code>Input</code>, <code>Output</code>, <code>Block</code> and <code>Notification</code>. <code>Input</code>, <code>Output</code> and <code>Notification</code>
+generate an <code>IPluginFactory</code> with the matching primary interface; <code>Block</code> generates an
+<code>IWorkflowBlockFactory</code> with its registration. Each comes with a manifest stub
+whose <code>capabilities[]</code> is already populated. Do not use the variant <code>Trigger</code> if the template offers it: Reeve takes no
+trigger type from a plugin and refuses a plugin that declares nothing else
+(<a href="../plugin-authoring/#a-plugin-starts-automations-through-its-devices">a plugin starts automations through its devices</a>).</p>
 <h2 id="step-2--scaffold-the-plugin">Step 2 — Scaffold the plugin</h2>
 <pre><code class="language-bash">dotnet new reeve-plugin --kind=Input --name=MyWeatherInput --companyName=Acme
 cd MyWeatherInput
@@ -237,8 +238,9 @@ builds against, and the <code>dotnet tool restore</code> of Step 2 installed it.
 <p>The commands below are written as <code>reeve-plugindev ...</code>; run each as <code>dotnet tool run reeve-plugindev ...</code> in the
 project. To install the tool globally instead, see <a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md#install">the CLI reference</a>.</p>
 <p><code>watch</code> rebuilds your project and asks the backend to reload the instance from the DLL the backend itself
-resolved, so the backend has to read your build output. Run it from source with its bundled plugin directory
-pointing there. The build writes <code>reeve-plugin.json</code> with its <code>declared</code> section beside the DLL, and the backend finds
+resolved, so the backend has to read your build output. Run it from source with its directory of development builds
+pointing there. A build found there wins over an installed plugin of the same type. The directory must not contain the
+directory that plugins are installed to. The build writes <code>reeve-plugin.json</code> with its <code>declared</code> section beside the DLL, and the backend finds
 the plugin only through that manifest: a <code>Reeve.Plugins.*.dll</code> with no manifest beside it is not loaded (see
 <a href="../../reference/plugins/">the plugin reference</a>):</p>
 <pre><code class="language-bash">cd &lt;reeve-checkout&gt;
@@ -249,7 +251,7 @@ Plugins__PluginsDirectory=&lt;absolute-path&gt;/MyWeatherInput/bin/Debug/net11.0
 fetches the plugin's files from the backend. The backend run from source needs an address the pool's container reaches
 and a pool image built from the same checkout; <a href="../getting-started/#running-the-backend-from-source">getting started</a>
 gives the settings. Deploy a pool in Settings &gt; Plugins &gt; Pools, make it the default, and assign your plugin's type to
-it on the same tab. The pool restarts with the backend on its own.</p>
+it on the same tab. The pool keeps running while the backend restarts and is connected again once it is back.</p>
 <p>The backend listens on <code>http://localhost:5299</code>, also when it runs with the settings for a pool, which add the bridge
 address beside loopback. Add an instance of the plugin in the web app and copy its id
 from the address of its Diagnostics page (<code>/app/admin/plugins/&lt;instance-id&gt;/diagnostics</code>). Then, from the
@@ -265,8 +267,8 @@ from the address of its Diagnostics page (<code>/app/admin/plugins/&lt;instance-
 button uses. The reload first judges the target (the host's version floor, the manifest's
 selection and the pool's verification of the build against its declaration), drains
 any in-flight state (if your plugin implements <code>IPluginDrainable</code>), swaps the
-assembly, and replays state into the new instance. Drain state does not survive a
-pool restart.</p>
+assembly, and replays state into the new instance. The pool also saves drain
+state when it stops gracefully; a pool process that crashes or is killed loses it.</p>
 <p>If the reload refuses the candidate (manifest missing, declaration that differs from
 the build, a build the pool cannot load, a floor above the host) the backend answers
 409 with the refusal's reason, the existing instance keeps running and its occurrence carries the refusal's code.
@@ -287,8 +289,9 @@ reeve-plugindev validate \
 </code></pre>
 <p>The validator runs the manifest through the parser the backend's install uses, then the tool's
 <code>MetadataLoadContext</code>-based pre-flight, so &quot;passes locally&quot; for that manifest means that the install reads it and that
-the build matches it. The tool's reading of the section does not judge the parts as the install does: it passes a
-trigger type id or an alert subscriber name declared twice, and a block with a port that is both an input and an output
+the build matches it. The tool's reading of the section does not judge the parts as the install does: it passes an
+alert subscriber name declared twice, a trigger type, which the install ignores, and a block with a port that is both an
+input and an output
 or a shape the workflow library refuses, which the install refuses. A built manifest, one that names <code>builds</code> or whose
 <code>sha256</code> is not the placeholder <code>REPLACED_BY_CI</code>, without a <code>declared</code> section is refused as <code>declaration_missing</code>, as a
 host refuses it. A manifest that still carries the placeholder and no <code>builds</code> is a source manifest, wherever it lies,
@@ -298,7 +301,7 @@ standard error that the build or <code>pack</code> adds it: a pass for a source 
 accepted. A source manifest's placeholder <code>sha256</code> (<code>REPLACED_BY_CI</code>) is replaced by the hash of <code>--dll</code> before the
 parse. A <code>declared</code> section the install's reading of the manifest refuses is refused in both modes. By default the tool
 also loads the plugin in its own process, describes it and compares the result with the section (<code>declaration_mismatch</code>,
-<code>declaration_failed</code>); add <code>--metadata-only</code> to run no plugin code. A <code>Trigger</code> or <code>Block</code> plugin, which has no
+<code>declaration_failed</code>); add <code>--metadata-only</code> to run no plugin code. A <code>Block</code> plugin, which has no
 <code>IPluginFactory</code>, passes when it exports its registration.</p>
 <h2 id="step-5--publish-to-an-oci-registry">Step 5 — Publish to an OCI registry</h2>
 <p>The template ships a GitHub Actions workflow at <code>.github/workflows/build-and-publish.yml</code>. On a tag push (<code>v0.1.0</code>)
