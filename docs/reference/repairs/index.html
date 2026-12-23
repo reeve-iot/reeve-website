@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -188,11 +187,6 @@ same code on the same instance from any replica, or twice, updates one alert.</p
 <td><code>secret_unreadable</code></td>
 <td><code>plugin.secret_unreadable</code> (Error)</td>
 <td>plugin instance</td>
-</tr>
-<tr>
-<td><code>workload.{id}.module_swap_incomplete</code></td>
-<td><code>plugin.roll_incomplete</code></td>
-<td>plugin instance, workload</td>
 </tr>
 <tr>
 <td><code>workload.{id}.stuck</code>, <code>.crashloop</code>, <code>.version_skew</code>, <code>.parked</code>, <code>.unavailable</code></td>
@@ -347,7 +341,9 @@ alert must be open and carry a repair flow.</p>
     }
 }
 </code></pre>
-<p>A repair flow's session lives in Redis for 15 minutes from its last step. Answers to fields declared <code>Sensitive</code> (or of
+<p>A repair flow lives in the memory of one backend process for 15 minutes from its last step, and any replica can run its
+next step. It is gone when that process stops: the next step then answers <code>410</code>, and the person starts the repair again. A
+flow runs one step at a time, so a second submit while a step runs answers <code>409</code>. A step may take 3 minutes. Answers to fields declared <code>Sensitive</code> (or of
 type <code>Password</code>) are stored encrypted with the same Data Protection purpose the config flows use, and are decrypted only
 for the plugin's submit, where they arrive as the plain values the operator typed.</p>
 <p>A flow returning <code>Finish</code> emits a completion audit event and resolves the alert it was started from, so a flow
@@ -382,7 +378,7 @@ transitions. Acknowledging, snoozing and silencing write the
 <p>The System status page, its sidebar badge and the bell refetch on the <code>AlertsChanged</code> hub push. Plugins that subscribe to <code>ISystemAlertBus</code> still receive
 <code>RepairsIssueRaisedEvent</code> on every raise that creates or changes an alert.</p>
 <h2 id="issues-a-plugin-update-raises">Issues a plugin update raises</h2>
-<p>The workloads library and Reeve's plugin roll raise issues on the plugin instance being updated, through the same
+<p>The workloads library raises issues on the plugin instance being updated, through the same
 registry, one per workload of the update, coded <code>workload.{workloadId}.…</code>.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -395,58 +391,13 @@ registry, one per workload of the update, coded <code>workload.{workloadId}.…<
 </thead>
 <tbody>
 <tr>
-<td><code>workload.{id}.module_swap_incomplete</code></td>
-<td><code>Warning</code> while waiting; <code>Error</code> when halted</td>
-<td>A call of the plugin roll that has not finished the fleet, when the roll's detail, halt or named replica changed since the stage last raised it, or the stage's leadership tenure is new; metadata holds the latest update intent</td>
-<td>When that intent is terminal, or an intent-less clear matches the instance and workload.</td>
-</tr>
-<tr>
 <td><code>workload.{id}.rollback_failed</code></td>
 <td><code>Error</code></td>
-<td>The instance's latest update ended <code>RollbackFailed</code>, a Give up included</td>
+<td>The instance's latest update ended <code>RollbackFailed</code></td>
 <td>When a later update of the instance supersedes it</td>
 </tr>
 </tbody>
 </table></div>
-<p>Cluster diagnostics use current membership only when <code>Coordination:Clustered</code> is enabled. An unclustered
-host keeps its single-host behavior without reading membership. In a cluster, the census is the cluster
-library's leased members that are not fenced or draining, each named by the process id in its fresh <code>reeve</code> status
-section. A gracefully stopped replica leaves the census immediately. After a crash, its row stays in the census for at most
-the library's lease, <code>Cluster:LeaseTtl</code> (30 s), and the roll then waits for the fleet below <code>FleetSize</code>. A peer
-without a <code>reeve</code> section at most 45 seconds old makes the census incomplete. Each stage call refreshes the census
-before choosing a turn. A membership read failure or a census without this replica leaves the roll waiting.</p>
-<p>The roll's message reads <code>The plugin roll of '{workload}' to {version} has not finished: {detail}.</code>, and its
-metadata carries <code>pluginTypeId</code>, <code>targetVersion</code>, <code>replicaId</code> and, for a halt, <code>haltId</code>. For a halt the detail is
-<code>halted: {replica} {reason}; halt {haltId}</code>, with <code>; and n more faults at {version}</code> before the halt id
-when the halt lists faults its reason does not quote. The fix hint depends on the halt:</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>The halt</th>
-<th>Fix hint</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>A turn failed, or a fault at the new version</td>
-<td>Fix the cause, then Retry with the halt id; or Give up and fix forward with another version</td>
-</tr>
-<tr>
-<td>A turn that did not finish</td>
-<td>Restart the named replica if it is still running, then Retry with the halt id; or Give up</td>
-</tr>
-<tr>
-<td>A fault already acknowledged has repeated</td>
-<td>Fix it and Retry, disable the failing instance and Retry, or Give up</td>
-</tr>
-</tbody>
-</table></div>
-<p>While the roll waits rather than halts — for a turn, the fleet, fresh reports or a host rollout — the hint says it
-goes on by itself and to check the named replica's plugin host logs if it stays. After a Give up the roll's issue
-is cleared and the library raises <code>rollback_failed</code>, whose message quotes the stage's reason after <code>Why:</code>: who gave up, where
-the walk stood, whether the pin committed and which replicas report the new version. The rest of its text and its
-fix hint are the library's, about reconciling by hand; after a Give up the way on is an update to another version. The actions are in
-<a href="../../operations/upgrading/#a-plugin-update-that-halts">the operations guide</a>.</p>
 <h2 id="out-of-scope">Out of scope</h2>
 <p>Assignees and service-level tracking. Sending an alert out by email or push is the alert delivery setting, described in <a href="../alerts/#delivery">alerts</a>.</p>
 </article>

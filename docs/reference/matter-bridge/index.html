@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -203,7 +202,7 @@ separate Reeve installation with its own bridge, bridge identity and exposed set
 to off, so a device is bridged only once it is marked exported. A coordinator needs both the global
 <code>ExposeCoordinators</code> switch and its per-device flag, and the unknown type is never exposed.</p>
 <ul>
-<li>Every canonical device type is exportable except the coordinator and the unknown type. A coordinator bridges as a
+<li>Every canonical device type is exportable except the coordinator, the EV charger and the unknown type. A coordinator bridges as a
 raw-only node. A scene is sent as a device carrying raw properties and becomes a scene activator.</li>
 <li>Each exposed device takes an exported-name override. A blank name means the Reeve friendly name, and a blank name or
 type override clears it.</li>
@@ -284,45 +283,46 @@ orchestrator would kill the bridge during a legitimate wait. Readiness requires 
 and zero fabrics is not a gate. A gauge counts exposed devices that produced no endpoint, and non-zero always means a
 defect. There is no last-will: health is a birth message and a graceful-shutdown message only.</p>
 <h2 id="replicas-and-the-link">Replicas and the link</h2>
-<p>The sidecar's WebSocket lands on an arbitrary backend replica, while the bridge link is owned by one replica through
-the <code>matter-bridge-link</code> owned unit. Socket placement and link ownership are therefore unrelated. Matter commands are
-delivered at least once and the canonical command send has no idempotency key, so the design keeps a single owner
-instead of de-duplicating commands. See
-<a href="../../architecture/constraints/#the-tenure-contract">the tenure contract</a>.</p>
+<p>The sidecar's WebSocket lands on an arbitrary backend replica, and the bridge link runs on exactly that replica: it
+starts when the bridge's session opens there and stops when that session closes. The gateway keeps one session per
+bridge, so there is one link, and no replica has to forward a frame to another.</p>
 <ul>
-<li>The owner enters and exits the link, and the link answers true only while this replica holds the tenure. Every send
-re-checks, because after a fence a link can outlive its tenure while a peer builds its own. A command refused after
-a hand-over is lost: the bridge never resends, so the controller sees a timeout or its optimistic value until the
+<li>A new session gets a link of its own. The late close of a session that a newer one replaced changes nothing.</li>
+<li>A <code>DATA</code> frame that arrives while the link is still starting waits up to 5 seconds for it. A frame that finds no link
+is dropped and logged. The bridge never resends, so the controller sees a timeout or its optimistic value until the
 next state frame.</li>
+<li>Every 30 seconds each replica compares its link with where the bridge is connected, which repairs a missed event and
+retries a link that failed to start.</li>
 <li>Each inbound correlation id is claimed atomically. A redelivery re-emits the cached response, or is dropped while
 the first apply is in flight.</li>
-<li>Commissioning state and the fabric list are persisted as a read-through cache, so a replica that does not own the
-link can answer status reads.</li>
-<li>On any replica count, inbound <code>DATA</code> frames reach the link owner over the cluster bus channel
-<code>matter_bridge_inbound_frame</code>. The envelope is capped at 64 KiB, and an over-cap frame is dropped and logged. A
-forwarded frame has no database backstop, so one lost in transit is lost.</li>
-<li>On a clustered deployment (<code>Coordination:Clustered</code>), live state and button presses travel on two more channels,
-<code>matter_bridge_live_state</code> and <code>matter_bridge_button_press</code>. The owner also reads exposed devices' state from the
-database when the link starts, when the bus reconnects and every 45 seconds, and sends devices whose source or state
-version differs from what the bridge holds. That heals a relay frame lost even while Redis is unavailable. The owner
-also forces a resend of every exposed device on the second consecutive probe that reads a new bridge session id, and
-at least 10 minutes after the previous forced pass. A single node uses its complete local feed and registers neither
-relay.</li>
-<li>Configuration and exposure changes do not travel on the bus. They reach every replica as <code>matter_bridge</code>
-generations, which wake the link owner's configuration pass and rebuild.
-See <a href="../../architecture/constraints/#configuration-derived-state-is-read-through-a-generation">Configuration-derived state is read through a generation</a>.</li>
+<li>Commissioning state and the fabric list are persisted as a read-through cache, so a replica the bridge is
+not connected to can answer status reads.</li>
+<li>A replica the bridge is not connected to publishes the state changes and button presses it sees on the cluster bus
+channels <code>matter_bridge_live_state</code> and <code>matter_bridge_button_press</code>, and the link sends on what is exposed. Nothing is
+published while the bridge is connected here, or nowhere.</li>
+<li>The link also reads exposed devices' state from the database when it starts, when a replica appears and every
+45 seconds, and sends devices whose source or state version differs from what the bridge holds. That heals a lost
+state message. It forces a resend of every exposed device on the second consecutive
+probe that reads a new bridge session id, and at least 10 minutes after the previous forced pass. A lost button press
+is not repeated.</li>
+<li>Configuration and exposure changes do not travel on the bus. Every replica reads them through <code>IConfigView&lt;&gt;</code>, and
+<code>Changed</code> of the view wakes the link's configuration pass and rebuild.
+See <a href="../../architecture/constraints/#configuration-is-read-from-the-state-in-memory">Configuration is read from the state in memory</a>.</li>
 </ul>
-<p>The owner rebuilds the exposure gate from a pinned generation, and an exposure change reaches the gate when the owner
-applies its generation. A fixed 25-second tick also asks for a rebuild, which heals what a lost request left behind.
-A descriptor change of an exposed device appends a <code>matter_bridge:{id}</code> change entry, so the bridge hears of a
-structural change without waiting for the tick.</p>
+<p>The link rebuilds the exposure gate when the state of the bridge, the devices or the access rules changes, or a plugin
+grant does. A rebuild takes each state once at its start, and changes that arrive while it runs lead to one more
+rebuild with the newest state. The result goes to the bridge only when it differs from the last one the bridge
+received. A resync sends it in any case, and so does a rebuild 25 seconds after the last send, which a tick asks for
+when nothing else does. That heals what a lost request left behind.
+The state of the bridge covers the stored descriptors of the exposed devices, so a descriptor change reaches the
+link on whichever replica it runs, without waiting for the tick. A state report changes no descriptor and wakes
+nothing.</p>
 <p><code>reeve_matter_bridge_button_presses_total{outcome}</code> counts button presses: <code>delivered</code>, <code>deduplicated</code> and
-<code>send_failed</code> on the holder, and <code>forwarded</code>, <code>no_receiver</code>, <code>dropped</code>, <code>stale</code> and <code>queue_full</code> on the sender.</p>
+<code>send_failed</code> on the replica the bridge is connected to, and <code>forwarded</code> on any other.</p>
 <h3 id="commissioning-commands">Commissioning commands</h3>
 <p>Opening a pairing window, rotating its code and removing a fabric answer <code>200</code> only once the bridge reports the new
-commissioning state or fabric list, whichever replica served the call. A replica that does not hold the link asks the
-holder of the <code>matter-bridge-link</code> unit
-(<a href="../../architecture/constraints/#a-request-to-another-replica-goes-through-the-relay-port-sealed">a request to another replica goes through the relay port</a>).</p>
+commissioning state or fabric list, whichever replica served the call. A replica the bridge is not connected to asks the
+one it is connected to and waits up to 10 seconds for the answer.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -336,25 +336,24 @@ holder of the <code>matter-bridge-link</code> unit
 <td>The bridge reported the result. Removing a fabric index that was never commissioned also answers <code>200</code>, because the sidecar republishes the fabric list either way.</td>
 </tr>
 <tr>
+<td><code>400</code></td>
+<td>The bridge is not connected to any replica, its link is not running, or the replica that held its connection has stopped. Nothing ran. The bridge reconnects by itself.</td>
+</tr>
+<tr>
 <td><code>503</code> <code>MATTER_BRIDGE_LINK_BUSY</code>, <code>Retry-After: 1</code></td>
-<td>There is no holder, the ask failed before hand-over, the holder never took the request, or it lost its tenure before acting. Nothing ran, and this is the one answer a client may repeat.</td>
+<td>This replica does not know yet where the bridge is connected. Nothing ran, and a client may repeat the request.</td>
 </tr>
 <tr>
 <td><code>504</code> <code>MATTER_BRIDGE_UNCONFIRMED</code></td>
-<td>The holder took the request and did not see the result in time, so the fabric may be gone.</td>
-</tr>
-<tr>
-<td><code>400</code></td>
-<td>The holder's link or session is not live.</td>
+<td>The bridge, or the replica it is connected to, did not confirm in time, so the action may have been applied: the fabric may be gone.</td>
 </tr>
 </tbody>
 </table></div>
 <p>On a <code>504</code> the web application refetches the bridge status instead of assuming either outcome, hides the pairing code
 it was showing and never retries by itself. Rotating the pairing code waits for the sidecar's reply carrying the new
 code, so the UI never shows a stale one.</p>
-<p><code>POST /api/integrations/matter-bridge/resync</code> is answered the same way: <code>503</code> when no replica holds the link or the
-holder was busy or unreachable, <code>504</code> when the holder took the request without confirming, and <code>400</code> when the
-holder's link is not live. The holder requests a rebuild and writes nothing.</p>
+<p><code>POST /api/integrations/matter-bridge/resync</code> is answered the same way. It requests a rebuild from the link and writes
+nothing.</p>
 <h2 id="commissioning">Commissioning</h2>
 <p>The bridge advertises and commissions over IP and mDNS only. It needs no device mounts and no administrative or raw
 network capabilities. The pod runs on host networking for mDNS, or on a network attachment that gives it a LAN
@@ -561,6 +560,10 @@ labels rebuilds the endpoint with the same endpoint ids.</p>
 <td>A plug by default (overrides: light or mounted switch), with metering on the first gang only.</td>
 </tr>
 <tr>
+<td>Air purifier</td>
+<td>The purifier endpoint is a Matter Air Purifier with Fan Control and On/Off wired exactly like a Fan (<code>isOn</code>, <code>fanMode</code>, <code>percent</code>, <code>oscillating</code>, <code>direction</code>, <code>presetMode</code>), so an off purifier reports fan mode Off. HEPA Filter Monitoring is composed when the descriptor declares <code>hepaFilterLife</code>, <code>hepaFilterChange</code> or the <code>reset_hepa_filter</code> token of <code>command</code>, and Activated Carbon Filter Monitoring likewise for the carbon keys and <code>reset_carbon_filter</code>. A filter life is the cluster's Condition percentage, degrading downwards, and a change token is its change indication (<code>ok</code>, <code>warning</code>, <code>critical</code>); without a change token the indication is Critical at a life of 0 and OK otherwise. ResetCondition is advertised only when <code>command</code> declares the matching reset token; it publishes <code>airpurifier.command</code> with that token and is refused when the descriptor does not declare the command as controllable with that token. The readings (<code>temperature</code>, <code>humidity</code>, <code>co2</code>, <code>voc</code>, <code>pm1</code>, <code>pm25</code>, <code>pm10</code>, <code>formaldehyde</code>, <code>airQualityIndex</code>, <code>airQuality</code>) are never on the purifier endpoint. They share one further endpoint, member channel 0, bridged as a separate accessory: an Air Quality Sensor carrying the declared measurement clusters whenever <code>airQuality</code>, <code>airQualityIndex</code> or any concentration (<code>co2</code>, <code>voc</code>, <code>pm1</code>, <code>pm25</code>, <code>pm10</code>, <code>formaldehyde</code>) is declared, otherwise a Temperature Sensor, which also carries Relative Humidity Measurement when both <code>temperature</code> and <code>humidity</code> are declared, or a Humidity Sensor for <code>humidity</code> alone; a purifier without readings has no such endpoint. <code>airQuality</code> tokens <code>good</code>, <code>fair</code>, <code>moderate</code>, <code>poor</code>, <code>very_poor</code> and <code>extremely_poor</code> map to the Air Quality enum values one to six and win over the bucket derived from <code>airQualityIndex</code>, which still rides the raw cluster.</td>
+</tr>
+<tr>
 <td>Chime</td>
 <td>A Matter Chime whose installed sounds are the <code>chime.sound</code> tokens, or a single <code>Default</code> sound when none are declared. The selected chime and the enabled flag are two-way; a selected chime or PlayChimeSound index outside the installed sounds is refused with a constraint error. PlayChimeSound publishes <code>chime.sound</code> for the requested index followed by <code>chime.command</code> <code>play</code>, because the play command carries no sound. When <code>chime.sound</code> is not controllable, or none is declared, the requested index is accepted but the sound is not changed and the current sound plays. The Chime started-playing event is not emitted.</td>
 </tr>
@@ -601,11 +604,19 @@ labels rebuilds the endpoint with the same endpoint ids.</p>
 <td>A boolean detect maps to Normal, Warning or Critical from <code>alarmState</code>. Anything but &quot;warning&quot;, absent included, is Critical, and test mode never masks a real alarm.</td>
 </tr>
 <tr>
+<td>EV charger</td>
+<td>Not bridged: no endpoint is built and nothing is projected.</td>
+</tr>
+<tr>
 <td>Camera</td>
 <td>The full <code>camera</code> type mandates a WebRTC transport provider and video plus audio. <code>snapshot-camera</code> disallows them. Whether the bridge's WebRTC media module is enabled decides which is composed, and it is a runtime capability, not an operator setting. Commands the specification forbids while streams are allocated are refused, and releasing an unknown stream id is <code>NOT_FOUND</code>.</td>
 </tr>
 </tbody>
 </table></div>
+<p>A camera's <code>light</code> and <code>lightBrightness</code>, a water heater's <code>boost</code> and <code>boostDuration</code> and a media player's <code>isOn</code> ride
+the raw cluster like the other members that have no Matter counterpart on their endpoint, and are not writable from
+Matter. A member of a channel that is not an on/off state (an outlet channel's <code>brightness</code>, the members of an appliance
+channel) is not bridged: the channel's On/Off follows <code>isOn</code>, and the other members change nothing on the endpoint.</p>
 <p>For gang and button fan-out, the bridge reads the static <code>channels</code> declarations in descriptor order and uses each
 declaration's <code>Number</code> as the endpoint member identity. <code>channelLabels</code> are a fallback only when declarations are
 absent, and device state never creates endpoints. Read-only gang channels reject On/Off commands, while scene-controller
@@ -725,12 +736,12 @@ against limits of one core and 512 MiB and requests of 100 millicores and 192 Mi
 </tr>
 <tr>
 <td>A pairing or unpair command answers 504</td>
-<td>The holder took it and did not see the bridge's report in time, so the fabric may or may not be gone</td>
+<td>The bridge did not confirm it in time, so the fabric may or may not be gone</td>
 <td>Refetch the status before acting</td>
 </tr>
 <tr>
 <td>A resync answers 400</td>
-<td>The replica holding the link has no live link to the bridge</td>
+<td>The bridge is not connected, or its link is not running</td>
 <td>Check the bridge's session</td>
 </tr>
 <tr>
@@ -746,7 +757,7 @@ against limits of one core and 512 MiB and requests of 100 millicores and 192 Mi
 <li><a href="../matter-vendor-clusters/">matter-vendor-clusters.md</a>: the vendor clusters the bridge serves.</li>
 <li><a href="../matter-controller/">Matter controller</a>: the other direction.</li>
 <li><a href="../../architecture/integrations/">integrations.md</a>: sidecars and the session plane.</li>
-<li><a href="../../architecture/cluster/">cluster.md</a>: owned units, generations and the cluster bus the bridge relies on.</li>
+<li><a href="../../architecture/cluster/">cluster.md</a>: owned units and the cluster bus the bridge relies on.</li>
 <li><a href="../../architecture/camera-media/">camera-media.md</a>: the camera media proxy the bridge pulls from.</li>
 </ul>
 </article>

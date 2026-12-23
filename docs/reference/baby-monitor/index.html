@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -271,8 +270,40 @@ to the option is accepted and ignored, a different value answers <code>400</code
 </tr>
 </tbody>
 </table></div>
-<p>An override can ask for at most <code>ceil(WindowSeconds / 2)</code> detections, because a camera event without an identifier is
-counted at most once per two seconds (see <a href="#sound-detections">Sound detections</a>).</p>
+<p>An override can ask for at most <code>ceil(WindowSeconds / 2)</code> detections, because the same sound class is counted at most once
+per two seconds (see <a href="#sound-detections">Sound detections</a>).</p>
+<p>What a preset means depends on what the camera's plugin reports. A detector such as Frigate reports a sound once when it
+begins. The presets <code>low</code> and <code>medium</code> need several detections, so they ring for a sound that goes on only when the plugin
+also repeats it with <a href="#listening-reports">listening reports</a>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Sensitivity</th>
+<th>With a listening report every 5 s</th>
+<th>With detections alone</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>high</code></td>
+<td>Rings at the first detection</td>
+<td>Rings at the first detection</td>
+</tr>
+<tr>
+<td><code>medium</code></td>
+<td>Rings when the sound lasts about 5 s</td>
+<td>Rings only if the sound stops and begins again within 10 s</td>
+</tr>
+<tr>
+<td><code>low</code></td>
+<td>Rings when the sound lasts about 10 s</td>
+<td>Rings only for three separate sounds within 15 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>A detector keeps naming a sound for a while after it ended. Frigate does so for <code>max_not_heard</code> seconds, 30 by default, so
+one short bark or shout also rings at <code>medium</code> and <code>low</code>. Set it to 3-5 seconds for people who want to ignore a single
+short sound.</p>
 <p>Each edit increments <code>Version</code>, including a change of members only. <code>PUT</code> accepts an optional <code>expectedVersion</code>. If it
 differs from the stored version the request answers <code>409</code> instead of overwriting a newer edit.</p>
 <p>Errors: a duplicate name answers <code>409</code>, an unknown profile <code>404</code>, and validation failures, a missing camera or a
@@ -294,8 +325,8 @@ Managers who also hold <code>devices.view</code> can read it at <code>GET model-
 with another camera clears it.</li>
 <li>The retired camera is kept from clean-up while a profile names it.</li>
 </ul>
-<p>The camera is only re-checked when the evaluator reloads profiles (<code>ProfileRefreshSeconds</code>, default 5 s), so a
-replaced camera can keep serving for that long. A manager cannot re-point or delete a profile while the monitor is
+<p>A running monitor reads its profile again at once after an edit and otherwise every 60 seconds, so a replaced camera can keep
+serving for that long. A manager cannot re-point or delete a profile while the monitor is
 off.</p>
 <h2 id="permissions">Permissions</h2>
 <p><code>babymonitor.manage</code> allows creating, editing and deleting profiles and reading the helper endpoints. It is granted to
@@ -331,7 +362,7 @@ the profile's camera right now, including the camera's <code>Hidden</code> overr
 </tr>
 <tr>
 <td><code>GET profiles/{id}/live-sessions</code></td>
-<td>Who is watching: session id, user id and name, and the last four characters of the installation id. No push token. <code>503</code> while Redis is unreachable</td>
+<td>Who is watching: session id, user id and name, and the last four characters of the installation id. No push token. <code>503</code> while the monitor does not answer</td>
 </tr>
 </tbody>
 </table></div>
@@ -423,7 +454,7 @@ Changes to a camera's <code>Hidden</code> override, roles or time windows reach 
 <td>session-unknown</td>
 <td>404</td>
 <td><code>baby-monitor-session-unknown</code></td>
-<td>The session expired, was deleted, belongs to another user or Redis lost it</td>
+<td>The session expired, was deleted, belongs to another user or was lost with its replica</td>
 <td>Start a new session. Failing for 60 s is reported quietly</td>
 </tr>
 <tr>
@@ -437,7 +468,7 @@ Changes to a camera's <code>Hidden</code> override, roles or time windows reach 
 <td>unavailable</td>
 <td>503</td>
 <td><code>baby-monitor-unavailable</code></td>
-<td>Redis failed</td>
+<td>The profile's monitor failed or did not answer within 2 s</td>
 <td>Counts towards the 60 s link loss</td>
 </tr>
 </tbody>
@@ -460,7 +491,7 @@ and logs a warning. Only a definite &quot;no access&quot; revokes.</p>
 </tr>
 <tr>
 <td><code>Health</code></td>
-<td>Camera problems currently listed: <code>camera-offline</code>, <code>no-picture</code>, <code>motion-stuck</code></td>
+<td>Camera problems currently listed: <code>camera-offline</code>, <code>no-picture</code>, <code>not-listening</code>, <code>motion-stuck</code></td>
 </tr>
 <tr>
 <td><code>RecentEvents</code></td>
@@ -471,19 +502,19 @@ and logs a warning. Only a definite &quot;no access&quot; revokes.</p>
 <td>Server time at the response</td>
 </tr>
 <tr>
-<td><code>EvaluatorLastCommittedAtUtc</code></td>
-<td>When the evaluator last evaluated this profile. Null until the first evaluation</td>
+<td><code>EvaluatorLastCommittedAtUtc</code>, <code>EvaluatorAliveAtUtc</code></td>
+<td>When this profile was last evaluated</td>
 </tr>
 </tbody>
 </table></div>
-<p>A non-null, unacknowledged <code>Episode</code> means ring. A null <code>Episode</code> means calm. For a profile with no stored state yet the
-response has a null <code>Episode</code> and a null <code>EvaluatorLastCommittedAtUtc</code>.</p>
+<p>A non-null, unacknowledged <code>Episode</code> means ring. A null <code>Episode</code> means calm.</p>
 <h2 id="how-alarms-are-decided">How alarms are decided</h2>
-<p>One replica of the cluster evaluates every profile once per second (<code>BabyMonitor:EvaluatorTickMilliseconds</code>). All
-working state is in Redis, so another replica takes over without losing episodes if the evaluating one goes away.
-Messages are sent only after the new state is stored, at most once per transition. A message that is lost is not
-repeated, because the phone also learns the state from its next heartbeat.</p>
-<p>Sound events and motion flow in from the camera's plugin. The evaluator turns them into an <strong>episode</strong>: a stretch of
+<p>Each profile is watched by one grain in the cluster. It judges every sound at once and looks at motion, the camera and the
+timers once per second while the profile has a live session or an open episode, and for one session lifetime after it started. An open episode
+and the recent events are stored, so another replica continues with them. Messages are sent at most once per transition and
+before the state is stored. A message that is lost is not repeated, because the phone also learns the state from its next
+heartbeat.</p>
+<p>Sound events and motion flow in from the camera's plugin. The monitor turns them into an <strong>episode</strong>: a stretch of
 activity with one alarm.</p>
 <h3 id="motion">Motion</h3>
 <p>A motion sample is the camera's counted motion stretch at the motion gate (see
@@ -494,38 +525,22 @@ A stretch therefore outlives the movement by the off-delay plus 4 to 6 s. With F
 roughly 9 to 11 s. For this reason the default <code>MotionMinSeconds</code> is 25. A long off-delay (Frigate's default is 30 s)
 makes short movements alarm, so set the minimum above the off-delay plus 6 s.</p>
 <p>Motion must stay true across samples that are no more than 5 seconds apart. A longer gap restarts the run, and false
-motion resets it. Unknown motion (no reading, or Redis does not answer) neither extends nor resets a run. Motion that
+motion resets it. Unknown motion (no reading, or the camera's motion gate does not answer) neither extends nor resets a run. Motion that
 lasts 10 minutes is marked <code>motion-stuck</code>, stops counting as activity, and is reported once per run.</p>
 <h3 id="sound-detections">Sound detections</h3>
-<p>Every replica receives the camera's sound events, and one of them counts each detection for the matching profiles. The
-detection is counted once even when several replicas hear it:</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Event</th>
-<th>Counted once per</th>
-<th>Window</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Has an event id, raw payload or observed timestamp</td>
-<td>That event</td>
-<td>60 s</td>
-</tr>
-<tr>
-<td>Has none of these</td>
-<td>Camera and sound class</td>
-<td>2 s</td>
-</tr>
-</tbody>
-</table></div>
-<p>Two classes reported under one event id count once, and so do two identity-less detections of one class within two
-seconds. If Redis does not answer, every replica that heard the sound counts it.</p>
-<p>A new profile, camera or sound class is picked up within <code>BabyMonitor:CameraIndexRefreshSeconds</code> (default 10). A camera
-whose event source has silently stopped looks the same as a quiet room.</p>
-<p>A detection counts when its sound class is one the profile lists (ignoring case), it comes from the profile's camera, its
-confidence reaches the minimum (a missing confidence passes) and it is not more than 60 seconds old.</p>
+<p>A detection counts when its sound class is one the profile lists (ignoring case), it comes from the profile's camera and its
+confidence reaches the minimum (a missing confidence passes). The same class is counted once per two seconds, whatever
+reported it.</p>
+<p>A new profile, camera or sound class is picked up within <code>BabyMonitor:CameraIndexRefreshSeconds</code> (default 10).</p>
+<h3 id="listening-reports">Listening reports</h3>
+<p>A plugin that analyses a camera's sound contributes the device event <code>camera.listening</code> onto the camera, at least every 10
+seconds while its detector works. <code>SoundClass</code> in the payload names the sound it hears at that moment and is left out when it
+hears none. Every report proves that somebody listens. One that names a listed class is also a detection without a
+confidence, so a sound that goes on is counted again and again. The report never reaches automations, the camera's history
+or the device-event feed.</p>
+<p>A profile with sound classes that gets no report for 20 seconds has nobody listening, and <code>not-listening</code> appears in
+<code>Health</code> after the usual delay. A profile that uses motion only never shows it, and therefore also has no proof that its camera's
+detections still arrive. Add a sound class to such a profile if the camera has a detector for sound.</p>
 <h3 id="episodes">Episodes</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -572,10 +587,9 @@ confidence reaches the minimum (a missing confidence passes) and it is not more 
 <p>Acknowledging never ends an episode. A continuing cry after an acknowledgement does not start a new episode until the
 quiet period ends the current one. Re-rings and reminders need new activity after the previous ring, so they do not
 repeat on every tick. Other edits to a profile reset the counters of a calm profile and keep an open episode.</p>
-<p>An acknowledgement that was accepted with <code>202</code> can still be ignored if the episode ended just before the next tick.
-Acknowledging an already acknowledged current episode also answers <code>202</code> and changes nothing.</p>
+<p>Acknowledging an already acknowledged current episode also answers <code>202</code> and changes nothing.</p>
 <h3 id="camera-health">Camera health</h3>
-<p>While a profile has a live session, the evaluator watches its camera and lists a fault in <code>State.Health</code>:</p>
+<p>While a profile has a live session, the monitor watches its camera and lists a fault in <code>State.Health</code>:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -586,11 +600,15 @@ Acknowledging an already acknowledged current episode also answers <code>202</co
 <tbody>
 <tr>
 <td><code>camera-offline</code></td>
-<td>The camera has no active source, or the active source is offline</td>
+<td>The camera has no active source, the active source is offline, or its plugin is disabled or removed</td>
 </tr>
 <tr>
 <td><code>no-picture</code></td>
 <td>The camera is online but its picture cannot be fetched</td>
+</tr>
+<tr>
+<td><code>not-listening</code></td>
+<td>The profile lists sound classes and no plugin reported within 20 seconds that it listens to the camera</td>
 </tr>
 <tr>
 <td><code>motion-stuck</code></td>
@@ -598,19 +616,18 @@ Acknowledging an already acknowledged current episode also answers <code>202</co
 </tr>
 </tbody>
 </table></div>
-<p>Camera faults never ring. Only <code>motion-stuck</code> is also sent as a <code>health</code> message. The phone reads faults from
-<code>State.Health</code> and posts one quiet notification.</p>
+<p>Only <code>motion-stuck</code> is also sent as a <code>health</code> message. The phone reads faults from <code>State.Health</code>, posts one quiet
+notification and rings once if monitoring stays broken for 5 minutes.</p>
 <p>A fault is raised after the camera has failed continuously for <code>BabyMonitor:HealthFailingSeconds</code> (default 60, range
 2-600). It clears after the camera has been fine for half that time. A silence in the observations longer than
-10 s (availability) or 75 s (picture) restarts the count, but a raised fault stays raised until the evaluator sees positive
+10 s (availability) or 75 s (picture) restarts the count, but a raised fault stays raised until there is positive
 evidence that the camera is fine again.</p>
 <p>The picture is checked every <code>BabyMonitor:PictureProbeIntervalSeconds</code> (default 30) for each camera of a profile that has
 a live session. The check requests a snapshot, or, for a camera that has none, asks whether a live stream can be
 negotiated. A camera whose plugin is not running counts as failing only after <code>BabyMonitor:PictureProbeWarmupSeconds</code>
 (default 180) following start-up or the plugin being enabled again.</p>
-<p>An operator who disables or removes a camera's plugin has not broken the camera. Nothing is listed or sent in that
-case, and the monitor is blind until the plugin is back. Workload pauses, restarts and plugin updates keep the
-instance enabled and count as faults.</p>
+<p>A camera whose plugin is disabled or removed counts as offline, because the monitor is blind until the plugin is back.
+Workload pauses, restarts and plugin updates count as faults in the same way.</p>
 <h2 id="delivery">Delivery</h2>
 <p>Messages are SignalR calls to the method <code>babyMonitor</code> on <code>DeviceUpdatesHub</code>, sent to a per-user group. Only
 cookie-authenticated connections join the group, so personal access tokens never receive them. Each message names its
@@ -628,38 +645,32 @@ cookie-authenticated connections join the group, so personal access tokens never
 <tr>
 <td><code>alert</code></td>
 <td>An episode starts, or re-rings while unacknowledged</td>
-<td>Everyone with a live session</td>
+<td>Every active member</td>
 <td><code>EpisodeId</code>, <code>RingCount</code>, <code>Trigger</code>, <code>SoundClass</code>, <code>ProfileName</code></td>
 </tr>
 <tr>
 <td><code>reminder</code></td>
 <td>An acknowledged episode has new activity and its reminder interval passed</td>
-<td>Everyone with a live session</td>
+<td>Every active member</td>
 <td><code>EpisodeId</code>, <code>RingCount</code></td>
 </tr>
 <tr>
 <td><code>acknowledged</code></td>
 <td>The first acknowledgement</td>
-<td>Everyone with a live session</td>
+<td>Every active member</td>
 <td><code>EpisodeId</code>, <code>SubjectUserId</code>, <code>SubjectDisplayName</code></td>
 </tr>
 <tr>
 <td><code>ended</code></td>
 <td>The quiet period passed, or the camera changed</td>
-<td>Everyone with a live session</td>
+<td>Every active member</td>
 <td><code>EpisodeId</code>, <code>Reason</code> (<code>quiet</code> or <code>profile-changed</code>)</td>
 </tr>
 <tr>
 <td><code>health</code></td>
 <td>Motion held for 10 minutes</td>
-<td>Everyone with a live session</td>
+<td>Every active member</td>
 <td><code>Reason</code> (<code>motion-stuck</code>)</td>
-</tr>
-<tr>
-<td><code>revoked</code></td>
-<td>The recipient can no longer use the profile</td>
-<td>That user</td>
-<td><code>Reason</code> (<code>access</code>), <code>ProfileName</code></td>
 </tr>
 <tr>
 <td><code>test</code></td>
@@ -672,40 +683,41 @@ cookie-authenticated connections join the group, so personal access tokens never
 <p><code>SentAtUtc</code> is the time of the evaluation that produced the message, the same value the state response returns as
 <code>EvaluatorLastCommittedAtUtc</code>. Messages and heartbeat answers arrive on different connections, so a client orders
 them by these times, never by arrival.</p>
-<p>Access is checked for every recipient when sending. A recipient who definitely has no access gets one <code>revoked</code>
-instead of the message, and the server deletes their sessions for that profile. If the check fails or takes longer than
-a second, the message is delivered anyway, so a database outage never silences an alarm. Delivery of one dispatch is
-limited to 5 seconds. Whatever it cannot send reaches the phone through its next heartbeat.</p>
+<p>Members' access to the camera is not checked while sending. It is checked when a session starts and at every heartbeat, and a
+heartbeat without access answers <code>403</code> and ends the session. Each member's message has 2 seconds, and one that is late or fails is
+logged. Whatever does not arrive reaches the phone through its next heartbeat.</p>
+<p>The contract also knows the kind <code>revoked</code>. The server does not send it, and a client treats it like
+<code>access-revoked</code>.</p>
 <p>A session that lapses without <code>DELETE</code> is dropped silently and nobody is told.</p>
 <h3 id="test-alarm">Test alarm</h3>
 <p><code>POST .../test-alert</code> rings only the requesting session's own phone and never changes episode state. It is accepted
-for sessions of the caller only and is rate limited per session by <code>BabyMonitor:TestAlertCooldownSeconds</code>. A test
-request older than 60 seconds when the evaluator reads it is dropped.</p>
+for sessions of the caller only and is rate limited per session by <code>BabyMonitor:TestAlertCooldownSeconds</code>.</p>
 <h3 id="acknowledgement">Acknowledgement</h3>
-<p><code>POST .../acknowledge</code> checks that the episode is the current one and queues the acknowledgement. The evaluator
-applies it on its next tick, which sends <code>acknowledged</code>. The phone that acknowledges stops its own ring at once and
+<p><code>POST .../acknowledge</code> checks that the episode is the current one, records who answered and sends <code>acknowledged</code>. The phone that acknowledges stops its own ring at once and
 sends the call on a best-effort basis.</p>
 <h2 id="phone-obligations">Phone obligations</h2>
 <p>The server cannot enforce these. A phone client must keep to them:</p>
 <ul>
-<li>Ring only for a new, unacknowledged episode (an <code>alert</code>, or a heartbeat <code>State</code> that shows one) and for <code>test</code>. A
-<code>reminder</code> is a quiet notification.</li>
+<li>Ring for a new, unacknowledged episode (an <code>alert</code>, or a heartbeat <code>State</code> that shows one), for <code>test</code>, and once for
+monitoring that stays broken for 5 minutes. A <code>reminder</code> is a quiet notification.</li>
 <li>Ring an episode once per phone, and remember which episodes it already rang for across restarts. Later <code>RingCount</code>
 values give one quiet notice.</li>
 <li>Deduplicate <code>alert</code> and <code>reminder</code> by <code>(EpisodeId, RingCount)</code>, since a message and a heartbeat can report the same
 ring.</li>
-<li>Order episode inputs by their commit time. A heartbeat answer older than a message already applied must not end,
+<li>Order episode inputs by their evaluation time. A heartbeat answer older than a message already applied must not end,
 acknowledge or re-ring the episode.</li>
-<li>Read camera faults from <code>State.Health</code> only. Never ring for a problem: 60 seconds without the server, a stale
-evaluator, a camera fault or the phone's own watchdog each give one quiet notification and a status on screen.</li>
+<li>Read camera faults from <code>State.Health</code> only, and treat an unknown reason as a camera problem. 60 seconds without the
+server, a stale evaluation, a camera fault or the phone's own watchdog each give one quiet notification and a status on
+screen. A problem that lasts 5 minutes rings once, never over an alarm and never again before 10 minutes without a
+problem.</li>
 <li>Ring a <code>test</code> message only for the session it names. The hub group is per user, so other phones and web tabs of that
 user also receive it.</li>
 <li>Treat <code>404</code> from <code>POST sessions</code> like <code>access-revoked</code>: one notification and stop.</li>
 <li>Count <code>401</code>, every <code>5xx</code> including <code>503</code> and every network failure towards the 60 seconds of link loss.</li>
 <li>On <code>revoked</code> or <code>access-revoked</code>, send <code>DELETE</code> for the session on a best-effort basis.</li>
-<li>Judge the evaluator per profile. If the later of <code>EvaluatorLastCommittedAtUtc</code> and the session start's
-<code>ServerTimeUtc</code> is more than 60 seconds older than the response's <code>ServerTimeUtc</code>, the evaluator is not watching the
-profile. A null commit time means &quot;not yet&quot;, not &quot;missing&quot;.</li>
+<li>Judge the monitor per profile. If the later of <code>EvaluatorLastCommittedAtUtc</code> and the session start's
+<code>ServerTimeUtc</code> is more than 60 seconds older than the response's <code>ServerTimeUtc</code>, nobody is watching the
+profile. A null time means &quot;not yet&quot;, not &quot;missing&quot;.</li>
 </ul>
 <h2 id="phone">Phone</h2>
 <p>The Android app runs the sessions. How it fits the app (background job, wake lock, notification channels, permissions)
@@ -720,10 +732,14 @@ or picture stay visible over it. The picture zooms with pinch (up to 4x), drag a
 for at most 60 seconds, with a full-screen alarm over the lock screen. <strong>OK</strong> stops the ring on this phone and
 acknowledges the episode, which stops the server's re-rings. Acknowledging on another phone does not stop a ring that
 is already sounding here, and a phone that has not rung never rings for an episode acknowledged elsewhere.</li>
+<li><strong>Broken monitoring.</strong> When a room has not been watched for 5 minutes, for whatever cause, the phone plays the chime
+once for at most 20 seconds at the alarm volume, or vibrates if it is set to vibration only, and the full-screen alarm
+names the cause and the room. Rooms that are broken at the same time share one ring. <strong>OK</strong> stops it and acknowledges
+no episode. A detection replaces it. It rings again only after 10 minutes without a problem.</li>
 <li><strong>Readiness.</strong> A traffic-light screen checks notifications, the full-screen permission, exact alarms, battery
 optimisation, the alarm volume and Do Not Disturb. It never blocks Start.</li>
-<li><strong>Per phone settings.</strong> Alarm style, sound, alarm volume and an optional auto-stop time are stored on the phone and
-cleared when another user signs in.</li>
+<li><strong>Per phone settings.</strong> Alarm style, sound, alarm volume, the ring for broken monitoring (after 5 minutes, or never)
+and an optional auto-stop time are stored on the phone and cleared when another user signs in.</li>
 <li><strong>Auto-stop.</strong> The run stops every session at the next occurrence of the chosen time (a time already past today
 means tomorrow). Changing the time while running re-arms it from that moment.</li>
 <li><strong>Alarm volume.</strong> 0 to 100 percent, 25 percent by default. At 0 the ring only vibrates and readiness shows a
@@ -741,39 +757,51 @@ ceiling.</li>
 </thead>
 <tbody>
 <tr>
-<td>Redis is unavailable</td>
-<td>Session routes answer <code>503 baby-monitor-unavailable</code>. The evaluator cannot read or store state, so the profile is not evaluated and phones report that the monitor is not watching after 60 seconds. Sound detections are counted by every replica that hears them</td>
+<td>The profile's monitor does not answer</td>
+<td>Session routes answer <code>503 baby-monitor-unavailable</code>, and phones report that the monitor is not watching after 60 seconds</td>
+</tr>
+<tr>
+<td>The replica that holds the monitor stops or is lost</td>
+<td>The next sound or heartbeat starts it on another replica with the stored episode. Sessions are lost: the heartbeat answers <code>404</code> and the phone starts a new one. For one session lifetime a sound rings without any session</td>
 </tr>
 <tr>
 <td>The database is unavailable</td>
-<td>Sound evaluation continues against the cached profiles. Motion is unknown and the delivery access checks that fail let the message through with a warning. After a failed profile refresh the evaluator retries after at least 30 seconds and reads no motion until then</td>
+<td>A running monitor goes on with its last copy of the profile and the last camera reading, and an alarm is sent although it cannot be stored. A monitor that has to start answers <code>503</code></td>
 </tr>
 <tr>
-<td>The evaluating replica stops</td>
-<td>Another replica takes over and continues from the stored state. Messages missed in the hand-over reach phones through the heartbeat state</td>
+<td>A message between replicas is lost</td>
+<td>The phones connected to the other replica learn of the alarm from their next heartbeat</td>
 </tr>
 <tr>
-<td>No replica evaluates</td>
-<td><code>EvaluatorLastCommittedAtUtc</code> goes stale and phones report it</td>
+<td>The motion gate does not answer</td>
+<td>Motion is unknown. Sound goes on</td>
+</tr>
+<tr>
+<td>The sound detector or its plugin stops</td>
+<td><code>not-listening</code> after about 80 seconds</td>
+</tr>
+<tr>
+<td>The camera is offline or its plugin is disabled</td>
+<td><code>camera-offline</code> after 60 seconds</td>
 </tr>
 <tr>
 <td>A phone loses the server</td>
-<td>After 60 seconds it posts a quiet notification. It never rings for this</td>
+<td>After 60 seconds it posts a quiet notification. If that lasts 5 minutes it rings once, unless the phone's setting is off</td>
 </tr>
 </tbody>
 </table></div>
-<p>Redis keys for sessions expire on their own (session 90 s by default, state shortly after the last session and episode
-are gone), so turning the monitor off or deleting a profile leaves nothing to clean up.</p>
-<p>The metric <code>reeve_window_claim_errors_total</code> counts Redis errors while claiming sound detections.</p>
+<p>Deleting a profile ends its sessions and its open episode and removes what was stored.</p>
 <h2 id="limitations">Limitations</h2>
 <ul>
-<li>While a camera's plugin is disabled the monitor is blind: no sounds, no motion and no picture check, and nothing on
-the phone says why.</li>
+<li>While a camera's plugin is disabled the monitor is blind: no motion and no picture check. The phone shows the camera as
+offline and does not say that the plugin is disabled.</li>
+<li>A plugin that detects sound but sends no <code>camera.listening</code> reports lets its profiles ring, but they always show
+<code>not-listening</code>, and phones ring once for it after 5 minutes.</li>
+<li>A detector that works on a silent or broken microphone looks the same as a quiet room.</li>
 <li>A camera that only supports a WebRTC stream is judged by its availability alone and never raises <code>no-picture</code>.</li>
 <li>A plugin call for the picture check that never returns keeps that camera's picture check failing until the backend
-restarts. The effect is a quiet <code>no-picture</code> status.</li>
-<li>During a hand-over of the evaluator, two owners can send messages for different transitions that interleave on a
-phone for up to one heartbeat. A phone that orders by commit time can then ignore a late message.</li>
+restarts.</li>
+<li>A rule of several detections starts counting again when the monitor moves to another replica.</li>
 </ul>
 </article>
 </main>

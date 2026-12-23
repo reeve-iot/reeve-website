@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -270,6 +269,7 @@ GitHub
 <li>The bar sits below the sidebar, the Basic drawer and every dialog in the stacking order.</li>
 <li>A page reserves the bar's height plus the device's bottom inset through the <code>--reeve-bottom-nav-height</code> CSS variable (0 without the bar). A page sized to the viewport subtracts it.</li>
 <li>Page-level toasts sit beneath drawers, dialogs and menus. A toast that belongs to a dialog stays above it.</li>
+<li>A page-level toast that must be seen before it hides itself passes <code>autoHideDuration={null}</code> while <code>useCoveredByOverlay</code> says an overlay covers it, so its time starts again when the overlay closes. Never ignore the <code>timeout</code> close instead: MUI does not report it again by itself, so the toast can stay indefinitely.</li>
 <li>On a phone, list filters show one search field and a Filters button (badged with the filter count) that opens a bottom sheet. From 600 px the search and filters share one card.</li>
 </ul>
 <h3 id="when-a-control-may-be-offered">When a control may be offered</h3>
@@ -391,30 +391,23 @@ GitHub
 </ul>
 <h2 id="session-and-teardown">Session and teardown</h2>
 <p>Auth state is in memory only, with no token in local or session storage. The session is a server-side HttpOnly, SameSite cookie.</p>
-<p>One teardown function clears the query cache, the view-mode cache and store, the dashboard draft, the workflow-editor canvas and the hidden presence-device set. It runs on sign-out, on any 401, on a bootstrap that failed for any reason but an unreachable provider, and on an identity swap through the identity-provider callback.</p>
+<p>One teardown function clears the query cache, the view-mode cache and store, the dashboard draft, the workflow-editor canvas and the hidden presence-device set. It runs on sign-out, on any 401, when the user leaves the waiting page for the sign-in, and on an identity swap through the identity-provider callback.</p>
 <ul>
 <li>Any new session-scoped singleton joins that function. Drop the storage cache before re-seeding a store from it.</li>
 <li>Optimistic writers snapshot the session generation when they start and do not touch the cache once it has moved on. Ending the session moves it.</li>
 <li>Mark a request that re-verifies a credential inside an authenticated session (password, step-up code, passkey) as a credential recheck. Its 401 is then a verdict on the credential, not on the session.</li>
-<li>A 503 from an unreachable identity provider is not a session end. The same request is retried, and the bootstrap keeps retrying on <code>Retry-After</code> while the route guards hold their spinner. Only a 401 ends a session.</li>
-</ul>
-<h3 id="cluster-answers">Cluster answers</h3>
-<ul>
-<li><code>replica_not_serving</code>, <code>replica_fenced</code> and <code>replica_behind</code> mean the action did not run. The HTTP interceptor waits <code>Retry-After</code> (1 s when absent, delta-seconds or HTTP date) and resends once, for any method. A second refusal is an ordinary <code>ApiError</code>. A read may also be retried by react-query's <code>retry: 1</code>.</li>
-<li><code>write_refused</code> means the handler ran and nothing was written. It is never resent and rejects with <code>WriteRefusedError</code>.</li>
-<li>A <code>202</code> <code>write_unconfirmed</code> rejects with <code>WriteUnconfirmedError</code> before the Zod parse. It means the handler committed locally and not every replica confirmed.</li>
-<li>The interceptor announces these, and any 4xx or 5xx carrying <code>Reeve-Replication: unconfirmed</code>, with one <code>reeve:notification</code> and a cache invalidation. The mutation net adds nothing for an error that carries that notice.</li>
-<li><code>Reeve-Skipped</code> on an acknowledged success is logged. An administrator (<code>home.manage</code>) is told &quot;Saved. Skipped by the cluster: …&quot;.</li>
-<li>The same codes arrive on hub calls as a <code>HubException</code>. A refused hub connection is stopped so the restart loop reconnects, normally to another replica.</li>
-<li>The workflow save paths treat these codes as refusals and repeat nothing.</li>
+<li>Only a 401 ends a session. On any other failure the bootstrap keeps asking through <code>createRestartLoop</code>, and the route guards show the waiting page (<code>SessionPending</code>) at the address that was asked for.</li>
 </ul>
 <h2 id="real-time-updates">Real-time updates</h2>
 <p>The realtime client is the consumer of the device hub. See <a href="../../reference/signalr/">signalr.md</a>.</p>
 <ul>
+<li>Every hub that has to stay up reconnects with <code>IMMEDIATE_RECONNECT</code> and, when that attempt fails, through <code>createRestartLoop</code> (every 5 to 6 s, at once on <code>online</code>, without end). Do not write a second loop.</li>
+<li><code>realtimeConnectionStore</code> holds whether the device hub is connected and until when the screen was up to date. <code>ConnectionLine</code> in the shell reads it.</li>
 <li>The client probes the session endpoint before every restart and when a reconnect begins, so an expired session is torn down. It skips the probe before the first connection.</li>
 <li>It invokes no hub method. The connection receives every device its user may see, and a push is applied only to what the cache holds.</li>
 <li><code>deviceStateChanged</code> patches the typed and physical caches and, per source, the Last seen of the logical device detail (a source that is not Online refetches it). Paged logical lists show no timestamp and are not patched. A <code>logicalDeviceChanged</code> push invalidates them, and a reconnect refetches them once.</li>
-<li>After a reconnect or a restart following a drop, missed pushes are not replayed. The hook invalidates the cached device-detail queries at once. It refetches the typed, physical and paged logical lists and the scene forms' bulk device read once, at a random moment within five seconds.</li>
+<li>After a reconnect or a restart following a drop, missed pushes are not replayed. The hook invalidates the cached device-detail queries at once. It refetches the typed, physical and paged logical lists and the scene forms' bulk device read once, at a random moment within five seconds, together with every query on screen whose last read failed. It raises the window event <code>reeve:realtime-reconnected</code>.</li>
+<li>Notifications are the exception. <code>features/notifications</code> asks <code>GET /api/notifications</code> for the newest 50 after the last one it knows, on load and after each reconnect or restart (<code>reeve:realtime-reconnected</code>). The first visit only stores the starting point. That point moves only with a successful answer, is kept per user in localStorage and is cleared by Sign out. A frame with an id counts as seen. A failed request, or a 404 from an older server, waits for the next reconnect.</li>
 <li>A <code>logicalDeviceChanged</code> push patches the physical list from its snapshot. It refetches the list only when the snapshot adds, drops or moves a source, changes the room, or brings an Offline source back. Those refetches are throttled to one per two seconds.</li>
 </ul>
 <h2 id="theming">Theming</h2>
@@ -574,7 +567,6 @@ import each other fail the generator.</li>
 <li>A mutation with its own <code>onError</code> owns its error UX and silences the net.</li>
 <li>Supply resident wording through the mutation <code>meta</code>: copy per <code>errorCode</code> (matched first), copy per HTTP status, and a fallback for rejections with no status. A <code>meta</code> with no usable message counts as absent.</li>
 <li>The backend's detail is operator wording, for diagnostics only.</li>
-<li>If the HTTP interceptor already showed a cluster notice, the net shows no second one.</li>
 <li>Branch on the machine-readable <code>errorCode</code> from the ProblemDetails extensions, or on <code>status</code>. Never match message text.</li>
 </ul>
 <h2 id="plugins-in-the-admin-ui">Plugins in the admin UI</h2>
@@ -625,9 +617,11 @@ import each other fail the generator.</li>
 <ul>
 <li>A plugin whose manifest has a <code>deployment</code> section with workloads goes through the consent wizard and sends the workload-consent acknowledgement. A deep link is navigation, never consent.</li>
 <li>A 409 <code>requires_confirmation</code> opens the anomaly dialog (changed signing key, dropped signature, changed DLL name). The retry carries the same grant plus the acknowledged codes.</li>
-<li>&quot;Installed but outside this backend's version range&quot; and &quot;refused on this replica until the artifact changes or the
-backend restarts&quot; are persistent, and a restart is no promise to end the second. Never show them with restart
-prompts.</li>
+<li>An install, update or removal is one operation per plugin type (<code>GET api/plugins/operations</code>). <code>usePluginOperations</code>
+reads it once per page and every 3 s while one runs. The plugin's page and the plugin list show its phase or its
+failure, and install, update and uninstall of that plugin are disabled while it runs.</li>
+<li>&quot;Installed but outside this backend's version range&quot; and &quot;the backend refused the artifact&quot; are persistent. Never show
+them with restart prompts.</li>
 <li>The fleet verdict is the same from every replica. Name a replica only when its own report decided it.</li>
 </ul>
 <h3 id="plugin-supplied-content">Plugin-supplied content</h3>
@@ -662,9 +656,7 @@ prompts.</li>
 <li>A plugin pool's token is never shown: Reeve generates it and hands it to the pool's workload, so no answer of the
 pool API carries one and the Pools tab has no token field. New token on a pool's card asks for confirmation and
 answers no body.</li>
-<li>A plugin pool's card on a clustered backend says &quot;Hosted by replica X&quot; when the list names a host (<code>hostReplicaId</code>)
-and says nothing about a host when the field is absent or null. The list's <code>requiredProcesses</code> has no control on the
-card.</li>
+<li>The list's <code>requiredProcesses</code> has no control on a plugin pool's card.</li>
 <li>The low-codes interstitial offers &quot;Later&quot;.</li>
 <li>Setting a first password drops every session including the current one, and unlinking an identity revokes the target's sessions. The UI says so first.</li>
 </ul>
@@ -705,7 +697,6 @@ card.</li>
 <p>Automations run the published version. Draft edits take effect on publish.</p>
 <ul>
 <li>A 503 save stored the draft with its publish owed. It is retried once after <code>Retry-After</code>, resending the original body. A create or import that answered 503 is never re-sent.</li>
-<li>Never read a cluster answer as &quot;nothing was done, ask again&quot;.</li>
 <li>Node ids must be identifiers an expression can name. The library's UUID default contains <code>-</code>, which <code>${previous.&lt;id&gt;.Value}</code> cannot hold.</li>
 <li>The expression preview runs outside any workflow. The server compile decides node-output reads.</li>
 <li>Opening a sub-canvas whose container the catalogue does not know is refused.</li>
@@ -757,17 +748,17 @@ card.</li>
 <li>Only Favourites reads the preferences list. Room sections take no favourites input.</li>
 <li>A failed preferences read shows a warning with retry. The app default is <code>retry: 1</code> with no refetch on focus.</li>
 </ul>
-<h2 id="system-status-and-safe-mode">System status and safe mode</h2>
+<h2 id="system-status">System status</h2>
 <p>The system status page is a catalogue of boxes in a fixed order. A box with a problem sorts first and opens expanded.</p>
 <ul>
 <li>Each alert is filed under one box and shown above its body when the box asks for attention or cannot be read. A box's own line may claim an alert only while that line is on screen. Otherwise the alert is a row.</li>
 <li>A failed request is an error with retry, not an empty state. A box that could not load adds &quot;status incomplete&quot; to its line. A failed read of the plugin list says so.</li>
 <li>The server sends each box only to a viewer who may see it.</li>
-<li>A replica's boot failure shows only while current (open streak, safe mode, or failed).</li>
-<li>Logs are read when the box opens and on Refresh, never on a timer. The log buffer is per replica, so a log request names the replica. An unknown id is a 404, never a fan-out.</li>
-<li>A 409 on replica removal means the replica came back or changed.</li>
-<li>The safe-mode banner refreshes on every realtime connect, because a replica that engages safe mode drops the socket and the reconnect is the event that matters.</li>
-<li>Plugin switches that matter in safe mode show on the Cluster tab.</li>
+<li>The Cluster tab shows one card per running replica and reads the status every 10 s while it is open. A failed refresh keeps the last cards on screen; the status line above says that the read failed.</li>
+<li>A replica that did not answer still has its card, with Logs and Restart. One replica is one card, without wording about others.</li>
+<li>Logs are read when they are opened on a card and on Refresh, never on a timer. The log buffer is per replica, so a log request names the replica.</li>
+<li>A log or restart request answers <code>REPLICA_NOT_RUNNING</code> (404) when no running replica has the id and <code>REPLICA_NO_ANSWER</code> (503) when the replica did not answer in time. The restart acknowledgement and error stay above the cards, because the card may be gone.</li>
+<li>A faulted or unhealthy plugin instance shows the pool supervisor's state (<code>supervisorState</code>) in a chip beside its health. The state is absent for an instance no supervisor drives, and the labels live in <code>supervisorStates.ts</code>. The set is closed and equals the backend's <code>SupervisorState</code>; an unknown value shows as sent.</li>
 </ul>
 <h2 id="utility-meters">Utility meters</h2>
 <p>Unit rules in the meter form mirror the backend. Offer only properties that can meter the chosen utility.</p>
@@ -782,7 +773,7 @@ card.</li>
 <h3 id="gated-and-fail-closed-actions">Gated and fail-closed actions</h3>
 <p>Permission checks are mirrored client-side only to avoid dead clicks (disable and explain). The server enforces them.</p>
 <ul>
-<li><code>workloads.approve</code> gates revealing a manual-mode token, widening a host or device path, the provider test, force-adopt, retained-volume purge, execute-relocate, the update escape, and the plugin roll Retry and Give up.</li>
+<li><code>workloads.approve</code> gates revealing a manual-mode token, widening a host or device path, the provider test, force-adopt, retained-volume purge, execute-relocate, and the update escape.</li>
 <li><code>integrations.manage</code> gates observe-only and the lifecycle commands.</li>
 <li>Consent and preflight steps fail closed. Loading, error, a blocked preview or no provider never advances. The preview fetch has no silent retry.</li>
 <li>The install path re-derives the privilege profile and refuses an unacknowledged privileged deployment. A transient failure of a disclosure panel must not strand the operator on the last step.</li>
@@ -834,7 +825,7 @@ card.</li>
 <ul>
 <li>The aggregate health shows the worst non-suspended state and &quot;any suspended&quot; as separate chips. Suspended sorts below every ranked state. Instances sort worst-first, with <code>workloadId</code> as tie-breaker.</li>
 <li>For a manual-mode workload the only connection signal is what the gateway observed. The copy-paste probe carries a <code>&lt;REEVE_WORKLOAD_TOKEN&gt;</code> placeholder, never the real token.</li>
-<li>The log section shows the REST tail. The live tail uses SignalR only after the viewer turns on Follow live, only for the current container of a provider-backed workload. It keeps a bounded buffer, falls back silently to the REST snapshot and renders a restart marker as a divider.</li>
+<li>The log section shows the REST tail. The live tail uses SignalR only after the viewer turns on Follow live, only for the current container of a provider-backed workload. It keeps a bounded buffer and renders a restart marker as a divider. After a reconnect it opens the stream again and replaces the shown lines with the resent tail. When the live view ends for good, it turns Follow live off, says so and keeps the lines.</li>
 <li>Volume <code>unknown</code> renders as indeterminate, never &quot;stable&quot;. A missing claim stays missing for observe-only, suspended or externally managed workloads. The volumes panel is hidden when the provider has no live status (docker, manual).</li>
 </ul>
 <h2 id="tests">Tests</h2>

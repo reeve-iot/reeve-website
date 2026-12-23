@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -175,23 +174,21 @@ deployment declares in files are in <a href="../managed-configuration/">managed 
 <h2 id="how-configuration-is-read">How configuration is read</h2>
 <p>The backend reads <code>appsettings.json</code>, then <code>appsettings.{Environment}.json</code>, then environment variables,
 then command-line arguments, then <code>appsettings.override.json</code>. The override file loads <strong>last and wins</strong>,
-and is opened without change-watching, so an edit to it needs a restart. The Recovery page stores no
-configuration; set recovery options through environment variables, command-line arguments or
-<code>appsettings.override.json</code>. When <code>Managed:Directory</code> is set, the <code>*.json</code> files in that directory load
+and is opened without change-watching, so an edit to it needs a restart. When <code>Managed:Directory</code> is set, the <code>*.json</code> files in that directory load
 above the command-line arguments and below the override file (the resolved-secret source sits between); see <a href="../managed-configuration/">managed configuration</a>.</p>
 <p>A setting written <code>Section:Key</code> here is <code>Section__Key</code> as an environment variable: colons become double
 underscores, and an indexed list is <code>Section__Key__0</code>, <code>__1</code> and so on. Names are case-insensitive, so
 <code>AUTHENTICATION__OIDC__CALLBACKBASEURL</code> and <code>Authentication__Oidc__CallbackBaseUrl</code> are the same setting.</p>
-<p>The <code>Development</code> and <code>E2E</code> environments ship their own <code>appsettings.{Environment}.json</code> with local defaults
-(a <code>localhost:6379</code> Redis among them). Production (<code>ASPNETCORE_ENVIRONMENT</code> unset or <code>Production</code>) ships no
-default JWT signing key, OIDC state key or bootstrap password, and no Redis address.</p>
-<p>A value is range-checked when the host starts. Most bad values refuse the start with a message naming the
-key; see <a href="#bootstrap-and-safe-mode">values validated before the watchdog</a> for the ones that crash-loop
-instead of counting toward safe mode.</p>
+<p>The <code>Development</code> and <code>E2E</code> environments ship their own <code>appsettings.{Environment}.json</code> with local defaults.
+Production (<code>ASPNETCORE_ENVIRONMENT</code> unset or <code>Production</code>) ships no
+default JWT signing key, OIDC state key or bootstrap password.</p>
+<p>A value is range-checked at the start, before anything touches the database. A bad value ends the start with a
+message naming the key, and the restart policy repeats that until the value is corrected
+(<a href="#first-start-start-and-stop">how a start ends</a>).</p>
 <h3 id="secret-settings-and-their-sources">Secret settings and their sources</h3>
 <p>These settings accept exactly one operator source: the value itself (<code>X</code>), a file (<code>X_FILE</code>), or a secret
 reference (<code>X_REF</code>):</p>
-<p><code>Database:Password</code>, <code>Redis:Password</code>, <code>Authentication:Jwt:SigningKey</code>, <code>Authentication:Oidc:StateSigningKey</code>,
+<p><code>Database:Password</code>, <code>ClusterStore:Password</code>, <code>Authentication:Jwt:SigningKey</code>, <code>Authentication:Oidc:StateSigningKey</code>,
 <code>BootstrapAdmin:InitialPassword</code>, <code>Metrics:BearerToken</code>, <code>Plugins:GitHubToken</code>,
 <code>Plugins:Pools:Default:Token</code> (refused at start while set, <a href="#the-pool-processes">see below</a>), <code>DataProtection:Kek</code>
 and <code>DataProtection:KekPrevious</code>, the <code>Token</code> of every index in <code>Managed:Indexes:Indexes</code>, the <code>ClientSecret</code> of every
@@ -230,18 +227,14 @@ provider in <code>Managed:Oidc:Providers</code> and the <code>SecretKey</code> o
 </tr>
 <tr>
 <td>Picking up a change</td>
-<td>A setting read only at start (the database and Redis connection strings, the JWT and metrics setup) keeps its first value until a restart. Monitor-backed settings reload in place: a changed <code>_FILE</code> source of <code>Plugins:GitHubToken</code> applies live. A changed <code>_REF</code> source always needs a restart, because start-up-resolved settings are not part of the periodic reference refresh</td>
+<td>A setting read only at start (the database connection strings, the JWT and metrics setup) keeps its first value until a restart. Monitor-backed settings reload in place: a changed <code>_FILE</code> source of <code>Plugins:GitHubToken</code> applies live. A changed <code>_REF</code> source always needs a restart, because start-up-resolved settings are not part of the periodic reference refresh</td>
 </tr>
 </tbody>
 </table></div>
 <p>Reference syntax and provider setup are in <a href="#external-secret-providers">external secret providers</a> below.</p>
-<p><code>--migrate-only</code> reads the database password, the bootstrap password and the Data Protection KEKs when set. The JWT signing key and the
-OIDC state signing key are required by a serving replica, which refuses to start without them; the
-migration job does not read them, and the chart's db-migrate Job mounts neither.</p>
 <h2 id="external-secret-providers">External secret providers</h2>
 <p>A provider is declared as indexed <code>SecretProviders</code> configuration; the chart renders it from its
-<code>secretProviders</code> list (<a href="#helm-chart-values">Helm chart values</a>) and adds it to both the backend pod and
-the database migration Job. Provider parameters are ordinary configuration values and cannot use <code>X_REF</code>;
+<code>secretProviders</code> list (<a href="#helm-chart-values">Helm chart values</a>) and adds it to the backend pod. Provider parameters are ordinary configuration values and cannot use <code>X_REF</code>;
 authentication credentials use provider-specific <code>__File</code> keys. The chart mounts provider credentials from
 named Kubernetes Secrets; it accepts no generic <code>file</code>, <code>externalSecret</code> or <code>ref</code> source for them, because
 the shared secret-source helper is for Reeve settings. A CA bundle is either inline PEM or a PEM file path;
@@ -352,7 +345,7 @@ environment, volumes or mounts.</p>
 <tr>
 <td><code>SecretReferences__RequireReferences</code></td>
 <td><code>false</code></td>
-<td>Requires new values of Password and Sensitive plugin fields, workload password parameters and secret headers of workflow nodes to be provider references. No effect when no provider is declared. An unchanged stored value and the <code>***</code> keep marker stay valid. In value mode an empty string clears an optional stored secret. The management UI offers provider mode when this is on. <code>GET /api/secrets/policy</code> exposes only this boolean to users who cannot list providers</td>
+<td>Requires new values of Password and Sensitive plugin fields, workload password parameters and secret headers of workflow nodes to be provider references. Sensitive automation trigger fields are exempt and take typed values only. No effect when no provider is declared. An unchanged stored value and the <code>***</code> keep marker stay valid. In value mode an empty string clears an optional stored secret. The management UI offers provider mode when this is on. <code>GET /api/secrets/policy</code> exposes only this boolean to users who cannot list providers</td>
 </tr>
 <tr>
 <td><code>SecretReferences__RefreshIntervalSeconds</code></td>
@@ -366,12 +359,10 @@ final <code>@</code>; other <code>@</code> characters stay part of the key. Only
 part in start-up resolution.</p>
 <p>For <code>kubernetes</code> auth, Helm projects a ServiceAccount token with the configured audience and passes its
 path. The same login works against OpenBao's JWT auth mount: both endpoints accept <code>role</code> and <code>jwt</code> at
-<code>auth/&lt;mount&gt;/login</code>. The provider role must bind both identities, the backend's
-<code>system:serviceaccount:&lt;namespace&gt;:&lt;fullname&gt;</code> and the migration Job's
-<code>system:serviceaccount:&lt;namespace&gt;:&lt;fullname&gt;-db-migrate</code> (<code>&lt;fullname&gt;</code> is the release name after the chart's
-naming rules). An OpenBao JWT role uses <code>type: jwt</code>, <code>user_claim: sub</code>, <code>bound_claims.sub</code> containing both
-subjects and <code>bound_audiences</code> set to the token audience, and needs read/list policies for both logins. To
-use one identity, set <code>databaseMigration.serviceAccountName</code> to the backend's <code>serviceAccount.name</code>. For
+<code>auth/&lt;mount&gt;/login</code>. The provider role must bind the backend's identity,
+<code>system:serviceaccount:&lt;namespace&gt;:&lt;fullname&gt;</code> (<code>&lt;fullname&gt;</code> is the release name after the chart's naming rules, or the
+name in <code>serviceAccount.name</code>). An OpenBao JWT role uses <code>type: jwt</code>, <code>user_claim: sub</code>, <code>bound_claims.sub</code> with that
+subject and <code>bound_audiences</code> set to the token audience, and needs a read/list policy. For
 <code>approle</code>, the role and secret ids come from the named Secret keys mounted as files; for <code>token</code>,
 <code>auth.token.existingSecret</code> names the token Secret and key. A token sink change is picked up on the next
 read or maintenance tick.</p>
@@ -489,7 +480,7 @@ first key of a new installation is created under a database lock before any repl
 replicas booting together cannot each make one. Key-age checks follow the library's resolver: only the
 newest key inside its fixed 5-minute clock-skew window decides, and keys are dated by wall clock, so a host
 whose clock is far off reads a fresh key as expired.</p>
-<h2 id="bootstrap-and-safe-mode">Bootstrap and safe mode</h2>
+<h2 id="first-start-start-and-stop">First start, start and stop</h2>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -525,44 +516,19 @@ whose clock is far off reads a fresh key as expired.</p>
 <td>Its e-mail address</td>
 </tr>
 <tr>
-<td><code>Bootstrap:MaxStartupSeconds</code></td>
-<td><code>60</code></td>
-<td>Watchdog. No successful start inside the window increments the failure counter and exits 75. Its clock starts after the database steps and stops while start-up waits for a dependency (below). It covers the hosted services' start, not a plugin instance's, which the boot pass waits for at most 30 s. Range 5-600.</td>
-</tr>
-<tr>
-<td><code>Bootstrap:AutoEngageThreshold</code></td>
-<td><code>2</code></td>
-<td>Consecutive failed boots before safe mode engages; 2 means the third boot engages it. Only a failure recorded in the replica's boot-state row counts: one the database cannot take (unreachable, or not migrated yet) is logged as not counted, and the process still exits 75. Range 1-10.</td>
-</tr>
-<tr>
-<td><code>Bootstrap:WatchdogEnabled</code></td>
-<td><code>true</code></td>
-<td>Test hosts only. Off: no watchdog, a failed boot is recorded and rethrown (an out-of-process host then ends with an unhandled exception, not exit 75); refusals (76, 78) still exit, and a shutdown-time exception after start does not force exit 0. In-process test hosts must turn it off, or the exit tears the test host down</td>
-</tr>
-<tr>
-<td><code>--safe-mode</code></td>
-<td>off</td>
-<td>Command-line flag forcing safe mode for the process lifetime. There is no runtime toggle</td>
-</tr>
-<tr>
-<td><code>--migrate-only</code></td>
-<td>off</td>
-<td>Applies migrations and exits without serving</td>
-</tr>
-<tr>
 <td><code>Hosting:StartupTimeoutSeconds</code></td>
 <td><code>300</code></td>
-<td>How long the host's start may take before the process exits 75 and the restart policy (Compose <code>unless-stopped</code>, the Kubernetes startup probe) starts it again. It bounds the Redis start-up wait and the cluster library's join and first full load, which retry without limit while nothing listens. Migrations run before the host starts and are not counted. Raise it with the chart's <code>startupProbe</code> when a large installation's first load takes longer. Overrides the host's own <code>startupTimeoutSeconds</code> key. 30-3600</td>
+<td>How long the host's start may take before the process exits with code 75 and the restart policy (Compose <code>unless-stopped</code>, the Kubernetes startup probe) starts it again. It bounds the cluster library's join, which retries without limit while nothing listens. Migrations run before the host starts and are not counted. Raise it with the chart's <code>startupProbe</code> when a large installation takes longer to start. Overrides the host's own <code>startupTimeoutSeconds</code> key. 30-3600</td>
 </tr>
 <tr>
 <td><code>Hosting:ShutdownTimeoutSeconds</code></td>
-<td><code>204</code></td>
-<td>One budget for the whole stop: hosted services stop one after another under it. A service that honours the cancellation token is cut off at the budget, but trigger-plugin stop and dispose are not, so the stop can run past this number and only the orchestrator's kill deadline bounds it. Keep the kill deadline at least 10 s above it. The chart pairs it with <code>terminationGracePeriodSeconds</code> from <code>backend.shutdown</code> and refuses a pair closer than that. Compose sets <code>stop_grace_period: 214s</code>. 5-600</td>
+<td><code>45</code></td>
+<td>One budget for the whole stop: hosted services stop one after another under it, the backend cluster's silo last with up to 30 s. A request that runs longer than the budget, such as a very large upload, is cut off. A service that honours the cancellation token is cut off at the budget. One that does not can run past this number, and only the orchestrator's kill deadline bounds it. Keep the kill deadline at least 10 s above it. The chart sets <code>terminationGracePeriodSeconds</code> to 60, which includes a 5 s preStop sleep, and Compose sets <code>stop_grace_period: 55s</code>. 5-600</td>
 </tr>
 <tr>
 <td><code>ThreadPool:MinWorkerThreads</code></td>
 <td><code>16</code></td>
-<td>Worker threads the .NET pool starts without delay (1-1024). The runtime sizes its floor from the CPU limit, one on a one-CPU pod, and every blocking Redis condition check holds a thread until its reply. A higher floor the runtime already chose is kept. Read before the host is built</td>
+<td>Worker threads the .NET pool starts without delay (1-1024). The runtime sizes its floor from the CPU limit, one on a one-CPU pod, and adds threads only slowly, so a few blocking waits at once would hold up everything else. A higher floor the runtime already chose is kept. Read before the host is built</td>
 </tr>
 </tbody>
 </table></div>
@@ -570,86 +536,63 @@ whose clock is far off reads a fresh key as expired.</p>
 administrator password for presence only. No example values ship, so choose all of them yourself.</p>
 <p><strong>Open requests spend the shutdown budget first.</strong> The budget starts at the stop, and Kestrel waits for
 every open request before any hosted service stops. The unbounded endpoints (the workload gateway
-<code>/ws/workloads</code>, the pool gateway <code>/ws/pools</code>, the camera sockets, the progressive camera stream and the Matter
+<code>/ws/workloads</code>, the camera sockets, the progressive camera stream and the Matter
 bridge's media stream) therefore end the moment the host begins stopping: a WebSocket gets a going-away close (1001)
-and the adapter or viewer reconnects to a peer, and a pool is asked to shut down, ends with
-exit code 0 and starts again with its container. A bounded download (a snapshot, an event clip) runs to its own
+and the adapter or viewer reconnects to a peer. A bounded download (a snapshot, an event clip) runs to its own
 deadline; an event clip's is 60 s, so a slow clip in flight can spend the whole budget before a service stops. Kestrel
 then cuts it, and the connection is aborted rather than closed as complete. Any endpoint that holds a
 request open until its client leaves has to end on the stop too, or every rollout spends the whole budget on
 it and the ownership leases are never released.</p>
-<p><strong>Waiting for a dependency is not a failed boot.</strong> <code>Bootstrap:MaxStartupSeconds</code> measures the backend's own
-start, from the end of the database steps (migrations, or the schema check on a replica that does not
-migrate) until the host has started, which includes the key-ring check, the workload engine's start and
-every hosted service's start. The watchdog's clock stops while start-up waits for a dependency:</p>
+<p><strong>A start ends in one of two ways: the replica serves, or the process exits.</strong> A failed start writes one line,
+<code>[start] &lt;type&gt;: &lt;message&gt;</code>, to standard error and exits with code 75: the start failed, and the reason is in the last
+line. The restart policy starts the process again. Nothing is counted, and no part of the backend is left out to get
+it running. The other codes are 78, a refused <a href="../managed-configuration/">managed configuration</a>, and 0, a requested
+stop. A fault after the start exits with 75 as well.</p>
+<p><strong>What a start waits for:</strong></p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
 <th>Wait</th>
-<th>Watchdog</th>
 <th>Bounded by</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Postgres accepting a connection, retried while the failure is transient</td>
-<td>Before its clock starts, and before the boot-state read</td>
-<td><code>Database:StartupWaitSeconds</code>, plus one connect timeout (Npgsql's <code>Timeout</code>, 15 s by default). Expiry exits 75 and is not counted</td>
+<td><code>Database:StartupWaitSeconds</code>, plus one connect timeout (Npgsql's <code>Timeout</code>, 15 s by default)</td>
 </tr>
 <tr>
-<td>Database steps, including a migration lock another replica holds</td>
-<td>Before its clock starts</td>
-<td>The lock: 60 tries 2 s apart, then the steps run unguarded. The steps: the startup probe only</td>
+<td>The migration lock another replica holds</td>
+<td>Nothing; a line every 30 s says so</td>
 </tr>
 <tr>
-<td>Redis answering <code>PING</code></td>
-<td>Paused</td>
-<td><code>Redis:StartupWaitSeconds</code>, plus one PING timeout and retry delay (about 7 s)</td>
+<td>Other replicas to stop, when this build has to migrate the database</td>
+<td>2 minutes, then the start is refused and names them (<a href="../upgrading/#the-full-stop">upgrading</a>)</td>
 </tr>
 <tr>
-<td>The cluster library's join and first full load</td>
-<td>Paused</td>
+<td>The migrations</td>
+<td>The startup probe only</td>
+</tr>
+<tr>
+<td>The cluster library's join</td>
 <td><code>Hosting:StartupTimeoutSeconds</code> only; it retries without limit</td>
 </tr>
 <tr>
-<td>The Redis client's first connect</td>
-<td>Counted when its clock runs</td>
-<td>Its <code>connectTimeout</code>, 5 s by default, with <code>abortConnect=false</code></td>
-</tr>
-<tr>
-<td>Restoring installed plugin artifacts</td>
-<td>Not seen (after start, at the head of the boot pass)</td>
-<td>Each download's own timeout</td>
-</tr>
-<tr>
-<td>A plugin instance's start</td>
-<td>Not seen (after start)</td>
-<td>The boot pass's 30 s per instance</td>
+<td>The silo of the backend cluster becoming active</td>
+<td><code>Hosting:StartupTimeoutSeconds</code></td>
 </tr>
 </tbody>
 </table></div>
-<p>The paused waits run inside the host's start, so <code>Hosting:StartupTimeoutSeconds</code> has to hold the Redis wait
-and the cluster join together; start-up refuses a <code>Redis:StartupWaitSeconds</code> not at least 10 s below it.
-<code>Hosting:StartupTimeoutSeconds</code> counts from the host's start, but the
-chart's <code>startupProbe</code> (about 420 s) counts from the container's, so the probe also has to hold everything
-before the host starts (the Postgres wait, option checks, the database steps, the key ring, the workload
-engine). With the chart's migration Job that is a few seconds; a replica that migrates on start can spend up
-to 2 minutes on the migration lock alone, so raise the probe for it. An excluded wait that runs out is a
-counted failed boot, except the Postgres wait: the failure streak lives in Postgres, so a boot that ends
-because Postgres never answered cannot be recorded, and safe mode, which only withholds plugins, would not
-cure it anyway. The process logs each retry and exits 75 for the restart policy or the kubelet to try again.
-The chart's <code>wait-for-postgres</code> init container holds a new pod; the backend's own wait covers a container
+<p>A plugin instance starts in its pool, which gives each start 30 s.</p>
+<p>The last two waits run inside the host's start, so <code>Hosting:StartupTimeoutSeconds</code> has to hold them together. It counts from the host's start, but the
+chart's <code>startupProbe</code> (about 30 minutes) counts from the container's, so the probe also has to hold everything
+before the host starts. Its length is for the migrations: the replica that migrates must not be killed in the middle
+of one. The chart's <code>wait-for-postgres</code> init container holds a new pod; the backend's own wait covers a container
 restart inside the pod and a Compose host reboot, where the Docker daemon restarts containers in no
 particular order.</p>
-<p><strong>Some values are validated before the watchdog exists.</strong> Most bad values are caught while the host starts,
-count as a failed boot and engage safe mode at <code>Bootstrap:AutoEngageThreshold</code>. A value read while the host
-is being <em>built</em> is not: <code>Database:StartupWaitSeconds</code>, <code>Hosting:ShutdownTimeoutSeconds</code>,
-<code>Hosting:StartupTimeoutSeconds</code>, <code>ThreadPool:MinWorkerThreads</code>, the <code>Workflow:Engine:*</code> numbers, and
-everything service registration reads eagerly (the two required secrets above, the primary connection string
-and the OIDC state signing key). A bad value in any of them throws before the watchdog watches, so the
-process crash-loops and safe mode never engages. The chart refuses the ones it renders
-(<code>backend.shutdown.*</code>, <code>backend.postgresStartupWaitSeconds</code>, <code>automations.durableSleep.parkWhenAtLeastSeconds</code>)
-at render time for this reason; a value passed through <code>backend.extraEnv</code> goes around that check.</p>
+<p>The chart checks the values it renders (<code>backend.shutdown.*</code>, <code>backend.postgresStartupWaitSeconds</code>,
+<code>automations.durableSleep.parkWhenAtLeastSeconds</code>) at render time; a value passed through <code>backend.extraEnv</code> goes
+around that check.</p>
 <h2 id="database">Database</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -666,24 +609,39 @@ at render time for this reason; a value passed through <code>backend.extraEnv</c
 <td>The primary database. Read once at start. Combine it with <code>Database:Password</code> (any source) rather than writing the password into the string; Compose leaves <code>Password=</code> empty and supplies <code>Database__Password_FILE</code></td>
 </tr>
 <tr>
+<td><code>ConnectionStrings:ClusterStore</code></td>
+<td>unset</td>
+<td>The database of the cluster store: the plugin pools' clusters (membership and grain state) and the backend cluster (membership and reminders). Unset, the store uses <code>ConnectionStrings:PrimaryDatabase</code>, so it lives beside the application's tables. Set, it may name another database on this server or another one. Either way every object of the store is in the schema <code>cluster</code>: the backend adds <code>Search Path=cluster</code> to the connection it uses for the store, whatever the string says, creates the schema when it is missing and installs into it, so the role must have <code>CREATE</code> on the database (in the default layout the application's role owns the database and has it). Everything in the store is disposable. At boot, under the boot lock, the backend installs Microsoft.Orleans' PostgreSQL scripts into a store that has no version row, leaves a store at the matching version alone, and drops the schema <code>cluster</code> and installs again a store at another version (the hash of the scripts plus a Reeve store revision, kept in the one-row table <code>cluster.reeve_cluster_store</code>), but only while no other replica is running: a build that meets another version with other replicas live refuses to start. Only the schema <code>cluster</code> is dropped, with whatever was made to depend on it (views, foreign keys); the backend checks nothing else in the database. <code>--compilation-sweep</code> only checks that the database is reachable and leaves the store alone. See <a href="../deployment/#the-cluster-store">the cluster store</a></td>
+</tr>
+<tr>
+<td><code>ClusterStore:Password</code></td>
+<td>unset</td>
+<td>The password of the role in <code>ConnectionStrings:ClusterStore</code>, merged into that string only (never into the application's strings), from any <a href="#secret-settings-and-their-sources">secret source</a>. It has no effect while <code>ConnectionStrings:ClusterStore</code> is unset. The chart provides it the way it provides <code>Database:Password</code>, as <code>ClusterStore__Password_FILE</code> or <code>ClusterStore__Password_REF</code>, when <code>postgresql.clusterStore.database</code> is set</td>
+</tr>
+<tr>
+<td><code>BackendCluster:SiloPort</code></td>
+<td><code>11111</code></td>
+<td>The TCP port of this replica's silo in the backend cluster, 1 to 65535, never the HTTP port. Every replica must reach it on every other. The chart sets it from <code>backend.silo.port</code>. See <a href="../../architecture/cluster/#address-port-and-certificates">the backend cluster</a></td>
+</tr>
+<tr>
+<td><code>BackendCluster:AdvertisedAddress</code></td>
+<td>unset</td>
+<td>The IP address the other replicas dial for this replica's silo, written in full, never a host name or a wildcard. Unset, the silo advertises the first IPv4 address of the host that is not loopback or link-local, and a host with none does not start and exits with a message naming this setting. The chart sets it to the pod address</td>
+</tr>
+<tr>
 <td><code>ConnectionStrings:ReplicaDatabase</code></td>
 <td>unset</td>
 <td>Optional read-replica connection (for a CloudNativePG cluster, its <code>-ro</code> Service). Unset or empty, the read context falls back to the primary and shares its pool. The read context stays read-only even when its endpoint is the primary</td>
 </tr>
 <tr>
-<td><code>Database:Startup:RunMigrationsOnStartup</code></td>
-<td><code>true</code></td>
-<td>Applies pending migrations at boot, then seeds reference data. Set <code>false</code> on serving replicas and run a separate <code>--migrate-only</code> job instead</td>
-</tr>
-<tr>
 <td><code>Database:StartupWaitSeconds</code></td>
 <td><code>90</code></td>
-<td>How long start-up, the migrate-only job included, keeps retrying a Postgres it cannot reach. 0-600, 0 tries once. Retries run first, 2 s after each failed connect, with a line on standard error per try. Only a transient failure is retried: a refused, reset or timed-out connection, or SQLSTATE class <code>08</code>, <code>57P01</code>-<code>57P03</code> or <code>53300</code>. A wrong password, a TLS failure or a missing database ends the wait at once. Expiry exits 75 and does not count toward safe mode. The operator commands (<code>--cluster-skip</code>, <code>--cluster-floor</code>, <code>--compilation-sweep</code>) do not wait. The chart renders it from <code>backend.postgresStartupWaitSeconds</code></td>
+<td>How long start-up keeps retrying a Postgres it cannot reach. 0-600, 0 tries once. Retries run first, 2 s after each failed connect, with a line on standard error per try. Only a transient failure is retried: a refused, reset or timed-out connection, or SQLSTATE class <code>08</code>, <code>57P01</code>-<code>57P03</code> or <code>53300</code>. A wrong password, a TLS failure or a missing database ends the wait at once. Expiry exits with code 75. The operator command <code>--compilation-sweep</code> does not wait. The chart renders it from <code>backend.postgresStartupWaitSeconds</code></td>
 </tr>
 <tr>
 <td><code>Database:CommandTimeoutSeconds</code></td>
 <td><code>30</code></td>
-<td>Command timeout of the EF contexts. The schema migrations at boot and in the migration Job run without a command timeout, so a migration that rebuilds an index on a large table is not cancelled. Range 1-600.</td>
+<td>Command timeout of the EF contexts. The schema migrations at boot run without a command timeout, so a migration that rebuilds an index on a large table is not cancelled. Range 1-600.</td>
 </tr>
 <tr>
 <td><code>Database:Pool:MaxSize</code></td>
@@ -693,17 +651,12 @@ at render time for this reason; a value passed through <code>backend.extraEnv</c
 <tr>
 <td><code>Database:Pool:ConnectionTimeoutSeconds</code></td>
 <td><code>15</code></td>
-<td>How long a caller waits for a pool slot before Npgsql throws. The <a href="#redis-rate-limiting-and-shedding">concurrency limiter</a> should shed load before this triggers</td>
+<td>How long a caller waits for a pool slot before Npgsql throws. The <a href="#rate-limiting-and-shedding">concurrency limiter</a> should shed load before this triggers</td>
 </tr>
 <tr>
 <td><code>Database:ReplicaPool:MaxSize</code></td>
 <td><code>Database:Pool:MaxSize</code></td>
 <td>Pool of the read-replica context, its own pool against the replica host. Used only when <code>ConnectionStrings:ReplicaDatabase</code> is set</td>
-</tr>
-<tr>
-<td><code>Database:ObjectStoragePool:MaxSize</code></td>
-<td><code>8</code></td>
-<td>Connections reserved for object-storage calls, which hold one for the length of a transfer</td>
 </tr>
 <tr>
 <td><code>Database:Provider</code>, <code>Database:TimeseriesSchema</code></td>
@@ -723,19 +676,24 @@ at render time for this reason; a value passed through <code>backend.extraEnv</c
 </tbody>
 </table></div>
 <p><strong>Budget the connections.</strong> Every pool counts against the server's <code>max_connections</code> on every replica: the
-primary pool, the object-storage pool, the optional replica pool, and the cluster library's own pools (four
-bounded by <code>Database:Pool:MaxSize</code> for membership, member writes, acknowledgements and the owned store, a
-renewal pool of 8, a read-index pool of 16, and unpooled applier connections; real use is a handful, but
-budget for the caps). Keep each pool's maximum at most 80 percent of <code>max_connections</code>, less superuser slots,
+primary pool, the optional replica pool, a pool of 4 that only loads the configuration,
+the cluster library's own pools (four
+bounded by <code>Database:Pool:MaxSize</code> for membership, member writes and the owned store, a
+renewal pool of 8, a read-index pool of 16, and a few unpooled connections) and the two pools of the
+<a href="../deployment/#the-cluster-store">cluster store</a>, one for the silo of the backend cluster and one for the plugin
+pools' clusters. Each of those two is capped at 10 when the store is in the application's database; a
+<code>ConnectionStrings:ClusterStore</code> you write is taken as written, with Npgsql's <code>Maximum Pool Size</code> of 100 unless it
+names one. Real use is a handful, but budget for the caps. Keep each pool's maximum at most 80 percent of <code>max_connections</code>, less superuser slots,
 health probes and backup tooling. The Compose stack runs Postgres with <code>max_connections=100</code>; raise it
-together with both pools.</p>
-<p>Migrations run under a distributed initialiser lock, so one replica initialises while the others wait and
-retry. The initialiser refuses to boot on model drift no migration describes. An unknown migration id after the last
-one belongs to a newer release and is tolerated; a replica that migrates nothing and would serve that schema is
-refused (see <a href="../upgrading/">upgrading</a>).</p>
+together with the pools.</p>
+<p>Every start applies the pending migrations and seeds the reference data under a lock, so one replica initialises while
+the others wait. A build that has to migrate starts only when no other replica runs, and a database that is newer than
+the build is refused (see <a href="../upgrading/#the-full-stop">upgrading</a>). The initialiser also refuses model drift no
+migration describes.</p>
 <h2 id="the-cluster-library">The cluster library</h2>
-<p>The <code>Cluster</code> section configures the cluster library, which carries configuration to every replica at every
-replica count (<a href="../running-multiple-replicas/#how-configuration-reaches-every-replica">how configuration reaches every replica</a>).
+<p>The <code>Cluster</code> section configures the cluster library, which tracks the replicas and places exclusive work at every
+replica count (<a href="../running-multiple-replicas/#how-coordination-works">how coordination works</a>). How a saved setting reaches the
+other replicas has no settings (<a href="../running-multiple-replicas/#how-configuration-reaches-every-replica">how configuration reaches every replica</a>).
 The values are fleet-wide: give every replica the same ones, sized for the slowest node. The chart renders
 them from its <code>cluster</code> block as <code>Cluster__*</code> variables; the host sets the defaults of the first three in code,
 because a host started with another content root has no <code>appsettings.json</code>.</p>
@@ -751,46 +709,46 @@ because a host started with another content root has no <code>appsettings.json</
 <tr>
 <td><code>Cluster:ReconcileTimeout</code></td>
 <td><code>00:00:15</code></td>
-<td>One reconciler attempt, a full load included. <code>ApplyStallLimit</code> is twice this, and <code>AckTimeout</code> grows with both</td>
+<td>Leave at the default. It bounds a part of the cluster library Reeve does not use, and only enters the start check described at <code>Cluster:ActionTimeBudget</code></td>
 </tr>
 <tr>
 <td><code>Cluster:ProxyReadTimeout</code></td>
 <td><code>00:02:00</code></td>
-<td>The shortest read timeout of any proxy in front of a replica. Declaring more than the real one lets a committed write be cut off with no <code>202 write_unconfirmed</code></td>
+<td>The shortest read timeout of any proxy in front of a replica. A proxy that reads for less cuts long requests, such as a plugin install, although they complete</td>
 </tr>
 <tr>
 <td><code>Cluster:ActionTimeBudget</code></td>
 <td><code>00:00:55</code></td>
-<td>The longest a writing handler is declared to take; nothing enforces it. <code>ReadIndexTimeout</code> + this + <code>AckTimeout</code> must stay below <code>ProxyReadTimeout</code>, or the host refuses to start. A plugin call passed to its connection-lease holder waits at most this minus 2 s for its answer, so the host refuses to start below 3 s. A plugin uninstall waits at most this, or 30 s when that is shorter, for the live runs that use the plugin's blocks</td>
+<td>The time a request may take to act. Together with waits the cluster library derives from <code>Cluster:ReconcileTimeout</code> it must stay below <code>ProxyReadTimeout</code>, or the host refuses to start. A plugin uninstall waits at most this, or 30 s when that is shorter, for the live runs that use the plugin's blocks</td>
 </tr>
 <tr>
 <td><code>Cluster:LeaseTtl</code>, <code>SafetyMargin</code>, <code>StopBudget</code>, <code>RenewTimeout</code>, <code>RenewInterval</code></td>
 <td>the library's</td>
-<td>Leave at the library's defaults. The termination grace period and <code>Hosting:ShutdownTimeoutSeconds</code> must cover <code>StopBudget</code> + <code>ProxyReadTimeout</code> + 2 x <code>RenewTimeout</code> plus the member-request drain, 5/16 of <code>Hosting:ShutdownTimeoutSeconds</code></td>
+<td>Leave at the library's defaults</td>
 </tr>
 <tr>
 <td><code>Cluster:StatusReportInterval</code></td>
 <td><code>RenewInterval</code></td>
-<td>How often a replica writes its status sections. 3 s to 22.5 s, or the host refuses to start: the replica roster and the plugin roll census count a <code>reeve</code> section only while it is at most 45 s old, and the section reads the plugins' health for up to 2 s</td>
+<td>How often a replica writes the status sections of the cluster library</td>
 </tr>
 <tr>
 <td><code>Cluster:CheckSynchronousReplication</code></td>
 <td><code>true</code></td>
-<td>When the database has a standby and <code>synchronous_standby_names</code> is empty or <code>synchronous_commit</code> is <code>local</code> or <code>off</code>, every replica warns in its log and its <code>replication</code> status section that an acknowledged write may be lost on a failover. Readiness is never affected; <code>false</code> silences the warning</td>
+<td>When the database has a standby and <code>synchronous_standby_names</code> is empty or <code>synchronous_commit</code> is <code>local</code> or <code>off</code>, every replica warns in its log and its <code>replication</code> status section that a committed write may be lost on a failover. Readiness is never affected; <code>false</code> silences the warning</td>
 </tr>
 <tr>
 <td><code>ClusterMutex:TimeToLive</code></td>
 <td><code>00:00:30</code></td>
-<td>Lease of a cluster mutex, and so the bound on how long a crashed holder's key stays taken. <code>TimeToLive</code> minus the cluster <code>SafetyMargin</code> must also be below <a href="../../architecture/plugins/#one-session-per-pool-the-slot-and-the-grace">the pool grace</a>, or the host refuses to start: with the default heartbeat and safety margin a time to live of 33 s or more is refused (<a href="#plugin-pools">why</a>)</td>
+<td>Lease of a cluster mutex, and so the bound on how long a crashed holder's key stays taken.</td>
 </tr>
 <tr>
 <td><code>ClusterMutex:RenewInterval</code></td>
 <td><code>00:00:10</code></td>
-<td>Its renewal cadence. <code>TimeToLive</code> minus the cluster <code>SafetyMargin</code> must allow two renewals, and <code>TimeToLive</code> minus <code>SafetyMargin</code> minus <code>RenewInterval</code> must be at least 12 s, or the host refuses to start (<a href="#plugin-pools">why</a>)</td>
+<td>Its renewal cadence. <code>TimeToLive</code> minus the cluster <code>SafetyMargin</code> must allow two renewals, or the host refuses to start</td>
 </tr>
 </tbody>
 </table></div>
-<h3 id="coordination-and-replica-identity">Coordination and replica identity</h3>
+<h3 id="replica-identity">Replica identity</h3>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -803,44 +761,14 @@ because a host started with another content root has no <code>appsettings.json</
 <tr>
 <td><code>REPLICA_ID</code> (environment variable), then <code>Workflow:Engine:ReplicaId</code></td>
 <td>none, required</td>
-<td>The replica id. Every host, clustered or not, requires one; the same precedence selects it for recovery, the cluster library, workflow state and the plugins' <code>ReplicaId</code>. Every live replica needs a unique id: duplicates overwrite membership and can place a unit on two replicas, and raise <code>cluster.replica_id_conflict</code>. On Kubernetes set it from the pod name, at most 100 characters</td>
-</tr>
-<tr>
-<td><code>Coordination:Clustered</code></td>
-<td>unset (off)</td>
-<td>Enables the coordination only a fleet needs: the Matter bridge's live-state relay and the plugin roll's census; observation replication follows it by default. The host-build comparison, unit kinds, held mutexes, plugin connection leases, MQTT availability leadership and requests between replicas run at every replica count regardless. Set it to <code>true</code> on every replica of a cluster. A clustered backend refuses the Docker workload provider: it will not start while the stored provider is Docker or a live workload is managed on it, and Automatic never selects Docker.</td>
-</tr>
-<tr>
-<td><code>Coordination:HeartbeatInterval</code></td>
-<td><code>00:00:10</code></td>
-<td>How often a clustered replica refreshes its replica-id claim; an unclustered replica checks for live peers every six intervals. Positive</td>
-</tr>
-<tr>
-<td><code>Coordination:PeerGrace</code></td>
-<td><code>00:03:00</code></td>
-<td>How long another replica's cluster lease must keep being renewed before an unclustered node reports it as a peer, and how long a foreign replica-id claim must keep progressing before it raises <code>cluster.replica_id_conflict</code>. Must exceed <code>HeartbeatInterval</code>; a brief rolling-update overlap is not reported</td>
-</tr>
-<tr>
-<td><code>Coordination:MissingReplicaWindow</code></td>
-<td><code>1.00:00:00</code></td>
-<td>How long after it was last seen live a replica still counts as expected to report, so a replica that is restarting or has just stopped shows as missing and holds alert clears. After it, the replica is history on the Cluster tab (<code>N stopped</code>) and alarms nothing. Between 5 minutes and <code>BootStateRetention</code></td>
-</tr>
-<tr>
-<td><code>Coordination:BootStateRetention</code></td>
-<td><code>7.00:00:00</code></td>
-<td>How long a replica that has stopped running keeps its boot-state row (the Cluster tab's history list), counted from the later of its last sign of life and its last boot attempt. Without <code>Coordination:Clustered</code> a replica stamps and expects only itself, yet the maintenance pass still ages every row, so a live peer of a misconfigured multi-replica setup can lose its row; set it. 1-3650 days</td>
+<td>The replica id. Every host requires one; the same precedence selects it for the backend cluster, the cluster library, workflow state and the plugins' <code>ReplicaId</code>. Every live replica needs a unique id: duplicates overwrite membership and can place a unit on two replicas. Nothing detects them; the Cluster tab shows the id twice. On Kubernetes set it from the pod name, at most 100 characters</td>
 </tr>
 </tbody>
 </table></div>
-<h3 id="authenticating-requests-between-replicas">Authenticating requests between replicas</h3>
-<p>Replicas send each other requests over the cluster library's <code>Ask</code> relay in Redis
-(<a href="../running-multiple-replicas/#requests-between-replicas">requests between replicas</a>). Redis is not trusted with
-them: without a key, anyone who can write to Redis can publish a request that makes a replica run any <code>Ask</code> handler,
-and can overwrite the answer a caller returns. With <code>Cluster:Redis:AskAuthenticationKey</code>, every request, answer and
-decline carries an HMAC-SHA256 under that key. A replica runs a handler only for a request that verifies, was issued
-within 30 s of its own clock and has not been seen before, and a caller reports only an answer that verifies. The key
-authenticates; it does not encrypt. Reeve's own requests and answers are additionally sealed with the Data Protection
-key ring.</p>
+<p>The replica and workload alerts are raised and cleared every 30 seconds by the
+<a href="../../reference/alerts/#the-health-pass">health pass</a>, which runs on one replica. Running a fleet is described in <a href="../running-multiple-replicas/">running multiple replicas</a>.</p>
+<h2 id="sessions">Sessions</h2>
+<p>Sign-in sessions are rows in PostgreSQL. See <a href="../../architecture/security/authentication/#sessions">authentication</a>.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -851,86 +779,27 @@ key ring.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>Cluster:Redis:AskAuthenticationKey</code></td>
-<td>none, required</td>
-<td>The shared secret, at least 32 bytes (UTF-8), the same on every replica. Any <a href="#secret-settings-and-their-sources">secret source</a>; <code>openssl rand -hex 32</code> makes one. A serving host without it refuses to start naming the key, and so does one with a shorter key. <code>--migrate-only</code> does not read it</td>
-</tr>
-<tr>
-<td><code>Cluster:Redis:AskAuthenticationPreviousKey</code></td>
-<td>unset</td>
-<td>A key that still verifies but no longer signs, for a rotation. Any secret source, at least 32 bytes, and only beside <code>AskAuthenticationKey</code></td>
-</tr>
-<tr>
-<td><code>Cluster:Redis:AcceptUnauthenticatedAsks</code></td>
-<td><code>false</code></td>
-<td>Also accept unsigned requests and answers, as an earlier release sends them. Only for the rollout that introduces the key; while it is on, the key protects nothing. Refused without a key</td>
-</tr>
-<tr>
-<td><code>Cluster:Redis:AllowNoAskAuthenticationKey</code></td>
-<td><code>false</code></td>
-<td>Run the relay without a key. The start then logs a warning. Only where nothing but the replicas can write to Redis</td>
-</tr>
-</tbody>
-</table></div>
-<p>Development and E2E ship a fixed key in their <code>appsettings</code>; no other environment has one. Compose reads
-<code>secrets/cluster-ask-key</code> and the chart generates a key (see <a href="#cluster-scaling-and-upgrades">Helm</a>).</p>
-<p><strong>Introducing the key on a running fleet.</strong> A replica with a key refuses unsigned requests, and the release before
-this one does not sign. Upgrade with <code>Cluster:Redis:AcceptUnauthenticatedAsks=true</code> (Compose:
-<code>CLUSTER_ACCEPT_UNAUTHENTICATED_ASKS=true</code> in <code>.env</code>; Helm: <code>cluster.ask.acceptUnauthenticated: true</code>), then, once
-every replica runs the new release, roll out again with it off. A single replica, or a full-stop upgrade, needs no
-intermediate step. See <a href="../upgrading/#introducing-the-cluster-ask-key">upgrading</a>.</p>
-<p><strong>Rotating the key.</strong> Three rollouts, each completed on every replica before the next starts, so that each pair of
-replicas verifies what the other signs:</p>
-<ol>
-<li>Put the new key in <code>AskAuthenticationPreviousKey</code>, keeping the old one as <code>AskAuthenticationKey</code>.</li>
-<li>Swap them: the new key becomes <code>AskAuthenticationKey</code> and the old one <code>AskAuthenticationPreviousKey</code>.</li>
-<li>Remove <code>AskAuthenticationPreviousKey</code>.</li>
-</ol>
-<p>A replica that cannot verify a request ignores it, and its caller ends <code>NotTaken</code>, the same as when Redis is down; the
-cluster library logs <code>Ignored an Ask request</code> on the receiving replica. A mismatched key therefore shows as requests
-between replicas that are never taken, not as an error at start.</p>
-<p>The replica-id conflict and workload alerts are raised and cleared every 30 seconds by the single replica
-that owns that kind. Running a fleet is described in <a href="../running-multiple-replicas/">running multiple replicas</a>.</p>
-<h2 id="redis-rate-limiting-and-shedding">Redis, rate limiting and shedding</h2>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Setting</th>
-<th>Default</th>
-<th>Effect</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>Redis:ConnectionString</code></td>
-<td>none (<code>localhost:6379</code> in Development and E2E)</td>
-<td><strong>Required</strong> on every deployment, single replica included: a host without it refuses to start naming the key. It must answer a PING within <code>Redis:StartupWaitSeconds</code>, so an unreachable endpoint aborts start-up rather than degrading. The chart and Compose add <code>abortConnect=false</code>; without it the first failed connect aborts start-up at once, before that wait. <code>--migrate-only</code> does not read it</td>
-</tr>
-<tr>
-<td><code>Redis:Password</code></td>
-<td>unset</td>
-<td>Password, combined with the connection string. Any <a href="#secret-settings-and-their-sources">secret source</a></td>
-</tr>
-<tr>
-<td><code>Redis:StartupWaitSeconds</code></td>
-<td><code>90</code></td>
-<td>How long start-up keeps retrying a Redis that does not answer PING. 0-600, 0 tries once. A try comes about every 7 s, each with a warning. It covers a Redis that restarts or loads its data alongside the backend. Needs <code>abortConnect=false</code>. Not counted against <code>Bootstrap:MaxStartupSeconds</code>. Counted against <code>Hosting:StartupTimeoutSeconds</code>, and refused unless at least 10 s below it</td>
-</tr>
-<tr>
-<td><code>Redis:SessionLifetimeDays</code></td>
+<td><code>Sessions:LifetimeDays</code></td>
 <td><code>30</code></td>
 <td>Server-side session lifetime. Range 1-365.</td>
 </tr>
 <tr>
-<td><code>Redis:SessionSlideIntervalMinutes</code></td>
+<td><code>Sessions:SlideIntervalMinutes</code></td>
 <td><code>60</code></td>
-<td>How often, at most, one replica slides a session's lifetime and re-issues its cookie. Must be below both the session lifetime and the 30-day cookie lifetime, or the host refuses to start. An idle session expires between the lifetime minus this interval and the full lifetime; sign-out takes effect on the next request</td>
+<td>How long after its last extension a session in use has its lifetime extended and its cookie sent again. Must be below both the session lifetime and the 30-day cookie lifetime, or the host refuses to start. An idle session expires between the lifetime minus this interval and the full lifetime</td>
 </tr>
+</tbody>
+</table></div>
+<h2 id="rate-limiting-and-shedding">Rate limiting and shedding</h2>
+<div class="table-wrap"><table>
+<thead>
 <tr>
-<td><code>RateLimiting:KeyPrefix</code></td>
-<td><code>ratelimit</code></td>
-<td>Prefix of the Redis counter keys: <code>{KeyPrefix}:{policy}:{partition}</code>, for example <code>ratelimit:pat-create:{userId}</code>. Every named policy counts in Redis on every topology, so a limit holds across the whole cluster. A request authenticated by a personal access token counts in its own bucket, so a runaway script cannot lock its owner's browser session out</td>
+<th>Setting</th>
+<th>Default</th>
+<th>Effect</th>
 </tr>
+</thead>
+<tbody>
 <tr>
 <td><code>RateLimiting:Auth:PermitLimit</code>, <code>RateLimiting:Auth:WindowSeconds</code></td>
 <td><code>10</code>, <code>60</code></td>
@@ -944,32 +813,18 @@ that owns that kind. Running a fleet is described in <a href="../running-multipl
 <tr>
 <td><code>RateLimiting:Concurrency:MaxConcurrentRequests</code></td>
 <td><code>80</code></td>
-<td>Global back-pressure limiter: with this many API requests in flight, the next answers 429 with <code>Retry-After: 1</code> at once instead of queuing until the database pool times out. Size it around four times <code>Database:Pool:MaxSize</code>. The metrics endpoint, and the health endpoints when the request carries no credential, are exempt, so probes always answer. Long-lived connections do not count: SignalR hubs, the workload gateway, live camera streams and sockets, event clips and the Matter-bridge media stream</td>
+<td>Global back-pressure limiter: with this many API requests in flight, further ones wait in a queue instead of all competing for the database pool. Size it around four times <code>Database:Pool:MaxSize</code>. The metrics endpoint, and the health endpoints when the request carries no credential, are exempt, so probes always answer. Long-lived connections do not count: SignalR hubs, the workload gateway, live camera streams and sockets, event clips and the Matter-bridge media stream</td>
 </tr>
 <tr>
 <td><code>RateLimiting:Concurrency:QueueLimit</code></td>
-<td><code>0</code></td>
-<td>Requests that may queue at saturation; 0 answers 429 immediately</td>
+<td><code>200</code></td>
+<td>Requests that may wait at saturation, so that the clients reconnecting after a restart are not refused. The next one answers 429 with <code>Retry-After: 1</code>; 0 refuses at once</td>
 </tr>
 </tbody>
 </table></div>
 <p>Manual plugin repository sync is limited to ten calls per hour per user, and manual discovery scans to five.
-Sign-in challenges, step-up tokens, OIDC hand-offs, repair flows and widget previews live in Redis at every
-replica count; there is no per-store switch.</p>
-<p>Redis <strong>8.4 or newer</strong> is required, built-in or external: the backend uses <code>EXPIRE ... NX</code>, <code>GETDEL</code>,
-<code>SET ... NX ... GET</code> and the native compare-and-set <code>SET ... IFEQ</code> and <code>DELEX ... IFEQ</code>, and refuses to start
-against an older server. The shipped image is <code>redis:8.12.0-alpine</code>. It must be a standalone instance; Redis
-Cluster is not supported, because the second-factor challenge counts an attempt in a transaction spanning
-two keys that a cluster may place on different shards.</p>
-<p>An external Redis must run <code>maxmemory-policy noeviction</code>; the built-in Redis of Compose and the chart does.
-The cluster library reads the policy at start: a readable policy that is not <code>noeviction</code> (a <code>volatile-*</code> one,
-for example) refuses the start, because the host's Redis claims are granted by a TTL that eviction would end
-early. A Redis not connected at start, or a listed server the check cannot reach, refuses only for fences and
-slots; claims warn and start. An ACL user without <code>INFO</code> can be refused.</p>
-<p>For an authenticated external Redis in Helm, set <code>redis.external.existingSecret</code> to a Secret in the release
-namespace; its <code>password</code> key is used unless <code>redis.external.existingSecretPasswordKey</code> names another.
-Supplying the Secret turns on password authentication in the backend connection string. Leave both
-<code>password</code> and <code>existingSecret</code> empty only when the external Redis accepts unauthenticated connections.</p>
+Sign-in challenges, step-up tokens and OIDC hand-offs live in PostgreSQL at every replica count; there is no per-store
+switch.</p>
 <h3 id="forwarded-headers-and-the-counted-client-address">Forwarded headers and the counted client address</h3>
 <p>Every per-address rate limit (<code>auth</code>, the 2FA and passkey verify doors, the anonymous reset link) and the
 <a href="#authentication">failed-login lock</a> key on the connection's remote address, IPv4 per address and IPv6 per
@@ -1129,6 +984,11 @@ refresh endpoint, so a reload re-authenticates from the cookie and revocation is
 <td>Permits the OIDC back-channel (discovery, signing keys, token endpoint) to connect to a LAN or loopback address, for an on-premises identity provider. Checked at connect; link-local, cloud-metadata and carrier-grade-NAT addresses stay closed</td>
 </tr>
 <tr>
+<td><code>Authentication:Oidc:AdministratorPasswordSignIn</code></td>
+<td><code>false</code></td>
+<td>Lets accounts with the Administrator role sign in with their password while local sign-in is disabled, for the time the identity provider is down. Everybody else is refused as before, single sign-on keeps working, and the attempt limit and the second factor apply. Read at start; every start with it logs a warning and every use writes an audit entry. Remove it once the provider is back (<a href="../troubleshooting/#nobody-can-sign-in-because-the-identity-provider-is-down">nobody can sign in</a>)</td>
+</tr>
+<tr>
 <td><code>Authentication:WebAuthn:RpId</code></td>
 <td>none</td>
 <td>Relying-party identifier, never derived from the request host. A registrable domain or <code>localhost</code>, never an IP address. Empty makes every passkey route answer 503</td>
@@ -1186,10 +1046,10 @@ whether to trust the provider's e-mail claim, and whether to skip Reeve's own se
 signing in through a provider is sent with <code>prompt=login</code>, and the form warns when a provider's settings would
 let an administrator in without a fresh credential. <strong>Role sync from an identity provider is authoritative and
 destructive:</strong> every sync strips the account's roles and re-grants whatever the claim matched, falling back to
-the default household role, so a mistyped claim name demotes every federated user, administrators included, on
-their next sign-in. Only the built-in administrator keeps its Administrator role, so group membership alone
-cannot revoke that role from an identity linked to it; see
-<a href="../../architecture/security/authentication/">authentication</a> for how to revoke it instead.</p>
+the default household role, so a mistyped claim name demotes every federated user, administrators included,
+within minutes: a sync runs at sign-in and again about every five minutes while a session is used. Only
+the built-in administrator keeps its Administrator role, so group membership alone cannot revoke that role from an
+identity linked to it; see <a href="../../architecture/security/authentication/">authentication</a> for how to revoke it instead.</p>
 <p>Failed password sign-ins block the source address, never the account; wrong authenticator codes at sign-in are also counted per account:</p>
 <div class="table-wrap"><table>
 <thead>
@@ -1217,9 +1077,8 @@ cannot revoke that role from an identity linked to it; see
 </tr>
 </tbody>
 </table></div>
-<p>The address count lives in Redis under <code>{RateLimiting:KeyPrefix}:login-failures:{address}</code>, the per-account
-authenticator-code count under <code>{RateLimiting:KeyPrefix}:totp-failures:{userId}</code> (the user id as 32 hex digits,
-no hyphens). Deleting a key clears that block before its window ends. The counted address is the one
+<p>Both counts live in the memory of each replica, so N replicas together allow up to N times as many tries, and a
+restart clears them. The counted address is the one
 <a href="#forwarded-headers-and-the-counted-client-address">forwarded headers</a> resolve.</p>
 <p>Fixed and not configurable: a mid-login second-factor challenge that expires after five minutes and is destroyed
 by five wrong attempts; step-up tokens valid for five minutes and one use, bound to a single purpose; ten
@@ -1236,29 +1095,9 @@ no migration.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>Authorization:Cache:AccessContextTtl</code></td>
-<td><code>00:00:05</code></td>
-<td>How long a replica keeps the cached context of what a user may see and control. The entry is keyed by the access state's version, so this only limits how long a superseded version stays in memory. A revocation reaches a replica when it applies the change, which a write waits for before it is acknowledged. 100 ms to 5 min, or the replica refuses to boot</td>
-</tr>
-<tr>
-<td><code>AdminPermissionRevalidation:Interval</code></td>
-<td><code>00:00:05</code></td>
-<td>How often an open administrative session (a debug session, a live log stream) re-checks that its user still holds the permission it opened with</td>
-</tr>
-<tr>
-<td><code>AdminPermissionRevalidation:RecheckGrace</code></td>
-<td><code>00:00:15</code></td>
-<td>How long a check may keep failing to answer before the session is closed</td>
-</tr>
-<tr>
-<td><code>AdminPermissionRevalidation:CheckTimeout</code></td>
-<td><code>00:00:05</code></td>
-<td>Bound on one check</td>
-</tr>
-<tr>
 <td><code>SignalR:CredentialRevalidation:Interval</code></td>
 <td><code>00:01:00</code></td>
-<td>How often a realtime hub connection re-validates the session or token it was opened with; a revoked one is disconnected</td>
+<td>How often a replica checks the sessions and tokens of its open realtime connections, and the admin groups they are in. A revoked one is disconnected. A check the database does not answer disconnects nothing</td>
 </tr>
 </tbody>
 </table></div>
@@ -1404,11 +1243,6 @@ declares, and containing that is network policy's job.</p>
 <td>OCI registries reached over plain HTTP, such as a registry on your LAN (<code>192.0.2.10:5000</code>, also listed in <code>Repositories:AllowedHosts</code>), written <code>host:port</code>. The registry credential never crosses plain HTTP. It goes only to an HTTPS token realm, and the registry sees only the short-lived token the realm mints. For a plain-HTTP registry, the realm's host must be the registry's own host or be on <code>Repositories:AllowedHosts</code>. Any other realm gets no credential, a Warning names its host, and the registry's 401 stands</td>
 </tr>
 <tr>
-<td><code>Repositories:IndexSyncIntervalHours</code></td>
-<td><code>6</code></td>
-<td>How often repository indexes are synced in the background</td>
-</tr>
-<tr>
 <td><code>Repositories:CompatibilityEnforcement</code></td>
 <td><code>Enforce</code></td>
 <td>Refuses to install or load a plugin, widget or blueprint declaring a host range this backend is outside, checked at install before any bytes are fetched. <code>Warn</code> installs and loads it anyway, audited, for an operator's own install; an update that then cannot hot-reload reports a required backend upgrade, never a restart. Auto-update never takes such a version in either mode and holds the subscription instead</td>
@@ -1469,11 +1303,6 @@ it; on the Manual provider, render the artifacts again and deploy them.
 <td>Entries each in-memory cache of a plugin may hold: one cache per plugin instance and, for a plugin that runs in a pool, one per open scope of a type, each with the full limit. A pooled plugin receives the value with its grant. An entry past the limit is not stored and the cache compacts in the background; the plugin sees a miss, never an error. Refused at start-up below 1</td>
 </tr>
 <tr>
-<td><code>Plugins:SyncIntervalHours</code></td>
-<td><code>6</code></td>
-<td>Background repository sync, run by the one replica that owns <code>plugin-repository-sync</code>, under a per-repository distributed lock shared with the manual sync. It starts 20 s into the tenure, and a replica in safe mode is not offered it</td>
-</tr>
-<tr>
 <td><code>Plugins:MaxReleasesPerRepo</code></td>
 <td><code>50</code></td>
 <td>Releases kept per repository from one sync</td>
@@ -1485,13 +1314,8 @@ it; on the Manual provider, render the artifacts again and deploy them.
 </tr>
 <tr>
 <td><code>Plugins:PluginsDirectory</code></td>
-<td><code>plugins</code></td>
-<td>The bundled plugin directory inside the image, relative to the application</td>
-</tr>
-<tr>
-<td><code>Plugins:CustomPluginsDirectory</code></td>
-<td>unset; <code>/var/lib/reeve/plugins</code> in Compose and the chart</td>
-<td>Persistent install root. Installs go here when it is set, otherwise to the bundled directory; types load from the bundled directory first, then this one. Per-repository directories are made private to the backend user where the file system supports it. A type whose directories sit here with no installation record is refused at boot and its directories deleted; this does not apply when the install root is the image's own directory</td>
+<td>empty</td>
+<td>Directory of development builds. Each plugin directory below it with a <code>reeve-plugin.json</code> is offered without an installation record and wins over the installed plugin of the same type. Leave it empty outside development</td>
 </tr>
 <tr>
 <td><code>Plugins:GitHubToken</code></td>
@@ -1499,44 +1323,14 @@ it; on the Manual provider, render the artifacts again and deploy them.
 <td>Token for the GitHub API, lifting the anonymous limit of 60 requests an hour. A GitHub plugin repository's own credential is used in its place for that repository. Any <a href="#secret-settings-and-their-sources">secret source</a>; never logged or stored</td>
 </tr>
 <tr>
-<td><code>Plugins:TypeCatchUpTimeout</code></td>
-<td><code>00:00:20</code></td>
-<td>How long a request for an installed type this replica has not loaded yet waits for it to load before answering a retryable 503. It covers fetching the artifact, and must stay under the ingress read timeout. A config-flow submit may spend it on top of the step's own timeout. A replica that keeps answering 503 for a type needs a restart; a replica in safe mode loads no plugin types</td>
-</tr>
-<tr>
-<td><code>Plugins:TypeCatchUpRetryDelay</code>, <code>Plugins:TypeCatchUpRetryMaxDelay</code></td>
-<td><code>00:00:15</code>, <code>00:05:00</code></td>
-<td>Backoff of a plugin-type or instance generation whose work failed: the wait doubles from the first value up to the second, until a pass finds nothing left to fix</td>
-</tr>
-<tr>
 <td><code>Plugins:RuntimePublishWindow</code></td>
 <td><code>00:00:00.250</code></td>
 <td>How long the runtime coalesces instance state changes before publishing them</td>
 </tr>
 <tr>
-<td><code>Plugins:InstanceSweepInterval</code></td>
-<td><code>00:01:00</code></td>
-<td>How often each replica re-attempts the start of an enabled instance that is not running here. The sweep requests its starts from each instance's lane and does not wait for them, so a slow start delays neither the sweep nor another instance; each outcome is logged when it ends. It is the floor for a start that failed or was refused, and for an instance a failed restart or reload left stopped; it does not retry a reload that was refused before the instance stopped. A start that met no pool (<code>pool_not_running</code>) is the exception: it is tried at every sweep until the pool is back, started when the pool is published (every publication starts the waiting instances of its pool, also inside the boot), and logged at Information for the first of a stretch of such starts (&quot;Plugin instance … waits for the pool …, which is not connected.&quot;), the later ones at Debug. A start waits for no pool, so each such attempt fails at once while the pool is away; the <code>plugin.pool_not_connected</code> alert is what tells an operator (<a href="../plugin-pools/#what-not-connected-means">plugin pools</a>). 1 s to 1 h</td>
-</tr>
-<tr>
-<td><code>Plugins:InstallLockWaitSeconds</code></td>
-<td><code>120</code></td>
-<td>How long an operator install waits for the cluster-wide identity lock before refusing. An unattended auto-update never waits</td>
-</tr>
-<tr>
-<td><code>Plugins:RetentionLockWaitSeconds</code></td>
-<td><code>120</code></td>
-<td>How long artifact retention waits for writers; when it cannot get the lock it deletes nothing</td>
-</tr>
-<tr>
 <td><code>Plugins:AutoUpdateMaxAttempts</code></td>
 <td><code>3</code></td>
 <td>Rollouts an auto-update stages for one candidate, a rolled-back one included, before parking it for the operator. Values below one read as one</td>
-</tr>
-<tr>
-<td><code>Plugins:AssemblyWatch:IntervalSeconds</code></td>
-<td><code>300</code></td>
-<td>Check interval of the assembly watcher, clamped to at least 10. A file is re-hashed only when its length or timestamp moved, with a full re-hash hourly. The watcher records a difference from the digest taken at load as pending, in memory only; it never reloads on its own, and reload is always operator-approved</td>
 </tr>
 <tr>
 <td><code>Plugins:Diagnostics:CollectTimeoutSeconds</code></td>
@@ -1569,16 +1363,10 @@ structural: a value stored by an older schema version whose field is gone passes
 embedded inside a free-text value is not caught.</p>
 <h3 id="what-the-plugin-host-does-on-its-own">What the plugin host does on its own</h3>
 <ul>
-<li><strong>Artifact retention.</strong> Once an update completes on the whole fleet, the stored artifacts of superseded
-releases are deleted, once per update, because the store is shared. A digest named by any installation record,
-a kept version or another release stays, because a restarting replica downloads the version its record names.</li>
-<li><strong>Boot re-pull.</strong> On a replica whose local plugin storage is empty, every repository-installed artifact that
-has an installation record is pulled again before the on-disk scan. The step never aborts the start: an
-unreachable source is retried later. A record that points at a deleted repository is refused for good; a
-repository added again gets a new id and does not adopt the old record.</li>
-<li><strong>Store reconciliation.</strong> One replica stores missing artifacts in the
-background, not at boot, so readiness does not wait for downloads. An offline source is a normal condition of
-an old install.</li>
+<li><strong>Artifact retention.</strong> Once an update has committed, the stored artifacts of older versions are deleted, except the
+version it replaced and the one before that (<a href="../../reference/plugin-installs/#version-retention">version retention</a>).</li>
+<li><strong>Missing artifacts.</strong> A replica that needs a plugin's files and finds no usable copy in object storage downloads the
+recorded release again and puts the copy back. A source that does not answer never stops a boot.</li>
 </ul>
 <h3 id="plugin-pools">Plugin pools</h3>
 <p>One setting holds for every pool.</p>
@@ -1590,16 +1378,9 @@ an old install.</li>
 <th>Effect</th>
 </tr>
 </thead>
-<tbody>
-<tr>
-<td><code>Plugins:Pools:HeartbeatSeconds</code></td>
-<td><code>5</code></td>
-<td>The heartbeat interval of every pool session: both sides send a heartbeat this often, and the session ends when no whole frame arrives for three intervals. The backend gives the value to the pool in the handshake. A value outside 1 to 30 stops the backend at start with a message that names the key. A pool that has lost its session stays in its grace, 30 s with the default heartbeat; see <a href="../../architecture/plugins/#one-session-per-pool-the-slot-and-the-grace">one session per pool, the slot and the grace</a>. The grace must be longer than <code>ClusterMutex:TimeToLive</code> minus <code>Cluster:SafetyMargin</code>, or the host refuses to start; with the default mutex (30 s, margin 3 s) the usable range is 5 to 30</td>
-</tr>
-</tbody>
 </table></div>
 <h3 id="the-pool-processes">The pool processes</h3>
-<p>Every pool is a Reeve application that the workload provider runs and that dials the backend with the token Reeve
+<p>Every pool is a Reeve application that the workload provider runs and that authenticates to the backend with the token Reeve
 generated for it (<a href="../plugin-pools/#where-reeve-runs-a-pool">where Reeve runs a pool</a>). Its image is the product image
 <code>plugin-pool</code> (<code>Workloads:ProductImages:Components:plugin-pool</code>, <a href="../workloads-configuration/">workloads
 configuration</a>), and of the settings below only <code>Plugins:Pools:EgressProxy</code> concerns where
@@ -1609,7 +1390,7 @@ with the backend is in
 <p>The pool process runs in a container of its own, so its memory is bounded by that container, and a pooled plugin that
 leaks memory ends the pool and not the replica (<a href="../requirements/#sizing">sizing</a>). Every native plugin type placed in a
 pool shares its process, and the process is the unit of isolation: the backend authenticates the pool, not the instance
-or the scope, so one pooled plugin can reach another's tokens, configuration, egress grant and leases, and set its OAuth
+or the scope, so one pooled plugin can reach another's tokens, configuration, egress grant and handles, and set its OAuth
 refresh context (<a href="../../architecture/plugins/#the-pool-process-is-the-unit-of-isolation">why</a>).</p>
 <p>No health check reads the pool process: a replica whose pool is not connected stays ready
 (<a href="../observability/#health-checks">the signals to watch instead</a>).</p>
@@ -1653,13 +1434,11 @@ and a port the system chooses cannot be published; the port 0 is accepted for th
 <code>ListenAddress</code>. A partial section, an address that is not a literal, a port outside its range or a host that is neither
 a name nor a literal stops the backend at start with a message that names the key. When the listener cannot be bound
 (the address is not one of this host, or the port is in use) the start of the host fails with one message that names
-<code>Plugins:Pools:EgressProxy:ListenAddress</code>, <code>Plugins:Pools:EgressProxy:Port</code>, the address and the socket error, and
-counts as a failed boot toward safe mode. The options are read once, so a change needs a restart. Without the section, a
+<code>Plugins:Pools:EgressProxy:ListenAddress</code>, <code>Plugins:Pools:EgressProxy:Port</code>, the address and the socket error. The options are read once, so a change needs a restart. Without the section, a
 pool gets no proxy: a plugin of a pool that holds <code>http.outbound</code> fails its start with <code>egress_proxy_not_configured</code>;
 the backend's log and the instance's health show the text, which names the section, and not the code (<a href="../troubleshooting/#a-pool-or-assignment-refusal">what to
 do</a>); the request that assigns such a type to the pool is refused with
-the same code before anything changes. In
-safe mode the listener is not started. A clustered host takes the section on every replica, each advertising its own
+the same code before anything changes. A multi-replica host takes the section on every replica, each advertising its own
 address. The listener has no authentication of its own beyond the per-binding password, so the port must be reachable
 from the pools' network only. The hop is not encrypted: the binding's credentials, every destination host name and port
 and the whole request and answer of a plain-HTTP target cross it in clear, and TLS on the pool's gateway URL does not
@@ -1671,25 +1450,15 @@ services and the gated facades its grant holds, including object storage, the de
 whatever the grant and, when the grant holds <code>http.outbound</code>, the vended HTTP client, whose requests go through the
 backend's proxy (<a href="../../architecture/security/network-egress/#egress-of-a-pooled-plugin">egress of a pooled plugin</a>). It
 also has <code>IOutputPluginLocator</code>, which the pool answers from its own instances, and <code>IPluginConnectionOwnership</code>, which
-needs no grant and whose lease the backend holds. The driver, output, notification, peer call, view, navigation,
+needs no grant and which the pool answers itself. The driver, output, notification, peer call, view, navigation,
 diagnostics, source removal, discovery, onboarding, HTTP endpoint, camera media origin, camera plane ingest, WebRTC
-source, adapter telemetry ingest, adapter data frame ingest, adapter observation, observation checkpoint and drain
-capabilities, its flows, and the workflow blocks, workflow triggers and alert subscribers of its manifest are carried. A
-native plugin needs a <code>reeve-plugin.json</code> with a <code>declared</code> section; the backend registers the type, its blocks, trigger
-types and alert subscribers from that section when it starts, whether or not the pool process is up.</p>
-<p><strong>Connection leases of pooled plugins.</strong> A pooled plugin's connection lease is held by the backend and checked by the
-pool every 5 s and a check can wait its whole 5 s deadline, so the mutex must still be valid for at least 12 s after a
-renewal interval (the check interval, the check deadline and 2 s of margin). The host refuses to start, when
-<code>ClusterMutex:TimeToLive</code> minus the cluster <code>SafetyMargin</code> minus <code>ClusterMutex:RenewInterval</code> is below that, whether or
-not a plugin is installed, with <code>ClusterMutex leaves {seconds} s of validity after a renewal interval; pooled plugins check their connection leases every 5 s and need at least 12 s.</code> The defaults leave 17 s. The host also refuses to
-start, with every pool configuration, when <code>ClusterMutex:TimeToLive</code>
-minus <code>SafetyMargin</code> is not below <a href="../../architecture/plugins/#one-session-per-pool-the-slot-and-the-grace">the pool grace</a>: the backend frees the
-leases of a pool at the end of that grace without knowing whether its process has exited, and a pool
-treats a lease as valid for at most that validity. The refusal says <code>A pool's grace is {seconds} s (3 × Plugins:Pools:HeartbeatSeconds + 15 s) and ClusterMutex gives a holder {seconds} s (ClusterMutex:TimeToLive minus Cluster:SafetyMargin); the grace must be the longer one. Raise Plugins:Pools:HeartbeatSeconds or lower ClusterMutex:TimeToLive.</code> With the defaults the grace is 30 s
-and the validity 27 s. A pool that does not
-acknowledge a lost lease within 2 s is abandoned: its session ends and every instance in it restarts. The backend logs
-at Warning <code>The pool did not acknowledge that a connection lease of the plugin instance &lt;id&gt; is lost; its replica is abandoned.</code> and at Error <code>Pool &lt;id&gt; replica &lt;id&gt; is abandoned: it did not acknowledge a lost connection lease</code>. The
-pool's leases are released when no check from the pool has listed them for <code>ClusterMutex:TimeToLive</code>.</p>
+source, adapter telemetry ingest, adapter data frame ingest and drain
+capabilities, its flows, and the workflow blocks and alert subscribers of its manifest are carried. A
+native plugin needs a <code>reeve-plugin.json</code> with a <code>declared</code> section; the backend registers the type, its blocks and
+alert subscribers from that section when it starts, whether or not the pool process is up.</p>
+<p><strong>Connection leases of pooled plugins.</strong> A pooled plugin's connection lease is granted by the pool for as long as the
+instance's run lasts and takes no cluster mutex, so no setting governs it (<a href="../../architecture/plugins/#a-pooled-plugins-connection-lease-is-answered-in-the-pool">a pooled plugin's connection
+lease</a>).</p>
 <h3 id="plugin-configuration-flows">Plugin configuration flows</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -1703,17 +1472,7 @@ pool's leases are released when no check from the pool has listed them for <code
 <tr>
 <td><code>ConfigFlow:TtlSeconds</code></td>
 <td><code>1800</code></td>
-<td>Lifetime of an open configuration flow. Flow state lives in Redis; a Redis that is down fails flows quickly instead of holding requests. Range 60-86400.</td>
-</tr>
-<tr>
-<td><code>ConfigFlow:ExpiryBackstopSeconds</code></td>
-<td><code>3600</code></td>
-<td>Extra time flow state is kept after its deadline. Range 60-86400.</td>
-</tr>
-<tr>
-<td><code>ConfigFlow:MaxConcurrentPerUser</code></td>
-<td><code>5</code></td>
-<td>Open flows per user. Range 1-100.</td>
+<td>Lifetime of an open configuration, options or action flow after its last step. Flow state lives in the memory of one replica and ends with it. Range 60-86400.</td>
 </tr>
 <tr>
 <td><code>ConfigFlow:SubmitTimeoutMs</code></td>
@@ -1731,16 +1490,6 @@ pool's leases are released when no check from the pool has listed them for <code
 <td>Bound on the plugin's end-of-flow hook. Range 100-60000.</td>
 </tr>
 <tr>
-<td><code>ConfigFlow:ReconciliationIntervalSeconds</code></td>
-<td><code>60</code></td>
-<td>How often abandoned flows are reconciled. Range 10-3600.</td>
-</tr>
-<tr>
-<td><code>ConfigFlow:SweepBatchSize</code></td>
-<td><code>200</code></td>
-<td>Overdue flows the reconciliation sweep ends per pass. Range 1-10000.</td>
-</tr>
-<tr>
 <td><code>Plugins:OAuth:PublicBaseUrl</code></td>
 <td>unset</td>
 <td>The external URL OAuth-based flows build their redirect address from. Behind a proxy it must be the external URL. Set up an OAuth plugin from the web app opened on this same origin: the callback page announces completion only to its own origin</td>
@@ -1748,22 +1497,12 @@ pool's leases are released when no check from the pool has listed them for <code
 <tr>
 <td><code>Plugins:OAuth:StateTtlSeconds</code></td>
 <td><code>900</code></td>
-<td>Lifetime of an OAuth hand-off</td>
+<td>Lifetime of an OAuth hand-off, which is stored encrypted in PostgreSQL</td>
 </tr>
 <tr>
 <td><code>Plugins:OAuth:RefreshAheadSeconds</code></td>
 <td><code>300</code></td>
-<td>How long before expiry a plugin's OAuth token is refreshed</td>
-</tr>
-<tr>
-<td><code>Plugins:OAuth:MaxTransientRefreshFailures</code></td>
-<td><code>3</code></td>
-<td>Transient refresh failures tolerated before the connection is marked broken</td>
-</tr>
-<tr>
-<td><code>Plugins:OAuth:MinSecondsBetweenRefreshAttempts</code></td>
-<td><code>60</code></td>
-<td>Minimum gap between refresh attempts</td>
+<td>How long before expiry a plugin's OAuth token is refreshed when the plugin asks for it</td>
 </tr>
 <tr>
 <td><code>Plugins:OAuth:AllowNonPkcePluginTypes__&lt;n&gt;</code></td>
@@ -1783,19 +1522,9 @@ pool's leases are released when no check from the pool has listed them for <code
 </thead>
 <tbody>
 <tr>
-<td><code>Blueprints:SyncIntervalHours</code></td>
-<td><code>6</code></td>
-<td>Background blueprint repository sync</td>
-</tr>
-<tr>
 <td><code>Blueprints:MaxManifestSizeBytes</code></td>
 <td><code>2097152</code></td>
 <td>Largest blueprint manifest accepted</td>
-</tr>
-<tr>
-<td><code>Blueprints:ValidationHourOfDay</code></td>
-<td><code>3</code></td>
-<td>Hour of the daily re-validation of installed blueprints</td>
 </tr>
 <tr>
 <td><code>Blueprints:Marketplace:KeepLastVersions</code></td>
@@ -1813,11 +1542,6 @@ pool's leases are released when no check from the pool has listed them for <code
 <td>Window of the recent-updates view</td>
 </tr>
 <tr>
-<td><code>Widgets:SyncIntervalHours</code></td>
-<td><code>6</code></td>
-<td>Background widget repository sync</td>
-</tr>
-<tr>
 <td><code>Widgets:GalleryPageSize</code></td>
 <td><code>30</code></td>
 <td>Page size of the widget gallery. Range 1-200.</td>
@@ -1825,12 +1549,7 @@ pool's leases are released when no check from the pool has listed them for <code
 <tr>
 <td><code>Widgets:PreviewSessionTtlMinutes</code></td>
 <td><code>15</code></td>
-<td>Lifetime of a widget preview session (stored in Redis). Range 1-120.</td>
-</tr>
-<tr>
-<td><code>Widgets:MaxPreviewSessionsPerUser</code></td>
-<td><code>5</code></td>
-<td>Open preview sessions per user. Range 1-50.</td>
+<td>Lifetime of a widget preview session (stored in PostgreSQL). Range 1-120.</td>
 </tr>
 </tbody>
 </table></div>
@@ -1847,7 +1566,7 @@ pool's leases are released when no check from the pool has listed them for <code
 <tr>
 <td><code>Bootstrap:DemoMode:Enabled</code></td>
 <td><code>false</code></td>
-<td>Seeds demo content on start: exactly one replica seeds, under a boot lock, retrying with backoff so a slow simulator does not leave the home empty. Demo workflows are owned by the built-in administrator</td>
+<td>Starts one demo-content run for the installation when a replica starts and the last run did not succeed. A run that fails is started again by the next start of a replica or in the Home settings. Demo workflows are owned by the built-in administrator</td>
 </tr>
 <tr>
 <td><code>VIRTUAL_DEVICES_BASE_URL</code></td>
@@ -1864,11 +1583,11 @@ pool's leases are released when no check from the pool has listed them for <code
 <p>First-run onboarding can install the virtual-devices plugin and seed demo content. The seeder runs as the built-in
 administrator, installs the latest non-yanked release, and runs the provider's workload preflight first, so a
 workload that cannot come up (a missing StorageClass whose volume would never bind, for example) is refused with a
-reason instead of being left Pending. Every step can be resumed: demo runs are durable cluster commands that
-survive the request and a change of owner. A simulator call is bounded, so a network policy that drops traffic
+reason instead of being left Pending. The run goes on after the request that started it. The stop of its replica
+fails it, and a new run reuses what the last one left. A simulator call is bounded, so a network policy that drops traffic
 fails the step instead of holding it, and a failure returns a reason and never crashes start-up.</p>
 <h2 id="workloads">Workloads</h2>
-<p>The settings of the workload gateway, the orchestrator, the plugin roll and observation replication are on the
+<p>The settings of the workload gateway and the orchestrator are on the
 <a href="../workloads-configuration/">workloads configuration</a> page.</p>
 <h2 id="discovery">Discovery</h2>
 <div class="table-wrap"><table>
@@ -1883,7 +1602,7 @@ fails the step instead of holding it, and a failure returns a reason and never c
 <tr>
 <td><code>Discovery:IntervalSeconds</code></td>
 <td><code>300</code></td>
-<td>Sweep cadence</td>
+<td>How often the step <code>discovery-scan</code> scans</td>
 </tr>
 <tr>
 <td><code>Discovery:CandidateTtlMinutes</code></td>
@@ -1914,8 +1633,8 @@ dropped from the stored record and the audit trail alike. Multicast discovery wo
 devices' layer-2 segment: it does not traverse a pod-network overlay, and multicast-typed candidates are refused from
 a remote forwarder.</p>
 <h2 id="onboarding">Onboarding</h2>
-<p>Device onboarding sessions are stored in the database and shared by every replica; one replica runs their
-maintenance sweeps.</p>
+<p>Device onboarding sessions are stored in the database and shared by every replica. The step <code>onboarding-sessions</code> ends
+expired ones, once in the home.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -1949,11 +1668,6 @@ maintenance sweeps.</p>
 <td><code>Onboarding:Session:TerminalRetentionMinutes</code></td>
 <td><code>10080</code></td>
 <td>How long finished sessions are kept</td>
-</tr>
-<tr>
-<td><code>Onboarding:Session:SweepIntervalSeconds</code></td>
-<td><code>60</code></td>
-<td>Cadence of the maintenance sweeps</td>
 </tr>
 <tr>
 <td><code>Onboarding:Service:ProviderContextTimeout</code></td>
@@ -2010,15 +1724,15 @@ stores them in the database. The active provider is chosen and switched on the s
 <p>New alerts can be sent through notification-sink plugin instances (mail, chat or similar). This is a household
 setting stored in the database, not a configuration key, and it is shared by every replica.</p>
 <ol>
-<li>Install and configure a notification plugin; its instance must be running.</li>
+<li>Install and configure a notification plugin and start its instance once.</li>
 <li>Sign in with <code>home.manage</code> and open System status, then Alerts. The Delivery box shows &quot;Off&quot; until a sink is
 selected. Open it, choose the lowest severity (Warning, Error or Critical; Error by default), tick the sinks and
 save. Each save writes an <code>alerts.delivery_changed</code> audit entry.</li>
 <li>Only alerts raised after the save are sent. Standing alerts are not sent when delivery is turned on or the
 threshold is lowered.</li>
 </ol>
-<p>One replica sends, the owner of the <code>alert-delivery</code> kind, so a selected sink must run on it; a sink that does not run
-there is retried and then fails. Delivery rows are kept seven days after they complete. See
+<p>Every replica sends. A sink that fails or is not running is tried again for 24 hours. Delivery rows are kept seven days
+after they complete. See
 <a href="../troubleshooting/">troubleshooting</a> when notifications do not arrive, and <a href="../../reference/alerts/">alerts</a> for the
 alert catalogue.</p>
 <h2 id="history-and-retention">History and retention</h2>
@@ -2064,7 +1778,7 @@ alert catalogue.</p>
 <tr>
 <td><code>DeviceIngest:RealtimeProcessQueueByteBudget</code></td>
 <td>64 MiB</td>
-<td>Bytes queued in the whole process by realtime pushes, separate from the state budget so a slow backplane can only evict pushes</td>
+<td>Bytes queued in the whole process by realtime pushes, separate from the state budget so slow sends can only evict pushes</td>
 </tr>
 <tr>
 <td><code>DeviceIngest:QueueItemOverheadBytes</code></td>
@@ -2077,19 +1791,9 @@ alert catalogue.</p>
 <td>Above zero, at most a day. A reading is stored under the device's own timestamp only when that lies this close to the moment it was received, in either direction, and is no further than this behind the series' latest stored reading. Otherwise it is stored under the receive time. The same window bounds how current device state is ordered and how far ahead of receipt a device time can keep state fresh. A wider window keeps more readings at their true time but lets a skewed bridge clock move rows into another billing period</td>
 </tr>
 <tr>
-<td><code>TelemetryIngest:CopyDedupWindow</code></td>
-<td><code>00:00:03</code></td>
-<td>Above zero, at most a minute. Applies at every replica count. How long an untimed reading claim is kept, so another replica hearing the same message does not store it again. A repeat in the holder's own stream stays eligible to store</td>
-</tr>
-<tr>
-<td><code>TelemetryIngest:CopyClaimCommitWindow</code></td>
-<td><code>00:00:30</code></td>
-<td>Above the dedup window, at most an hour. How long a claim is held while its batch commits; after the commit it expires at <code>CopyDedupWindow</code> from the reading time. A process killed mid-batch holds its claim this long</td>
-</tr>
-<tr>
 <td><code>Audit:RetentionDays</code></td>
 <td><code>365</code></td>
-<td>1-3650. Enforced by a daily bulk delete, starting at boot</td>
+<td>1-3650. Enforced by the daily step <code>audit-retention</code>, which also runs after every start</td>
 </tr>
 <tr>
 <td><code>Alerts:Retention</code></td>
@@ -2119,7 +1823,7 @@ alert catalogue.</p>
 <tr>
 <td><code>DeviceModel:ErrorBackoff</code></td>
 <td><code>00:00:05</code></td>
-<td>Delay before retrying a failed worker or retention iteration; the worker doubles it on each consecutive failure up to 30 s and keeps retrying</td>
+<td>Delay before retrying a failed worker iteration; the worker doubles it on each consecutive failure up to 30 s and keeps retrying</td>
 </tr>
 <tr>
 <td><code>Workflow:Retention:MaxVersionsPerWorkflow</code></td>
@@ -2159,7 +1863,7 @@ alert catalogue.</p>
 <tr>
 <td><code>Debug:SnapshotRetentionDays</code></td>
 <td><code>7</code></td>
-<td>1-365. How long a workflow debug session and its snapshots survive</td>
+<td>1-365. No effect: debug sessions live in memory (<a href="#workflow-debug-sessions">workflow debug sessions</a>)</td>
 </tr>
 <tr>
 <td><code>Debug:OrphanedSessionTimeoutSeconds</code></td>
@@ -2175,8 +1879,7 @@ alert catalogue.</p>
 </table></div>
 <p><strong>The analytics retention settings are descriptive only.</strong> Nothing at runtime reads them; the database job enforces
 retention. Change the policy in the database <em>and</em> the setting, or the configuration file misleads the next
-operator. Several history tables ship with no retention policy at all (integration events, user locations, webhook
-invocations) and grow until you add one.</p>
+operator. Every history table and its policy is listed in <a href="../../architecture/data/#time-series-storage">time-series storage</a>.</p>
 <h3 id="workflow-version-history">Workflow version history</h3>
 <p><code>Workflow:Retention</code> governs the superseded versions behind a workflow's version history, swept daily. The current
 version, the draft, and any version a run still points at are never candidates; deleting the last would cascade that
@@ -2186,10 +1889,8 @@ the age goes even if it is among the newest kept.</p>
 the nearest bound. A <code>0</code> reaching the count would otherwise make every superseded version a candidate, and a <code>0</code> or
 negative day count would put the cutoff at or beyond now and delete versions that have not aged at all.</p>
 <h3 id="workflow-debug-sessions">Workflow debug sessions</h3>
-<p><code>Debug:SnapshotRetentionDays</code> governs how long a debug session's row and its snapshot blobs survive, swept hourly.
-Status is not part of the rule: a session abandoned mid-debug never reaches a terminal one, and a status-filtered
-sweep would keep it, its snapshots and its blobs forever. Reeve validates this one at start-up, so a value outside the
-range stops the host. The workflow library's sweep clamps it as well, for hosts that configure the library directly.</p>
+<p>A debug session and its newest 50 snapshots live in memory for 24 hours after the last use and are lost with their
+replica. <code>Debug:SnapshotRetentionDays</code> has no effect; a value outside its range still stops the host at start-up.</p>
 <h3 id="automation-run-history">Automation run history</h3>
 <p><code>Workflow:ExecutionHistory</code> covers everything one run leaves behind: the execution log, its log entries, its
 <code>execution_node_log</code> node steps, its wait-block suspensions, and the terminal <code>workflow_executions_state</code> row.
@@ -2197,8 +1898,7 @@ Deleting the log cascades to the rest, so one retention setting governs all five
 <p>Only <em>finished</em> runs are eligible. A run still executing, and a state row still Pending, Running, Sleeping or
 Suspended, is live engine state, not history, so age alone never makes it a candidate; a run suspended on a wait
 block survives however long it waits. The sweep is gated on a cluster mutex, so exactly one replica performs it per
-tick. Debug sessions are swept on their own, tighter clock: their snapshots carry full variable state into object
-storage and cost far more per run than a log row.</p>
+tick.</p>
 <h2 id="automations">Automations</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -2217,32 +1917,32 @@ storage and cost far more per run than a log row.</p>
 <tr>
 <td><code>Workflow:Engine:ResumeIntervalSeconds</code></td>
 <td><code>30</code></td>
-<td>How often every replica's recovery sweep scans for runs a dead replica left behind. The claim is a compare-and-swap, so a row two sweeps see is taken by one. 1-3600</td>
+<td>1-3600. No effect</td>
 </tr>
 <tr>
 <td><code>Workflow:Engine:RefusedReplayGiveUpAfterSeconds</code></td>
 <td><code>3600</code></td>
-<td>Age, counted from the run's start, past which recovery stops retrying a replay that admission refuses (for example because a peer holds a <code>Single</code> workflow's place). A younger refused run returns to the next scan, about every five minutes. An older one ends <code>Failed</code> with <code>not_admitted</code>. A run already older than this when its replica dies gets exactly one admission attempt. In safe mode a replay is never given up. 60-86400</td>
+<td>How long the <a href="../../architecture/cluster/#the-workflow-run-grain">workflow run grain</a> waits for an unavailable block before it ends a run <code>machine_block_not_registered</code>. 60-86400</td>
+</tr>
+<tr>
+<td><code>Workflow:Engine:RunImageWarningBytes</code></td>
+<td><code>1048576</code></td>
+<td>A run image larger than this is logged as a Warning, once per activation of the <a href="../../architecture/cluster/#the-workflow-run-grain">workflow run grain</a>. 65536-1073741824</td>
 </tr>
 <tr>
 <td><code>Workflow:Engine:ResumeMaxBatch</code></td>
 <td><code>50</code></td>
-<td>Rows claimed per sweep. 1-1000</td>
+<td>1-1000. No effect</td>
 </tr>
 <tr>
 <td><code>Workflow:Engine:CancellationPollSeconds</code></td>
 <td><code>5</code></td>
-<td>How often a sleeping <code>WaitForDuration</code> wakes to notice it was cancelled and renew its row. 1-3600</td>
-</tr>
-<tr>
-<td><code>Workflow:Engine:FireDedupWindowSeconds</code></td>
-<td><code>5</code></td>
-<td>How long one physical event's fire stays claimed across replicas, long enough for every replica's copy of the event to arrive. A longer window lets a peer's repeat go unrun for longer when the claiming replica missed it, and swallows an identical repeat of a plugin trigger's fire. 1-300</td>
+<td>1-3600. No effect</td>
 </tr>
 <tr>
 <td><code>Workflow:Engine:AuditTransitions</code></td>
 <td><code>false</code></td>
-<td>Audits every state transition. Debugging only: high-throughput automations produce enormous volume</td>
+<td>No effect</td>
 </tr>
 <tr>
 <td><code>Workflow:Engine:ContainerTimeoutSeconds</code></td>
@@ -2252,7 +1952,7 @@ storage and cost far more per run than a log row.</p>
 <tr>
 <td><code>Workflow:Engine:DurableSleepParkWhenAtLeastSeconds</code></td>
 <td><code>30</code></td>
-<td>A <code>WaitForDuration</code> at least this long parks its run as a suspension row instead of holding it in memory. Empty disables it, <code>0</code> is rejected. Only a root-canvas sleep on a <code>Single</code> or <code>Restart</code> automation parks, and only when the run has no recorded debug log, no execution timeout, no multi-attempt retry policy and a payload under the suspension cap. Keep it the same on every replica. To disable it safely, set it to <code>86400</code>, wait until no parked sleep is left, then set it empty. 1-86400 when set</td>
+<td>1-86400 or empty. No effect: every <code>WaitForDuration</code> parks its run</td>
 </tr>
 <tr>
 <td><code>Workflow:Engine:RetryOnlyIdempotentBlocks</code></td>
@@ -2272,7 +1972,7 @@ storage and cost far more per run than a log row.</p>
 <tr>
 <td><code>Workflow:WaitPollIntervalSeconds</code></td>
 <td><code>5</code></td>
-<td>How often the workflow library's waker looks at every parked row: a <code>WaitTemplate</code> is evaluated and a passed deadline is noticed on this cadence, one cadence for every parked template; a block's <code>PollIntervalSecondsOverride</code> is not read. 5-3600</td>
+<td>How often a parked <code>WaitTemplate</code> is evaluated again; a block's <code>PollIntervalSecondsOverride</code> is not read. 5-3600</td>
 </tr>
 <tr>
 <td><code>Workflow:JournalReconcileIntervalSeconds</code></td>
@@ -2288,21 +1988,6 @@ storage and cost far more per run than a log row.</p>
 <td><code>Workflow:JournalReconcileMaxBatch</code></td>
 <td><code>200</code></td>
 <td>1-5000. Most entries one pass closes; the rest wait for the next pass</td>
-</tr>
-<tr>
-<td><code>Automations:TriggerRuns:MaxConcurrent</code></td>
-<td><code>32</code></td>
-<td>Trigger-started runs executing at once on one replica, across all automations. Eligible <code>WaitForDuration</code> sleeps of at least the parking threshold release their slot; shorter or ineligible sleeps keep it until wake. With every slot taken, every other automation waits. Runs are mostly I/O, so a generous value costs little. 1-256</td>
-</tr>
-<tr>
-<td><code>Automations:TriggerRuns:AdmissionOrderWaitSeconds</code></td>
-<td><code>30</code></td>
-<td>How long a fire's run waits for the earlier fire of the same automation to be admitted, so that two fires reach the engine in the order they were queued. Past the window, or if the run queue is full, the run is admitted out of order, counted in <code>reeve_trigger_runs_unordered_total</code> and named in a throttled warning. The window is per fire. 1-300</td>
-</tr>
-<tr>
-<td><code>Automations:TriggerRuns:QueueCapacity</code></td>
-<td><code>1000</code></td>
-<td>Fires waiting on one replica, per lane: fires whose waiters are still being notified, and runs waiting for a slot. When a lane is full the newest fire is dropped, logged and counted in <code>reeve_trigger_runs_dropped_total</code> with its <code>reason</code>. 1-1000000</td>
 </tr>
 <tr>
 <td><code>Automations:Freshness:StaleTtlSeconds</code></td>
@@ -2342,7 +2027,7 @@ storage and cost far more per run than a log row.</p>
 <tr>
 <td><code>Helpers:TimeTickIntervalSeconds</code></td>
 <td><code>60</code></td>
-<td>How often the owning replica re-evaluates helpers that read <code>${now.*}</code>; 0 or less disables the tick</td>
+<td>How often the automation clock, which runs on one replica, re-evaluates helpers that read <code>${now.*}</code>; 0 or less disables the tick</td>
 </tr>
 </tbody>
 </table></div>
@@ -2350,7 +2035,9 @@ storage and cost far more per run than a log row.</p>
 without a restart; a missing or unknown time-zone id falls back to UTC with a warning. The sun trigger needs the home's
 coordinates: while the home has no location (<code>latitude</code> and <code>longitude</code> are <code>null</code>) the trigger waits, never computed
 for the wrong place, and it plans again as soon as the home settings change; System status shows <code>home.location_missing</code>
-meanwhile.</p>
+meanwhile. A schedule that could not start on time runs up to 10 minutes late, and a later one raises
+<code>automation.schedule_missed</code>. That limit is not a setting
+(<a href="../../reference/automation-and-workflows/#schedules-and-missed-occurrences">schedules</a>).</p>
 <p><code>workflows.scripting</code> compiles and runs arbitrary code in the <code>csharp-script</code> plugin's pool, with the plugin's own
 grants and the workflow owner's permissions through the script host, and is granted to administrators alone. <strong>Treat it as equivalent to deploy access on the host.</strong> In-process sandboxing is not possible;
 the privilege level is the control. The automation model is in
@@ -2376,11 +2063,6 @@ the privilege level is the control. The automation model is in
 <td><code>OpenTelemetry:MetricsEndpoint</code></td>
 <td>empty</td>
 <td>OTLP endpoint for metrics. Empty turns OTLP metric export off</td>
-</tr>
-<tr>
-<td><code>OpenTelemetry:EnableRedisInstrumentation</code></td>
-<td><code>false</code></td>
-<td>Adds a span per Redis command</td>
 </tr>
 <tr>
 <td><code>OpenTelemetry:MetricCardinalityLimit</code></td>
@@ -2498,16 +2180,6 @@ they worked.</p>
 <td>1-300. The cadence a starting phone is told to heartbeat at</td>
 </tr>
 <tr>
-<td><code>BabyMonitor:EvaluatorTickMilliseconds</code></td>
-<td><code>1000</code></td>
-<td>200-2000. How often the owning replica evaluates every profile</td>
-</tr>
-<tr>
-<td><code>BabyMonitor:ProfileRefreshSeconds</code></td>
-<td><code>5</code></td>
-<td>1-300. How often the evaluator reloads profiles from the database; a profile edit takes effect within this</td>
-</tr>
-<tr>
 <td><code>BabyMonitor:HealthFailingSeconds</code></td>
 <td><code>60</code></td>
 <td>2-600. How long a camera must fail before the profile lists a fault in <code>State.Health</code>; clearing takes half of it. Lowering it trades false alarms for speed</td>
@@ -2515,12 +2187,12 @@ they worked.</p>
 <tr>
 <td><code>BabyMonitor:PictureProbeIntervalSeconds</code></td>
 <td><code>30</code></td>
-<td>5-300. How often the owning replica checks each watched camera's picture; a picture run is broken by a silence of 2.5 times this</td>
+<td>5-300. How often each watched camera's picture is checked; a picture run is broken by a silence of 2.5 times this</td>
 </tr>
 <tr>
 <td><code>BabyMonitor:PictureProbeWarmupSeconds</code></td>
 <td><code>180</code></td>
-<td>0-86400. How long after the probe starts, or after a camera's plugin is re-enabled, a plugin that is not running is not counted as a fault</td>
+<td>0-86400. How long after a replica starts, or after a camera's plugin is re-enabled, a plugin that is not running is not counted as a fault</td>
 </tr>
 <tr>
 <td><code>BabyMonitor:CameraIndexRefreshSeconds</code></td>
@@ -2564,7 +2236,7 @@ short link loss, and after turning it off they are told once that the operator t
 <p>Reeve ships no MQTT broker and the host has no MQTT client, so it has no broker settings. An MQTT plugin connects
 with its own client to the broker named in its instance's configuration, which the operator runs; any MQTT 3.1.1 or 5
 broker works. The plugin derives its client id from the replica id
-(<a href="#coordination-and-replica-identity">coordination</a>). The connection is the plugin's own socket, so the plugin egress
+(<a href="#replica-identity">replica identity</a>). The connection is the plugin's own socket, so the plugin egress
 host list and address check do not apply to it.</p>
 <h2 id="the-matter-bridge">The Matter bridge</h2>
 <p>The Matter bridge is a separate container that exposes Reeve's devices to Apple Home, Google Home, Amazon Alexa
@@ -2587,12 +2259,12 @@ its default.</p>
 <tr>
 <td><code>MaxViewersPerCamera</code></td>
 <td><code>3</code></td>
-<td>Concurrent live viewers per camera. A distributed slot limiter on PostgreSQL: slots expire 30 seconds after the last renewal, and a live viewer renews every 10 seconds. The limiter admits rather than refuses when the database is unavailable</td>
+<td>Concurrent live viewers per camera on one replica. Each replica counts its own viewers, so three replicas together admit three times this number</td>
 </tr>
 <tr>
 <td><code>MaxEventMediaPerCamera</code></td>
 <td><code>4</code></td>
-<td>Concurrent event media (clips) per camera. A budget of its own, never the viewer one: a clip is exempt from the API concurrency limiter, so this budget is what bounds it. Same limiter and same behaviour when the database is down</td>
+<td>Concurrent event media (clips) per camera. A budget of its own, never the viewer one: a clip is exempt from the API concurrency limiter, so this budget is what bounds it. Counted per replica as well</td>
 </tr>
 <tr>
 <td><code>SnapshotTimeoutSeconds</code></td>
@@ -2660,12 +2332,6 @@ default may be left out.</p>
 <td>Port Postgres is published on, on loopback only</td>
 </tr>
 <tr>
-<td><code>REDIS_PORT</code></td>
-<td><code>6379</code></td>
-<td>the Redis publish</td>
-<td>Port Redis is published on, on loopback only</td>
-</tr>
-<tr>
 <td><code>BACKEND_PORT</code></td>
 <td><code>8080</code></td>
 <td>the backend publish and the bridge's default URLs</td>
@@ -2682,6 +2348,12 @@ default may be left out.</p>
 <td><code>http://localhost:5173</code></td>
 <td>the same setting</td>
 <td>External application URL for federated login</td>
+</tr>
+<tr>
+<td><code>AUTHENTICATION__OIDC__ADMINISTRATORPASSWORDSIGNIN</code></td>
+<td><code>false</code></td>
+<td><code>Authentication:Oidc:AdministratorPasswordSignIn</code></td>
+<td>Lets administrators sign in with their password while the identity provider is down (<a href="../troubleshooting/#nobody-can-sign-in-because-the-identity-provider-is-down">nobody can sign in</a>)</td>
 </tr>
 <tr>
 <td><code>AUTHENTICATION__OIDC__ALLOWINSECUREMETADATA</code>, <code>AUTHENTICATION__OIDC__ALLOWPRIVATEMETADATA</code></td>
@@ -2730,12 +2402,6 @@ default may be left out.</p>
 <td><code>X-Forwarded-For</code></td>
 <td><code>ForwardedHeaders__ForwardedForHeaderName</code></td>
 <td>A CDN's own client header</td>
-</tr>
-<tr>
-<td><code>COORDINATION_CLUSTERED</code></td>
-<td><code>false</code></td>
-<td><code>Coordination__Clustered</code></td>
-<td>Set <code>true</code> and restart the existing backend before starting the multi-replica overlay. The Docker workload provider runs on a single backend only: first move workloads off Docker and set the provider to Automatic</td>
 </tr>
 <tr>
 <td><code>REPLICA_ID</code></td>
@@ -2854,7 +2520,7 @@ default may be left out.</p>
 <tr>
 <td><code>SECRET_PROVIDER_DB_PATH</code>, <code>SECRET_PROVIDER_DB_KEY</code></td>
 <td>none</td>
-<td>the OpenBao Agent template</td>
+<td>the OpenBao Agent templates</td>
 <td>Where the agent variant reads the database password</td>
 </tr>
 <tr>
@@ -2866,7 +2532,7 @@ default may be left out.</p>
 </tbody>
 </table></div>
 <p><code>deploy/.env.test.example</code> configures the integration-test stack (<code>docker-compose.test.yml</code>): database <code>reeve_test</code>
-on port 5433, Redis on 6380 and the test broker fixture on 1884. <code>deploy/demo.env.example</code> adds
+on port 5433 and the test broker fixture on 1884. <code>deploy/demo.env.example</code> adds
 <code>BOOTSTRAP__DEMOMODE__ENABLED=true</code> and carries no public demo passwords.</p>
 <h3 id="the-compose-files">The compose files</h3>
 <div class="table-wrap"><table>
@@ -2879,7 +2545,7 @@ on port 5433, Redis on 6380 and the test broker fixture on 1884. <code>deploy/de
 <tbody>
 <tr>
 <td><code>docker-compose.yml</code></td>
-<td>The base stack: TimescaleDB, Redis, the backend and the frontend. The Matter bridge and the media plane are not part of it: Reeve deploys them as applications (<a href="../matter-bridge/#deploying-it">Matter bridge</a>, <a href="../media-plane/#deploying-it">media plane</a>), the bridge through the Docker workloads overlay or, without it, the Manual provider, and the media plane only through the Docker workloads overlay</td>
+<td>The base stack: TimescaleDB, the backend and the frontend. The Matter bridge and the media plane are not part of it: Reeve deploys them as applications (<a href="../matter-bridge/#deploying-it">Matter bridge</a>, <a href="../media-plane/#deploying-it">media plane</a>), the bridge through the Docker workloads overlay or, without it, the Manual provider, and the media plane only through the Docker workloads overlay</td>
 </tr>
 <tr>
 <td><code>docker-compose.docker-workloads.yml</code></td>
@@ -2906,22 +2572,14 @@ on port 5433, Redis on 6380 and the test broker fixture on 1884. <code>deploy/de
 <td>Backing services for the integration tests</td>
 </tr>
 <tr>
-<td><code>docker-compose.e2e.yml</code>, <code>docker-compose.roll.yml</code></td>
-<td>End-to-end and rolling-update test harnesses. <code>docker-compose.e2e.yml</code> shows a working example of a plain-HTTP registry (<code>host:port</code> in both <code>Repositories:AllowedHosts</code> and <code>Repositories:PlainHttpRegistries</code>)</td>
-</tr>
-<tr>
-<td><code>docker-compose.observation.yml</code></td>
-<td>The registry of the three-replica observation run on the project network, with <code>registry</code> and <code>registry:5000</code> in <code>Repositories:AllowedHosts</code> and <code>registry:5000</code> in <code>Repositories:PlainHttpRegistries</code> on the three replicas of the multi-replica overlay</td>
+<td><code>docker-compose.e2e.yml</code></td>
+<td>The end-to-end test harness. It shows a working example of a plain-HTTP registry (<code>host:port</code> in both <code>Repositories:AllowedHosts</code> and <code>Repositories:PlainHttpRegistries</code>)</td>
 </tr>
 </tbody>
 </table></div>
-<p>The multi-replica overlay sets <code>Coordination__Clustered=true</code>, <code>Workloads__PluginRoll__FleetSize</code>
-(<code>WORKLOADS_PLUGINROLL_FLEETSIZE</code>, default 3) and observation replication on, and unwinds two forwarded hops. No
+<p>The multi-replica overlay unwinds two forwarded hops. No
 replica has the Docker socket; do not add the Docker workloads overlay to it. Its <code>backend2</code> and <code>backend3</code> use their
-own replica ids, plugin volumes and ports (8081, 8082) and the Manual workload provider, and read observations in
-<code>Polling</code> mode. The overlay's
-<code>WORKLOADS_OBSERVATION_POLL_MS</code>, <code>WORKLOADS_OBSERVATION_FOLLOWER_POLL_MS</code> (100 ms) and checkpoint interval (5 s) are
-test values; the product defaults are 250 ms and 60 s.</p>
+own replica ids, plugin volumes and ports (8081, 8082) and the Manual workload provider.</p>
 <h3 id="secret-files">Secret files</h3>
 <p><code>scripts/bootstrap-secrets.sh</code> creates the files below in a directory only its owner can enter and never
 replaces an existing file.</p>
@@ -2949,14 +2607,6 @@ replaces an existing file.</p>
 <td><code>secrets/oidc-state-signing-key</code></td>
 <td><code>Authentication__Oidc__StateSigningKey_FILE</code></td>
 </tr>
-<tr>
-<td><code>secrets/redis-password</code></td>
-<td>Redis's <code>requirepass</code> (fed to the server on stdin, never on its command line) and <code>Redis__Password_FILE</code></td>
-</tr>
-<tr>
-<td><code>secrets/cluster-ask-key</code></td>
-<td><code>Cluster__Redis__AskAuthenticationKey_FILE</code>, the key that authenticates requests between replicas</td>
-</tr>
 </tbody>
 </table></div>
 <p>Moving these values to a secret store is in <a href="../secrets/">secrets</a>.</p>
@@ -2974,12 +2624,8 @@ replaces an existing file.</p>
 <td><code>timescale/timescaledb:2.32.1-pg18</code>. <code>PGDATA=/var/lib/postgresql/data/pgdata</code>, because PostgreSQL 18 refuses the volume root as its data directory. <code>max_connections=100</code> (raise it together with both pools) and <code>shared_buffers=128MB</code>. Memory limit 512 MiB, stop grace 1 minute</td>
 </tr>
 <tr>
-<td><code>redis</code></td>
-<td><code>redis:8.12.0-alpine</code>. RDB snapshots (<code>save 900 1</code>, <code>save 300 10</code>) and an append-only file synced every second; <code>maxmemory 256mb</code> with <code>noeviction</code>, which the backend requires</td>
-</tr>
-<tr>
 <td><code>backend</code></td>
-<td>Built from the repository root (the build uses central package management). <code>ASPNETCORE_URLS=http://+:8080</code>, <code>Redis__ConnectionString=redis:6379,abortConnect=false</code>, the variables above, <code>Plugins__CustomPluginsDirectory=/var/lib/reeve/plugins</code> on the <code>reeve-plugins</code> volume, published on <code>127.0.0.1:${BACKEND_PORT}</code> (<code>8080</code>), memory limit 1 GiB. <code>stop_grace_period: 214s</code>, which is <code>Hosting__ShutdownTimeoutSeconds</code> (204) plus 10 s. WebAuthn uses <code>RpName=Reeve</code>, and <code>RpId=localhost</code> with the origins <code>http://localhost:5173</code> and <code>http://127.0.0.1:5173</code> unless <code>.env</code> sets the <code>AUTHENTICATION__WEBAUTHN__*</code> variables above; set them for any other host name</td>
+<td>Built from the repository root (the build uses central package management). <code>ASPNETCORE_URLS=http://+:8080</code>, the variables above, published on <code>127.0.0.1:${BACKEND_PORT}</code> (<code>8080</code>), memory limit 1 GiB. <code>stop_grace_period: 55s</code>, which is <code>Hosting__ShutdownTimeoutSeconds</code> (45) plus 10 s. The health check asks <code>/health/ready</code> every 10 s and gives the first start five minutes. WebAuthn uses <code>RpName=Reeve</code>, and <code>RpId=localhost</code> with the origins <code>http://localhost:5173</code> and <code>http://127.0.0.1:5173</code> unless <code>.env</code> sets the <code>AUTHENTICATION__WEBAUTHN__*</code> variables above; set them for any other host name</td>
 </tr>
 <tr>
 <td><code>frontend</code></td>
@@ -2987,7 +2633,7 @@ replaces an existing file.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Volumes: <code>postgres-data</code>, <code>redis-data</code> and <code>reeve-plugins</code>. The Docker workload provider puts every workload on the <code>reeve-workloads</code> bridge network, which the
+<p>Volume: <code>postgres-data</code>. The Docker workload provider puts every workload on the <code>reeve-workloads</code> bridge network, which the
 Docker workloads overlay declares.</p>
 <p><strong>The Docker socket is root on the host.</strong> The base backend has no socket and no docker group, and Automatic then
 resolves to the Manual provider. <code>docker-compose.docker-workloads.yml</code> mounts <code>/var/run/docker.sock</code> and joins the
@@ -2997,9 +2643,10 @@ process can then start a privileged container. Add it only when you run workload
 <h2 id="configuration-files">Configuration files</h2>
 <h3 id="balancernginxconf"><code>balancer/nginx.conf</code></h3>
 <p>The balancer of the multi-replica overlay. It round-robins with no session affinity, resolves replicas through
-Docker's DNS (<code>resolver 127.0.0.11 valid=5s</code>) and never marks a replica down (<code>max_fails=0</code>). A request that fails to
-connect or answers 503 is retried on the next replica (<code>proxy_next_upstream error http_503</code>, three tries), for
-idempotent methods only: POST and PATCH are never retried, and neither is a timeout. It appends its hop to
+Docker's DNS (<code>resolver 127.0.0.11 valid=5s</code>) and never marks a replica down (<code>max_fails=0</code>). A replica has 2 s to accept a
+connection, then the next one is tried, whatever the method. A request that meets a connection error or a 503 after it
+was sent goes to the next replica only when its method is idempotent, so never a POST or PATCH. There are three tries,
+and nothing is sent again after 5 s (<code>proxy_next_upstream_timeout</code>), so not after a read timeout. It appends its hop to
 <code>X-Forwarded-For</code> and puts the address of the replica that answered in <code>X-Reeve-Upstream</code>. Read timeouts are 120 s for <code>/api/</code> and
 <code>/</code>, and 3600 s for <code>/hubs/</code> and the camera sockets.</p>
 <h3 id="the-frontend-container">The frontend container</h3>
@@ -3053,11 +2700,9 @@ upstream is never marked down (<code>max_fails=0</code>).</li>
 to <code>/app/sourcemaps</code>, which the <code>sourcemaps</code> build target exports for upload to an error-reporting service, and nginx
 never serves them.</p>
 <h3 id="the-backend-image">The backend image</h3>
-<p>The backend image runs <code>dotnet Reeve.Api.dll</code> as the unprivileged <code>app</code> user and exposes port 8080. <code>/app/plugins</code> is
-owned by that user, so installing into the bundled directory does not fail with Permission denied. The build takes
-<code>VERSION</code>, <code>FILE_VERSION</code> and <code>REEVE_ROLL_FROM</code> arguments and compiles ReadyToRun for the target platform. Mount persistent storage at
-<code>Plugins:CustomPluginsDirectory</code> (<code>/var/lib/reeve/plugins</code> in Compose and the chart). Every value of the Helm chart is
-in <a href="#helm-chart-values">Helm chart values</a>.</p>
+<p>The backend image runs <code>dotnet Reeve.Api.dll</code> as the unprivileged <code>app</code> user and exposes port 8080. It holds no plugin and
+writes files only below <code>/tmp</code>, so its root filesystem can be read-only. The build takes <code>VERSION</code> and <code>FILE_VERSION</code>
+arguments and compiles ReadyToRun for the target platform. Every value of the Helm chart is in <a href="#helm-chart-values">Helm chart values</a>.</p>
 <h2 id="helm-chart-values">Helm chart values</h2>
 <p>The chart lives in <code>deploy/helm/reeve</code>. Every key of its <code>values.yaml</code> is listed below with its default and
 its effect. Most values reach the backend as environment variables in ASP.NET's <code>Section__Key</code> form (named in
@@ -3079,7 +2724,7 @@ list item.</p>
 <tr>
 <td><code>replicaCount</code></td>
 <td><code>1</code></td>
-<td>Number of backend replicas. Also the frontend default, the cluster switch (clustered above one) and the plugin-roll fleet size unless those are set. There is no autoscaler; scale by changing this value.</td>
+<td>Number of backend replicas. Also the frontend default. There is no autoscaler; scale by changing this value.</td>
 </tr>
 <tr>
 <td><code>nameOverride</code></td>
@@ -3104,7 +2749,7 @@ list item.</p>
 <tr>
 <td><code>image.backend.digest</code></td>
 <td><code>&quot;&quot;</code></td>
-<td><code>sha256:&lt;64 hex&gt;</code>. When set, the pod image (and the migration Job's) is <code>repository@digest</code>, and the digest wins over the tag. A malformed digest fails the render.</td>
+<td><code>sha256:&lt;64 hex&gt;</code>. When set, the pod image is <code>repository@digest</code>, and the digest wins over the tag. A malformed digest fails the render.</td>
 </tr>
 <tr>
 <td><code>image.backend.pullPolicy</code></td>
@@ -3159,7 +2804,7 @@ list item.</p>
 <tr>
 <td><code>podSecurityContext.fsGroup</code></td>
 <td><code>65532</code></td>
-<td>Group that owns mounted volumes, so the plugin volume stays writable.</td>
+<td>Group that owns mounted volumes, so they stay writable for the backend's user.</td>
 </tr>
 <tr>
 <td><code>securityContext.runAsNonRoot</code></td>
@@ -3199,12 +2844,12 @@ list item.</p>
 <tr>
 <td><code>tolerations</code></td>
 <td><code>[]</code></td>
-<td>Tolerations for backend pods.</td>
+<td>Tolerations for backend and frontend pods. The chart adds one for <code>node.kubernetes.io/not-ready</code> and one for <code>node.kubernetes.io/unreachable</code> (<code>NoExecute</code>, 30 s), so the pods of a lost node are replaced after 30 s and not after the 300 s Kubernetes gives. Each is left out when a <code>NoExecute</code> toleration of yours names that key or tolerates every key.</td>
 </tr>
 <tr>
 <td><code>affinity</code></td>
-<td><code>{}</code></td>
-<td>Affinity for backend pods only. Frontend placement is <code>frontend.affinity</code>.</td>
+<td><code>null</code></td>
+<td>Affinity for backend pods only. <code>null</code> spreads them across nodes (preferred hostname anti-affinity); <code>{}</code> disables that; any other value replaces it. Frontend placement is <code>frontend.affinity</code>.</td>
 </tr>
 <tr>
 <td><code>clusterDomain</code></td>
@@ -3236,7 +2881,7 @@ list item.</p>
 <tr>
 <td><code>resources.backend.limits.{cpu,memory}</code></td>
 <td><code>1000m</code>, <code>1Gi</code></td>
-<td>Backend limits. A pool of <code>pools</code> has the <code>resources</code> of its own entry, not these.</td>
+<td>Backend limits. A plugin pool has the resources of its own workload, not these.</td>
 </tr>
 <tr>
 <td><code>resources.backend.requests.{cpu,memory}</code></td>
@@ -3330,7 +2975,7 @@ read-only and passed to the backend as <code>&lt;Setting&gt;_FILE</code>.</p>
 <tr>
 <td><code>dataProtection.kek.{value,externalSecret}</code></td>
 <td>empty</td>
-<td>Refused: the pre-upgrade migration Job starts before any <code>ExternalSecret</code> has synchronised, and an inline key would live in the values.</td>
+<td>Refused: the chart renders no Secret for a key-encryption key, and an inline key would live in the values.</td>
 </tr>
 <tr>
 <td><code>dataProtection.kekPrevious.{value,existingSecret,existingSecretKey,externalSecret,file,ref}</code></td>
@@ -3349,15 +2994,13 @@ read-only and passed to the backend as <code>&lt;Setting&gt;_FILE</code>.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Auxiliary credentials use a <code>*Source</code> object that takes one of <code>value</code>, <code>existingSecret</code>, <code>externalSecret</code> or
-<code>file</code>. A provider <code>ref</code> is refused for them, because another consumer (Redis, the Prometheus scraper) must read the
-same value and does not resolve provider references: <code>redis.external.passwordSource</code>,
-<code>redis.builtin.passwordSource</code> (which also refuses <code>file</code>) and <code>metrics.bearerTokenSource</code>.</p>
+<p><code>metrics.bearerTokenSource</code> takes one of <code>value</code>, <code>existingSecret</code>, <code>externalSecret</code> or <code>file</code>. A provider <code>ref</code> is
+refused for it, because the Prometheus scraper must read the same value and does not resolve provider references.</p>
 <p>Startup secret references are resolved before the backend listens. Transient provider outages are retried for
 <code>backend.secretReferenceTimeoutSeconds</code>; past it the process exits and the pod restarts into <code>CrashLoopBackOff</code>
 until the provider returns. An invalid reference, an access denial or a TLS validation failure stops the
 process at once with a message naming the setting, the provider and the failure kind.</p>
-<h3 id="database-postgresql-database-databasemigration">Database (<code>postgresql</code>, <code>database</code>, <code>databaseMigration</code>)</h3>
+<h3 id="database-postgresql-database">Database (<code>postgresql</code>, <code>database</code>)</h3>
 <p>No PostgreSQL is bundled; the chart expects an external server, by default a CloudNativePG cluster.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -3371,7 +3014,7 @@ process at once with a message naming the setting, the provider and the failure 
 <tr>
 <td><code>postgresql.waitImage</code></td>
 <td><code>busybox:1.38.0</code></td>
-<td>Image of the <code>wait-for-postgres</code> init container that holds the backend and the migration Job until the database accepts TCP connections.</td>
+<td>Image of the <code>wait-for-postgres</code> init container that holds the backend until the database accepts TCP connections.</td>
 </tr>
 <tr>
 <td><code>postgresql.external.host</code></td>
@@ -3401,7 +3044,7 @@ process at once with a message naming the setting, the provider and the failure 
 <tr>
 <td><code>postgresql.external.readReplica.enabled</code></td>
 <td><code>false</code></td>
-<td>Adds <code>ConnectionStrings__ReplicaDatabase</code>: replica-safe reads (analytics, history, listings) go to the replica, while writes and strong-consistency reads (sign-in, tokens, two-factor, permissions) stay on the primary. Needs the CNPG cluster at <code>spec.instances &gt;= 2</code>, or <code>-ro</code> is the primary. The <code>postgresql-replica</code> health check (tagged <code>degraded</code>) confirms a true standby with <code>pg_is_in_recovery()</code> and never takes a pod out.</td>
+<td>Adds <code>ConnectionStrings__ReplicaDatabase</code>: replica-safe reads (analytics, history) go to the replica, while writes and strong-consistency reads (sign-in, tokens, two-factor, permissions) stay on the primary. Needs the CNPG cluster at <code>spec.instances &gt;= 2</code>, or <code>-ro</code> is the primary. The <code>postgresql-replica</code> health check (tagged <code>degraded</code>) confirms a true standby with <code>pg_is_in_recovery()</code> and never takes a pod out.</td>
 </tr>
 <tr>
 <td><code>postgresql.external.readReplica.host</code></td>
@@ -3418,154 +3061,10 @@ process at once with a message naming the setting, the provider and the failure 
 <td><code>8</code></td>
 <td>A separate pool for object-storage calls, which hold their connection for a whole transfer (<code>Database__ObjectStoragePool__MaxSize</code>). It counts against the server's connection limit together with <code>database.pool.maxSize</code>.</td>
 </tr>
-<tr>
-<td><code>databaseMigration.enabled</code></td>
-<td><code>true</code></td>
-<td>Runs migrations in a pre-install/pre-upgrade hook Job (<code>--migrate-only</code>) before any pod is replaced. The Job reads only the database and bootstrap passwords and the key-encryption keys; the JWT and OIDC keys are never mounted into it. It gets the replica id <code>reeve-migrate</code>.</td>
-</tr>
-<tr>
-<td><code>databaseMigration.serviceAccountName</code></td>
-<td><code>&quot;&quot;</code></td>
-<td>ServiceAccount of the migration Job. Empty uses a hook account <code>&lt;fullname&gt;-db-migrate</code>. Kubernetes-auth secret-provider roles must bind it as well as the backend account; set the backend's name here to share one binding.</td>
-</tr>
-<tr>
-<td><code>databaseMigration.createServiceAccount</code></td>
-<td><code>true</code></td>
-<td>Creates <code>&lt;fullname&gt;-db-migrate</code> when <code>serviceAccountName</code> is empty. Set <code>false</code> only when you pre-create that account.</td>
-</tr>
-<tr>
-<td><code>databaseMigration.backoffLimit</code></td>
-<td><code>3</code></td>
-<td>Retries of the migration Job.</td>
-</tr>
-<tr>
-<td><code>databaseMigration.restartPolicy</code></td>
-<td><code>Never</code></td>
-<td>Restart policy of the migration Job's pod.</td>
-</tr>
-<tr>
-<td><code>databaseMigration.runMigrationsOnStartup</code></td>
-<td><code>false</code></td>
-<td><code>Database__Startup__RunMigrationsOnStartup</code>: each backend migrates on start. With the Job off, set this to <code>true</code>. A backend migrating on start can wait up to two minutes for the migration lock, so raise the startup probe for it.</td>
-</tr>
 </tbody>
 </table></div>
-<p>For Vault Kubernetes auth, bind the role to <code>system:serviceaccount:&lt;namespace&gt;:&lt;fullname&gt;</code> and
-<code>system:serviceaccount:&lt;namespace&gt;:&lt;fullname&gt;-db-migrate</code>; for OpenBao JWT auth use <code>type: jwt</code>,
-<code>user_claim: sub</code>, both subjects in <code>bound_claims.sub</code> and <code>bound_audiences</code> matching the configured audience.
-Helm removes the hook's generated Secrets after a successful run; a failed upgrade can leave them until the next
-upgrade's <code>before-hook-creation</code> cleanup, and Argo CD keeps them until the next sync. After a failed or
-uninstalled release, delete a leftover <code>&lt;fullname&gt;-db-migrate</code> ServiceAccount, <code>*-db-migrate-database</code> and
-<code>*-db-migrate-bootstrap</code> Secrets and <code>*-db-migrate-*-source</code> ExternalSecrets once no migration Job uses them.</p>
-<h3 id="redis-redis">Redis (<code>redis</code>)</h3>
-<p>A Redis endpoint is required at every replica count (cache, sessions, rate-limit counters, SignalR backplane):
-the backend does not boot without one. Enable exactly one of <code>builtin</code> and <code>external</code>; neither or both fails the
-render. An external Redis must be 8.4 or newer.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Key</th>
-<th>Default</th>
-<th>Effect</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>redis.builtin.enabled</code></td>
-<td><code>false</code></td>
-<td>Renders a single-replica Redis StatefulSet (AOF and RDB persistence) behind a <code>redis</code> Service. It requires no password unless <code>redis.builtin.passwordSource</code> is set.</td>
-</tr>
-<tr>
-<td><code>redis.builtin.image</code></td>
-<td><code>redis:8.12.0-alpine</code></td>
-<td>Built-in Redis image.</td>
-</tr>
-<tr>
-<td><code>redis.builtin.maxmemory</code></td>
-<td><code>256mb</code></td>
-<td>Redis <code>maxmemory</code>. <code>k</code>/<code>m</code>/<code>g</code> are powers of 1000, <code>kb</code>/<code>mb</code>/<code>gb</code> powers of 1024, case-insensitive; a bare number is bytes. A value Redis would reject, or one above 1 TiB, fails the render. Also passed to observation replication as its maxmemory.</td>
-</tr>
-<tr>
-<td><code>redis.builtin.resources.requests.{cpu,memory}</code></td>
-<td><code>100m</code>, <code>256Mi</code></td>
-<td>Built-in Redis requests.</td>
-</tr>
-<tr>
-<td><code>redis.builtin.resources.limits.{cpu,memory}</code></td>
-<td><code>500m</code>, <code>512Mi</code></td>
-<td>Built-in Redis limits.</td>
-</tr>
-<tr>
-<td><code>redis.builtin.persistence.{size,storageClassName}</code></td>
-<td><code>2Gi</code>, <code>&quot;&quot;</code></td>
-<td>Built-in Redis volume.</td>
-</tr>
-<tr>
-<td><code>redis.builtin.passwordSource</code></td>
-<td><code>null</code></td>
-<td>Password of the built-in Redis (<code>value</code>, <code>existingSecret</code> or <code>externalSecret</code>; <code>file</code> and <code>ref</code> refused, because the Redis pod reads the same Secret). Unset, the server accepts unauthenticated connections. Set, the server requires it (<code>requirepass</code>, read from the mounted Secret at start), its probes authenticate, and the backend and <code>wait-for-redis</code> read it as they read an external password.</td>
-</tr>
-<tr>
-<td><code>redis.external.enabled</code></td>
-<td><code>false</code></td>
-<td>Uses an external Redis.</td>
-</tr>
-<tr>
-<td><code>redis.external.{host,port}</code></td>
-<td><code>&quot;&quot;</code>, <code>6379</code></td>
-<td>External Redis address.</td>
-</tr>
-<tr>
-<td><code>redis.external.passwordSource</code></td>
-<td><code>null</code></td>
-<td>Password source (<code>value</code>, <code>existingSecret</code>, <code>externalSecret</code> or <code>file</code>; <code>ref</code> refused). Only the backend reads it, as <code>Redis__Password_FILE</code>.</td>
-</tr>
-<tr>
-<td><code>redis.external.password</code></td>
-<td><code>&quot;&quot;</code></td>
-<td>Alias: an inline password. Do not combine with <code>existingSecret</code> or <code>passwordSource</code>.</td>
-</tr>
-<tr>
-<td><code>redis.external.existingSecret</code></td>
-<td><code>&quot;&quot;</code></td>
-<td>Alias: a Secret whose password key enables authentication. Do not combine with <code>password</code>.</td>
-</tr>
-<tr>
-<td><code>redis.external.existingSecretPasswordKey</code></td>
-<td><code>password</code></td>
-<td>Key in that Secret. Requires <code>existingSecret</code>.</td>
-</tr>
-<tr>
-<td><code>redis.waitImage</code></td>
-<td><code>redis:8.12.0-alpine</code></td>
-<td>Image of the <code>wait-for-redis</code> init container (it needs <code>redis-cli</code>).</td>
-</tr>
-</tbody>
-</table></div>
-<p>The <code>wait-for-redis</code> init container repeats <code>PING</code> until it gets <code>PONG</code>, authenticating with the backend's own
-password file through <code>REDISCLI_AUTH</code>; a wrong password keeps the pod in its init phase with <code>WRONGPASS</code> in that
-container's log instead of failing boots. It runs only when the pod is created. For container restarts, and for a
-Redis that restarts during an upgrade, the backend itself retries <code>PING</code> for <code>Redis:StartupWaitSeconds</code> (90 s by
-default), which the chart's <code>abortConnect=false</code> on the connection string makes possible. The chart has no Redis
-TLS setting.</p>
-<p>The built-in Redis holds the session store, and plugin workloads run in the release namespace by default. To keep
-them away from it, set <code>redis.builtin.passwordSource</code> and add a network policy of your own that admits only the backend
-pods; the chart ships none (see <a href="../deployment/#network-policy">Network policy</a>, which has an example). Host-network pods
-are not governed by a pod selector, and most CNIs admit traffic from a node to its own pods, so a host-network workload on
-the Redis node can still connect; the password is what covers it.</p>
-<p>Turning the password on or off over a running release restarts Redis while older backend pods still use the previous
-setting, so expect a short outage until the backend has rolled. The server reads the password once, when it starts,
-and its probes authenticate with that same copy, so a Secret that changes under a running Redis changes nothing
-until Redis restarts. A changed <code>value</code> rolls the Redis pod and the backend in the same upgrade. To rotate an
-<code>existingSecret</code> or <code>externalSecret</code> password:</p>
-<ol>
-<li>Change the Secret (or the remote value, and wait for the ExternalSecret to refresh it).</li>
-<li><code>kubectl rollout restart statefulset/redis</code>. Backend pods running from then on get <code>WRONGPASS</code> until they restart.</li>
-<li>Restart the backend (<code>kubectl rollout restart deployment/&lt;fullname&gt;-backend</code>, or the StatefulSet with per-replica
-plugin volumes). New pods hold in <code>wait-for-redis</code> until Redis answers with the new password.</li>
-</ol>
-<p>Between steps 1 and 2, a restart of only Redis or only a backend pod leaves the two on different passwords; keep the
-window short.</p>
+<p>The backend migrates the database when it starts: the first pod applies the migrations under a database lock and the
+others wait up to 2 minutes for it (<a href="../helm-values/#database-migration">database migration</a>).</p>
 <h3 id="mqtt">MQTT</h3>
 <p>The chart deploys no MQTT broker and has no <code>mqtt</code> values.
 MQTT integrations connect to the broker named in their plugin instance's configuration. Under a network policy of your
@@ -3617,8 +3116,8 @@ own, the backend pods need egress to its port; see <a href="../deployment/#netwo
 </tr>
 <tr>
 <td><code>ingress.hosts[].paths[].path</code></td>
-<td><code>/</code>, <code>/api</code>, <code>/hubs</code>, <code>/ws/workloads</code>, <code>/ws/pools</code></td>
-<td>Paths starting with <code>/api</code>, <code>/hubs</code> (SignalR hubs), <code>/ws/workloads</code> (the raw-WebSocket workload gateway, <code>wss://&lt;host&gt;/ws/workloads/&lt;instanceId&gt;</code>) or <code>/ws/pools</code> (the gateway of the extra plugin pools) go to the backend Service; everything else goes to the frontend. Without <code>/hubs</code>, the hubs go through the frontend and lose the one-hour timeouts of the second Ingress. Without <code>/ws/pools</code>, which an install with its own paths adds itself, a pool's connection reaches the backend through the frontend's nginx, one hop more.</td>
+<td><code>/</code>, <code>/api</code>, <code>/hubs</code>, <code>/ws/workloads</code></td>
+<td>Paths starting with <code>/api</code>, <code>/hubs</code> (SignalR hubs), <code>/ws/workloads</code> (the raw-WebSocket workload gateway, <code>wss://&lt;host&gt;/ws/workloads/&lt;instanceId&gt;</code>) go to the backend Service; everything else goes to the frontend. Without <code>/hubs</code>, the hubs go through the frontend and lose the one-hour timeouts of the second Ingress.</td>
 </tr>
 <tr>
 <td><code>ingress.hosts[].paths[].pathType</code></td>
@@ -3663,7 +3162,7 @@ own, the backend pods need egress to its port; see <a href="../deployment/#netwo
 <tr>
 <td><code>managed.files</code></td>
 <td><code>{}</code></td>
-<td>A map of file name to content, rendered into a ConfigMap mounted at the managed directory on every backend pod. The migration Job does not mount it. Each name must end in <code>.json</code>; a value is a JSON string or a YAML object rendered as JSON. An alternative to <code>managed.existingConfigMap</code>.</td>
+<td>A map of file name to content, rendered into a ConfigMap mounted at the managed directory on every backend pod. Each name must end in <code>.json</code>; a value is a JSON string or a YAML object rendered as JSON. An alternative to <code>managed.existingConfigMap</code>.</td>
 </tr>
 <tr>
 <td><code>managed.existingConfigMap</code></td>
@@ -3682,11 +3181,11 @@ own, the backend pods need egress to its port; see <a href="../deployment/#netwo
 </tr>
 </tbody>
 </table></div>
-<p>The first Ingress carries <code>/</code> and <code>/api</code> with <code>proxy-next-upstream: error http_503</code>,
-<code>proxy-next-upstream-tries: &quot;3&quot;</code> and <code>proxy-read-timeout</code> from <code>cluster.proxyReadTimeoutSeconds</code> (the controller
-default would also retry on a timeout, which the cluster library forbids; ingress-nginx never retries <code>POST</code> or
-<code>PATCH</code>). The second, <code>&lt;fullname&gt;-long</code>, carries <code>/hubs</code>, <code>/ws/workloads</code> and <code>/ws/pools</code> with the same retry settings
-and a 3600 s read and send timeout; the workload gateway pings about every 25 s.</p>
+<p>The first Ingress carries <code>/</code> and <code>/api</code> with <code>proxy-connect-timeout: &quot;2&quot;</code>, <code>proxy-next-upstream: error timeout http_503</code>, <code>proxy-next-upstream-tries: &quot;3&quot;</code>, <code>proxy-next-upstream-timeout: &quot;5&quot;</code> and <code>proxy-read-timeout</code> from
+<code>cluster.proxyReadTimeoutSeconds</code>: a pod has 2 s to accept a connection, then the next one is tried, and after 5 s
+nothing is sent again (a <code>POST</code> or <code>PATCH</code> only when the connection failed). The second, <code>&lt;fullname&gt;-long</code>, carries <code>/hubs</code>
+and <code>/ws/workloads</code> with the same retry settings and a 3600 s read and send timeout; the workload gateway pings about
+every 25 s.</p>
 <p>To check which client address is counted, read the blocked address in the <code>auth.login.blocked</code> audit entry or
 the backend's &quot;Password sign-ins from {address} are blocked&quot; log line. If it is a proxy or a node, a hop is
 uncounted, untrusted or hiding the client. A TCP proxy or load balancer in front of the ingress hides the client
@@ -3710,12 +3209,12 @@ unless it speaks PROXY protocol to the controller, and so does a cloud load bala
 <tr>
 <td><code>readinessProbe.{enabled,initialDelaySeconds,periodSeconds,timeoutSeconds,failureThreshold,path}</code></td>
 <td><code>true</code>, <code>15</code>, <code>5</code>, <code>3</code>, <code>3</code>, <code>/health/ready</code></td>
-<td>Readiness: the primary database and the cluster library's serving state. A replica that is loading, fenced or in safe mode is out of rotation; Redis and the read replica never take a pod out. Alert on <code>/health/details</code>, not on readiness.</td>
+<td>Readiness: the replica has started and is not stopping. A fence, PostgreSQL and the read replica never take a pod out. Alert on <code>/health/details</code>, not on readiness.</td>
 </tr>
 <tr>
 <td><code>startupProbe.{enabled,initialDelaySeconds,periodSeconds,timeoutSeconds,failureThreshold,path}</code></td>
-<td><code>true</code>, <code>10</code>, <code>10</code>, <code>5</code>, <code>41</code>, <code>/health/ready</code></td>
-<td>Holds liveness and readiness off until the first boot finishes (migrations, plugin load and Redis). 10 s plus 41 x 10 s, about 420 s, holds the Postgres wait (90 s plus a connect timeout) and the host's 300 s start timeout (<code>Hosting__StartupTimeoutSeconds</code>, set through <code>backend.extraEnv</code>). Raising one without the other leaves the lower in force. Must stay enabled while startup secret references are configured.</td>
+<td><code>true</code>, <code>10</code>, <code>10</code>, <code>5</code>, <code>180</code>, <code>/health/ready</code></td>
+<td>Holds liveness and readiness off until the first boot finishes (migrations and plugin load). 10 s plus 180 x 10 s, about 30 minutes, so the pod that migrates the database is not killed in the middle of a long migration. The host's own start keeps its 300 s limit (<code>Hosting__StartupTimeoutSeconds</code>, set through <code>backend.extraEnv</code>), which counts from the end of the migrations. Must stay enabled while startup secret references are configured.</td>
 </tr>
 <tr>
 <td><code>backend.secretReferenceTimeoutSeconds</code></td>
@@ -3725,12 +3224,12 @@ unless it speaks PROXY protocol to the controller, and so does a cloud load bala
 <tr>
 <td><code>backend.postgresStartupWaitSeconds</code></td>
 <td><code>90</code></td>
-<td><code>Database__StartupWaitSeconds</code> (0-600) on the backend and the migration Job: how long start-up retries an unreachable Postgres. A start that runs out of it exits 75 and is not counted toward safe mode. Plus 20 s it must fit inside the startup probe.</td>
+<td><code>Database__StartupWaitSeconds</code> (0-600) on the backend: how long start-up retries an unreachable Postgres. A start that runs out of it exits with code 75 and is repeated. Plus 20 s it must fit inside the startup probe.</td>
 </tr>
 <tr>
 <td><code>backend.extraEnv</code></td>
 <td><code>[]</code></td>
-<td>Extra environment for the backend and the migration Job (standard <code>EnvVar</code> shape), rendered last so it wins. It cannot set <code>SecretProviders__*</code> (while <code>secretProviders</code> is non-empty), <code>REEVE_SECRET_REF_TIMEOUT_SECONDS</code> or <code>Database__StartupWaitSeconds</code>. Camera live view over WebRTC needs nothing here on a home network.</td>
+<td>Extra environment for the backend (standard <code>EnvVar</code> shape), rendered last so it wins. It cannot set <code>SecretProviders__*</code> (while <code>secretProviders</code> is non-empty), <code>REEVE_SECRET_REF_TIMEOUT_SECONDS</code> or <code>Database__StartupWaitSeconds</code>. Camera live view over WebRTC needs nothing here on a home network.</td>
 </tr>
 <tr>
 <td><code>backend.extraVolumes</code></td>
@@ -3743,19 +3242,34 @@ unless it speaks PROXY protocol to the controller, and so does a cloud load bala
 <td>Their mounts. Each must be read-only and must be in the same container that receives the <code>*_FILE</code> variable.</td>
 </tr>
 <tr>
+<td><code>backend.environment</code></td>
+<td><code>Production</code></td>
+<td><code>ASPNETCORE_ENVIRONMENT</code> of the backend pods. Leave it unless a test image asks for another. <code>E2E</code> runs only on the end-to-end image: a production image does not carry the test assembly and refuses to start under it. Any value other than <code>Production</code> sends no <code>Strict-Transport-Security</code> header and keeps a diagnostics log buffer in memory, and <code>Development</code> also serves Swagger.</td>
+</tr>
+<tr>
+<td><code>backend.strategy</code></td>
+<td><code>Recreate</code></td>
+<td>The update strategy of the backend Deployment. <code>Recreate</code> stops every backend pod before the new ones start, so two builds never run side by side. <code>RollingUpdate</code> starts one extra pod and takes none away (<code>maxSurge: 1</code>, <code>maxUnavailable: 0</code>); use it only for a release without a migration. Any other value fails the render. See <a href="../helm-values/#updates-of-the-backend">updates of the backend</a>.</td>
+</tr>
+<tr>
 <td><code>backend.shutdown.timeoutSeconds</code></td>
-<td><code>199</code></td>
-<td><code>Hosting__ShutdownTimeoutSeconds</code> (5-600): one budget for the whole stop, spent by hosted services one after another (trigger-run drain, plugin shutdown, the blocked-egress writer, durable-sleep saves). Size it against the plugins and triggers you run.</td>
+<td><code>45</code></td>
+<td><code>Hosting__ShutdownTimeoutSeconds</code> (5-600): one budget for the whole stop, spent by hosted services one after another (trigger-run drain, plugin shutdown, the blocked-egress writer, durable-sleep saves, the stop of the backend cluster's silo, up to 30 s). Size it against the plugins you run.</td>
 </tr>
 <tr>
 <td><code>backend.shutdown.gracePeriodSeconds</code></td>
-<td><code>214</code></td>
-<td>The pod's <code>terminationGracePeriodSeconds</code> (15-3600, the chart's bound), after which the kubelet kills what is left. Some stops (a trigger plugin's dispose) do not observe the shutdown token, which is what the room between the two is for.</td>
+<td><code>60</code></td>
+<td>The pod's <code>terminationGracePeriodSeconds</code> (15-3600, the chart's bound), after which the kubelet kills what is left. Some stops do not observe the shutdown token, which is what the room between the two is for.</td>
 </tr>
 <tr>
 <td><code>backend.shutdown.preStopSleepSeconds</code></td>
 <td><code>5</code></td>
 <td>A native <code>preStop</code> sleep (0-60, the chart's bound; 0 renders none) before the backend gets SIGTERM. The native sleep action needs Kubernetes 1.30, the chart's minimum. The endpoint removal and the signal start together and the gateway learns of the removal later, so without it new requests reach a pod that has stopped accepting. The kubelet counts it inside the grace period.</td>
+</tr>
+<tr>
+<td><code>backend.silo.port</code></td>
+<td><code>11111</code></td>
+<td>The port of the backend cluster's silo (<code>BackendCluster__SiloPort</code>, with <code>BackendCluster__AdvertisedAddress</code> set to the pod address). It is the container port <code>silo</code>, reached pod to pod and not on the backend Service. It must not be 8080 or <code>backend.poolEgressProxy.port</code>, and <code>backend.extraEnv</code> may not set a <code>BackendCluster__*</code> variable</td>
 </tr>
 <tr>
 <td><code>backend.poolEgressProxy.port</code></td>
@@ -3769,14 +3283,9 @@ unless it speaks PROXY protocol to the controller, and so does a cloud load bala
 </tr>
 </tbody>
 </table></div>
-<p>Both shutdown values are set instead of the platform's 30 s on each side, where a save beginning at the host's
-deadline would land on the kill. The render requires the grace period less the preStop sleep to exceed the timeout
-by at least 10 s, and both to cover the cluster library's drain, which starts after the member-request drain (5/16
-of the timeout, rounded up): <code>cluster.stopBudgetSeconds + cluster.proxyReadTimeoutSeconds + 2 x cluster.renewTimeoutSeconds</code> (131 s with the defaults) plus that share (63 s), 194 s in all. The chart's timeout is
-5 s below the compiled default of 204 s, the room the sleep takes, so the 214 s kill deadline the web
-application's retry window is sized for stays. A pod that finishes stopping exits at once, so a
-long grace period costs a rollout nothing. A <code>Hosting__ShutdownTimeoutSeconds</code> in <code>backend.extraEnv</code> is not
-checked against the grace period.</p>
+<p>The render requires the grace period to be longer than the timeout and the preStop sleep together. A pod that finishes
+stopping exits at once, so a longer grace period costs a rollout nothing. A <code>Hosting__ShutdownTimeoutSeconds</code> in
+<code>backend.extraEnv</code> is not checked against the grace period.</p>
 <h3 id="cluster-scaling-and-upgrades">Cluster, scaling and upgrades</h3>
 <p>The chart sets <code>REPLICA_ID</code> from each pod name at every replica count; every live replica needs a unique id,
 so <code>backend.extraEnv</code> must not assign one. Cluster timings are seconds in the values and reach the backend as
@@ -3792,21 +3301,6 @@ one.</p>
 </tr>
 </thead>
 <tbody>
-<tr>
-<td><code>coordination.clustered</code></td>
-<td><code>null</code></td>
-<td><code>Coordination__Clustered</code>. <code>null</code> derives it from <code>replicaCount</code> (clustered above one); <code>true</code> or <code>false</code> overrides.</td>
-</tr>
-<tr>
-<td><code>cluster.fullStopUpgrade</code></td>
-<td><code>false</code></td>
-<td><code>false</code> rolls a clustered backend replica by replica: the Deployment renders <code>RollingUpdate</code> with <code>maxSurge: 0</code> and <code>maxUnavailable: 1</code> (a single replica always renders <code>Recreate</code>), the StatefulSet <code>RollingUpdate</code>. <code>true</code> is the full stop, for a full-stop release or a jump from below the new build's window: the Deployment renders <code>Recreate</code>, the StatefulSet <code>OnDelete</code>. See <a href="../upgrading/#upgrading-a-release-rolls-replica-by-replica">upgrading</a> and <a href="../upgrading/#the-full-stop">the full stop</a>.</td>
-</tr>
-<tr>
-<td><code>cluster.rollingUpdate.partition</code></td>
-<td><code>0</code></td>
-<td>The StatefulSet's <code>updateStrategy.rollingUpdate.partition</code>, read only while <code>fullStopUpgrade</code> is off: pods with an ordinal at or above it take the new template. <code>0</code> rolls every pod.</td>
-</tr>
 <tr>
 <td><code>cluster.leaseTtlSeconds</code></td>
 <td><code>30</code></td>
@@ -3835,7 +3329,7 @@ one.</p>
 <tr>
 <td><code>cluster.reconcileTimeoutSeconds</code></td>
 <td><code>15</code></td>
-<td><code>Cluster__ReconcileTimeout</code>.</td>
+<td><code>Cluster__ReconcileTimeout</code>. Leave at the default.</td>
 </tr>
 <tr>
 <td><code>cluster.proxyReadTimeoutSeconds</code></td>
@@ -3848,26 +3342,6 @@ one.</p>
 <td><code>Cluster__ActionTimeBudget</code>.</td>
 </tr>
 <tr>
-<td><code>cluster.ask.keySource</code></td>
-<td><code>null</code></td>
-<td>The key that authenticates requests between replicas, <code>Cluster__Redis__AskAuthenticationKey</code> (<a href="#authenticating-requests-between-replicas">details</a>): <code>value</code>, <code>existingSecret</code>, <code>externalSecret</code>, <code>file</code> or <code>ref</code>, at least 32 bytes. With none the chart generates 64 characters into <code>&lt;fullname&gt;-cluster-ask</code> and reads them back on every upgrade. Under <code>argocd.enabled</code> it cannot read them back, so the render refuses until <code>keySource</code> names a Secret created out of band (the message gives the commands).</td>
-</tr>
-<tr>
-<td><code>cluster.ask.previousKeySource</code></td>
-<td><code>null</code></td>
-<td>The key being rotated out (<code>Cluster__Redis__AskAuthenticationPreviousKey</code>), same forms. Refused without a key.</td>
-</tr>
-<tr>
-<td><code>cluster.ask.acceptUnauthenticated</code></td>
-<td><code>false</code></td>
-<td><code>Cluster__Redis__AcceptUnauthenticatedAsks</code>: only for the upgrade that introduces the key on a running fleet. Refused without a key.</td>
-</tr>
-<tr>
-<td><code>cluster.ask.allowNoKey</code></td>
-<td><code>false</code></td>
-<td>Generates no key and runs the relay unauthenticated (<code>Cluster__Redis__AllowNoAskAuthenticationKey</code>). Only where nothing but the backend can write to Redis.</td>
-</tr>
-<tr>
 <td><code>cluster.checkSynchronousReplication</code></td>
 <td><code>true</code></td>
 <td><code>Cluster__CheckSynchronousReplication</code>: with a standby whose settings do not make a commit wait for it, the library warns in its log and in the <code>replication</code> status section that an acknowledged write may be lost on failover. Never affects readiness and needs no extra database role. <code>false</code> silences it.</td>
@@ -3875,23 +3349,17 @@ one.</p>
 <tr>
 <td><code>podDisruptionBudget.enabled</code></td>
 <td><code>null</code></td>
-<td><code>null</code> renders the budget above one replica; <code>true</code> or <code>false</code> overrides. It limits evictions only: scaling to 0 and deleting pods, which the full stop does, ignore it.</td>
+<td>One budget for the backend and one for the frontend. <code>null</code> renders each above one replica of its own; <code>true</code> or <code>false</code> overrides both. A budget limits evictions such as a node drain, not an update or a deleted pod; with <code>true</code>, a single replica blocks the drain of its node.</td>
 </tr>
 <tr>
 <td><code>podDisruptionBudget.minAvailable</code></td>
 <td><code>1</code></td>
-<td>Minimum available backend pods during evictions.</td>
+<td>Minimum available pods of each during evictions.</td>
 </tr>
 </tbody>
 </table></div>
-<p>Under <code>OnDelete</code> a new chart or image changes no pod, and neither does <code>kubectl rollout restart</code>; a pod takes the
-new template when it is re-created. Both flips of <code>fullStopUpgrade</code> apply with no patch under a client-side
-apply (Helm 3) and a server-side apply (Argo CD with <code>ServerSideApply=true</code>, Helm 4): the rolling StatefulSet
-renders the <code>rollingUpdate</code> fields the API server can default (<code>partition</code> and <code>maxUnavailable: 1</code>), so the
-chart owns them and the apply to <code>OnDelete</code> removes them. An API server that drops <code>maxUnavailable</code> needs Argo
-CD's server-side diff, and the first server-side apply over a client-side one cannot turn the full stop on;
-see <a href="../upgrading/#full-stop-per-deployment">the full stop</a>.</p>
-<h3 id="plugins-and-workloads-persistence-workloads">Plugins and workloads (<code>persistence</code>, <code>workloads</code>)</h3>
+<h3 id="plugins-and-workloads-workloads">Plugins and workloads (<code>workloads</code>)</h3>
+<p>Installed plugins live in object storage, so the chart has no volume or value for them (<a href="../helm-values/#plugin-files">plugin files</a>).</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -3901,26 +3369,6 @@ see <a href="../upgrading/#full-stop-per-deployment">the full stop</a>.</p>
 </tr>
 </thead>
 <tbody>
-<tr>
-<td><code>persistence.plugins.enabled</code></td>
-<td><code>false</code></td>
-<td>Storage for installed (marketplace) plugins only; built-in plugins ship in the image at <code>/app/plugins</code>. Each replica owns its plugin root, so with <code>true</code> set <code>mode</code>.</td>
-</tr>
-<tr>
-<td><code>persistence.plugins.mode</code></td>
-<td><code>&quot;&quot;</code></td>
-<td><code>perReplica</code>: a StatefulSet gives each replica its own ReadWriteOnce PVC and installed plugins survive a restart (more than one replica needs <code>coordination.clustered</code>). <code>ephemeral</code>: each replica gets an <code>emptyDir</code> and the backend restores the installed plugin set on boot from the cluster's copy in object storage, and from each plugin's source for anything that copy cannot supply; a source that is unreachable at start never blocks the boot, the plugin returns on the next install broadcast or restart.</td>
-</tr>
-<tr>
-<td><code>persistence.plugins.{size,storageClassName}</code></td>
-<td><code>1Gi</code>, <code>&quot;&quot;</code></td>
-<td>Size and class of each per-replica PVC.</td>
-</tr>
-<tr>
-<td><code>persistence.plugins.mountPath</code></td>
-<td><code>/var/lib/reeve/plugins</code></td>
-<td><code>Plugins__CustomPluginsDirectory</code>: the install and write root, and a load root beside <code>/app/plugins</code>.</td>
-</tr>
 <tr>
 <td><code>workloads.kubernetes.enabled</code></td>
 <td><code>false</code></td>
@@ -3941,77 +3389,15 @@ see <a href="../upgrading/#full-stop-per-deployment">the full stop</a>.</p>
 <td><code>&quot;&quot;</code></td>
 <td><code>Workloads__DefaultStorageClassName</code>: a StorageClass for workload volumes on a cluster with no default class (otherwise such volumes stay <code>Pending</code>). Written into the workload settings once, only while they have never been saved; from the first save the settings page owns it and this value has no effect.</td>
 </tr>
-<tr>
-<td><code>workloads.pluginRoll.fleetSize</code></td>
-<td><code>null</code></td>
-<td><code>Workloads__PluginRoll__FleetSize</code>: the fixed number of replicas a clustered plugin update waits for; <code>null</code> follows <code>replicaCount</code>. Membership below the target delays the roll; every current member is processed.</td>
-</tr>
-<tr>
-<td><code>workloads.observationReplication.enabled</code></td>
-<td><code>null</code></td>
-<td>Adapter observations replicated through Redis so any replica can serve them (<code>Workloads__ObservationReplication__*</code>). <code>null</code> follows <code>Coordination__Clustered</code>; <code>true</code> or <code>false</code> forces it on every replica, including a single one. See <a href="../running-multiple-replicas/#observation-replication">observation replication</a>.</td>
-</tr>
-<tr>
-<td><code>workloads.observationReplication.perStreamBudgetBytes</code></td>
-<td><code>8388608</code> (8 MiB)</td>
-<td>Most history one adapter stream keeps (1024 to 17179869184). Raising it keeps a longer history for late readers at up to that much Redis memory per instance, still capped by the total.</td>
-</tr>
-<tr>
-<td><code>workloads.observationReplication.totalBudgetBytes</code></td>
-<td><code>null</code></td>
-<td>All streams together, in bytes. <code>null</code> derives it: <code>totalBudgetPercentOfMaxmemory</code> of Redis maxmemory, less one reply per replica, capped at 64 MiB. A number replaces the derivation; raising it takes that memory from the cache, rate limits and the SignalR backplane.</td>
-</tr>
-<tr>
-<td><code>workloads.observationReplication.totalBudgetPercentOfMaxmemory</code></td>
-<td><code>20</code></td>
-<td>Share of Redis maxmemory the derived total may use (1-100). With <code>maxmemory-policy noeviction</code>, a higher share means writes are refused sooner.</td>
-</tr>
-<tr>
-<td><code>workloads.observationReplication.handoverGraceMilliseconds</code></td>
-<td><code>5000</code></td>
-<td>How long a new owner waits for the previous owner's session to close before opening its own and reporting the rest as a gap (1-300000).</td>
-</tr>
-<tr>
-<td><code>workloads.observationReplication.pollIntervalMilliseconds</code></td>
-<td><code>250</code></td>
-<td>Polling interval of a non-owning replica (50-10000), also Adaptive's busy interval. Raising it cuts Redis round trips.</td>
-</tr>
-<tr>
-<td><code>workloads.observationReplication.readerMode</code></td>
-<td><code>null</code></td>
-<td><code>Polling</code>, <code>Interrupt</code> or <code>Adaptive</code>, spelled exactly so. <code>null</code> lets the backend resolve it: Adaptive when <code>idlePollIntervalMilliseconds &gt;= pollIntervalMilliseconds</code>, otherwise Polling. Interrupt reads on hints with a full round every idle interval; Adaptive polls under load and uses hints while quiet.</td>
-</tr>
-<tr>
-<td><code>workloads.observationReplication.idlePollIntervalMilliseconds</code></td>
-<td><code>5000</code></td>
-<td>Full-round interval of Interrupt, and of Adaptive while quiet (250-30000). Raising it saves idle CPU and delays noticing a Redis restart or a new instance by up to that long; quiet Adaptive followers can lag by this much if a hint is lost.</td>
-</tr>
-<tr>
-<td><code>workloads.observationReplication.checkpointIntervalSeconds</code></td>
-<td><code>60</code></td>
-<td>How often the owner checkpoints the adapter's state (5-3600). Raising it writes less and leaves a longer stream to replay.</td>
-</tr>
-<tr>
-<td><code>workloads.observationReplication.dormantAfterHours</code></td>
-<td><code>24</code></td>
-<td>How long a closed stream is kept before the leader's sweep removes it (1-8760).</td>
-</tr>
-<tr>
-<td><code>workloads.observationReplication.redisMaxmemoryBytes</code></td>
-<td><code>null</code></td>
-<td>Redis maxmemory the derived total is computed from (0 to 1 TiB). <code>null</code> passes <code>redis.builtin.maxmemory</code> through with the built-in Redis and stays unset for an external one, where the derived total falls back to its 64 MiB ceiling: set it to the external Redis's maxmemory, and raise it whenever you raise that.</td>
-</tr>
 </tbody>
 </table></div>
-<p>Every observation-replication number is a default you may override, never a fixed limit; each matches the
-backend's own default. A knob set to <code>null</code> is not rendered, and keys the chart does not surface can be set
-through <code>backend.extraEnv</code>. The workload provider's other settings (namespace, image pull secret, default
+<p>The workload provider's other settings (namespace, image pull secret, default
 StorageClass after the first save) live in the workload settings under Integrations, Workloads and are never read
 from configuration, so the chart renders no <code>Workloads__Kubernetes__*</code> variable.</p>
 <p>The workloads Role grants exactly what the provider calls: Deployments and DaemonSets with <code>watch</code> for
 event-driven reconcile, pods (read) and <code>pods/log</code>, Services, Secrets and PersistentVolumeClaims
 (get/list/create/patch/delete), batch Jobs with <code>patch</code> (per-node scan Jobs are created by server-side apply),
-ConfigMaps <code>get</code> only, ResourceQuotas read-only, events read-only, and <code>get</code>/<code>list</code> on
+ConfigMaps <code>get</code> only, ResourceQuotas and LimitRanges read-only, events read-only, and <code>get</code>/<code>list</code> on
 <code>k8s.cni.cncf.io/network-attachment-definitions</code>. There is no <code>update</code> verb and no <code>deployments/scale</code>.</p>
 <h3 id="outbound-tls-trust-tls">Outbound TLS trust (<code>tls</code>)</h3>
 <div class="table-wrap"><table>
@@ -4040,11 +3426,8 @@ ConfigMaps <code>get</code> only, ResourceQuotas read-only, events read-only, an
 </tr>
 </tbody>
 </table></div>
-<p>An inline change rolls a backend Deployment by itself, and a StatefulSet unless <code>cluster.fullStopUpgrade</code> is on.
-A ConfigMap change rolls neither: restart the backend (<code>kubectl rollout restart deployment/&lt;fullname&gt;-backend</code>, or
-delete the backend pods one at a time with <code>persistence.plugins.mode: perReplica</code>). Either way the change never
-reaches a running workload: redeploy each workload that should see it (on the Manual provider, render the
-artefacts again and deploy them). Npgsql, Redis, Kubernetes, Docker and the Loki sink do not use this list.</p>
+<p>An inline change replaces the backend pods by itself. A ConfigMap change does not: restart the backend (<code>kubectl rollout restart deployment/&lt;fullname&gt;-backend</code>). Either way the change never reaches a running workload: redeploy each
+workload that should see it (on the Manual provider, render the artefacts again and deploy them). Npgsql, Kubernetes, Docker and the Loki sink do not use this list.</p>
 <h3 id="sign-in-and-identity-bootstrapadmin-authentication-assetlinks">Sign-in and identity (<code>bootstrapAdmin</code>, <code>authentication</code>, <code>assetlinks</code>)</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -4058,7 +3441,7 @@ artefacts again and deploy them). Npgsql, Redis, Kubernetes, Docker and the Loki
 <tr>
 <td><code>bootstrapAdmin.username</code></td>
 <td><code>admin</code></td>
-<td><code>BootstrapAdmin__UserName</code> of the administrator created on first start. The migration Job takes these values inline because it runs before the release ConfigMap exists.</td>
+<td><code>BootstrapAdmin__UserName</code> of the administrator created on first start.</td>
 </tr>
 <tr>
 <td><code>bootstrapAdmin.displayName</code></td>
@@ -4193,7 +3576,7 @@ the backend's side. See
 <tr>
 <td><code>automations.durableSleep.parkWhenAtLeastSeconds</code></td>
 <td><code>30</code></td>
-<td><code>Workflow__Engine__DurableSleepParkWhenAtLeastSeconds</code> (1-86400): a wait at least this long parks its run as a database row instead of holding it in memory. <code>null</code> or <code>&quot;&quot;</code> disables parking (the chart sends an empty value). Set it on every replica in one rollout. To turn parking off safely, first set <code>86400</code>, wait until no parked sleep is left, then set <code>null</code>; see <a href="../../reference/automation-and-workflows/">automation and workflows</a>.</td>
+<td><code>Workflow__Engine__DurableSleepParkWhenAtLeastSeconds</code>: no effect. The chart still refuses a value outside 1-86400; <code>null</code> or <code>&quot;&quot;</code> sends an empty value</td>
 </tr>
 <tr>
 <td><code>automations.freshness.presenceLabelTtlSeconds</code></td>
@@ -4275,7 +3658,7 @@ the backend's side. See
 <tr>
 <td><code>prometheus.serviceMonitor.enabled</code></td>
 <td><code>false</code></td>
-<td>Renders a ServiceMonitor selecting the backend Service (<code>component=backend</code>, port <code>http</code>); the per-pod headless Service carries a different component so it is not scraped twice.</td>
+<td>Renders a ServiceMonitor selecting the backend Service (<code>component=backend</code>, port <code>http</code>).</td>
 </tr>
 <tr>
 <td><code>prometheus.serviceMonitor.{interval,scrapeTimeout}</code></td>
@@ -4326,7 +3709,7 @@ through its Kubernetes workload provider, and the chart refuses any <code>adapte
 <tr>
 <td><code>argocd.enabled</code></td>
 <td><code>false</code></td>
-<td>Declares that the chart is rendered by <code>helm template</code> (Argo CD), where <code>lookup</code> returns nothing and every generated secret would be minted anew on each sync. With it on, the render fails without <code>cluster.ask.keySource</code>.</td>
+<td>For a chart rendered by Argo CD: adds <code>argocd.argoproj.io/sync-wave</code> annotations, so the Secrets are applied before the backend.</td>
 </tr>
 </tbody>
 </table></div>
@@ -4350,15 +3733,12 @@ network policies (see <a href="../deployment/#network-policy">Network policy</a>
 <li><code>backend.extraEnv</code> sets <code>SecretProviders__*</code>, <code>REEVE_SECRET_REF_TIMEOUT_SECONDS</code> or <code>Database__StartupWaitSeconds</code>;</li>
 <li>the startup budgets do not fit (see <a href="#probes-start-up-and-shutdown">Probes, start-up and shutdown</a>), or
 <code>startupProbe</code> is off while startup secret references exist;</li>
-<li>the shutdown pair leaves less than 10 s between them or does not cover the cluster drain;</li>
+<li><code>backend.shutdown.gracePeriodSeconds</code> is not longer than the timeout and the preStop sleep together;</li>
 <li><code>cluster.proxyReadTimeoutSeconds</code> exceeds 120, a cluster timing is outside 1-3600, or an ingress
 <code>proxy-read-timeout</code> annotation is below <code>cluster.proxyReadTimeoutSeconds</code>;</li>
-<li>neither or both Redis modes are enabled, <code>redis.builtin.maxmemory</code> is not a Redis size or exceeds 1 TiB,
-or <code>redis.external</code> has both <code>password</code> and <code>existingSecret</code>;</li>
-<li>an observation-replication knob is outside its range, <code>readerMode</code> is not <code>Polling</code>, <code>Interrupt</code> or
-<code>Adaptive</code>, or an explicit non-Polling mode has <code>idlePollIntervalMilliseconds</code> below <code>pollIntervalMilliseconds</code>;</li>
-<li><code>persistence.plugins</code> is enabled without a mode, has an unknown mode, uses
-<code>perReplica</code> with the volume off, or uses <code>perReplica</code> above one replica without <code>coordination.clustered</code>;</li>
+<li><code>backend.strategy</code> is neither <code>Recreate</code> nor <code>RollingUpdate</code>;</li>
+<li>a value that the chart no longer has is set, whatever it holds: <code>persistence.plugins</code>, <code>databaseMigration</code>,
+<code>cluster.fullStopUpgrade</code>, <code>cluster.rollingUpdate</code>, <code>cluster.ask</code> or <code>redis</code>. The error names the value and what to do instead;</li>
 <li>an image digest is not <code>sha256:&lt;64 hex&gt;</code>;</li>
 <li><code>errorReporting.&lt;side&gt;.enabled</code> has no <code>dsn</code>;</li>
 <li><code>forwardedHeaders.forwardedForHeader</code> is not a header name, or is <code>X-Original-For</code>;</li>
@@ -4386,8 +3766,7 @@ host that is not publicly resolvable, or an ingress annotation rewrites or redir
 <h3 id="example-and-override-files">Example and override files</h3>
 <ul>
 <li><code>deploy/helm/reeve/values.example.yaml</code> is a three-replica example: the default CloudNativePG cluster
-<code>reeve-db</code>, the built-in Redis with a 2 GiB volume and a 1 GiB observation-replication Redis budget, an ingress
-for <code>reeve.example.com</code> with <code>/</code>, <code>/api</code>, <code>/hubs</code>, <code>/ws/workloads</code> and <code>/ws/pools</code> and no <code>rewrite-target</code> annotation,
+<code>reeve-db</code>, an ingress for <code>reeve.example.com</code> with <code>/</code>, <code>/api</code>, <code>/hubs</code> and <code>/ws/workloads</code> and no <code>rewrite-target</code> annotation,
 <code>callbackBaseUrl: &quot;https://reeve.example.com&quot;</code>, and the JWT key, the bootstrap password and the OIDC state signing
 key taken from the <code>reeve-secrets</code> Secret. It sets no image tags.</li>
 <li><code>Chart.yaml</code>'s <code>appVersion</code> equals the host version in <code>backend/Directory.Build.props</code>.</li>

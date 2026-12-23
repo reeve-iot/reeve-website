@@ -91,7 +91,6 @@ GitHub
 <a href="applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -211,7 +210,7 @@ version every plugin manifest declares, and the plugin index.</p>
 <tr>
 <td><a href="https://github.com/reeve-iot/reeve-cluster">reeve-cluster</a></td>
 <td>library (NuGet)</td>
-<td>single-replica semantics over 1..N replicas on one PostgreSQL: membership, placed units, held slots, the change log (<a href="cluster/">cluster</a>)</td>
+<td>single-replica semantics over 1..N replicas on one PostgreSQL: membership, placed units, held slots (<a href="cluster/">cluster</a>)</td>
 </tr>
 <tr>
 <td><a href="https://github.com/reeve-iot/reeve-workloads">reeve-workloads</a></td>
@@ -305,7 +304,7 @@ plugins in pool processes, sidecar workloads it deploys and supervises, and the 
 </tr>
 <tr>
 <td>Estate</td>
-<td>plugins in pool processes (every pool is a process that dials the backend, the workload of a Reeve application the workload provider runs; a native plugin has one copy, at the host of its pool); sidecar workloads on Kubernetes, Docker or run by hand; PostgreSQL with TimescaleDB, Redis, an MQTT broker</td>
+<td>plugins in pool processes (every pool is a cluster of processes of its own, the workload of a Reeve application the workload provider runs, that every backend replica connects to; a native plugin has one copy, in its pool); sidecar workloads on Kubernetes, Docker or run by hand; PostgreSQL with TimescaleDB, an MQTT broker</td>
 <td>vendor protocols, hardware-bound radios and heavy native runtimes, all durable and ephemeral storage</td>
 </tr>
 </tbody>
@@ -342,7 +341,7 @@ plugins in pool processes, sidecar workloads it deploys and supervises, and the 
 </tr>
 <tr>
 <td><code>Reeve.PluginHost</code>, <code>Reeve.PluginHost.Protocol</code></td>
-<td>the pool executable, which runs apart from the backend as the workload of a <code>plugin-pool</code> application, and the private protocol the two speak over a WebSocket</td>
+<td>the pool executable, which runs apart from the backend as the workload of a <code>plugin-pool</code> application, and the private protocol the two speak over the pool's cluster</td>
 </tr>
 <tr>
 <td><code>Reeve.Egress</code></td>
@@ -372,15 +371,15 @@ They travel on a separate device-event channel that automations subscribe to.</p
 through the single access evaluator (<a href="security/authorization/">authorization</a>) before anything else, then validates
 each assignment against the target's availability descriptor; an absent capability, an out-of-range number or a token
 outside the instance's set is refused server-side. The command goes to the logical device's active source, and the
-plugin encodes it onto the vendor wire. When the owning instance runs in a pool another replica hosts, the command is
-forwarded to the host, and when an adapter's session is on another replica it is a durable row and that replica is
-nudged to deliver it (<a href="cluster/">cluster</a>). The device's new value arrives separately, over the reading path. The only
+plugin encodes it onto the vendor wire. When the owning instance runs in a pool, the command is
+a call on the instance in its pool, and when an adapter's session is on another replica it is one request to
+that replica (<a href="cluster/">cluster</a>). The device's new value arrives separately, over the reading path. The only
 other way to write is the untranslated raw-property escape hatch.</p>
 <p>When several sources of one logical device declare the same capability, the device's capability is controllable if
 any source controls it, and its name, unit and allowed values come from the declaring source with the best
 priority (the lowest priority number, ties broken by source id), whichever source reported last.</p>
 <h3 id="where-plugins-attach">Where plugins attach</h3>
-<p>A plugin is a driver plus whatever it chooses to contribute: devices, trigger types, workflow blocks, discovery
+<p>A plugin is a driver plus whatever it chooses to contribute: devices, workflow blocks, discovery
 matchers, configuration flows and server-driven views. It is installed from an OCI registry behind the publisher index,
 verified by content, and run as a .NET assembly in a collectible load context of a pool process. What it declares
 it needs is a set of permission codes the operator grants. A plugin contributes no code to either client. Detail: <a href="plugins/">plugins</a>, <a href="security/plugin-trust/">plugin
@@ -396,19 +395,17 @@ and heavy native runtimes run there; a protocol that is only a network socket st
 (<a href="workloads/">workloads</a>, <a href="integrations/">integrations</a>).</p>
 <h3 id="persistence">Persistence</h3>
 <p>PostgreSQL with TimescaleDB holds everything durable: relational tables and hypertables for telemetry and
-event series, with the schema applied at boot. Redis is mandatory and holds only
-state that is safe to lose or rebuild: sessions, caches, flows, rate-limit counters, coordination claims and
-the real-time backplane. Blob-shaped state goes to a namespaced object store backed by the database, a
+event series, with the schema applied at boot. It holds the short-lived state too: sign-in
+sessions, one-time codes and the cache of plugins. Blob-shaped state goes to a namespaced object store backed by the database, a
 filesystem or an S3-compatible endpoint. An optional read replica serves reporting-shaped reads, never
 security-sensitive ones. Detail: <a href="data/">data</a>.</p>
 <h3 id="real-time-and-replicas">Real time and replicas</h3>
 <p>Each client holds one hub connection, opened without negotiation, so any replica can take it and no session
 affinity is needed. Replicas are
 interchangeable: nothing correctness-critical lives in one replica's memory, PostgreSQL arbitrates ownership
-and liveness, the cluster library places work that must run once, and Redis carries only lossy hints. Configuration-derived state is
-rebuilt from the cluster change log into generations, and a configuration write is answered once every
-serving replica has applied it. Builds overlap during a rolling upgrade inside a window; anything else is a
-full stop. Detail: <a href="cluster/">cluster</a>.</p>
+and liveness, the cluster library places work that must run once, and the hints between replicas may be lost. Configuration-derived state is
+reloaded from the database on every replica after a write has committed. A release with a migration needs every replica
+stopped; builds overlap only while a release without one replaces the replicas. Detail: <a href="cluster/">cluster</a>.</p>
 <h2 id="principles">Principles</h2>
 <p>The rules a change must not break are catalogued in <a href="constraints/">constraints</a>, each with what enforces
 it. The principles they serve:</p>
@@ -418,7 +415,7 @@ core-owned, and nothing above a driver sees a vendor value.</li>
 <li><strong>The logical device is the identity.</strong> Everything a person or an automation targets addresses a logical
 device; sources are feeds, and merging them is explicit.</li>
 <li><strong>One store of record.</strong> PostgreSQL is authoritative for data and for cluster state; nothing that matters
-lives only in Redis or in one process's memory.</li>
+lives only in one process's memory.</li>
 <li><strong>Contracts grow additively.</strong> Published contracts and persisted enums change by appending, so built
 plugins and stored rows keep working.</li>
 <li><strong>The operator is the source of trust.</strong> A plugin is trusted code,
@@ -456,7 +453,7 @@ follows no redirects, and media routes take only the session cookie
 <tbody>
 <tr>
 <td><a href="constraints/">constraints.md</a></td>
-<td>the rule catalogue: layering, plugins, devices, data, concurrency, rolling upgrades, host composition, testing</td>
+<td>the rule catalogue: layering, plugins, devices, data, concurrency, upgrades, host composition, testing</td>
 </tr>
 <tr>
 <td><a href="device-model/">device-model.md</a></td>
@@ -468,11 +465,11 @@ follows no redirects, and media routes take only the session cookie
 </tr>
 <tr>
 <td><a href="plugins/">plugins.md</a></td>
-<td>the plugin host: lanes, install convergence, grants, distribution, flows, health</td>
+<td>the plugin host: pools, install convergence, grants, distribution, flows, health</td>
 </tr>
 <tr>
 <td><a href="workloads/">workloads.md</a></td>
-<td>the workload abstraction, providers, consent, updates, the gateway session, observation replication</td>
+<td>the workload abstraction, providers, consent, updates, the gateway session</td>
 </tr>
 <tr>
 <td><a href="applications/">applications.md</a></td>
@@ -504,11 +501,7 @@ follows no redirects, and media routes take only the session cookie
 </tr>
 <tr>
 <td><a href="cluster/">cluster.md</a></td>
-<td>active-active replicas: ownership, the hint bus, fencing, safe mode, the plugin roll</td>
-</tr>
-<tr>
-<td><a href="applied-snapshots/">applied-snapshots.md</a></td>
-<td>declared configuration stored as immutable versions, served by a reconciler, with secrets protected per field</td>
+<td>active-active replicas: ownership, background work, the hint bus, fencing, start and stop</td>
 </tr>
 <tr>
 <td><a href="clients/">clients.md</a></td>

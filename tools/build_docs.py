@@ -65,7 +65,6 @@ NAV = [
         ("architecture/applications.md", "Applications"),
         ("architecture/clients.md", "Clients"),
         ("architecture/cluster.md", "Cluster"),
-        ("architecture/applied-snapshots.md", "Applied snapshots"),
         ("architecture/camera-media.md", "Camera media"),
         ("architecture/camera-webrtc-signalling.md", "Camera WebRTC signalling"),
         ("architecture/baby-monitor.md", "Baby monitor"),
@@ -139,10 +138,16 @@ NAV = [
 INTERNAL_DIRS = ("adr/",)
 SOURCE_EDITS = {
     CHANGELOG: [
-        ("docs/operations/configuration.md#the-default-pool-process",
-         "docs/operations/configuration.md#the-pool-processes"),
-        ("docs/operations/upgrading.md#the-workloads-library-is-190",
-         "docs/operations/upgrading.md#the-workloads-library-is-191"),
+        ("docs/operations/running-multiple-replicas.md#the-state-feed-of-a-plugin-with-one-copy",
+         "docs/operations/running-multiple-replicas.md#the-state-feed-of-a-pooled-plugin"),
+        ("docs/architecture/plugins.md#a-pooled-instances-drain-state",
+         "docs/architecture/plugins.md#a-graceful-stop-moves-the-instances"),
+        ("docs/architecture/plugins.md#the-backend-arms-a-pooled-trigger-in-a-type-scope",
+         "docs/architecture/plugins.md#a-type-scope-is-the-pools-home-of-code-that-is-not-an-instance"),
+        ("docs/architecture/plugins.md#a-reload-judges-its-target-before-it-stops-the-running-instance",
+         "docs/architecture/plugins.md#a-reload-runs-in-the-pool"),
+        ("docs/operations/configuration.md#authenticating-requests-between-replicas",
+         "docs/operations/running-multiple-replicas.md#requests-between-replicas"),
     ],
 }
 MARK = ""

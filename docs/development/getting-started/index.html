@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -226,7 +225,7 @@ version in <code>ReeveSdkVersion</code>.</p>
 </tr>
 <tr>
 <td><code>tools/</code></td>
-<td>Repository tooling: benchmarks, the roll harness, conformance generators</td>
+<td>Repository tooling: benchmarks, conformance generators</td>
 </tr>
 <tr>
 <td><code>docs/</code></td>
@@ -243,10 +242,10 @@ and nothing in the build assumes they are checked out next to this repository.</
 database password and the initial admin password), and start the stack:</p>
 <pre><code class="language-bash">cd deploy &amp;&amp; cp .env.example .env
 ./scripts/bootstrap-secrets.sh
-docker compose up -d     # TimescaleDB, Redis, backend, frontend
+docker compose up -d     # TimescaleDB, backend, frontend
 </code></pre>
 <p>The stack runs no plugin pool, so no native plugin runs yet. A pool is a Reeve application that the workload provider
-runs (<a href="../../operations/plugin-pools/">plugin pools</a>), and it must be the backend's own build, so a development stack
+runs (<a href="../../operations/plugin-pools/">plugin pools</a>), and it should run the backend's own build, so a development stack
 deploys a pool built from the same checkout:</p>
 <ol>
 <li>
@@ -274,9 +273,12 @@ of the backend's environment, or with <code>Workloads__ProductImages__Components
 lists.</p>
 </li>
 </ol>
-<p>Rebuild and push the pool image whenever you rebuild the backend: a pool of another build is refused with
-<code>build_mismatch</code>.</p>
+<p>Rebuild and push the pool image whenever you rebuild the backend: a pool of another build is served, calls between the
+two builds may fail, and the pool is named in an alert after 10 minutes.</p>
 <h2 id="running-the-backend-from-source">Running the backend from source</h2>
+<p>The backend needs the application database only. It keeps the cluster store (the plugin pools' clusters, and the membership and reminders of the backend cluster) in the schema <code>cluster</code> of that
+database and creates the schema itself, so the role of <code>ConnectionStrings:PrimaryDatabase</code> needs <code>CREATE</code> on the
+database (its owner has it). Set <code>ConnectionStrings:ClusterStore</code> to put the store in another database.</p>
 <pre><code class="language-bash">dotnet run --project backend/src/Reeve.Api
 </code></pre>
 <p>The <code>http</code> and <code>https</code> launch profiles of <code>Reeve.Api</code> listen on loopback and set the <code>Plugins:Pools:EgressProxy</code>
@@ -321,7 +323,7 @@ dotnet test Reeve.slnx --filter &quot;FullyQualifiedName~SomeTest&quot;         
 dotnet test Reeve.slnx --filter &quot;FullyQualifiedName!~IntegrationTests&quot; \
   --settings backend/tests/coverage.runsettings --collect:&quot;XPlat Code Coverage&quot;
 </code></pre>
-<p>An unfiltered <code>dotnet test Reeve.slnx</code> also runs the integration projects, which start TimescaleDB and Redis in
+<p>An unfiltered <code>dotnet test Reeve.slnx</code> also runs the integration projects, which start TimescaleDB in
 containers. CI runs them on every pull request and every push to <code>main</code> or a <code>release/</code> branch that touches the backend, so run
 locally only the one or two integration classes your change touches.</p>
 <p>Frontend, from <code>frontend/</code>:</p>
@@ -345,7 +347,7 @@ breaks in an unrelated way.</li>
 <h3 id="backend-test-conventions">Backend test conventions</h3>
 <ul>
 <li>xUnit v3 with AwesomeAssertions and NSubstitute.</li>
-<li>Integration tests run against real containerised TimescaleDB and Redis through <code>WebApplicationFactory</code>. SQLite
+<li>Integration tests run against real containerised TimescaleDB through <code>WebApplicationFactory</code>. SQLite
 is never used in any test, and an in-memory substitute for the database is not an integration test.</li>
 <li>The EF InMemory provider is allowed only where the database does not matter to the behaviour under test, such as a
 constructor that needs a context the code path never queries. InMemory evaluates LINQ in C# and ignores
@@ -400,6 +402,10 @@ a path it depends on. Update the documentation the change affects: new behaviour
 <a href="../../reference/requirements/">requirements</a>, a hard rule in <a href="../../architecture/constraints/">constraints</a>, component
 detail on the matching <a href="../../reference/">reference</a> page, an operator procedure under
 <a href="../../operations/">operations</a>.</p>
+<p>The same workflow can be started by hand on any branch. <code>gh workflow run ci.yml --ref &lt;branch&gt; -f areas=backend,helm</code>
+runs only the named areas, without the SonarQube Cloud analysis, and a wrong name fails with the list of areas; without
+<code>areas</code> every job runs except the <a href="../e2e-testing/">failure suite</a>, which starts only as <code>-f areas=failure</code>. Add
+<code>-f arm64=false</code> to leave out the arm64 jobs.</p>
 <h2 id="writing-a-plugin">Writing a plugin</h2>
 <p>Plugins live in their own repositories and compile against the released SDK packages, never against a local project
 reference. Start with the <a href="../plugin-contribution-kit/">plugin contribution kit</a>. The

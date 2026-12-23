@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -199,7 +198,7 @@ GitHub
 <tr>
 <td><code>WorkloadLogStreamHub</code></td>
 <td><code>/hubs/workload-logs</code></td>
-<td>Live log lines of a workload instance (<code>integrations.manage</code>); the hub polls the provider every 2 seconds and sends only lines that extend what was already sent</td>
+<td>Live log lines of a workload instance (<code>integrations.manage</code>); <code>StreamLogs</code> follows the log, <code>StreamReplicaLogs</code> that of one named replica; the hub polls the provider every 2 seconds and sends only lines that extend what was already sent</td>
 </tr>
 </tbody>
 </table></div>
@@ -213,17 +212,14 @@ that permission keeps its device and automation pushes.</p>
 <p>The device hub has no per-device delivery and carries its owner's in-app notifications, so it admits a personal access token only
 when the token stands in for its owner: no scope, or every permission over all devices. Any narrower token is aborted at connect,
 with one warning in the server log, and reads devices over REST instead. An admitted token never joins the baby-monitor group.</p>
-<p>A connection opened with a personal access token is bounded by the permissions its claims carried at connect: the recheck gives it the intersection of the owner's current permissions and that ceiling, so it can lose a group but never gain one, and a revoked or expired token leaves every group.</p>
-<p>Admin group membership is rechecked against current active-user role permissions when an access change is applied on the replica and every 5 seconds as a backstop. A user who loses one permission leaves that permission's group and keeps the others; one who loses all is removed within one backstop interval when the database works; during a database outage, failed checks are retried on later passes and a connection is removed after RecheckGrace has elapsed since its last successful check and its check is processed. Checks run one at a time, so with a stalled database removal can take RecheckGrace plus one check timeout per admin connection tracked on that replica. Replicas recheck their own connections.</p>
-<p><code>AdminPermissionRevalidation:Interval</code> (default 5 s) and <code>CheckTimeout</code> (default 5 s) must be from 1 ms through the maximum timer delay (about 49.7 days). <code>RecheckGrace</code> (default 15 s) may be zero but not negative.</p>
+<p>A connection opened with a personal access token is bounded by the permissions its claims carried at connect: the recheck gives it the intersection of the owner's current permissions and that ceiling, so it can lose a group but never gain one, and the connection of a revoked or expired token is closed.</p>
+<p>Admin group membership is rechecked against the replica's access state in memory when it has loaded an access change and with the periodic credential check (<code>SignalR:CredentialRevalidation:Interval</code>, 60 s by default). A user who loses one permission leaves that permission's group and keeps the others; one who loses all leaves every group. The sockets of a user who is no longer active are closed. Replicas recheck their own connections, and a database outage changes no membership and closes no socket.</p>
 <p>All require the same authorization policy as the REST surface. The app authenticates with an HttpOnly session
 cookie, never a bearer token: the browser sends it with the WebSocket upgrade, so the client has no access-token
 factory.</p>
 <p>Execution events carry node data in <code>Inputs</code> (<code>NodeStarted</code>, <code>NodeCompleted</code>, <code>NodeFailed</code>) and <code>Outputs</code>
-(<code>NodeCompleted</code>). Events are sent only while a client watches the workflow: the hub adds a watcher after its workflow
-ownership check and removes it on leave or disconnect. Watchers are tracked across replicas, so a client that joins on
-one replica receives events from the others. A lost join hint is corrected within one lease refresh, and a failed
-replica's leases expire after two minutes.</p>
+(<code>NodeCompleted</code>). They always go to the workflow's group, whether or not anyone is in it. The hub adds a connection to
+the group after its workflow ownership check, and a client receives the events of a run on any replica.</p>
 <p>The hub masks secret-looking keys in structured values and applies <code>Workflow:MaxPayloadValueBytes</code> per value. JSON
 carried inside a string is text, and failure <code>Error</code> text is capped but not masked. Debug <code>Paused</code> and
 <code>SnapshotCaptured</code> events sanitise the input, output and variable maps in their snapshot JSON. Unknown output shapes,
@@ -239,12 +235,11 @@ it works behind plain round-robin. The cost is the fallback: a route that drops 
 realtime at all, because the hubs offer the WebSocket transport only.</p>
 <p>In the web application every hub connection is built by <code>hubConnectionBuilder</code> in <code>frontend/src/lib/hubConnection.ts</code>.
 The Android app's <code>SignalRDeviceHubConnectionFactory</code> sets the same two options (WebSockets only, negotiation skipped).
-Every hub accepts WebSockets only, so a client cannot fall back to server-sent events or long polling. The cluster
-library tracks every hub connection, and <code>ReeveFenceSink</code> aborts them when the replica is fenced.</p>
-<p>A hub call the cluster refuses rejects with a <code>HubException</code> carrying <code>replica_not_serving</code>, <code>replica_fenced</code>,
-<code>replica_behind</code> or <code>write_refused</code>. The web application stops that connection (<code>stopOnClusterRefusal</code>) and its
-restart loop (<code>createRestartLoop</code>) reconnects, normally to another replica. The device, workflow and
-workflow-debug hubs use that loop.</p>
+Every hub accepts WebSockets only, so a client cannot fall back to server-sent events or long polling.
+A replica that stops closes its open sockets. A fence closes none.</p>
+<p>When a connection closes, the web application's restart loop (<code>createRestartLoop</code>) reconnects, normally to another
+replica. The device, admin, workflow and workflow-debug hubs use that loop. It starts a closed connection every 5 s plus up to 1 s of random delay, at once
+when the browser comes back online, and never gives up.</p>
 <h2 id="delivery">Delivery</h2>
 <p>The device hub has no subscriptions: every connection receives every event its user may see, and the client
 applies a push only to the devices it holds in its cache. Its one client-callable method is
@@ -252,23 +247,22 @@ applies a push only to the devices it holds in its cache. Its one client-callabl
 back (<code>true</code>); the phone mutes a connection it keeps while suspended.</p>
 <p>Every connection joins its user's group (<code>user_{userId}</code>) on connect, and every device notifier delivers through
 those groups, never to a connection id: a per-connection send reaches only the connections on the replica that
-raised the event, while a group send crosses replicas through the backplane.</p>
-<p>The notifier asks for the device's viewers in the <code>access</code> state of the generation it reads: a request or hub
-invocation reads its pin, and background ingest pins for that one push. The audience is built with the state, not
-cached on its own, so an acknowledged change to a role, override or user status filters the next push on every serving
-replica. Each audience carries its viewers' group-name list, shared by every device with the same viewer set, so an
+raised the event, while a group send is relayed to the other replicas.</p>
+<p>The notifier asks for the device's viewers in the <code>access</code> state the replica holds at that moment. The audience is
+built with the state, not cached on its own, so a change to a role, override or user status filters the next push of
+every replica that has loaded it. Each audience carries its viewers' group-name list, shared by every device with the same viewer set, so an
 event goes out in <strong>one</strong> <code>Clients.Groups(list)</code> call and is serialized once, not once per authorized user. A device
 no override names reaches the default audience, so a device created a moment ago is delivered. One nobody may see
-sends nothing, and so does a replica that does not serve a configuration generation: the push is skipped, not queued.</p>
+sends nothing, and so does a replica that has not loaded the <code>access</code> state: the push is skipped, not queued.</p>
 <h2 id="client-rules">Client rules</h2>
 <ul>
-<li><strong>On a reconnect or a restart after a drop, invalidate the device-detail queries currently in the cache at once,
-one per visible device, and refetch each device list once, at a random moment within five seconds.</strong> Pushes
-missed during the gap are not replayed, and a list query does not refetch by itself when its stale time
+<li><strong>On a reconnect or a restart after a drop, invalidate the device-detail queries currently in the cache at
+once, one per visible device, and refetch each device list once, at a random moment within five seconds.</strong>
+Pushes missed during the gap are not replayed, and a list query does not refetch by itself when its stale time
 expires, so the lists (typed devices, physical devices, the paged logical lists, the scene forms' bulk device
-read) are read again once. The random delay spreads the clients that reconnect together after a backend
-restart; a list refetch per device or per push is a thundering herd on a large inventory. The first connection
-refetches no list.</li>
+read) are read again once, together with every query on screen whose last read failed. The random delay
+spreads the clients that reconnect together after a backend restart; a list refetch per device or per push is
+a thundering herd on a large inventory. The first connection refetches no list.</li>
 <li><strong>A push is written to the cache again once a fetch of the same entry that was in flight when it landed
 settles.</strong> A command's follow-up read can reach the database just before the device's state frame is ingested
 and still be answered after the push, which would put the older state over the newer one. The push is the newer
@@ -312,7 +306,14 @@ may see; a client that renders a few devices drops the rest of the pushes itself
 </ul>
 <h2 id="delivery-mechanics">Delivery mechanics</h2>
 <ul>
-<li>The per-user group is the cross-replica delivery path: it travels over the Redis backplane, and automation notifications reach the user's backgrounded phones through it.</li>
+<li><strong>One relay between replicas.</strong> A send to a group, a user or everyone goes to the connections of the sending replica
+and then once over the cluster bus. Every other replica hands it to its own connections, with the same JSON. With one
+replica nothing leaves the process. Groups are local to each replica, so joining one needs no message.</li>
+<li><strong>A lost relay is not sent again.</strong> A client that reconnects reads everything again, and a missed push is corrected by
+the next one or the next refetch. Automation notifications reach the user's backgrounded phones the same way.</li>
+<li>The <code>notification</code> frame announces a message the server has already stored. Its <code>id</code> is the one <code>GET /api/notifications</code>
+returns, so a client that shows a frame keeps that id and asks only for what came after it. A frame that is lost is not
+sent again; the client reads the message when it connects again.</li>
 <li><strong>State ingest does not wait for its pushes.</strong> The pushes a plugin instance raises for its devices are queued once
 the write commits and sent in commit order by one task per instance. A failed send is skipped and logged. The queue
 is bounded by bytes (<code>DeviceIngest:SinkQueueByteBudget</code>, at most 10 000 pushes, and the process-wide

@@ -91,7 +91,6 @@ GitHub
 <a href="../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Camera WebRTC signalling</a>
 <a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -412,6 +411,23 @@ declaring the ingest is how it says which it wants.</p>
 the plane dials the camera on demand and drops it when the last viewer goes; the host rewrites the path
 only when the camera's address has changed. See <a href="../../operations/media-plane/">the media plane guide</a> for
 deploying the plane and <a href="../../reference/media-plane/#backend-settings">the reference</a> for the backend's settings.</p>
+<h3 id="replicas-share-one-path-per-camera">Replicas share one path per camera</h3>
+<p>Each replica builds the pulled path from its own <code>IngestAddress</code>, so two replicas build two sources for one camera,
+and a viewer's requests (snapshot, stream info, fMP4, signalling) reach whichever replica the Service picks. Rewriting
+the path on every disagreement would close the live source each time a viewer's requests alternate. So a replica that
+finds the path pulled from another replica's ingest leaves it there while that replica runs:</p>
+<ul>
+<li>Every replica that serves ingest carries its <code>IngestAddress</code> in its status report. A held address counts as a peer's
+when it is the source that address would build for this camera and an active replica reports it
+(<a href="../cluster/#replica-status-and-alerting">replica status</a>).</li>
+<li>Two replicas adding the path at once settle the same way: the one the plane refuses with &quot;path already exists&quot;
+keeps the registration that won.</li>
+<li>A path whose address no active replica reports is replaced with the reaching replica's own: the replica that
+registered it has stopped or died, did not answer, restarted at another pod address, or serves no ingest.</li>
+<li>A camera that now declares an address of its own replaces a peer's ingest path like any changed address.</li>
+<li>A fleet that cannot be read counts no peer, and the replica takes the path, as a single replica
+does.</li>
+</ul>
 <h2 id="remote-viewers-reach-the-plane-through-stun-first">Remote viewers reach the plane through STUN first</h2>
 <p>Without a forwarded port the plane's only off-LAN address is one it learned by STUN, and a viewer reaches
 it only if the plane sends to the viewer's own mapped address first. The offer carries no candidates and
@@ -588,8 +604,8 @@ still route, which cannot say whether a viewer slot came free, but not healing a
 <li>The backend carries no media. <code>CameraSignal</code> holds SDP and candidate strings; there is no byte
 channel and no URL a plugin could hand back for the host to read frames from. A plugin that must
 terminate a session publishes fMP4 through <code>ICameraMediaSource</code>.</li>
-<li>A viewer is a viewer. A negotiation takes a slot from the same per-camera budget as a stream, renewed
-and released on the same terms.</li>
+<li>A viewer is a viewer. A negotiation takes a slot from the same per-camera budget as a stream and
+holds it as long as its socket is open.</li>
 <li>The camera's own budget is the binding one. The host gates on <code>MaxViewers</code>; a camera gates on its
 encoders, and the reference Matter hardware reports one. That limit is invisible here, so the plugin
 refuses with a reason naming the device rather than letting the host's larger number promise something
@@ -605,8 +621,7 @@ decoration: the reference Matter camera reports one encoder, so &quot;busy&quot;
 detail is what the viewer is shown. Name the camera, not the gate.</p>
 <p><code>CanNegotiateAsync</code> is the side-effect-free half. It defaults to true, and a plugin that owns every camera it publishes
 can leave it alone. Override it where that is not so: a plugin that answers true for a camera it cannot serve advertises
-a transport each session then fails. A native plugin has one copy, at the host of its pool, and a backend that does not
-host the pool forwards the question to it, so the answer is the same on every backend.</p>
+a transport each session then fails. A native plugin has one copy, in its pool, and every backend asks that copy, so the answer is the same on every backend.</p>
 <p>The rules the types cannot state:</p>
 <ul>
 <li>Opening is all or nothing. A call that allocates on the device and then throws leaves an encoder the

@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -179,7 +178,7 @@ production stack, because operators already run those. Dashboards and alert rule
 <tbody>
 <tr>
 <td><code>deploy/observability/grafana/dashboards/*.json</code></td>
-<td>Dashboards for Grafana 10.0 or later, including <code>reeve-cluster.json</code> (membership, change-log convergence, ownership and mutexes, the replica bus). They expect a Prometheus data source and tell replicas apart by the scrape target's <code>instance</code> label</td>
+<td>Dashboards for Grafana 10.0 or later, including <code>reeve-cluster.json</code> (membership, ownership and mutexes, the replica bus). They expect a Prometheus data source and tell replicas apart by the scrape target's <code>instance</code> label</td>
 </tr>
 <tr>
 <td><code>deploy/observability/prometheus/alerts.yml</code></td>
@@ -238,8 +237,7 @@ and restart the backend. Do this whenever you load the shipped alert rules, whic
 missing. A scrape that answers 200 without a content type is turned into a failure, so a broken exporter shows as a
 failed scrape rather than an empty one.</li>
 <li><strong>Tracing is off until <code>OpenTelemetry:TracesEndpoint</code> is set.</strong> Until then the host does not subscribe to the ASP.NET
-Core, HttpClient, EF Core, Npgsql, Redis or workflow activity sources. <code>OpenTelemetry:EnableRedisInstrumentation</code>
-(default <code>false</code>) adds Redis client spans when tracing is on.</li>
+Core, HttpClient, EF Core, Npgsql or workflow activity sources.</li>
 </ul>
 <p>Runtime and ASP.NET Core metric instrumentation are always registered. A static scrape configuration:</p>
 <pre><code class="language-yaml">scrape_configs:
@@ -268,12 +266,12 @@ Core, HttpClient, EF Core, Npgsql, Redis or workflow activity sources. <code>Ope
 <tr>
 <td><code>GET /health/ready</code></td>
 <td><code>200</code> when every <code>ready</code>-tagged check passes, else <code>503</code></td>
-<td>Readiness: PostgreSQL, safe mode and the replica's own cluster state (a fenced, loading or not yet admitted replica fails it)</td>
+<td>Readiness: this replica has started and is not stopping. A fence or a PostgreSQL outage does not change it</td>
 </tr>
 <tr>
 <td><code>GET /health/details</code></td>
-<td><code>200</code> <code>application/json</code>. Anonymous: <code>{ status, safeMode, checks[{ name, status }] }</code>. With <code>home.manage</code>: also <code>duration</code>, <code>safeModeReason</code>, <code>unresolvedSecretReferenceCount</code>, <code>unresolvedSecretReferencesAsOf</code> and each check's <code>description</code> and <code>duration</code></td>
-<td>Report for monitors and dashboards, including checks that do not affect readiness. A caller without <code>home.manage</code> gets the anonymous form, never a 401 or 403. It answers 503 on a replica in safe mode, since the <code>safe-mode</code> check is unhealthy there. The secret count is per replica; <code>null</code> means that replica's scan failed or has not completed</td>
+<td><code>200</code> <code>application/json</code>. Anonymous: <code>{ status, checks[{ name, status }] }</code>. With <code>home.manage</code>: also <code>duration</code>, <code>unresolvedSecretReferenceCount</code>, <code>unresolvedSecretReferencesAsOf</code> and each check's <code>description</code> and <code>duration</code></td>
+<td>Report for monitors and dashboards, including checks that do not affect readiness. A caller without <code>home.manage</code> gets the anonymous form, never a 401 or 403. It answers 503 when a check is unhealthy. The secret count is per replica; <code>null</code> means that replica's scan failed or has not completed</td>
 </tr>
 </tbody>
 </table></div>
@@ -291,21 +289,15 @@ id, not a health response.</p>
 <tbody>
 <tr>
 <td><code>postgresql</code></td>
-<td><code>ready</code></td>
+<td><code>degraded</code></td>
 <td>Open a connection</td>
-<td>Nothing can be served without it</td>
+<td>Every replica shares the database, so a replica that left rotation would help nobody</td>
 </tr>
 <tr>
-<td><code>reeve-cluster</code></td>
+<td><code>host</code></td>
 <td><code>ready</code></td>
-<td>The cluster library's serving check and its readiness reasons, from memory</td>
-<td>The replica serves only in the library's <code>Serving</code> phase; an open skip is reported in the description and never changes the status</td>
-</tr>
-<tr>
-<td><code>safe-mode</code></td>
-<td><code>ready</code></td>
-<td>Unhealthy while the replica runs in safe mode</td>
-<td>A safe-mode replica leaves rotation; recovery goes through a peer or a restart</td>
+<td>The host has started and is not stopping</td>
+<td>A replica takes requests from the end of its start to the begin of its stop</td>
 </tr>
 <tr>
 <td><code>self</code></td>
@@ -320,61 +312,26 @@ id, not a health response.</p>
 <td>Replica-safe reads fall back to the primary</td>
 </tr>
 <tr>
-<td><code>redis</code></td>
-<td><code>degraded</code></td>
-<td>Ping; <code>Degraded</code> on a failure, <code>Unhealthy</code> after three in a row</td>
-<td>A Redis outage must not pull every replica out of rotation at once; the realtime backplane and the session store degrade meanwhile</td>
-</tr>
-<tr>
-<td><code>discovery</code></td>
-<td><code>degraded</code></td>
-<td>The last discovery scan completed within twice its <code>IntervalSeconds</code></td>
-<td>A stuck scan only delays new devices</td>
-</tr>
-<tr>
-<td><code>coordination</code></td>
-<td><code>degraded</code></td>
-<td>Another live replica has been present for longer than <code>Coordination:PeerGrace</code> while <code>Coordination:Clustered</code> is off</td>
-<td>It names a configuration error the operator fixes on every replica</td>
-</tr>
-<tr>
-<td><code>plugin-roll-fleet</code></td>
-<td><code>degraded</code></td>
-<td>The plugin roll's fleet configuration is usable</td>
-<td>Plugin updates are refused until it is configured</td>
-</tr>
-<tr>
 <td><code>secret-provider-&lt;id&gt;</code></td>
 <td><code>degraded</code></td>
 <td>Authenticated provider health request</td>
 <td>A provider outage affects references, not the whole instance</td>
 </tr>
-<tr>
-<td><code>observation-replication</code></td>
-<td><code>degraded</code>, never unhealthy</td>
-<td>In-process state only, never Redis (<a href="../running-multiple-replicas/#health-sweep-and-diagnostics">details</a>)</td>
-<td>Without replication, plugins do what they do on a single replica</td>
-</tr>
 </tbody>
 </table></div>
-<p>Only <code>ready</code>-tagged checks affect <code>/health/ready</code>. Redis start-up is checked separately: the host does not start until
-Redis answers PING within <code>Redis:StartupWaitSeconds</code> and reports version 8.4 or later.</p>
+<p>Only <code>ready</code>-tagged checks affect <code>/health/ready</code>.</p>
 <p>No check reads a pool, so that one crashing plugin, or a pool that is away, does not take the replica out of rotation. A
 replica whose pool is
-not connected stays ready; its signals are the <code>Faulted</code> instances (on a host with <code>Coordination:Clustered</code> unset, or a
-clustered host whose roster read fails, the system status line of each pooled instance that found the pool away when it
-started, with the cause <code>Pool</code>, linking to the Pools tab; on a clustered host the cause <code>Pool</code> is read from the roster's
-reports instead, for an instance of a pool when no replica hosts the pool; an instance whose own call was running when
-the pool ended is a fault of its own and counts in <code>reeve_plugin_errors_total</code>, <a href="../../architecture/plugins/#a-pool-that-is-not-connected-raises-one-alert">which instances the pool's alert
+not connected stays ready; its signals are the <code>Faulted</code> instances (on a host that cannot read the fleet, the system status line of each pooled instance that found the pool away when it
+started, with the cause <code>Pool</code>, linking to the Pools tab; otherwise the cause <code>Pool</code> is read from the fleet's
+reports instead, for an instance of a pool that every serving replica reports a client fault of; an instance whose own
+call was running when the pool ended is a fault of its own and counts in <code>reeve_plugin_errors_total</code>, <a href="../../architecture/plugins/#a-pool-that-is-not-connected-raises-one-alert">which instances the pool's alert
 counts</a>), the alert
-<code>plugin.pool_not_connected</code> while an instance waits for the pool (<a href="../plugin-pools/#what-not-connected-means">what &quot;not connected&quot;
-means</a>) and <code>PluginPoolRestarting</code>. For a
-<a href="../../architecture/plugins/#the-connection-of-a-pool">pool</a> that is not connected, the signals are the same instances,
-the same alert (after a backend start, once <a href="../plugin-pools/#what-not-connected-means">the first-dial window</a> has
-passed; on a clustered backend raised while no replica hosts the pool, whether or not an instance waits for it) and the
-Warning &quot;Pool … is not connected: its session ended&quot; of the backend's log. The shipped Prometheus rules do not see a
-pool that never connected, since it has no lost session and no error count; the alert <code>plugin.pool_not_connected</code> and
-the health cause <code>Pool</code> do. Every pool is a workload that the workload provider runs: these are its signals, and the backend writes none of its
+<code>plugin.pool_not_connected</code> while a replica's client of the pool is faulted (<a href="../plugin-pools/#what-not-connected-means">what &quot;not connected&quot;
+means</a>). For a
+<a href="../../architecture/plugins/#the-connection-of-a-pool">pool</a> that is not connected, the signals are the same instances and
+the same alert, raised from the clients' faults of the replicas. The shipped Prometheus rules do not see a pool that never
+connected, since it has no error count; the alert <code>plugin.pool_not_connected</code> and the health cause <code>Pool</code> do. Every pool is a workload that the workload provider runs: these are its signals, and the backend writes none of its
 output; the workload's page shows its state as for any workload. A pool that is away does not change the backend pod's readiness on Kubernetes.</p>
 <p>The permission-filtered <code>GET /api/system/status</code> adds what a probe should not expose: the security box reports
 key-ring posture, the active and oldest key-encryption-key versions and the count of key rows still wrapped by an older
@@ -415,7 +372,7 @@ with a <code>home.manage</code> credential. Degraded checks never pull a pod out
 </tr>
 <tr>
 <td><code>PluginUnhealthy</code></td>
-<td><code>reeve_plugin_errors_total</code> above 0.1 per second; a start that met no pool does not increment it, so the pool's alert <code>plugin.pool_not_connected</code> and <code>PluginPoolRestarting</code> are what name a pool that is away</td>
+<td><code>reeve_plugin_errors_total</code> above 0.1 per second; a start that met no pool does not increment it, so the pool's alert <code>plugin.pool_not_connected</code> is what names a pool that is away</td>
 <td>2 min</td>
 <td>Warning</td>
 </tr>
@@ -431,18 +388,12 @@ with a <code>home.manage</code> credential. Degraded checks never pull a pod out
 <td>2 min</td>
 <td>Critical</td>
 </tr>
-<tr>
-<td><code>PluginPoolRestarting</code></td>
-<td><code>reeve_pool_restarts_total</code> (label <code>pool_id</code>, present from the first lost session of a backend process) rose by 3 or more in 15 minutes on one replica: a pool keeps losing its session, because a plugin in it crashes or hangs it or the network between the pool and the backend breaks</td>
-<td>(the 15 minute window)</td>
-<td>Warning</td>
-</tr>
 </tbody>
 </table></div>
 <h3 id="the-reeve-cluster-group">The <code>reeve-cluster</code> group</h3>
 <p>The <code>reeve_cluster_*</code> series exist on every installation, a single replica included; rules about peers, fencing a replica beside others or the replica bus have nothing to report on one node. The timings are
-the cluster defaults: <code>LeaseTtl</code> 30 s, <code>ReconcileTimeout</code> 15 s, applier stall fence 45 s, <code>ReleaseGrace</code> 12 s, and a
-library drain of up to 131 s, which starts after the member-request drain (up to 5/16 of the shutdown timeout). A
+the cluster defaults: <code>LeaseTtl</code> 30 s, <code>ReleaseGrace</code> 12 s, and a
+stop of up to 45 s, the shutdown timeout. A
 rolling deploy drains and fences one pod at a time and moves every owned kind once, so each rule either excludes a
 draining pod, waits out the drain with <code>for:</code>, or is silenced for an hour by a replica that started or restarted (a new
 <code>instance</code> label or a counter reset). Replicas are told apart by <code>instance</code>.</p>
@@ -462,7 +413,7 @@ draining pod, waits out the drain with <code>for:</code>, or is silenced for an 
 </tr>
 <tr>
 <td><code>ClusterReplicaFenced</code></td>
-<td>Any fence not caused by a graceful stop (<code>applier_stall</code>, <code>stuck_attempt</code>, <code>fatal_fault</code>, <code>zero_row_renewal</code>, <code>timeline</code>, <code>unanswered_activation</code>)</td>
+<td>Any fence not caused by a graceful stop (<code>fatal_fault</code>, <code>zero_row_renewal</code>, <code>timeline</code>, <code>unanswered_activation</code>)</td>
 <td>Critical</td>
 </tr>
 <tr>
@@ -476,34 +427,9 @@ draining pod, waits out the drain with <code>for:</code>, or is silenced for an 
 <td>Critical</td>
 </tr>
 <tr>
-<td><code>ClusterCaptureDiscarded</code>, <code>ClusterWriteRefused</code></td>
-<td>Any increase over 15 minutes</td>
-<td>Critical</td>
-</tr>
-<tr>
-<td><code>ClusterSkipOpen</code></td>
-<td>An open skip for 2 minutes</td>
-<td>Critical</td>
-</tr>
-<tr>
-<td><code>ClusterApplierLagging</code></td>
-<td>The change-log head is ahead of a serving replica's generation for 45 s</td>
-<td>Critical</td>
-</tr>
-<tr>
 <td><code>ClusterSlotRenewalLost</code></td>
 <td>A mutex renewal answers anything but <code>renewed</code></td>
 <td>Critical</td>
-</tr>
-<tr>
-<td><code>ClusterReplicaBehindRefusals</code></td>
-<td>Requests refused with <code>replica_behind</code> (<code>replica_not_serving</code> and <code>replica_fenced</code> follow every deploy and are not alerted)</td>
-<td>Warning</td>
-</tr>
-<tr>
-<td><code>ClusterApplierAttemptsFailing</code></td>
-<td>Reconciler attempts end <code>failed</code> or <code>timed_out</code></td>
-<td>Warning</td>
 </tr>
 <tr>
 <td><code>ClusterReleaseOverdue</code></td>
@@ -521,18 +447,8 @@ draining pod, waits out the drain with <code>for:</code>, or is silenced for an 
 <td>Warning</td>
 </tr>
 <tr>
-<td><code>ClusterSupersededPinsGrowing</code></td>
-<td>Pins on superseded generations above 20 and up by more than 20 in an hour, held for 30 minutes</td>
-<td>Warning</td>
-</tr>
-<tr>
 <td><code>ClusterBusReceiveShortfall</code></td>
 <td>A replica receives under half of what the others publish, for 15 minutes, outside the hour after a restart</td>
-<td>Warning</td>
-</tr>
-<tr>
-<td><code>ClusterWorkflowWakesLost</code></td>
-<td>Suspension wakes ending <code>lost</code>, <code>dropped</code> or <code>failed</code></td>
 <td>Warning</td>
 </tr>
 <tr>
@@ -540,105 +456,21 @@ draining pod, waits out the drain with <code>for:</code>, or is silenced for an 
 <td><code>reeve_trigger_runs_dropped_total</code>, <code>shutting_down</code> excepted (every deploy produces it)</td>
 <td>Warning</td>
 </tr>
-<tr>
-<td><code>ClusterTelemetryDedupStoreFailing</code></td>
-<td><code>reeve_telemetry_dedup_store_failures_total</code> rises for 5 minutes</td>
-<td>Warning</td>
-</tr>
 </tbody>
 </table></div>
-<p><code>ClusterApplierLagging</code> needs <code>reeve_cluster_change_log_head</code> and <code>reeve_cluster_generation_head</code> on the same scrape
-target; the change-log head stands still while a replica is not polling, so it is checked on serving replicas only. A
-replica that is gone stops reporting rather than reporting a bad phase, so pair <code>ClusterReplicaNotServing</code> with an <code>up</code>
+<p>A replica that is gone stops reporting rather than reporting a bad phase, so pair <code>ClusterReplicaNotServing</code> with an <code>up</code>
 alert on the backend target.</p>
 <h3 id="worth-watching-beyond-the-shipped-rules">Worth watching beyond the shipped rules</h3>
 <ul>
 <li>Any increase in <code>reeve_trigger_runs_dropped_total</code>: a trigger fired and its run never ran. With
-<code>reason=&quot;queue_full&quot;</code>, raise <code>Automations:TriggerRuns:MaxConcurrent</code> if long-sleeping automations fill every slot.</li>
-<li>Any increase in <code>reeve_trigger_runs_unordered_total</code>: a run gave up waiting for the fire queued before it (same
-automation, <code>Automations:TriggerRuns:AdmissionOrderWaitSeconds</code>) and was admitted out of order; the same advice about
-<code>MaxConcurrent</code> applies.</li>
-<li>Any increase in <code>reeve_telemetry_dedup_store_failures_total</code>: Redis operations failed or were skipped during the
-five-second backoff, so change-only de-duplication and cross-replica copy suppression are briefly unavailable and a
-reading may be stored more than once (<a href="../running-multiple-replicas/#telemetry-de-duplication">telemetry de-duplication</a>).</li>
+<code>reason=&quot;queue_full&quot;</code>, 1,000 fires waited in one queue of a replica: look for automations that fire without pause, for
+many runs that sleep without parking and hold the replica's 32 places, and for a slow PostgreSQL.</li>
 <li>Any increase in <code>reeve_device_ingest_queue_dropped_total</code>: device ingest items were dropped before they were stored.</li>
 <li>A gap between <code>reeve_cluster_bus_published_total</code> and <code>reeve_cluster_bus_received_total</code> for one channel: missed
 broadcasts.</li>
-<li><code>reeve_cluster_redis_policy_uses_total{policy=&quot;grant&quot;}</code>: window claims admitted because Redis failed.</li>
 <li>The count of automations parked in a suspended state, the depth of parked plugin updates, telemetry table growth on
 any history table with no retention policy, and the blocked-egress log.</li>
 </ul>
-<h3 id="observation-replication">Observation replication</h3>
-<p>On a multi-replica installation with observation replication enabled, the degraded-tagged <code>observation-replication</code>
-check reports the budget and the views. Beyond the check, these are worth an alert, with thresholds taken from what
-your deployment normally shows; <a href="../running-multiple-replicas/#observation-replication">running multiple replicas</a>
-explains how to read them.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Signal</th>
-<th>What it means</th>
-<th>What to do</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>reeve_workload_observation_share_below_min</code> is 1</td>
-<td>Too many instances for the budget; histories are short</td>
-<td>Raise the knob <code>reeve_workload_observation_budget_needed_bytes</code> is non-zero for (<code>maxmemory</code>, <code>total_budget</code> or <code>per_stream_budget</code>) to the value it gives</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_writer_paused</code> above 0 for minutes</td>
-<td>Redis refuses writes as out of memory, and everything else in Redis is refusing too</td>
-<td>Find what fills Redis; size <code>maxmemory</code></td>
-</tr>
-<tr>
-<td>Sustained <code>reeve_workload_observation_incomplete{side=&quot;owner&quot;}</code> (or <code>side=&quot;replica&quot;</code>)</td>
-<td>A view is known to be holed and nothing has closed the gap</td>
-<td>Check that the plugin publishes checkpoints, and the gap reasons</td>
-</tr>
-<tr>
-<td>Rising <code>reeve_workload_observation_gaps_total{reason=&quot;trimmed-past&quot;}</code></td>
-<td>Replicas fall behind by more than the history the share buys</td>
-<td>More budget per instance, or find why the replica stalls</td>
-</tr>
-<tr>
-<td>Rising <code>…_gaps_total</code> with <code>writer-overflow</code>, <code>reader-overflow</code> or <code>entry-too-large</code></td>
-<td>Bursts larger than a queue, or frames larger than the entry limit</td>
-<td>Raise the matching queue or entry limit, if the burst is normal for you</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_behind_owner_seconds</code> persistently above the configured reader interval</td>
-<td>Replicas act on state that far behind</td>
-<td>Check Redis latency and the poll loop; quiet <code>Adaptive</code> and <code>Interrupt</code> readers can add up to the idle interval</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_bus_received_total{channel=&quot;observation_appended&quot;}</code> flat on a replica while <code>reeve_cluster_bus_published_total{channel=&quot;observation_appended&quot;}</code> rises on another, under <code>Interrupt</code> or <code>Adaptive</code></td>
-<td>That replica's hint subscription is down; it reads only on its full round</td>
-<td>Check the replica's Redis connection; nothing is lost</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_hints_published_total</code> rising faster than <code>reeve_cluster_bus_published_total{channel=&quot;observation_appended&quot;}</code> on the same owner pod</td>
-<td>The owner's bus fails to publish (it logs a warning per failure)</td>
-<td>Check the owner's Redis connection; readers fall back to their full round</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_publish_delay_seconds</code> climbing</td>
-<td>The owner's plugin is slow to handle frames, so the stream falls behind</td>
-<td>Look at the plugin's dispatch, not at Redis; <code>behind_owner_seconds</code> does not show this</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_dispatch_gate_timeouts_total</code> increasing</td>
-<td>A plugin call hung long enough that later sessions stopped waiting for it</td>
-<td>Look at the plugin, not at replication</td>
-</tr>
-<tr>
-<td>Any increase in <code>reeve_workload_observation_taints_total{source=&quot;alive_lost&quot;}</code></td>
-<td>No replica carrying the feature ran for two minutes, or Redis lost the liveness key; the next sweep marked every chain broken</td>
-<td>Expected after a downgrade or full outage; otherwise check Redis persistence</td>
-</tr>
-</tbody>
-</table></div>
 <h2 id="error-reporting">Error reporting</h2>
 <p>Errors can go to any service that speaks the Sentry protocol (Sentry, Bugsink, GlitchTip). The backend and the browser
 application switch on separately, each with its own project DSN. Both are off by default, and neither SDK loads while
@@ -721,10 +553,6 @@ SENTRY_HOST=https://errors.example.com sentry sourcemaps upload ./sourcemaps
 <td>Managed workload instance state</td>
 </tr>
 <tr>
-<td><code>Reeve.Workloads.Observation</code></td>
-<td>Observation replication: the owner's writer, each replica's reader, handovers, checkpoints, the sweep and the budget</td>
-</tr>
-<tr>
 <td><code>Reeve.MediaPlane</code></td>
 <td>Viewer negotiations through the media plane, when viewer STUN is configured</td>
 </tr>
@@ -737,12 +565,12 @@ SENTRY_HOST=https://errors.example.com sentry sourcemaps upload ./sourcemaps
 <td>The secret-masking registry (<code>reeve_known_secret_*</code>)</td>
 </tr>
 <tr>
-<td><code>Reeve.Infrastructure.Plugins</code></td>
-<td>Lost sessions of pools (<code>reeve_pool_restarts_total</code>)</td>
+<td><code>Reeve.Cluster</code></td>
+<td>The cluster library (membership, ownership, fencing), exported by name. The <code>reeve_cluster_*</code> rows below list its instruments, names and tag values. Its histograms keep the library's second-sized bucket advice</td>
 </tr>
 <tr>
-<td><code>Reeve.Cluster</code></td>
-<td>The cluster library (membership, ownership, fencing, change log, request admission), exported by name. The <code>reeve_cluster_*</code> rows below list its instruments, names and tag values. Its histograms keep the library's second-sized bucket advice</td>
+<td><code>Microsoft.Orleans</code></td>
+<td>The Orleans silo of the backend: messages, membership, grains, storage and reminders. The instruments and names are Orleans' own</td>
 </tr>
 <tr>
 <td><code>Reeve.Plugins.*</code></td>
@@ -756,11 +584,33 @@ plugin. A plugin is heard in the pool process: the pool reports what it hears to
 backend records it on meters of the same names, instruments and tags, which the exporters read like any other. A value
 reaches the exporters up to five seconds after the plugin records it.</p>
 <ul>
-<li><strong>A restart of the pool resets the plugin's counters</strong>, as a restart of the backend does. The meters of a pool that
-has ended are removed from the backend with its session, so the series of its plugins stop.</li>
+<li><strong>Every series carries the label <code>pool_process</code>, and the Prometheus endpoint writes it twice.</strong> It names the pool
+process that reported the series, the silo's address with its generation (<code>192.0.2.10:11111@123456789</code>), so a pool
+with several processes gives one series per process. The label is also a tag of the meter's scope, which keeps the
+processes' streams apart in the SDK, and the Prometheus exporter writes the scope tags as <code>otel_scope_*</code> labels, so
+each series carries both <code>pool_process</code> and <code>otel_scope_pool_process</code> with the same value. A plugin's total is
+<code>sum without (pool_process, otel_scope_pool_process)</code>. A plugin tag of that name is refused: the pool leaves the
+instrument that carries it out of its report and logs the instrument with the reason in its own log, and drops a
+measurement that carries it and counts it in the dropped warning below. A pool process that restarts has a new
+generation, so its series are new and a counter starts from zero. The series of a process stop within 15 s after
+its silo is dead or gone from the pool's membership, and those of a pool that has ended stop the same way. A
+silo that is stopping keeps reporting until it ends, so its series stay until then. A backend replica holds the
+series of at most 20 processes of one pool, and refuses the reports of a further process with <code>busy</code> (the pool logs
+<code>busy</code> as the reason a report was not delivered); the backend logs one warning naming the pool and the cap, and again
+only after the pool has dropped below the cap, and a process that left the pool is released at the next sweep. While
+the backend holds the series of at least one process of a pool, it reads the pool's membership every 15 s, and a membership table that is readable and lists no silo of the pool drops every
+mirror of it, so a pool with no silos in membership does not keep its series. A membership that cannot be read
+leaves them as they are.</li>
+<li><strong>What grows with the processes.</strong> The SDK keeps one stream per instrument, meter scope and reader, and every pool
+process is its own scope, so the streams of a plugin are its instruments times its pool processes times the readers
+(the Prometheus endpoint and the OTLP exporter are two). The SDK allows 1000 streams per reader by default, and
+streams beyond that are silently ignored. <code>OpenTelemetry:MetricCardinalityLimit</code> bounds the series of one stream, not
+the number of streams. The SDK also raises a <code>DuplicateMetricInstrument</code> event on its own event source for each
+instrument of the second and later process of a meter; it is harmless.</li>
+<li><strong>A restart of the pool resets the plugin's counters</strong>, as a restart of the backend does.</li>
 <li><strong>Spans and runtime metrics of code in the pool are not exported.</strong> See <a href="#traces">Traces</a>.</li>
 <li><strong>The measurements of the last seconds before a pool stops are lost.</strong> The pool sends no final report: it tears down
-after its session has ended.</li>
+after its silo has stopped.</li>
 <li><strong>A pool collects at most 256 meters and 1024 instruments</strong> of the namespace, with bounded names, tags and series per
 instrument (the limits are listed in
 <a href="../../development/plugin-authoring/#user-interface-diagnostics-and-telemetry">plugin authoring</a>). What is over a
@@ -795,8 +645,8 @@ until it restarts.</li>
 </ul>
 <h3 id="conventions">Conventions</h3>
 <ul>
-<li><strong>Labels are bounded.</strong> No label carries an unbounded value: observation-replication metrics are labelled by the
-manifest's workload id, never an instance id, and trigger drop metrics carry no automation label.</li>
+<li><strong>Labels are bounded.</strong> No label carries an unbounded value: trigger drop metrics, for example, carry no
+automation label.</li>
 <li><strong>Store-sampling gauges emit every state on each scrape</strong>, 0 when absent, so a value that empties reports 0 instead
 of going stale. A store they cannot read publishes no measurement at all, so the series goes stale rather than
 reporting zero; a stale series is not &quot;none&quot;.</li>
@@ -826,16 +676,12 @@ limits itself:</p>
 <td>At least 200: a series per exception type or per installed plugin</td>
 </tr>
 <tr>
-<td><code>Reeve.Workloads.Observation</code>, every <code>Reeve.Plugins.*</code> meter</td>
-<td>At least 200: a workload id, and labels the host never sees</td>
+<td>Every <code>Reeve.Plugins.*</code> meter</td>
+<td>At least 200: labels the host never sees</td>
 </tr>
 <tr>
 <td><code>reeve_workflow_node_errors_total</code>, <code>reeve_workflow_supersession_total</code></td>
 <td>At least 1 000</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observations_appended_total</code></td>
-<td>At least 1 000: workload id times frame kind</td>
 </tr>
 <tr>
 <td><code>aspnetcore.routing.match_attempts</code></td>
@@ -906,16 +752,6 @@ advises.</p>
 <td>—</td>
 <td>Connection pressure and slow queries</td>
 </tr>
-<tr>
-<td>Pool restarts</td>
-<td><code>pool_id</code></td>
-<td>A session of a <a href="../../architecture/plugins/#the-connection-of-a-pool">pool</a> that ended without the backend's request. The backend counts each such lost session, so a rate that stays above zero for a pool that nobody stopped is a crash loop or a pool that cannot hold its session; the pool's own log and the Warning &quot;Pool … is not connected: its session ended&quot; name the cause</td>
-</tr>
-<tr>
-<td>Observation replication</td>
-<td>Workload id, plus kind, reason, outcome, side or path</td>
-<td>Traffic replicated per workload, stream bytes against their share, gaps by reason, how far replicas trail the owner, handovers by outcome, paused writers and the budget report</td>
-</tr>
 </tbody>
 </table></div>
 <p>To compare the query plan and timing of a changed statement against the current one on a scaled copy of production
@@ -933,22 +769,27 @@ data, use <code>tools/sql-plan-compare</code>.</p>
 <tr>
 <td><code>reeve_workflow_executions_total</code></td>
 <td>counter</td>
-<td><code>status</code>, <code>trigger_type</code></td>
+<td><code>status</code>, <code>trigger_type</code>. A run is counted at most once, when it ends, with no <code>trigger_type</code>; a crash right after the finishing commit loses the count</td>
 </tr>
 <tr>
 <td><code>reeve_workflow_execution_duration_seconds</code></td>
 <td>histogram</td>
-<td><code>status</code>, <code>trigger_type</code></td>
+<td><code>status</code>, <code>trigger_type</code>. The duration runs from the run's grant to its end, parks included, with no <code>trigger_type</code></td>
 </tr>
 <tr>
 <td><code>reeve_active_workflows</code></td>
 <td>up-down counter</td>
-<td>Absent until a workflow first runs</td>
+<td>Absent until a workflow first runs. A run counts only while a replica executes it, not while it is parked. A process that dies takes its share of the count along</td>
+</tr>
+<tr>
+<td><code>reeve_workflow_run_image_size_bytes</code></td>
+<td>histogram</td>
+<td>No labels. Size of the image each commit of a run stores. Buckets from 1 KiB to 16 MiB</td>
 </tr>
 <tr>
 <td><code>reeve_workflow_node_errors_total</code></td>
 <td>counter</td>
-<td><code>block_type</code>, <code>policy</code>, <code>caught</code>, <code>exception_type</code></td>
+<td><code>block_type</code>, <code>policy</code>, <code>caught</code>, <code>exception_type</code>. <code>caught</code> says that the node's error policy or an enclosing try/catch handled the error</td>
 </tr>
 <tr>
 <td><code>reeve_workflow_supersession_total</code></td>
@@ -968,42 +809,22 @@ data, use <code>tools/sql-plan-compare</code>.</p>
 <tr>
 <td><code>reeve_workflow_suspensions_total</code></td>
 <td>counter</td>
-<td><code>kind</code> (<code>trigger | template | sleep | sub_workflow | property</code>, the last a wait on a device property), <code>outcome</code> (<code>succeeded | failed | cancelled | timed_out</code>: the status the resumed segment ended with, counted when that segment ends). It undercounts: a cancelled wait is recorded only when the caller found the run's state row still parked, or the engine won that row's terminal transition, and endings closed through the whole-log tear-down are recorded for no kind. Treat it as a floor on resolutions; the active gauge has no such gap</td>
+<td><code>kind</code>, <code>outcome</code>. Has no measurements</td>
 </tr>
 <tr>
 <td><code>reeve_workflow_suspension_duration_seconds</code></td>
 <td>histogram</td>
-<td><code>kind</code></td>
+<td><code>kind</code>. Has no measurements</td>
 </tr>
 <tr>
 <td><code>reeve_workflow_active_suspensions</code></td>
 <td>observable gauge</td>
-<td><code>kind</code> (<code>trigger | template | sleep | sub_workflow | property</code>: <code>sub_workflow</code> is a run parked on a run it started, <code>property</code> a wait on a device property). Suspension rows still <code>Suspended</code>, read from the store once per collection and per reader: a row a waker has taken but not re-entered is already out, and a row left by a dead replica stays in until a waker retakes it or its deadline passes. Every replica reports the same cluster-wide number</td>
-</tr>
-<tr>
-<td><code>reeve_workflow_recovery_claimed_rows</code></td>
-<td>histogram</td>
-<td>Run rows each recovery pass claimed, one measurement per pass on every replica, zero included. A row can be claimed by more than one pass. <code>_count</code> stops rising while a pass is busy as well as when the sweep has stopped or its claim fails. <code>le=&quot;0&quot;</code> is passes that found nothing; buckets end at 1 000, the most <code>Workflow:Engine:ResumeMaxBatch</code> allows</td>
-</tr>
-<tr>
-<td><code>reeve_workflow_recovery_endings_total</code></td>
-<td>counter</td>
-<td><code>reason</code> (<code>dispatched_by_another_run | block_not_idempotent_during_recovery | block_not_idempotent_at_reentry | replayed_by_recovery | resume_failed | not_admitted | resume_value_invalid</code>): claimed runs recovery ended without re-entering them, spelled as the <code>reason</code> of the run's <code>workflow.execution.ended_by_recovery</code> audit entry. <code>replayed_by_recovery</code> is not a lost run (it started again from the beginning); <code>resume_value_invalid</code> is a run whose checkpoint does not read back, abandoned rather than replayed</td>
-</tr>
-<tr>
-<td><code>reeve_workflow_suspension_wakes_total</code></td>
-<td>counter</td>
-<td><code>outcome</code> (<code>taken | not_ready | not_mine | lost | held | dropped | failed</code>). <code>held</code> is not terminal: a held wake is counted again when a pass takes, refuses or drops it, so the terminal outcomes add up to the wakes published. A trigger's wake <code>held</code> or <code>dropped</code> is a run that waited a poll interval or more past its fire</td>
+<td><code>kind</code> (<code>trigger | template | sleep | sub_workflow | property</code>). Parked runs, read from the store once per collection and per reader: <code>trigger</code> includes a wait on a device property, <code>template</code> is a wait that is rechecked, and a run waiting to retry is not counted. <code>sub_workflow</code> and <code>property</code> count only rows of the workflow library's engine. Every replica reports the same cluster-wide number</td>
 </tr>
 <tr>
 <td><code>reeve_trigger_runs_dropped_total</code></td>
 <td>counter</td>
-<td><code>reason</code> (<code>queue_full | notification_queue_full | shutting_down</code>)</td>
-</tr>
-<tr>
-<td><code>reeve_trigger_runs_unordered_total</code></td>
-<td>counter</td>
-<td>—</td>
+<td><code>reason</code> (<code>queue_full | shutting_down</code>)</td>
 </tr>
 <tr>
 <td><code>reeve_device_commands_total</code></td>
@@ -1016,19 +837,9 @@ data, use <code>tools/sql-plan-compare</code>.</p>
 <td><code>sink_kind</code>, <code>reason</code>: device ingest items dropped</td>
 </tr>
 <tr>
-<td><code>reeve_window_claim_errors_total</code></td>
-<td>counter</td>
-<td><code>use</code>: window claims admitted because Redis failed in a way the cluster library does not decide</td>
-</tr>
-<tr>
 <td><code>reeve_device_ingest_batch_size</code></td>
 <td>histogram</td>
 <td><code>plugin_type</code>: state updates per device ingest batch; buckets end at 50, the most one batch takes. Mostly <code>le=&quot;1&quot;</code> means updates arrive further apart than <code>DeviceIngest:BatchWindow</code>, so the per-batch device view is loaded once per update</td>
-</tr>
-<tr>
-<td><code>reeve_telemetry_dedup_store_failures_total</code></td>
-<td>counter</td>
-<td><code>operation</code> (<code>read | claim | release | settle | advance | forget</code>): Redis failures and calls skipped during the five-second backoff. A failed <code>settle</code> leaves claims at the 30 s commit window, so copies are de-duplicated for longer rather than stored twice</td>
 </tr>
 <tr>
 <td><code>reeve_plugin_errors_total</code></td>
@@ -1058,17 +869,17 @@ data, use <code>tools/sql-plan-compare</code>.</p>
 <tr>
 <td><code>reeve_matter_bridge_button_presses_total</code></td>
 <td>counter</td>
-<td><code>outcome</code> (<code>delivered | deduplicated | send_failed | forwarded | no_receiver | dropped | stale | queue_full</code>)</td>
+<td><code>outcome</code> (<code>delivered | deduplicated | send_failed | forwarded</code>)</td>
 </tr>
 <tr>
 <td><code>reeve_cluster_bus_published_total</code></td>
 <td>counter</td>
-<td><code>channel</code></td>
+<td><code>channel</code>, counted once per message that is sent to at least one other replica</td>
 </tr>
 <tr>
 <td><code>reeve_cluster_bus_received_total</code></td>
 <td>counter</td>
-<td><code>channel</code>, counted after the own-origin skip</td>
+<td><code>channel</code>, counted once per subscriber</td>
 </tr>
 <tr>
 <td><code>reeve_workload_instances</code></td>
@@ -1106,11 +917,6 @@ data, use <code>tools/sql-plan-compare</code>.</p>
 <td>Observed secret values skipped by the masking registry for size (<a href="#secret-masking">secret masking</a>)</td>
 </tr>
 <tr>
-<td><code>reeve_pool_restarts_total</code></td>
-<td>counter</td>
-<td><code>pool_id</code>: each session of a pool that ended without the backend's request. Not counted: a stop with the backend, and a session the backend closed (a rotation or a deletion)</td>
-</tr>
-<tr>
 <td><code>reeve.analytics.routing</code></td>
 <td>counter</td>
 <td><code>source</code> (<code>raw | hourly</code>)</td>
@@ -1123,7 +929,7 @@ data, use <code>tools/sql-plan-compare</code>.</p>
 <tr>
 <td><code>reeve_cluster_fences_total</code></td>
 <td>counter</td>
-<td><code>trigger</code> (<code>fence_start</code>, <code>applier_stall</code>, <code>stuck_attempt</code>, <code>fatal_fault</code>, <code>zero_row_renewal</code>, <code>timeline</code>, <code>unanswered_activation</code>). A database switchover or failover fences a serving replica once: with <code>timeline</code> when its renewal reaches the new primary before its fence start, otherwise with <code>fence_start</code> or <code>zero_row_renewal</code></td>
+<td><code>trigger</code> (<code>fence_start</code>, <code>fatal_fault</code>, <code>zero_row_renewal</code>, <code>timeline</code>, <code>unanswered_activation</code>). A database switchover or failover fences a serving replica once: with <code>timeline</code> when its renewal reaches the new primary before its fence start, otherwise with <code>fence_start</code> or <code>zero_row_renewal</code></td>
 </tr>
 <tr>
 <td><code>reeve_cluster_fence_step_overruns_total</code></td>
@@ -1134,56 +940,6 @@ data, use <code>tools/sql-plan-compare</code>.</p>
 <td><code>reeve_cluster_lease_renewal_duration_seconds</code></td>
 <td>histogram</td>
 <td><code>outcome</code> (<code>renewed</code>, <code>other_timeline</code>, <code>not_mine</code>, <code>unknown</code>): renewal round trips, the commit's wait for the standby included. <code>unknown</code> got no answer within <code>RenewTimeout</code> (3 s) or got an error</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_applier_full_load_duration_seconds</code></td>
-<td>histogram</td>
-<td><code>outcome</code> (<code>loaded</code>, <code>failed</code>): each full load on start and on every rejoin; size <code>ReconcileTimeout</code> from it</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_change_log_head</code></td>
-<td>observable gauge</td>
-<td>The change-log head as the applier last read it</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_change_log_horizon</code></td>
-<td>observable gauge</td>
-<td><code>horizon_seq</code> as the applier last read it; 0 until retention first deletes</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_change_log_retained</code></td>
-<td>observable gauge</td>
-<td>Entries the log keeps</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_generation_head</code></td>
-<td>observable gauge</td>
-<td>The head the replica's current generation stands for</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_generation_pins</code></td>
-<td>observable up-down counter</td>
-<td><code>generation</code> (<code>current</code>, <code>superseded</code>): scopes holding a pin; pins on a superseded generation are the long-lived ones (a WebSocket or SSE connection keeps its connect-time pin)</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_applier_attempt_duration_seconds</code></td>
-<td>histogram</td>
-<td><code>aggregate_type</code>; <code>outcome</code> (<code>accepted</code>, <code>failed</code>, <code>timed_out</code>); <code>pass</code> (<code>full</code>, <code>incremental</code>)</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_applier_deferred_running</code></td>
-<td>observable up-down counter</td>
-<td><code>aggregate_type</code>: deferred work started by a publication and not yet returned</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_applier_deferred_oldest_age_seconds</code></td>
-<td>observable gauge</td>
-<td><code>aggregate_type</code>: age of the oldest running deferred work; it grows for work that ignores its <code>Superseded</code> token</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_applier_invalid_cursor_reloads_total</code></td>
-<td>counter</td>
-<td>Passes that found the local cursor invalid and reloaded every type: the log was rewound (a failover that lost a suffix, a restore) or retention passed the cursor. Each is also an Information line</td>
 </tr>
 <tr>
 <td><code>reeve_cluster_rejoins_total</code></td>
@@ -1201,11 +957,6 @@ data, use <code>tools/sql-plan-compare</code>.</p>
 <td><code>outcome</code> (<code>drained</code>, <code>unanswered</code>, <code>taken_over</code>). <code>unanswered</code>: the <code>draining</code> write got no answer, so writers wait for the lease to expire as after a crash</td>
 </tr>
 <tr>
-<td><code>reeve_cluster_drain_awaited_requests</code></td>
-<td>observable gauge</td>
-<td>Requests and hub invocations running at drain step 1 that still are (at most <code>ProxyReadTimeout</code>)</td>
-</tr>
-<tr>
 <td><code>reeve_cluster_activation_refusals_total</code></td>
 <td>counter</td>
 <td><code>reason</code> (<code>activation.protocol-floor</code>, <code>activation.version-floor</code>): one per <code>RenewInterval</code> while refused</td>
@@ -1213,7 +964,7 @@ data, use <code>tools/sql-plan-compare</code>.</p>
 <tr>
 <td><code>reeve_cluster_commit_duration_seconds</code></td>
 <td>histogram</td>
-<td><code>transaction</code> (<code>library</code>, <code>fenced</code>); <code>outcome</code> (<code>committed</code>, <code>unknown</code>, <code>failed</code>). With synchronous replication, the wait for the standby plus the primary's flush and one round trip; a fenced commit also waits on the change-log append lock</td>
+<td><code>transaction</code> (<code>library</code>, <code>fenced</code>); <code>outcome</code> (<code>committed</code>, <code>unknown</code>, <code>failed</code>). With synchronous replication, the wait for the standby plus the primary's flush and one round trip</td>
 </tr>
 <tr>
 <td><code>reeve_cluster_owned_takeover_duration_seconds</code></td>
@@ -1231,34 +982,9 @@ data, use <code>tools/sql-plan-compare</code>.</p>
 <td><code>kind</code>: tenures this replica runs; <code>sum by (kind)</code> across replicas is the number of owners (a handover can sum to 0 or 2 for one scrape)</td>
 </tr>
 <tr>
-<td><code>reeve_cluster_skip_open</code></td>
-<td>up-down counter</td>
-<td><code>aggregate_type</code>: open skips as each replica reads them; N replicas report N per skip</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_capture_discards_total</code></td>
-<td>counter</td>
-<td>Transactions that ended around EF Core, whose captured entries were discarded</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_admission_refusals_total</code></td>
-<td>counter</td>
-<td><code>reason</code> (<code>replica_not_serving</code>, <code>replica_fenced</code>, <code>replica_behind</code>): requests refused by the library before anything ran; safe-mode refusals come from the host and are not counted here</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_write_refused_total</code></td>
-<td>counter</td>
-<td>Requests answered <code>503 write_refused</code></td>
-</tr>
-<tr>
-<td><code>reeve_cluster_write_unconfirmed_total</code></td>
-<td>counter</td>
-<td>Requests answered <code>202 write_unconfirmed</code></td>
-</tr>
-<tr>
 <td><code>reeve_cluster_slot_acquires_total</code></td>
 <td>counter</td>
-<td><code>store</code> (<code>postgresql</code>, <code>redis</code>); <code>result</code> (<code>acquired</code>, <code>full</code>, <code>not_serving</code>, <code>unknown</code>)</td>
+<td><code>store</code> (<code>postgresql</code>); <code>result</code> (<code>acquired</code>, <code>full</code>, <code>not_serving</code>, <code>unknown</code>)</td>
 </tr>
 <tr>
 <td><code>reeve_cluster_slot_renewals_total</code></td>
@@ -1275,125 +1001,13 @@ data, use <code>tools/sql-plan-compare</code>.</p>
 <td>counter</td>
 <td><code>record</code> (<code>claim</code>, <code>once</code>, <code>flight</code>, <code>budget</code>, <code>budget_id</code>, <code>counter</code>, <code>slot</code>)</td>
 </tr>
-<tr>
-<td><code>reeve_cluster_redis_policy_uses_total</code></td>
-<td>counter</td>
-<td><code>primitive</code> (<code>claim</code>, <code>single_flight</code>, <code>budget</code>, <code>slot</code>); <code>policy</code> (<code>grant</code>, <code>refuse</code>): times a Redis primitive applied its unavailable-Redis policy</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observations_appended_total</code></td>
-<td>counter</td>
-<td><code>workload</code>, <code>kind</code>: entries the owner appended</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_bytes</code></td>
-<td>observable gauge</td>
-<td><code>workload</code>: stream and checkpoint bytes at the last trim, summed over the sessions this replica owns</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_share_bytes</code></td>
-<td>observable gauge</td>
-<td><code>workload</code>: the share streams are trimmed to; the largest where a workload has several instances</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_gaps_total</code></td>
-<td>counter</td>
-<td><code>workload</code>, <code>reason</code> (<code>cold-start | sequence-jump | trimmed-past | chain-broken | session-ended-unclean | entry-too-large | writer-overflow | writer-paused | reader-overflow | redis-restarted | owner-incomplete | not-replicated | observer-failed</code>)</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_behind_owner_seconds</code></td>
-<td>histogram</td>
-<td><code>workload</code>: Redis time minus the owner's last high-water refresh, sampled every poll</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_publish_delay_seconds</code></td>
-<td>histogram</td>
-<td><code>workload</code>: from arrival at the gateway to the stream, the owner's dispatch included</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_writer_paused</code></td>
-<td>up-down counter</td>
-<td><code>reason</code> (<code>oom</code>)</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_transaction_retries_total</code></td>
-<td>counter</td>
-<td><code>operation</code>: guarded writes that lost a race and were retried</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_share_below_min</code></td>
-<td>observable gauge</td>
-<td>1 while the share is under <code>MinShareBytes</code></td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_budget_needed_bytes</code></td>
-<td>observable gauge</td>
-<td><code>knob</code> (<code>maxmemory | total_budget | per_stream_budget</code>): while the share is under <code>MinShareBytes</code>, what the binding knob must be raised to; 0 for the others</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_handover_seconds</code></td>
-<td>histogram</td>
-<td><code>workload</code>, <code>outcome</code> (<code>clean | forced | buffer-full | timeout | redis-error</code>)</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_dispatch_gate_wait_seconds</code></td>
-<td>histogram</td>
-<td><code>workload</code></td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_dispatch_gate_timeouts_total</code></td>
-<td>counter</td>
-<td>Gate holders given up on after <code>HandoverDrainTimeout</code></td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_superseded_closes_total</code></td>
-<td>counter</td>
-<td><code>workload</code>, <code>path</code> (<code>pending | not-current | registration</code>)</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_taints_total</code></td>
-<td>counter</td>
-<td><code>source</code> (<code>not_replicating | alive_lost</code>)</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_incomplete</code></td>
-<td>observable gauge</td>
-<td><code>workload</code>, <code>side</code> (<code>owner | replica</code>)</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_checkpoint_bytes</code></td>
-<td>histogram</td>
-<td><code>workload</code></td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_checkpoint_age_seconds</code></td>
-<td>histogram</td>
-<td><code>workload</code></td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_reader_rounds_total</code></td>
-<td>counter</td>
-<td><code>kind</code> (<code>full | dirty</code>), <code>cause</code> (<code>timer | hint | busy | full-reply | requested | retry</code>)</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_hints_published_total</code></td>
-<td>counter</td>
-<td><code>workload</code>: hints handed to the cluster bus</td>
-</tr>
-<tr>
-<td><code>reeve_workload_observation_reader_mode</code></td>
-<td>observable gauge</td>
-<td><code>mode</code> (<code>polling | interrupt | adaptive</code>), <code>state</code> (<code>steady | busy | idle</code>)</td>
-</tr>
 </tbody>
 </table></div>
-<p><strong>The change-log gauges</strong> report what the replica's applier last read, at its poll (every <code>ApplyPollInterval</code>) or in a
-pass's snapshot. They report nothing before the applier's first read, stand still while it does not poll (<code>starting</code>,
-<code>fenced</code>, after the exit), and a replaced pod's series goes stale with the pod, so a query over a window that spans a
-deploy also finds the old pod's series. On a serving pod a series that stays missing past the first poll is a fault.</p>
+<p><strong>Series without a use here.</strong> The cluster library also exports series about a change log, generations and skips. Reeve does
+not use those parts of the library, so the series stand still.</p>
 <h2 id="traces">Traces</h2>
 <p>Two activity sources are registered by the application itself, beside the auto-instrumented ASP.NET Core, HttpClient,
-EF Core, Npgsql and (optionally) Redis spans.</p>
+EF Core and Npgsql spans.</p>
 <p><strong><code>Reeve.Infrastructure.Automations.WorkflowEngine</code></strong>:</p>
 <pre><code class="language-text">workflow.execute                          one span per execution
   workflow.id, automation.id, trigger.id, workflow.result
@@ -1402,16 +1016,9 @@ EF Core, Npgsql and (optionally) Redis spans.</p>
   │     workflow.node.block_type_id, workflow.block.display_name,
   │     workflow.depth, workflow.outputs.count
   │     [on error] status=Error, workflow.node.error_policy, workflow.node.error_caught
-  └── (EF Core, HTTP, Redis, Npgsql spans from auto-instrumentation)
+  └── (EF Core, HTTP, Npgsql spans from auto-instrumentation)
 </code></pre>
 <p>The parent span is set to error status and tagged with <code>workflow.result</code> on non-success paths.</p>
-<p><strong><code>Reeve.Infrastructure.Plugins.InstanceLane</code></strong> publishes one span per plugin instance lane operation, named
-<code>plugin.instance.&lt;kind&gt;</code> (<code>start</code>, <code>restart</code>, <code>stop</code>, <code>reload</code>, <code>reloadforgrant</code>, <code>reloadforpool</code>, <code>forget</code>) and tagged
-<code>reeve.plugin.instance_id</code>. The span covers the operation's wait behind earlier operations on that instance. It is the
-root of a trace of its own, because what a plugin starts in it outlives the caller; when a caller enqueued the
-operation inside a trace, the span carries a link to the caller's span. It is tagged <code>reeve.plugin.lane.result</code> (<code>ok</code>,
-<code>stopped</code>, <code>failed</code>, <code>failedtostop</code>, <code>cancelled</code>, <code>gone</code> and so on); <code>failed</code> and <code>failedtostop</code> set error status. The
-span carries no status description, because the failure's text comes from plugin code; the log line has it.</p>
 <p>The pool process exports no traces and no metrics of its own runtime. The HTTP client spans and the runtime metrics
 describe the backend process, so a native plugin's HTTP calls, threads and allocations are in neither, and the pool's
 memory is visible only as the container's. A plugin's own meters are collected (<a href="#plugin-meters">plugin meters</a>); an
@@ -1447,11 +1054,14 @@ read.</li>
 <li>A cluster mutex lost without being asked logs <code>Mutex &lt;key&gt; is lost: &lt;reason&gt;</code> at Warning (a validity deadline that
 passed, a renewal the library refused, or a fence). A loss the holder asked for, or one caused by a graceful stop, is
 Debug.</li>
-<li>A <code>/health/ready</code> 503 whose only cause is the replica's own boot or stop phase (starting, loading, catching up,
-activated, draining, exited), with every other ready check healthy, logs at Information; so does one whose only cause
-is safe mode, and a <code>/health/details</code> 503 whose only unhealthy check is <code>safe-mode</code>. Any other unready answer logs at
-Error. A request a safe-mode replica refuses logs at Warning, like a fenced member's.</li>
+<li>A <code>/health/ready</code> 503 whose only cause is that the replica starts or stops logs at Information. Any other unready answer
+logs at Error.</li>
 </ul>
+<h3 id="the-end-of-a-workflow-run">The end of a workflow run</h3>
+<p>A run that completes logs nothing. A cancelled or timed-out run logs a line at Information. A failed run logs a
+Warning when its target was removed or is offline, and otherwise an Error with the node, block type, code and message.
+Each line names the workflow, the run and, when there is one, the automation. A run ended by name has no failure detail
+in the log: open the run history. A failed attempt that is retried is not the end of the run.</p>
 <h3 id="secret-masking">Secret masking</h3>
 <p>The host masks registered secret values immediately before configured Serilog sinks receive each event, and in
 exported span attributes and status descriptions. Mutable span tags are rewritten; an immutable span event or link
@@ -1467,7 +1077,7 @@ that contains a match causes the span to be dropped before export.</p>
 <tbody>
 <tr>
 <td>Configured secrets</td>
-<td>Start-up configuration values whose keys identify passwords, secrets, tokens or signing keys, including the passwords parsed from database and Redis connection strings</td>
+<td>Start-up configuration values whose keys identify passwords, secrets, tokens or signing keys, including the passwords parsed from database connection strings</td>
 <td>Process lifetime; never evicted</td>
 </tr>
 <tr>
@@ -1486,7 +1096,7 @@ that contains a match causes the span to be dropped before export.</p>
 base64/base64url substrings. Every new pattern rebuilds the matcher under a lock, so masking runs on an immutable
 snapshot at the cost of work proportional to all registered patterns for each new value.</p>
 <p>The matcher cannot recover a hashed, truncated or split value, workload container stdout, workflow run payloads or
-memory dumps, and two safe-mode start-up writes to standard error bypass Serilog. Masking is a safety net:
+memory dumps, and the <code>[start]</code> and <code>[managed]</code> lines a failed start writes to standard error bypass Serilog. Masking is a safety net:
 code still avoids logging secrets, and workflow payload key masking stays in force. A pooled plugin's log lines are
 written by the pool to its own output and never pass the backend's sinks, so they are not masked: a plugin that logs a
 secret has a bug. Whoever can read the pool's workload log reads them unmasked, which takes <code>integrations.manage</code>

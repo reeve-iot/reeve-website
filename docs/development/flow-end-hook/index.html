@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stopping work when a flow ends · Reeve docs</title>
-<meta name="description" content="A flow can start work that outlives a step: a pairing run, an open connection, a busy adapter. When the host drops the flow without the plugin having ended it, that work keeps running unless the plugi">
+<title>flow-end-hook.md · Reeve docs</title>
+<meta name="description" content="">
 <link rel="canonical" href="https://reeve-iot.dev/docs/development/flow-end-hook/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -165,27 +164,15 @@ GitHub
 <main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
 <p class="docs-crumb">Docs / Development</p>
 <article class="doc">
-<h1 id="stopping-work-when-a-flow-ends">Stopping work when a flow ends</h1>
-<p>A flow can start work that outlives a step: a pairing run, an open connection, a busy adapter. When the host drops
-the flow without the plugin having ended it, that work keeps running unless the plugin is told. Two optional
-members of <code>Reeve.PluginAbstractions</code> tell it:</p>
-<pre><code class="language-csharp">ValueTask IInstanceActionFlow.OnFlowEndedAsync(string flowId, ConfigFlowEndReason reason, CancellationToken ct);
-ValueTask IConfigFlowFactory.OnFlowEndedAsync(string flowId, ConfigFlowEndReason reason, CancellationToken ct);
-</code></pre>
-<p>Both are default interface members that do nothing. A plugin that does not override them is never told. Keep a
-fallback for the cases the host cannot report (below).</p>
 <h2 id="when-it-is-called">When it is called</h2>
-<p>Every end of a flow, including one the plugin reports itself, first takes the flow's <strong>end claim</strong>: one Redis
-set-if-absent, taken the moment the end is decided and before the host does anything else with it (creating or
-updating an instance included). The end that wins the claim is the flow's end; one that loses it does nothing. Only
-a winning end that is not the plugin's own tells the plugin, and the end does not wait for it: the notice is handed
-to a host-lifetime runner, so no request waits for a plugin. A local hook can therefore start before the operator's
-abort has answered. A flow whose end is claimed takes no further step, save or abort (410), even if its state could not
-be deleted.</p>
-<p>Because delivery is detached, a notice can arrive late: up to the hook bound plus the relay's 4 s overhead (9 s by
-default), and a second hook bound after that, so the operator may already have started a new flow. A hook that stops a
-resource shared between flows (a commissioning window, a pairing run) must check that the resource still belongs to
-<code>flowId</code> before it stops it.</p>
+<p>Every end of a flow, including one the plugin reports itself, first takes the flow's state out of the replica that holds
+it, the moment the end is decided and before the host does anything else with it (creating or updating an instance
+included). The end that got the state is the flow's end; one that finds none does nothing. Only a winning end that is not
+the plugin's own tells the plugin, and the end does not wait for it: the notice runs in the background, so a hook can
+start before the operator's abort has answered. A flow that is over takes no further step, save or abort (410).</p>
+<p>Because delivery is detached, a notice can arrive after the operator started a new flow. A hook that stops a resource
+shared between flows (a commissioning window, a pairing run) must check that the resource still belongs to <code>flowId</code>
+before it stops it.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -202,14 +189,14 @@ resource shared between flows (a commissioning window, a pairing run) must check
 <td>no</td>
 <td></td>
 <td></td>
-<td>Claimed when the result arrives. If an abort claimed first (it landed while the step ran), the <code>Finish</code> is discarded: no instance is created or updated, and the submit answers 410.</td>
+<td>If an abort ended the flow while the step ran, the <code>Finish</code> is discarded: no instance is created or updated, and the submit answers 410.</td>
 </tr>
 <tr>
 <td>The plugin returns <code>Error</code></td>
 <td>no</td>
 <td></td>
 <td></td>
-<td>Claimed likewise; an <code>Error</code> that lost to an abort is discarded and answers 410.</td>
+<td>An <code>Error</code> that lost to an abort is discarded likewise and answers 410.</td>
 </tr>
 <tr>
 <td>A <code>Finish</code> whose instance create or update fails</td>
@@ -222,8 +209,8 @@ resource shared between flows (a commissioning window, a pairing run) must check
 <td>The operator aborts</td>
 <td>yes</td>
 <td><code>Aborted</code></td>
-<td>The replica that owns the flow (the one running its steps) when it answers &quot;done&quot; to the relayed request (a fenced owner answers &quot;busy&quot; and runs nothing); otherwise the replica that handled the abort, on its own live instance.</td>
-<td>The abort answers as soon as it has claimed the end and deleted the flow. Delivery then runs in the background: the owner gets the hook bound plus the relay's overhead, and any answer but &quot;done&quot; is followed by a local call. An abort of a flow that already ended answers 410 and calls nothing.</td>
+<td>The replica that handled the abort.</td>
+<td>An abort of a flow that already ended answers 410 and calls nothing.</td>
 </tr>
 <tr>
 <td>The operator aborts while a step is still running</td>
@@ -236,50 +223,50 @@ resource shared between flows (a commissioning window, a pairing run) must check
 <td>A step runs past the submit time bound (30 s, 180 s for a <code>Polling</code> step)</td>
 <td>yes</td>
 <td><code>TimedOut</code></td>
-<td>The replica running the flow's steps.</td>
+<td>The replica that ran the step.</td>
 <td>The step's own task is abandoned, not stopped; the hook is how the plugin stops what it started.</td>
 </tr>
 <tr>
 <td><code>SubmitAsync</code> throws</td>
 <td>yes</td>
 <td><code>Failed</code></td>
-<td>The replica running the flow's steps.</td>
+<td>The replica that ran the step.</td>
 <td>The exception type is audited, never its message.</td>
 </tr>
 <tr>
 <td>The host cannot decrypt the flow's stored answers or OAuth tokens</td>
 <td>yes</td>
 <td><code>Failed</code></td>
-<td>The replica running the flow's steps.</td>
+<td>The replica that ran the step.</td>
 <td></td>
 </tr>
 <tr>
 <td>The flow reaches its deadline (30 minutes without a submit or poll)</td>
 <td>yes</td>
 <td><code>Expired</code></td>
-<td>The replica that leads flow reconciliation, at the first sweep after the deadline, delivered like an abort: the owner first, otherwise there.</td>
-<td>The deadline is recorded when the state is written, in an index the leader sweeps once a minute, at most 200 flows a pass. A submit that lands before the sweep reaches the flow continues it and moves the deadline. See below for what the sweep cannot do.</td>
+<td>The replica that holds the flow.</td>
+<td>A submit before the deadline moves it.</td>
 </tr>
 <tr>
 <td>A new flow starts while another is open</td>
 <td>no</td>
 <td></td>
 <td></td>
-<td>The host has no replacement: each start is an independent flow, up to a per-user cap. A plugin that allows one run at a time decides what to do with the older one in its own <code>SubmitAsync</code>.</td>
+<td>The host has no replacement: each start is an independent flow. A plugin that allows one run at a time decides what to do with the older one in its own <code>SubmitAsync</code>.</td>
 </tr>
 <tr>
-<td>The replica running the flow stops</td>
+<td>The replica that holds the flow stops</td>
 <td>no</td>
 <td></td>
 <td></td>
-<td>The state stays in Redis and the next submit is adopted by another replica. A flow nobody resumes reaches its deadline, which is the <code>Expired</code> row.</td>
+<td>The flow is gone with it, and the next submit answers 410.</td>
 </tr>
 <tr>
 <td>The host is shutting down</td>
 <td></td>
 <td></td>
 <td></td>
-<td>A hook that is running is cancelled through its token, and one that starts during shutdown gets a token already cancelled. A notice not yet delivered is lost (below); the replica's own flows are adopted or reach their deadline.</td>
+<td>A hook that is running is cancelled through its token. A notice that starts while the host is stopping runs no hook.</td>
 </tr>
 <tr>
 <td>The plugin instance stops, reloads or is uninstalled while a flow is open</td>
@@ -299,73 +286,22 @@ resource shared between flows (a commissioning window, a pairing run) must check
 </table></div>
 <h2 id="what-is-guaranteed-and-what-is-not">What is guaranteed, and what is not</h2>
 <ul>
-<li>
-<p><strong>At most once per flow, across replicas.</strong> Two Redis keys do it. The end claim decides which end of the flow wins;
-the call claim, taken by whichever replica is about to call the plugin (the owner, or the replica that decided the end,
-as the fallback), decides that one call is made. A fallback runs after any answer other than &quot;done&quot; (owner gone,
-request not taken, no answer, owner error, owner fenced and answering &quot;busy&quot;) and still cannot repeat a call an owner already started. The cost is the
-other direction: an owner that took the call claim and then died mid-hook is not called again, so the plugin is told
-at most once, not exactly once.</p>
-</li>
-<li>
-<p><strong>Never after the plugin's own <code>Finish</code> or <code>Error</code>.</strong> That end is claimed when it is decided, so no abort, timeout or
-expiry tells the plugin afterwards, however long the host then spends creating the instance.</p>
-</li>
-<li>
-<p><strong>Delivered on the owner when it answers, otherwise locally.</strong> The owner is the replica that ran the flow's steps and
-holds its in-memory work. It is asked first and given the hook bound plus the relay's 4 s overhead (a 2 s roster read and a 2 s
-share of the ask, 9 s by default); a replica that does not answer in that time is given up on and the deciding replica calls its own live instance.</p>
-</li>
-<li>
-<p><strong>The hook is bounded</strong> (<code>ConfigFlow:EndHookTimeoutMs</code>, default 5 s, per call). It receives a token cancelled at that
-bound or when the host stops; a hook that outlasts the bound is abandoned, and a throw is logged by type only. A hook
-never fails or delays the operator's abort.</p>
-</li>
-<li>
-<p><strong>Expiry is an explicit outcome, not an observation.</strong> Every write of a flow's state also records its deadline in a
-Redis sorted set. The reconciliation leader reads the entries that are due, a bounded batch a pass. For each it checks
-that the state still exists: a flow a normal end already deleted only loses its entry; any other takes the end claim as
-<code>Expired</code>, deletes the state and its entry, then delivers. If another end holds the claim, the flow is not expired and
-the leftover state is removed without a call. Two sweepers that race produce one call, because the claim decides.</p>
-</li>
-<li>
-<p><strong>Best-effort gaps</strong>, where the plugin is not told:</p>
-<ul>
-<li>the host stops after an end was claimed and before its notice was delivered (a delivery that starts while the host
-is stopping runs no hook and leaves the call claim free);</li>
-<li>the sweeper is down, or a backlog of due flows is longer than the sweep clears, for longer than the state's backstop
-(<code>ConfigFlow:ExpiryBackstopSeconds</code>, default 1 h past the deadline), after which the state is dropped by Redis with no end;</li>
-<li>the index entry is written in a second step after the state, so a crash or a Redis error between the two leaves a flow
-unindexed (it vanishes at the backstop, nobody told) or indexed with an older deadline (it ends early);</li>
-<li>Redis is flushed, or fails when the claim is taken (a flush can also allow a second call). Two consecutive failures,
-of the claim and then of the state's delete, can let a later sweep report <code>Expired</code> for a flow the plugin had finished.</li>
+<li><strong>At most once per flow, across replicas.</strong> Only the end that took the flow's state calls the plugin.</li>
+<li><strong>Never after the plugin's own <code>Finish</code> or <code>Error</code>.</strong> That end is taken when it is decided, so no abort, timeout or
+expiry tells the plugin afterwards, however long the host then spends creating the instance.</li>
+<li><strong>The hook is bounded</strong> (<code>ConfigFlow:EndHookTimeoutMs</code>, default 5 s). It receives a token cancelled at that bound or
+when the host stops; a hook that outlasts the bound is abandoned, and a throw is logged by type only. A hook never
+fails or delays the operator's abort.</li>
+<li><strong>Best-effort.</strong> The plugin is not told when the replica that holds the flow stops, or when the host stops after an end
+was decided and before its notice was delivered. Keep a deadline of your own for the work (Matter keeps one for
+pairing) and treat the hook as the fast path.</li>
+<li>Do not rely on the hook seeing the flow's in-memory state: it can run on a replica that ran no step of the flow. Stop
+the work through something every replica reaches, such as the adapter or a shared store, keyed by the flow id.</li>
+<li>Ignore a flow id you hold nothing for. The hook can arrive after the plugin already finished its work, or for a flow
+that ran on another replica.</li>
+<li>Do not log or audit anything secret from the hook. It receives no answers.</li>
 </ul>
-<p>Keep a deadline of your own for the work (Matter keeps one for pairing) and treat the hook as the fast path.</p>
-</li>
-<li>
-<p>Both claims live at least as long as the flow's own state can (the flow's
-deadline and a backstop more), so the sweep never reads a lapsed claim beside a surviving state. They
-are not a durable record, so make the stop idempotent.</p>
-</li>
-<li>
-<p>Do not rely on the hook seeing the flow's in-memory state: a fallback, an expiry, or a flow adopted from a stopped
-replica runs elsewhere. Stop the work through something every replica reaches, such as the adapter or a shared store,
-keyed by the flow id.</p>
-</li>
-<li>
-<p>Ignore a flow id you hold nothing for. The hook can arrive after the plugin already finished its work, or for a flow that ran
-on another replica.</p>
-</li>
-<li>
-<p>Do not log or audit anything secret from the hook. It receives no answers.</p>
-</li>
-</ul>
-<h2 id="timing-and-ownership">Timing and ownership</h2>
-<ul>
-<li>The relay hook is bounded, with 4 seconds of overhead on top of the bound. Both claims outlive the state's TTL backstop.</li>
-<li>A forwarded submit not taken within 5 seconds is withdrawn and answers 503.</li>
-<li>A Finish refused after the plugin's external effect leaves that effect without an instance.</li>
-</ul>
+<p>A <code>Finish</code> refused after the plugin's external effect leaves that effect without an instance.</p>
 </article>
 </main>
 </div>

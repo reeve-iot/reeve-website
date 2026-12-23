@@ -91,7 +91,6 @@ GitHub
 <a href="../../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -176,7 +175,7 @@ and <a href="../secrets-and-audit/">secrets and audit</a>.</p>
 <p>A native plugin is a .NET assembly that runs in the process of a
 <a href="../../plugins/#the-connection-of-a-pool">pool</a>, a process in a container of its own. Reeve deploys the pool as an
 application through the workload provider, which runs it as the user and group 1654 with a read-only root file system,
-its own <code>files</code> volume and a scratch <code>/tmp</code>, on the provider's network (<a href="../../../operations/plugin-pools/#settings-of-the-pool">the pool's
+a disk scratch directory for its files and a memory scratch <code>/tmp</code>, on the provider's network (<a href="../../../operations/plugin-pools/#settings-of-the-pool">the pool's
 settings</a>). It has the network of its own container or pod and
 none of the backend's files, secrets, environment, loopback or ServiceAccount token (what a pool
 shares is <a href="../plugin-trust/#what-a-plugin-of-the-default-pool-shares-with-the-backend">stated in plugin trust</a>). The
@@ -185,7 +184,7 @@ prompt is consent and an audit trail, not containment. Mitigation: install nativ
 let run any program on the server, and pin or trust signing keys. See
 <a href="../plugin-trust/#how-a-plugin-runs">plugin trust</a>.</p>
 <p>A pool runs a plugin from its own copy of the build, which it fetches into
-<code>reeve-pool-files/{pool id}</code> on its <code>files</code> volume, mounted at <code>/var/lib/reeve</code>. Four limits follow
+<code>reeve-pool-files/{pool id}</code> in its disk scratch directory, mounted at <code>/var/lib/reeve</code>. Four limits follow
 (<a href="../../plugins/#the-pools-directory-for-plugin-files-and-its-fetch">the pool's directory</a>):</p>
 <ul>
 <li>The pool holds a copy of every build it has run until its process starts again, and it empties the directory only
@@ -194,11 +193,11 @@ every earlier version, stay on the pool's disk until the pool or the backend res
 one build per version the pool has run. Restart the pool to free the space and to remove the files of a type that must
 be gone.</li>
 <li>One pool process uses one directory, and nothing locks it. A second process started on the same directory empties
-it, and the first refuses its next load with a text that says to restart the pool. Containers share a files
-directory only through a volume; the case is one volume mounted by hand into two containers of one pool.</li>
+it, and the first refuses its next load with a text that says to restart the pool. Each replica of a pool has a
+directory of its own, so the case is a directory mounted by hand into two containers of one pool.</li>
 <li>The operating system maps a native library as executable, so a library of such a plugin fails to load from a file
 system mounted <code>noexec</code>, which a temporary directory often is; the plugin's call that needs it fails. The pool's
-<code>files</code> volume is a volume and not a <code>tmpfs</code> for that reason.</li>
+files directory is a disk directory and not a <code>tmpfs</code> for that reason.</li>
 <li>A plugin writes nothing in the directory of its build, in any pool. A pool refuses the next
 load of a build whose copy holds a file that is not listed. The check runs when the pool loads the build: a start and
 a scope open that has to load it fail with a text that names the file and says to use a release that does not write
@@ -214,14 +213,15 @@ signed, a build whose signer no configured key accepts, or any build on a platfo
 rule holds all the same.</p>
 <h3 id="a-native-plugins-manifest-is-not-signed">A native plugin's manifest is not signed</h3>
 <p>A native plugin's <code>reeve-plugin.json</code> carries the <code>declared</code> section that the backend builds the plugin's type, its
-workflow blocks, triggers and alert subscribers from, and the manifest is not covered by the artifact's signature: a
-signature covers the build's files, and the manifest is written by the host or the packer beside them. Whoever can
-write the plugin directory can change the section. Verification before the first use limits what that buys: the pool
+workflow blocks and alert subscribers from, and the manifest is not covered by the artifact's signature: a
+signature covers the build's files, and the manifest is written by the host or the packer beside them. The backend reads the
+section from the installation record, so whoever can write the database can change it. Verification before the first use limits what that buys: the pool
 describes the assembly at the first use of a type on each pool process and the backend refuses the type when the
 description differs from the section, so a section cannot make an assembly do or declare something it does not
 contain. The section grants nothing by itself: every permission, host and device type a plugin holds is an operator's
 grant, clamped to what the manifest requests, and consent is recorded per grant, so a changed section can widen only
-what a plugin requests and never what it holds. Mitigation: keep the plugin volume writable only by the backend.</p>
+what a plugin requests and never what it holds. Mitigation: keep the
+database writable only by the backend.</p>
 <h3 id="a-native-plugins-own-http-client-bypasses-the-egress-guard">A native plugin's own HTTP client bypasses the egress guard</h3>
 <p>Only the HTTP client the host vends to a plugin is guarded. A native plugin that builds its own client
 reaches any address, and the call appears in neither the block log nor the call log. The host does not
@@ -234,20 +234,21 @@ operator gives its container, which the backend does not see, so a raw socket or
 reaches any address the container reaches, and the backend sees nothing of it. Mitigation: a network policy or an egress
 firewall around the backend container and around the pool containers.</p>
 <p>The unit of isolation is the pool process, not the instance or the scope. The backend authenticates the pool, not the
-binding, so a binding can name any binding its pool hosts on every <code>host.*</code> call. Within the grant of the binding it
-names, that includes reading its tokens and configuration, using its egress grant, taking its leases and setting its
-OAuth refresh context; it can also read the proxy credentials of every binding in the process from memory, so one
-binding can borrow another's egress and file certificate reports for it. The password
-crosses the pools' network in clear, because SOCKS5 username and password authentication is not encrypted, and it
-protects one binding and its allowlist, not the backend. Every destination host name and port and the whole request and
-answer of a plain-HTTP target cross that hop in clear too, and TLS on the pool's gateway URL does not cover the
-proxy's port. When that URL is <code>http</code> or <code>ws</code>, the session itself is unencrypted as well (<a href="../../../operations/plugin-pools/#with-the-manual-provider">with the Manual
-provider</a>). Every native type assigned to a pool
-shares that pool's process; no configuration separates two pooled types of one pool from each other. See <a href="../../plugins/#the-pool-process-is-the-unit-of-isolation">the pool
-process is the unit of isolation</a>.</p>
-<p>The proxy credentials are valid on the replica that holds the pool's session only. They are drawn at each start or scope
-open and kept in memory, and no other replica can check them, so a pool has to dial the proxy of the replica it is
-connected to; presented to another replica's proxy, a credential is answered as wrong credentials.</p>
+binding, so plugin code can name any instance and any binding of its pool on every <code>host.*</code> call. Within the grant of
+the one it names, that includes reading its tokens and configuration and using its egress grant; it can also read the proxy credentials of every binding in the process from memory,
+so one binding can borrow another's egress and file certificate reports for it. The password crosses the pools' network
+in clear, because SOCKS5 username and password authentication is not encrypted, and it protects one binding and its
+allowlist, not the backend. Every destination host name and port and the whole request and answer of a plain-HTTP target
+cross that hop in clear too, and TLS on the pool's gateway URL does not cover the proxy's port. When that URL is <code>http</code>
+or <code>ws</code>, the session itself is unencrypted as well (<a href="../../../operations/plugin-pools/#with-the-manual-provider">with the Manual
+provider</a>). Every native type assigned to a pool shares that
+pool's process; no configuration separates two pooled types of one pool from each other. See <a href="../../plugins/#the-pool-process-is-the-unit-of-isolation">the pool process is the
+unit of isolation</a>.</p>
+<p>The proxy password of an instance is its pool id under ASP.NET data protection, which every replica can check and which
+does not change with a restart of the instance. A password that was read off the network therefore stays valid, at every
+replica, for as long as the instance is enabled and its type is assigned to that pool. The password of a type scope is
+random, held in memory by the replica that opened the scope and valid at that replica only; presented to another one it
+is answered as wrong credentials.</p>
 <p>Further consequences an operator should know:</p>
 <ul>
 <li>The 128 handshakes that may be pending are one pool for every binding of the listener and are counted before
@@ -256,7 +257,6 @@ the refusing Warning is throttled (<a href="../network-egress/#limits">the limit
 log</a>). Established relays and dials in progress are unaffected. The listener has
 no limit on authentication attempts, since a password is 32 random bytes.</li>
 <li>The listener is open to whoever can reach its port. Who can reach the port is the operator's network setting.</li>
-<li>The listener is not started in safe mode, so no listener is open for a pool that cannot use it.</li>
 <li>Nothing bounds the total number of relays across bindings: each binding has at most 256, and every relay holds two
 sockets on the backend. An idle relay holds no buffer; a buffer is rented only while a chunk is being copied.</li>
 <li>The host in a refused admission is whatever the pool names, checked for syntax only, so a pool process can create
@@ -273,36 +273,42 @@ request to any further pair asks the backend every time.</li>
 that host raises no <code>tls.certificate_rejected</code> alert. The request is refused.</li>
 </ul>
 <p>See <a href="../network-egress/#egress-of-a-pooled-plugin">egress of a pooled plugin</a>.</p>
-<h3 id="a-pool-frozen-for-longer-than-the-grace-runs-old-copies">A pool frozen for longer than the grace runs old copies</h3>
-<p>The backend cannot kill a pool. When its session ends, the backend unpublishes the replica at
-once and releases its instances, bindings and leases only after a grace, the pool's liveness timeout plus the
-bound on its exit (30 s with the default heartbeat), counting on the pool to have exited by then
-(<a href="../../plugins/#one-session-per-pool-the-slot-and-the-grace">the grace</a>). A pool that is frozen for longer than the
-grace, such as a paused container, can run its old copies of the instances for a moment after the backend released them
-and started them again. Their calls to the backend fail, because their session is gone, but what they do on their own,
+<h3 id="a-frozen-pool-runs-old-copies">A frozen pool runs old copies</h3>
+<p>The backend cannot kill a pool. When the pool's silo is lost, the backend's clients stop reaching it and the pool's
+instances are started again elsewhere only after the cluster has declared the silo dead, counting on the pool to have
+exited by then. A pool that is frozen for longer than that, such as a paused container, can run its old copies of the instances for a moment after the backend released them
+and started them again. Their calls to the backend fail, because their silo is gone, and their connection leases are not lost either: a pooled lease is
+kept by the pool process itself, so a frozen copy still holds the leases it granted itself and the backend cannot take them. What they do on their own,
 over a device connection of the plugin's own, the backend does not see. It is accepted because a process in another
-container cannot be ended from the backend, and a frozen process that thaws finds its session ended and exits within its
-bound. Mitigation: do not pause a pool container, and give it a restart policy.</p>
-<h3 id="the-mirrored-meters-of-a-pool-grow-until-its-session-ends">The mirrored meters of a pool grow until its session ends</h3>
+container cannot be ended from the backend, and a frozen process that thaws finds its silo declared dead, stops that
+silo with its old copies and starts a new one. A plugin that does not stop within 5 s keeps running until the process is
+replaced. Mitigation: do not pause a pool container, and give it a restart policy.</p>
+<h3 id="the-mirrored-meters-of-a-pool-grow-until-the-pool-leaves-the-roster">The mirrored meters of a pool grow until the pool leaves the roster</h3>
 <p>The backend mirrors the meters a pool declares and caps them at 256 meters and 1024 instruments, counting an instrument
 that the pool completed as gone. A completed instrument keeps its .NET instrument in a meter that holds another one, so
-a pool that completes and recreates instruments grows the backend's meters until its session ends. It is accepted
+a pool that completes and recreates instruments grows the meters of the backend replica that mirrors them until its pool process leaves the pool's membership or the pool leaves that replica's roster. It is accepted
 because a plugin in any pool can do the same, the token of a pool admits only a process the operator started from the
-backend's image, and the mirror is released with the session. Mitigation: restart the pool that does it. See <a href="../plugin-trust/#what-the-backend-takes-on-trust-from-a-pool">what the
+backend's image, and the mirror of a pool process is replaced when it restarts and released when its silo leaves the pool's membership. Mitigation: restart the pool that does it. See <a href="../plugin-trust/#what-the-backend-takes-on-trust-from-a-pool">what the
 backend takes on trust from a pool</a>.</p>
-<h3 id="two-pool-hosts-of-one-version-can-be-different-builds">Two pool hosts of one version can be different builds</h3>
-<p>A pool host and the backend must be the same build, and the build identity is the informational version and the
-source identity described in <a href="../../plugins/#both-sides-are-one-build">both sides are one build</a>. The sources of
-<code>Reeve.PluginHost</code> are not in it, so two pool hosts of one version that differ only there are admitted as one build, and
-a hand-built pool host with stale host code runs against a backend of the same version string. It is accepted because a
+<h3 id="a-replica-that-drops-out-of-a-pools-registry-keeps-exporting-its-last-mirrored-values">A replica that drops out of a pool's registry keeps exporting its last mirrored values</h3>
+<p>The pool sends its plugin metrics to one backend replica and keeps it while that replica stays registered. A backend
+replica that drops out of the pool's registry while it keeps running, for instance after a long stall, is replaced by
+another replica, and the mirror it holds is not told. It keeps exporting its last mirrored values, observable
+instruments and gauges included, until it restarts or the pool leaves its roster. It is accepted because a replica
+that stops registering is rare and the values are only an export. Mitigation: restart that replica.</p>
+<h3 id="two-pool-processes-of-one-version-can-be-different-builds">Two pool processes of one version can be different builds</h3>
+<p>A pool process and the backend should be the same build, and the build identity is the informational version and the
+source identity described in <a href="../../plugins/#builds-that-meet-in-a-pool">builds that meet in a pool</a>. The sources of
+<code>Reeve.PluginHost</code> are not in it, so two pool processes of one version that differ only there are admitted as one build, and
+a hand-built pool process with stale host code runs against a backend of the same version string. It is accepted because a
 released image has its own version, and hashing the host's sources into a project the host references would change the
 build order. Mitigation: run a pool from the image of the release, never from a hand-built host.</p>
 <h3 id="a-plugins-own-processexit-handler-is-not-covered-by-the-exit-bound">A plugin's own <code>ProcessExit</code> handler is not covered by the exit bound</h3>
-<p>After its session ends, a pool process ends within 15 s whatever its plugins do, through <code>Environment.Exit</code>. A
+<p>After its stop begins, a pool process ends within 25 s whatever its plugins do, through <code>Environment.Exit</code>. A
 <code>ProcessExit</code> handler of a plugin runs inside <code>Environment.Exit</code> and is not covered: a handler that never returns keeps
 the process alive: nothing asks it to stop and it does not exit, so the workload provider does not restart it either. It is accepted
 because a handler that never returns is a defect of the plugin, and the case is rare. Mitigation: none that acts by
-itself; an operator who finds a pool still running after its session ended stops and starts it on its card in the Pools
+itself; an operator who finds a pool still running after its stop began stops and starts it on its card in the Pools
 tab, and the container's stop timeout then ends the process.</p>
 <h3 id="workflow-scripts-run-with-full-trust">Workflow scripts run with full trust</h3>
 <p>The C# scripting block, provided by the plugin <code>csharp-script</code>, compiles and runs user code in that plugin's pool with
@@ -369,14 +375,14 @@ that replica's own token and crypto work. A source that spreads attempts over N 
 budget. The limiter tracks at most 10,000 source windows and evicts the soonest-expiring one beyond that.
 Workload tokens are 256-bit random values, so the limit guards resources, not guessability.</p>
 <h2 id="identity-and-sessions">Identity and sessions</h2>
-<h3 id="safe-mode-discloses-administrator-names-and-admits-administrator-passwords">Safe mode discloses administrator names and admits administrator passwords</h3>
-<p>A safe-mode replica admits password sign-in for the Administrator role even when local login is disabled,
-so the operators can always reach the Cluster tab. Its answers differ between administrators and everyone
-else, so anyone who can reach that replica can list the administrator names, and someone holding an
-administrator's password but not their identity-provider session gets past the provider by retrying until a
-request lands there. Every such sign-in is audited as <code>auth.login.safe_mode_bypass</code>. On Kubernetes a
-safe-mode pod receives no Service traffic; under Compose it does. See
-<a href="../authentication/#local-sign-in-and-safe-mode">local sign-in and safe mode</a>.</p>
+<h3 id="administrator-password-sign-in-discloses-administrator-names">Administrator password sign-in discloses administrator names</h3>
+<p>While <code>Authentication:Oidc:AdministratorPasswordSignIn</code> is on and local login is disabled, an account with the
+Administrator role may sign in with its password. The answers differ between administrators and everyone else, so
+anyone who can reach the login page can list the administrator names, and someone holding an administrator's
+password but not their identity-provider session gets past the provider. The setting is off by default and meant for
+the time the provider is down; every start logs a warning and every use is audited as
+<code>auth.login.administrator_password_used</code>. See
+<a href="../authentication/#local-sign-in-and-the-administrator-password">local sign-in and the administrator password</a>.</p>
 <h3 id="group-membership-cannot-demote-the-built-in-administrators-linked-identity">Group membership cannot demote the built-in administrator's linked identity</h3>
 <p>With roles taken from the identity provider, role sync always keeps Administrator on the built-in
 administrator. Removing the linked person from the provider's admin group changes nothing for that account;
@@ -410,6 +416,12 @@ stops only cross-site ones. A request without the header is let through delibera
 scripts and older browsers send none. Mitigation: serve Reeve over HTTPS, and do not run untrusted web
 applications on the same host or a sibling subdomain. See
 <a href="../authentication/#requests-another-site-sends-with-the-session">requests another site sends with the session</a>.</p>
+<h3 id="a-replica-cut-off-from-the-database-keeps-the-last-rights-it-loaded">A replica cut off from the database keeps the last rights it loaded</h3>
+<p>Rights are decided from a state each replica holds in memory (<a href="../../cluster/#configuration-writes">configuration writes</a>).
+A replica that the message of a change does not reach honours the earlier rights until the sender reaches it or leaves the
+cluster. So does every replica after a change made directly in the database, until the next change of rights or its
+restart. A replica that cannot reach the database honours the last ones it loaded for as long as the cut lasts, and it stays in the load balancer.
+Mitigation: stop a replica that is cut off when a removal must take effect at once.</p>
 <h3 id="time-windows-do-not-hide-history-aggregates-or-realtime-pushes">Time windows do not hide history aggregates or realtime pushes</h3>
 <p>A per-user time window restricts device control and device history only. Analytics series and utility
 metering stay visible outside the window, because they record what already happened, and realtime device
@@ -521,9 +533,9 @@ open), a role change of the Matter bridge's user, whose stream is indexed by use
 purge, and an override or time window moved to another device by a merge or a detach, which publishes no hint.
 A change committed between a stream's access check and its registration can also miss the hint, and a hint the
 cluster bus loses reaches only the replica that published it: the revalidation pass checks credentials, not
-device access, so nothing catches up on the other replicas. When the wait for every replica to apply the
-access change runs out (<code>202 write_unconfirmed</code>), the hint is still published, so a replica that has not yet
-applied the write can admit a reopen under the old access, and nothing ends that stream later.
+device access, so nothing catches up on the other replicas. The hint does not wait for the other replicas to load
+the access change, so a replica that has not loaded it yet can admit a reopen under the old access, and nothing ends
+that stream later.
 Mitigation: when a removal must take effect at once, disable the viewer or revoke their sessions.</p>
 <h3 id="the-remux-api-takes-no-credential">The remux API takes no credential</h3>
 <p>The go2rtc remux's API (port 1984 of the media plane's workload) registers streams, serves stills and fMP4, and lists
@@ -567,42 +579,56 @@ time.</p>
 <h2 id="operational-limitations">Operational limitations</h2>
 <p>These are not security boundaries, but an operator reading the figures they affect should know them.</p>
 <ul>
-<li><strong>Telemetry duplicates on a Redis outage.</strong> The last-value store fails open, so a Redis failure produces
-duplicate telemetry rows, never lost readings.</li>
+<li><strong>One extra telemetry row after a restart or hand-over.</strong> The last stored values live in the memory of the replica
+that receives the reports, so the first reading of each series after a restart is stored even when it repeats the
+last row. A meter that sums deltas counts it.</li>
 <li><strong>Discovery on several replicas is partial.</strong> A scan reports success when it completes on the replica that
 ran it; &quot;scan completed&quot; does not mean every device everywhere was looked for.</li>
-<li><strong>Inbound Matter bridge frames have no database backstop.</strong> A frame lost in the Redis relay between replicas
+<li><strong>Inbound Matter bridge frames have no database backstop.</strong> A frame lost on the bus between replicas
 is lost for good, and the only trace is a log line.</li>
-<li><strong>The active-suspension count can undercount.</strong> An ending suspension is counted only when its caller reports
-it.</li>
-<li><strong>A recovery restart's outcome can be ambiguous.</strong> &quot;No running replica has that id&quot; cannot be told apart from
-a reply lost just after the target restarted.</li>
+<li><strong>A debugged run can lose its debugger.</strong> A run whose replica stops or is lost goes on without it, past its
+breakpoints.</li>
+<li><strong>Some workflow metrics have no measurements.</strong> Suspension outcomes and durations are not counted.</li>
+<li><strong>A replica restart's outcome can be ambiguous.</strong> <code>503 REPLICA_NO_ANSWER</code> is also the answer when the replica took the
+request and went down before its reply arrived.</li>
 <li><strong>A camera confidence floor the host cannot use is dropped.</strong> The object-detection trigger then admits every
 detection, and only a log line says so.</li>
 <li><strong>A camera motion stretch is announced once per hour.</strong> A stretch longer than the one-hour edge claim is
 announced again.</li>
 <li><strong>A <em>Rejected</em> badge disappears on restart.</strong> The badge lives in memory, and boot does not raise it again; the
 instance's health shows the refusal when its start meets it.</li>
-<li><strong>A config-flow end hook can be skipped.</strong> If Redis fails while the flow's end claim is taken, the flow ends
-without calling the plugin's end hook, and nobody is told.</li>
+<li><strong>A config-flow end hook can be skipped.</strong> If the replica that holds a flow stops, the flow ends without calling the
+plugin's end hook, and nobody is told.</li>
 <li><strong>Matter exposure defaults to native device types.</strong> Controllers that do not know the newer device types see
 those devices only when the optional fallback exposure is enabled.</li>
+<li><strong>A pool whose gateway the backend cannot reach does not work.</strong> Every backend replica connects to the gateway port of
+every pool process itself, and nothing checks that in advance. A pool behind a firewall, a network policy or an
+unpublished port that keeps the backend out runs on its side and is unavailable on the backend's: its types and
+instances fail, and <code>plugin.pool_not_connected</code> is raised once that has lasted two minutes
+(<a href="../../../operations/plugin-pools/#what-not-connected-means">what &quot;not connected&quot; means</a>).</li>
+<li><strong>Work that lives in one backend process ends with it.</strong> A pooled instance belongs to no backend replica and keeps
+running when one dies. A workflow run, a wizard step, a live camera view, an open object storage transfer and an open
+egress connection belong to the replica that serves them: when it dies they end with an error, and nothing continues
+them on another replica. A command whose answer was lost is reported as timed out, because the plugin may have carried
+it out (<a href="../../../operations/plugin-pools/#what-an-outage-costs">what an outage costs</a>).</li>
+<li><strong>What a plugin reports while no backend answers is kept in memory only.</strong> The pool keeps the newest state,
+availability and description of each device, at most 2,000 reports per instance, and sends them when a replica answers
+again. A button press or a ring in that time is lost, and so is everything kept when the pool process ends first.</li>
 <li><strong>A pooled plugin's object reads hold whole objects in the backend's memory.</strong> A read is served to the pool in
 chunks of 256 KiB, but the backend loads the whole object first. A pooled
 binding can hold up to 64 reads open and each stays until its plugin finishes it or 2 minutes pass without a use,
 so the memory a pooled plugin can pin is up to 64 times the smaller of the storage's object size cap, which is 5 GiB
 by default for the filesystem and S3 backends, and about 2 GiB, the most one in-memory buffer holds. An object above
-that cannot be read at all. The loads in progress are not bounded per owner below the pool session's limit of
-concurrent host calls. The pin is in the backend replica, not in the pool process.</li>
+that cannot be read at all. The loads in progress are not bounded per owner below the 64 concurrent host calls
+a replica accepts from one pool. The pin is in the backend replica, not in the pool process.</li>
 <li><strong>The last byte of a hinted S3 upload waits for the end of its source.</strong> The S3 backend sends the last byte of a put that carries a size hint and is not sensitive only when the source has ended, so that an aborted upload stores nothing. A source that
 pauses before its end for longer than the object store allows an open request to stay idle fails the put.</li>
 <li><strong>A state handler of a pooled plugin has 30 seconds.</strong> A handler of the device state feeds runs under that deadline
 in a pool and its token is cancelled when it passes, after which that update is dropped. A handler that ignores its
 token leaves one invocation running in the pool process for each update that passes its deadline. A handler that does
-not return holds one of the 16 call places the instance has from the backend
-until the deadline, and the next update of that subscription takes the place again. The 8 subscriptions an instance
-may have cannot take all 16, but hung handlers of several instances can fill the 48 places of the pool replica's
-direction and delay the other instances' commands until the deadlines pass.</li>
+not return holds nothing of the backend's: the handler and its queue run in the pool, a delivery is a one-way call
+that returns once the client has sent it, and the next update of that subscription is delivered when the deadline has
+passed.</li>
 <li><strong>A refusal kept for a pool outlives that pool's restart.</strong> A native type that the pool
 refused at its first use stays refused after the pool's process restarts, though the operator may have repaired the
 pool's image or files directory. A refusal of the pool the type is assigned to withdraws the type's blocks, triggers
@@ -610,6 +636,75 @@ and alert subscribers, and only a registration or the backend's boot adds them a
 replica would bring the instances back without their parts. The refusal's text says what ends it: the type installed
 again or the backend's restart. Install the
 type again, the same version included, or restart the backend.</li>
+</ul>
+<h3 id="pool-replicas">Pool replicas</h3>
+<p>A <a href="../../../operations/plugin-pools/">plugin pool</a> runs from 1 to 20 replicas (<a href="../../../operations/plugin-pools/#a-pools-replicas">a pool's
+replicas</a>). It accepts the gaps below, because each is rare or short
+and a mechanism against it would cost more than the gap. Unless an entry says otherwise, nothing has to be done: the
+supervisor's sweep on the departure of a replica, or the backend's ensure every 30 s, starts the instances again.</p>
+<p>What holds for every pool, with one replica or several:</p>
+<ul>
+<li><strong>An instance can briefly run twice.</strong> Orleans guarantees one activation of a grain only eventually, so while a
+replica is declared dead or replaced, the old and the new copy of an instance can both run for a moment, and both can
+act on a connection of the plugin's own. The same happens when a stop fails on the leaving replica while the successor
+starts on another. A <a href="#a-frozen-pool-runs-old-copies">frozen pool</a> is the long form of this case.</li>
+<li><strong>An unplanned death loses state.</strong> Instances of a replica that dies start again without the state they held in memory
+and without a drain. Only a graceful stop saves the drain (<a href="../../../operations/plugin-pools/#when-a-replica-dies">when a replica
+dies</a>). A plugin keeps what must survive in its stores.</li>
+<li><strong>A long backend outage freezes a pool's membership.</strong> The replicas of a pool join and leave through the backend, so
+while no backend answers, no dead replica is removed, its instances start nowhere else, and no new replica joins.
+Replicas that run keep running their instances, and one that restarts during the outage rejoins once a backend answers
+again: it starts its silo again by itself, at least every 30 seconds. Until then Reeve shows the pool as Degraded
+(&quot;Health signal lost while running&quot;) and Kubernetes shows the pod as NotReady; neither restarts it, because the probe
+is a readiness probe only.</li>
+<li><strong>A replica on a revoked token ends on its next call.</strong> The backend refuses a rotated or revoked token at once, and its
+clients refuse the certificate of a replica that still runs on it, but the process ends only when its next call to the
+backend is answered 401 (exit code 5). Each replica calls at least about once a minute, so until then the plugins of
+each old replica go on acting on their own connections, beside the copies a replica on the new token has started. A
+rotation replaces all replicas without a hand-over (<a href="../../../operations/plugin-pools/#the-token-and-its-rotation">the token and its
+rotation</a>). The replicas of a deleted pool end the
+same way, because the delete revokes the token first.</li>
+<li><strong>A plugin that crashes its process takes the pool's replicas down one after another.</strong> Its instance starts again on a
+surviving replica and can end that one too, with every other instance there. A crash during the start is held back by
+the growing delay between start attempts, which also holds back the instances that were starting beside it, at most 15
+minutes at a time. A crash after a successful start is not held back: only the workload provider's restart delay slows
+it. Mitigation: disable the instance that crashes, then disable and enable an instance that still waits to end its
+delay, and give a plugin you do not trust to stay up a pool of its own.</li>
+</ul>
+<p>What comes with several replicas:</p>
+<ul>
+<li><strong>Statics are per process.</strong> The static fields of a plugin type, and whatever else it keeps for the whole process,
+exist once on each replica, and instances of the type can run on different ones. A plugin that needs exactly one
+process of its code gets a pool of its own with a replica count of 1.</li>
+<li><strong>Instances are not evened out by themselves.</strong> An instance stays on its replica until that replica stops, the instance
+is stopped and started, or someone
+<a href="../../../operations/plugin-pools/#spreading-the-plugins-over-the-replicas">spreads the plugins</a>
+(<a href="../../../operations/plugin-pools/#where-an-instance-runs">where an instance runs</a>).</li>
+<li><strong>A running flow or block step fails once when its replica stops.</strong> A step is not moved. A flow step asks the user to
+submit it again, and a workflow block fails with <code>plugin-pool-lost</code>, which the workflow's retry rule covers.</li>
+<li><strong>A hand-over can be lost.</strong> A leaving replica waits at most 13 s of its 18 s for the moves. An instance whose move is
+still in flight when the budget runs out ends as after a death. One that is still starting when the last move ends is
+not moved.</li>
+<li><strong>A start can reach a replica that is leaving.</strong> The start breaks when that replica is gone: one that a backend's
+ensure causes during the moves, or, in a pool of three or more replicas, one that the supervisor sends on arrival from
+a replica that still has the instance's old address cached. The supervisor then stops the instance and starts it again
+at once, with its drain kept.</li>
+<li><strong>A host call can lose its reply at the end of a stop.</strong> This concerns a call that still runs in a type scope after the
+replica has announced its stop, from a running flow step or from plugin code while the scope is disposed. The stop
+then lasts until its 18 s run out.</li>
+<li><strong>Several replicas that stop at once can pick one another.</strong> When the replica count is lowered, an instance can arrive
+on a replica that is stopping too. It stays stopped until the departure of that replica starts a sweep.</li>
+</ul>
+<p>What comes with replicas of two builds, as during a rolling update:</p>
+<ul>
+<li><strong>A call between two builds may fail.</strong> There is no version negotiation. The caller or the next ensure repeats the
+call (<a href="../../plugins/#builds-that-meet-in-a-pool">builds that meet in a pool</a>).</li>
+<li><strong>A verdict of the other build can be kept.</strong> The backend knows the builds of a pool from a view of the membership that
+is up to 2 s old. A describe of a plugin type that a replica of the new build answers just as the rollout begins, or
+one of the old build just as it ends, is judged as the answer of a pool of one build, and a refusal in it is kept. It
+does harm only when the two builds judge the plugin differently: the instance then stays Refused (&quot;does not match its
+manifest&quot;) after the upgrade, until its next configuration write or a restart. Mitigation: restart the instance. Do
+not reinstall the plugin.</li>
 </ul>
 </article>
 </main>

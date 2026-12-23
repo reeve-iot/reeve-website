@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -183,7 +182,7 @@ taken.</p>
 <tr>
 <td>PostgreSQL with the TimescaleDB extension</td>
 <td><strong>Required</strong></td>
-<td>Holds everything: devices, telemetry and history, automations, scenes, dashboards, accounts and roles, integration metadata, the Data Protection key ring and the audit trail. While object storage stays on the built-in <code>db</code> provider, a database backup is a complete backup</td>
+<td>Holds everything: devices, telemetry and history, automations, scenes, dashboards, accounts, roles and sign-in sessions, integration metadata, the Data Protection key ring and the audit trail. While object storage stays on the built-in <code>db</code> provider, a database backup is a complete backup</td>
 </tr>
 <tr>
 <td>Object storage on a filesystem or S3 provider</td>
@@ -206,14 +205,9 @@ taken.</p>
 <td>Advisory snapshots. Without them devices take longer to report after a broker restart; the system recovers on its own</td>
 </tr>
 <tr>
-<td>Redis</td>
-<td>No</td>
-<td>Cache, sessions and queues only. Losing it costs a restart and re-authentication</td>
-</tr>
-<tr>
 <td>Installed plugin artifacts</td>
 <td>No</td>
-<td>Pulled again at boot from the cluster's object-storage copy or their source; on a filesystem or S3 provider that copy comes back only with the provider's data</td>
+<td>Read from the cluster's object-storage copy, or downloaded again from their source; on a filesystem or S3 provider that copy comes back only with the provider's data</td>
 </tr>
 <tr>
 <td>Frontend assets</td>
@@ -232,7 +226,7 @@ default) and the password from <code>deploy/secrets/postgres-password</code> (or
 timestamped <code>.sql.gz</code> (or the path you give, <code>.sql</code> or <code>.sql.gz</code>). Its first line records the database's
 TimescaleDB extension version (<code>-- timescaledb_version: &lt;version&gt;</code>), which the restore and verification scripts
 read. It writes to a <code>.partial</code> file and renames it only when the dump finished, so a failed backup never leaves a
-file that looks complete. Expect tens to hundreds of megabytes compressed, dominated by telemetry history.</p>
+file that looks complete. The dump leaves out the schema <code>cluster</code>, the plugin pools' disposable cluster store (<a href="../deployment/#the-cluster-store">the cluster store</a>). Expect tens to hundreds of megabytes compressed, dominated by telemetry history.</p>
 <p>The three scripts find the database container of the Compose project named by <code>COMPOSE_PROJECT_NAME</code> (from the
 environment or the environment file, <code>deploy</code> by default), so a stack started with <code>-p &lt;name&gt;</code> needs
 <code>COMPOSE_PROJECT_NAME=&lt;name&gt;</code> in its environment file. <code>TIMESCALEDB_CONTAINER</code> names the container directly.</p>
@@ -279,6 +273,21 @@ calls <code>timescaledb_pre_restore()</code> before the archive's objects and da
 after them. Without that restoring mode TimescaleDB refuses the hypertable chunks of a plain dump and the
 restore stops at the first one. Before it changes anything, the script reads the whole archive and refuses a
 corrupt or truncated one, and checks that the target server offers the recorded TimescaleDB version.</p>
+<p>After a restore, the cluster store has to be empty, and the backend and the plugin pools have to be restarted, as
+<a href="../plugin-pools/#after-a-restore-of-the-application-database">plugin pools</a> describes. The store is not backed up, and
+how it comes out empty depends on where it lives:</p>
+<ul>
+<li><strong>In the application database (the default).</strong> The store is the schema <code>cluster</code>. The backup script leaves that
+schema out (<code>pg_dump --exclude-schema=cluster</code>), and refuses while the database still holds <code>cluster.plugin_roll_turns</code>, the
+table that releases before 1.6.0 kept there (take that backup with the release the database is on, or finish the upgrade
+to 1.6.0 first), and the restore script drops and creates the database, so the
+restored database has no schema <code>cluster</code>; the backend installs an empty one when it starts. A backup taken by another
+tool may hold the schema: after restoring one into a database already at 1.6.0 or later, run <code>DROP SCHEMA IF EXISTS cluster CASCADE;</code> in the application database
+before the backend starts.</li>
+<li><strong>In another database (<code>ConnectionStrings:ClusterStore</code>).</strong> The restore does not touch it, and it still holds the state of
+before the restore. In a database already at 1.6.0 or later, run <code>DROP SCHEMA IF EXISTS cluster CASCADE;</code> in that database. The backend creates the schema again
+when it starts.</li>
+</ul>
 <p><strong>The target server needs the backup's TimescaleDB version.</strong> The Compose file pins the image, so a restore onto
 the same release works. When a release moves the pin to a newer TimescaleDB, the newer image usually still
 ships the older extension versions, and the restore goes through; then bring the restored database to the

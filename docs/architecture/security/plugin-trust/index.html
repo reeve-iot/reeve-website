@@ -91,7 +91,6 @@ GitHub
 <a href="../../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -179,7 +178,7 @@ what it does not. How plugins are built, distributed and loaded is in <a href=".
 <tbody>
 <tr>
 <td>What runs</td>
-<td>A .NET assembly in a pool process: a process the operator runs in a container of its own (the Helm chart runs it as a Deployment of its own, <code>docker-compose.yml</code> as a service)</td>
+<td>A .NET assembly in a pool process: a process in a container of its own, a workload the provider creates from the <code>plugin-pool</code> manifest (<a href="../../../operations/plugin-pools/">plugin pools</a>)</td>
 </tr>
 <tr>
 <td>Isolation</td>
@@ -204,48 +203,48 @@ a plugin cannot bind their types through the normal assembly resolution. Plugins
 cache connection, HTTP client factory, data-protection provider or service provider, and the facades they do get are
 built from their grant. All of that narrows accidental coupling and closes the obvious paths. <strong>It
 is not a security boundary</strong>: the pool process holds none of the backend's objects, but it runs with the user and
-network its operator gives its container (for a pool of the chart, the pod's), and code that wants more than its facades
+network its operator gives its container (on Kubernetes, the pod's), and code that wants more than its facades
 give it can reach it by files, sockets and the host calls of every binding in its pool. Neither is the SDK's <code>internal</code> surface: the published <code>Reeve.PluginAbstractions</code> grants
 internal access to the host's assembly names, which any plugin assembly can take.</p>
 <p>Plugins are not isolated from each other either.</p>
 <p><strong>The permission model is consent and audit, not
 containment</strong> (<a href="../../constraints/#a-native-plugin-is-trusted-code-not-a-sandbox">constraint</a>).</p>
 <h2 id="what-a-plugin-of-the-default-pool-shares-with-the-backend">What a plugin of the default pool shares with the backend</h2>
-<p>A pool runs in a container of its own, and every native plugin type runs in the pool it is assigned to. The two shipped
-ways differ in what a plugin of the pool reaches of the backend:</p>
+<p>A pool runs in a container of its own, and every native plugin type runs in the pool it is assigned to. The two ways a
+provider runs it differ in what a plugin of the pool reaches of the backend:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
 <th></th>
-<th>A Deployment of the chart</th>
-<th>A service of the Compose stack (<code>docker-compose.yml</code>)</th>
+<th>A pool on Kubernetes</th>
+<th>A pool on Docker</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Container, files</td>
-<td>Its own container, with a Secret volume that holds the pool token only, an <code>emptyDir</code> for the plugin files and an <code>emptyDir</code> for <code>/tmp</code>; none of the backend's volumes</td>
-<td>Its own container: the token secret, a volume for the plugin files and a <code>tmpfs</code> for <code>/tmp</code></td>
+<td>Its own container in a Deployment that the workload provider creates from the <code>plugin-pool</code> manifest, with a Secret volume that holds the pool token only, an <code>emptyDir</code> on the node's disk for the plugin files and a memory <code>emptyDir</code> for <code>/tmp</code>; none of the backend's volumes</td>
+<td>Its own container: the token secret, an anonymous volume for the plugin files, which has no size bound, and a <code>tmpfs</code> for <code>/tmp</code></td>
 </tr>
 <tr>
 <td>Processes and environment</td>
-<td>Its own <code>/proc</code>, in a pod of its own. Its environment is its own, the chart's and the <code>extraEnv</code> of its entry of <code>pools</code>, and none of <code>backend.extraEnv</code></td>
+<td>Its own <code>/proc</code>, in a pod of its own. Its environment is the one the manifest declares and the provider adds, and none of <code>backend.extraEnv</code></td>
 <td>Its own <code>/proc</code> and environment</td>
 </tr>
 <tr>
 <td>Memory</td>
-<td>Its own container's resources (the <code>resources</code> of its entry of <code>pools</code>, by default a request and no limit)</td>
-<td>Its own limit of 1G</td>
+<td>Its own container's resources (the manifest's requests of 100m CPU and 256Mi memory and limits of 2000m CPU and 1024Mi memory)</td>
+<td>Its own container's limits, the manifest's: 2000m CPU and 1024Mi memory</td>
 </tr>
 <tr>
 <td>Network</td>
-<td>The network namespace of its own pod (the node's with <code>hostNetwork</code> on its entry of <code>pools</code>), not the backend's loopback: what the cluster's network lets a pod reach, the database and Redis included unless a network policy of your own stops it</td>
-<td>The stack's default network: the backend and every other service of it, the database and Redis included by network, whose passwords only the backend mounts</td>
+<td>The network namespace of its own pod (never the node's), not the backend's loopback: what the cluster's network lets a pod reach, the database included unless a network policy of your own stops it</td>
+<td>The stack's default network: the backend and every other service of it, the database included by network, whose password only the backend mounts</td>
 </tr>
 <tr>
 <td>IPC namespace, user id</td>
-<td>Its own pod's namespace, and the user id of the backend's security context</td>
-<td>Its own IPC namespace; the image's user, the same as the backend's</td>
+<td>Its own pod's namespace, and the user id 1654 of the image, which the manifest sets as <code>security.runAsUser</code></td>
+<td>Its own IPC namespace; user 1654 by default, the manifest's <code>security.runAsUser</code></td>
 </tr>
 <tr>
 <td>ServiceAccount token</td>
@@ -254,31 +253,32 @@ ways differ in what a plugin of the pool reaches of the backend:</p>
 </tr>
 </tbody>
 </table></div>
-<p>A pool holds the token of its pool, and what its plugins reach through the session is what <a href="#who-holds-a-pool-token-and-what-it-allows">a pool token
-allows</a>. A clustered install runs the same pools (<a href="../../../operations/helm-values/#plugin-pools">the chart's plugin
-pools</a>). In safe mode the pool gateway answers 503 and the pool keeps
-dialling (<a href="../../plugins/#the-route-and-the-order-of-its-refusals">the route and the order of its refusals</a>). Neither is
+<p>A pool holds the token of its pool, and what its plugins reach through the envelope is what <a href="#who-holds-a-pool-token-and-what-it-allows">a pool token
+allows</a>. A multi-replica install runs the same pools (<a href="../../../operations/plugin-pools/">plugin
+pools</a>).
+Neither is
 a boundary between the plugin types of the pool: they share its process.</p>
 <h2 id="who-holds-a-pool-token-and-what-it-allows">Who holds a pool token and what it allows</h2>
-<p>A pool presents a token to <code>/ws/pools/{pool id}</code>: <code>rpt_</code> and 32 random bytes in the URL-safe
+<p>A pool presents a token to the pool cluster endpoints (<code>/api/pool-cluster/</code>): <code>rpt_</code> and 32 random bytes in the URL-safe
 base64 alphabet. Reeve generates it when the pool is deployed or given a new token, and stores its hash and a copy
 protected with Data Protection, from which it hands the token to the pool's workload as the provisioned credential
-<code>pool-token</code>; the panel never shows it. Whoever holds it can start a
-pool of that id from the backend's build, and the backend then treats that process as the pool: it serves it the files
-of every build of the types assigned to the pool, hands it the configuration and the host calls of every binding the
-pool holds, and trusts what the pool says within the bounds below. The token opens no other pool, no API route and no
-session of a user, and the pool holds one session at a time, so a second holder is refused with <code>pool_already_connected</code>
-while the first is connected.</p>
+<code>pool-token</code>; the panel never shows it. The token is how the pool is authenticated: the endpoints find the pool by the
+hash, issue it the certificate of its cluster, and keep its membership and grain state. The silo and gateway ports of the
+pool speak TLS and admit only a peer that presents a certificate the backend issued for that token, so a process without
+the token reaches neither the store nor the pool's grains. Whoever holds it can start a pool of that id from the backend's
+build, and the backend then treats that process as the pool: it serves it the files of every build of the types assigned
+to the pool, hands it the configuration and the host calls of every binding the pool holds, and trusts what the pool says
+within the bounds below. The token opens no other pool, no API route and no session of a user.</p>
 <p>The holders are the backend, whoever can read the pool's container environment or the provider's copy of its secret
 (the Docker daemon, a Kubernetes Secret, the files the Manual provider renders), whoever can read the network between a
 pool and a backend dialled over <code>http</code>, and every plugin in the pool, because a plugin runs as the pool's user and reads
 the same variable. A plugin that takes the token can dial as its own pool and as no other. Give the pool a new token
-when it may have left the pool: the new token restarts the pool's workload with it and ends the live session, so the
-old holder is refused. See <a href="../../../operations/plugin-pools/#the-token-and-its-rotation">plugin
+when it may have left the pool: the new token restarts the pool's workload with it, so the
+old holder is refused at the cluster endpoints. See <a href="../../../operations/plugin-pools/#the-token-and-its-rotation">plugin
 pools</a>.</p>
 <h2 id="what-the-backend-takes-on-trust-from-a-pool">What the backend takes on trust from a pool</h2>
-<p>A pool speaks a private protocol to the backend, as a peer on the network. Its token admits a process the operator
-started from the backend's image, and a plugin in a pool can do everything a pool process can do over the same protocol,
+<p>A pool speaks a private envelope protocol to the backend over grain calls, as a peer on the network. Its token admits a process the operator
+started from the backend's image, and a plugin in a pool can do everything a pool process can do over the same grains,
 so the backend bounds what it can and names what it cannot. What the backend takes on trust from a pool that was
 admitted:</p>
 <div class="table-wrap"><table>
@@ -291,24 +291,19 @@ admitted:</p>
 </thead>
 <tbody>
 <tr>
-<td>Its build, pool id and replica id in the hello</td>
-<td>The build is compared ordinally; the pool id must be the route's, the replica id must not be published now, and the pool presents its token</td>
-<td><code>PoolHandshake</code>, <code>ExternalPoolSessions</code>, <code>PoolGatewayEndpoint</code></td>
+<td>Its build and cluster</td>
+<td>The build is compared ordinally by each client against the silo's name, and the cluster is the pool's own, named by its id and certified for its token</td>
+<td><code>PoolRows</code>, <code>PoolClusterFilters</code></td>
 </tr>
 <tr>
-<td>The binding and the subject of a <code>host.*</code> call</td>
-<td>The binding must be one of the calling replica's, as a <code>Guid</code> in <code>N</code> format, and its subject the request's, else <code>instance_unknown</code>; a binding of the wrong kind is <code>facade_not_granted</code>. The pool holds every binding of its process, so a plugin can name any of them</td>
-<td><code>HostEndpoints</code></td>
+<td>The subject and the binding of a <code>host.*</code> call</td>
+<td>A call without a binding names a plugin instance, which must exist, be enabled and be of an installed type assigned to the pool whose observer took the call, else <code>instance_unknown</code>. A call with a binding, a <code>Guid</code> in <code>N</code> format, must name one of the replica that took it, with its subject, else <code>instance_unknown</code>; a binding of the wrong kind is <code>facade_not_granted</code>. A plugin can name any instance of its pool and any binding its process holds</td>
+<td><code>HostEndpoints</code>, <code>PooledInstanceHosts</code></td>
 </tr>
 <tr>
 <td>A reported certificate rejection</td>
 <td>A host of at most 255 characters that reads as a host, a certificate text of 1024, a thumbprint of 128, at most 16 chain statuses of 64</td>
 <td><code>EgressHostEndpoints</code>, <code>TlsReportLimits</code></td>
-</tr>
-<tr>
-<td>The leases an instance holds</td>
-<td>At most 256 per instance</td>
-<td><code>PooledLeases</code>, <code>LeaseWireLimits</code></td>
 </tr>
 <tr>
 <td>The columns of an audit entry a plugin writes</td>
@@ -327,52 +322,44 @@ admitted:</p>
 </tr>
 <tr>
 <td>The type id, digest, path and offset of a plugin file call</td>
-<td>A type id of at most 512 characters, a digest of 64 lowercase hexadecimal characters, a path of at most 512 characters that is one of the offered list's, an offset within the listed size; a read returns at most 256 KiB; the build must have been offered to this replica in this session, else <code>plugin_files_not_offered</code>; neither call names or answers a directory of the host</td>
-<td><code>PluginFilesHostEndpoints</code>, <code>PoolFileOffers</code>, <code>PluginFilesLimits</code></td>
+<td>A type id of at most 512 characters, a digest of 64 lowercase hexadecimal characters, a path of at most 512 characters that is one of the list's, an offset within the listed size; a read returns at most 256 KiB; the digest must be the one of the build this replica holds of the type, asked by the pool the type is assigned to, else <code>plugin_files_not_offered</code>; the pool itself refuses a list whose digest is not the one its spec names; neither call names or answers a directory of the host</td>
+<td><code>PluginFilesHostEndpoints</code>, <code>PoolPluginFiles</code>, <code>PluginFilesLimits</code></td>
 </tr>
 <tr>
 <td>The meters a pool declares</td>
-<td>At most 256 meters net of the emptied ones and at most 1024 instruments net of the completed ones, names, units, descriptions, tags, series and buckets within the limits of <code>MetricsWireLimits</code>; a mirror lives until its session ends</td>
-<td><code>MirroredMeters</code>, <code>PooledPluginMeters</code></td>
+<td>At most 256 meters net of the emptied ones and at most 1024 instruments net of the completed ones, names, units, descriptions, tags, series and buckets within the limits of <code>MetricsWireLimits</code>; a mirror of a pool process lives until its silo leaves the pool's membership or its pool replica leaves the registry; the limits count for each pool process; a replica mirrors at most 20 processes of a pool and answers the report of a further one <code>busy</code>, a report that reaches a mirror already released is answered <code>busy</code> too</td>
+<td><code>MirroredMeters</code>, <code>PooledPluginMeters.MaxMirroredProcesses</code></td>
 </tr>
 <tr>
-<td>The size of a frame</td>
-<td>At most 1 MiB, else the session ends with <code>frame_too_large</code></td>
-<td><code>PoolFrameCodec</code></td>
+<td>The size of a call</td>
+<td>At most 1 MiB, else <code>request_too_large</code> or <code>response_too_large</code></td>
+<td><code>PoolPayloadLimits</code></td>
 </tr>
 <tr>
 <td>The host calls it makes at once</td>
-<td>At most 64 are handled, the next is answered <code>busy</code></td>
-<td><code>PoolSession</code>, <code>PoolSessionOptions</code></td>
-</tr>
-<tr>
-<td>That it is alive</td>
-<td>A frame of any kind within three heartbeat intervals, else the session ends</td>
-<td><code>PoolSession</code></td>
+<td>At most 64 are handled for each pool process (silo), the next from that process is answered <code>busy</code>; at most 20 process names are tracked at once and a call under a further name is answered <code>busy</code>; calls that name no process share one count of 64</td>
+<td><code>PoolCallLimits.MaxConcurrentInbound</code>, <code>InboundSlots.MaxCallerNames</code></td>
 </tr>
 <tr>
 <td>The shape of a payload</td>
 <td>A record that does not match its type is answered <code>malformed_request</code> and no handler runs</td>
-<td><code>PoolSession</code>, the serializer contexts of the protocol library</td>
+<td><code>EnvelopeDispatcher</code>, the serializer contexts of the protocol library</td>
 </tr>
 </tbody>
 </table></div>
-<p>Five things the backend takes on trust without a bound:</p>
+<p>Four things the backend takes on trust without a bound:</p>
 <ul>
 <li>The mirrored meters' cap is net of completions. The backend counts an instrument that the pool completed as gone, and
 completing it clears its observed values only: the meter keeps the instrument, and a meter is disposed only with its
 last one. A pool that completes and recreates instruments in a meter that keeps another grows the backend's meters
-until its session ends, and the 768 KiB of <code>MetricsWireLimits.MaxReportBytes</code>
-is the pool's own cap on the report it builds, not one the backend enforces; the backend's bound is the frame.</li>
-<li>A peer that sends heartbeats and does not read. Any frame received counts as liveness and a write has no time limit of
-its own, so nothing ends such a session: the backend's calls through it end at their own deadlines, and the operator
-ends it by rotating the token or deleting the pool.</li>
+until its replica leaves the registry, and the 768 KiB of <code>MetricsWireLimits.MaxReportBytes</code>
+is the pool's own cap on the report it builds, not one the backend enforces; the backend's bound is the call size.</li>
 <li>The budget of a plugin. The limits on outstanding and queued calls per owner are kept by the side that sends the call,
-which for a host call is the pool. The backend bounds the host calls of a pool as a whole, at most 64 at a time as
-the table above says, and holds no budget of outstanding or queued calls per plugin or per binding, because a pool
-can name any binding it holds.</li>
-<li>The deadline of a host call. It is the one the pool sends: a request without one ends with its handler, a cancel frame
-or the session, and a deadline of zero or less ends the session. A handler that runs another party, such as a pooled
+which for a host call is the pool. The backend bounds the host calls of a pool by process name, at most 64 at a time
+for each of at most 20 names, plus 64 for the calls that name none, so at most 21 times 64 at once, and the name is
+taken as the pool sends it. It holds no budget of outstanding or queued calls per plugin or per binding, because a
+pool can name any instance and any binding it holds.</li>
+<li>The deadline of a host call. It is the one the pool sends: a request without one ends with its handler or a cancellation, and a deadline of zero or less is refused. A handler that runs another party, such as a pooled
 peer, carries a bound of its own.</li>
 <li>The depth of a peer call. The backend takes the depth <code>host.peers.invoke</code> carries as given within 0 to 8 and refuses
 another with <code>malformed_request</code>; a pool that sends a lower depth lifts the limit of 8 for its calls.</li>
@@ -395,19 +382,17 @@ a signature requirement.</p>
 consulted for that repository at all. A deliberate narrowing must not be silently undone.</li>
 <li>With no pin, every active trusted key is tried, oldest trust decision first.</li>
 <li>The trusted and revoked keys are read through one source on every verification, so a trust or a revoke takes effect on
-every replica on its next read, with no restart. An instance start applies the revoked-key rule with the same read.
+every replica on its next read, with no restart.
 The source is the table, or, when the deployment declares <code>Managed:TrustedKeys</code>, the validated lists the replica holds
 in memory, which its own configuration reload swaps; the choice is fixed until the next restart and a managed list is
 not writable through the API.</li>
-<li>The recorded signature verdicts of the installed plugins (the Verified badge and the update anomaly check) are
-refreshed by one owned job, never by the request that wrote a key. A trust or revoke through the API wakes the job, so
-the verdicts follow within seconds (at most 30 seconds when the wake is lost); a declared change is picked up on the
-job's next 30-second check. Verification and an instance start do not wait for it: a revoke is in force at once,
-except for an instance start's kept verdict on another replica, which is dropped when the wake arrives. An instance
-start under <code>Plugins:RequireSignature</code> keeps its signature verdict per entry file, and every replica drops those
-verdicts on the same wake (and on a managed list's reload, which is local to each replica), so the next start after a
-revoke or a trust is judged again. The cluster-bus wake is best effort: a replica that misses it keeps those verdicts
-until the entry file changes or the replica restarts.</li>
+<li>The recorded signature verdict of an installed plugin is what a replica judges it by: the Verified badge, the update
+anomaly check and, under <code>Plugins:RequireSignature</code>, whether the type is offered at all. The <a href="../../../reference/plugin-installs/#the-plugin-upkeep">plugin
+upkeep</a> compares the trusted and revoked keys with those of its last
+check every 15 seconds and verifies the installed builds again when they differ. An install applies a revoke at once. An
+installed plugin whose key was revoked is withdrawn from every replica, and its instances stop, once that check has
+recorded the new verdict. A build that cannot be opened for the check keeps its verdict, is named in the log and is
+checked again after 15 minutes.</li>
 <li>A <code>reeve-build-v1:</code> payload and a signature over a manifest that changed after signing read <code>VerificationFailed</code>,
 provided some key accepts the manifest's signer; with no such key the release reads <code>Unsigned</code> (<code>key_not_configured</code>),
 as any other release does.</li>

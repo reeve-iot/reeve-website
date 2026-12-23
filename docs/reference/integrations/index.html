@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -377,15 +376,15 @@ ongoing events on one channel cannot be classified per channel; route by deseria
 <li>A fleet-wide sweep, such as re-interviewing every stored node, runs only on the replica that owns the
 session, while individual commands stay available from every replica. If session locality cannot be
 determined, sweeping fails <strong>open</strong> (every replica sweeps, wastefully) rather than closed (nobody
-sweeps and devices never settle). Locality must follow shared presence, never a lingering local
+sweeps and devices never settle). Locality must follow the newest session, never a lingering local
 socket handle. A pooled plugin on a cluster has one copy, which the session counts as its own
 whenever any backend holds it, so that copy sweeps once.</li>
 <li>A synchronous command await is honest or absent: when the owning socket is not local, return
 &quot;no session&quot; rather than fabricating a client-side timeout for a delivery that never awaited a
 response.</li>
 <li>A pooled plugin on a cluster has one copy, and the telemetry, discovery and data frames of every
-adapter session reach it, whichever backend holds the session: the backend that holds it forwards each frame to the host
-of the pool. A frame that cannot be forwarded is dropped and not retried, and the adapter's next snapshot re-asserts it.</li>
+adapter session reach it, whichever backend holds the session: the backend that holds it sends each frame to the instance
+in its pool. A frame that cannot be delivered is dropped and not retried, and the adapter's next snapshot re-asserts it.</li>
 <li>Locality-aware plugin APIs are added as default-implemented members on an existing facade —
 never as a new positional record parameter, which is binary-incompatible and kills every plugin
 built against the old constructor at load, and never as a new sub-facade interface, because each
@@ -403,9 +402,9 @@ for a pure query.</li>
 </thead>
 <tbody>
 <tr>
-<td>Commands from a non-owning replica take longer than expected</td>
-<td>They are written as durable rows, the owner is nudged, and it delivers on its local socket</td>
-<td>Delivery is reliable; the latency is real, and a serialised radio makes it worse</td>
+<td>A command fails although the device carried it out</td>
+<td>The replica that held the adapter's session stopped, or did not answer, before the response came back; a command is sent once and never repeated</td>
+<td>Read the device's state, then send the command again if it is still needed</td>
 </tr>
 <tr>
 <td>The same physical device appears twice</td>

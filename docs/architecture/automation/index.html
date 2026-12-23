@@ -91,7 +91,6 @@ GitHub
 <a href="../applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -191,7 +190,7 @@ catalogue, trigger fields, endpoints and traps are in
 </tr>
 <tr>
 <td>Trigger</td>
-<td>A plugin registered under a string id: device state change, schedule, sun, device event, webhook, geofence, the camera triggers, and third-party types.</td>
+<td>One of the built-in types: device state change, device event, the camera triggers, geofence, webhook, schedule and sun.</td>
 </tr>
 <tr>
 <td>Helper</td>
@@ -215,9 +214,9 @@ catalogue, trigger fields, endpoints and traps are in
 </tr>
 </tbody>
 </table></div>
-<p>A trigger fire is queued on the replica that saw it, re-checked by a worker, admitted by the workflow's coordinator
-against its run mode and the cluster-wide gates, and, when it waits, parked in PostgreSQL and resumed by exactly one
-replica.</p>
+<p>A trigger is evaluated on the replica that learns about the event. Its fire is checked against the automation in
+PostgreSQL and admitted by the workflow's grain against its run mode. The run is stored in PostgreSQL and driven by its
+<a href="../cluster/#the-workflow-run-grain">run grain</a>, one at a time across the replicas.</p>
 <h2 id="the-engine-and-its-host">The engine and its host</h2>
 <h3 id="blocks">Blocks</h3>
 <p>The library owns the blocks that say nothing about the home: branches, loops, Try/Catch, conversions, <code>Expression</code>,
@@ -230,14 +229,14 @@ resolved elsewhere, suspension or an expression port is refused alone, and its p
 <a href="../plugins/#a-plugin-block-is-an-action-control-flow-belongs-to-the-host">plugins</a>). A refused built-in block fails
 startup and a plugin block the library refuses to describe is declined at plugin load. A plugin update replaces the
 plugin's whole set and never removes a block another owner holds. A block factory that cannot describe itself is dropped from the palette with an Error log.
-In safe mode no run starts. A native plugin's blocks are registered from its manifest before any run can start.</p>
+A native plugin's blocks are registered from its manifest before any run can start.</p>
 <h3 id="every-start-passes-one-gate-for-switched-off-workflows">Every start passes one gate for switched-off workflows</h3>
 <p>Whether a workflow runs is stored in <code>automation.workflow_enabled_states</code>. One gate refuses the start of a switched-off
 workflow before the library's admission. It is asked where a start enters the engine: Reeve's start door (triggers,
 webhooks, scripts and debug runs), the sub-workflow block, and an endpoint filter in front of the library's execute
 endpoint. A missing row means enabled, and an unreadable row lets the start through with a warning, so a transient fault
 never silences the home. Resuming, replaying and recovering an admitted run are not starts and are not gated.</p>
-<p>A start that admission did not let run (safe mode, a <code>Single</code> run in flight, no room under a <code>Drop</code> or <code>Log</code> overflow)
+<p>A start that admission did not let run (a <code>Single</code> run in flight, no room under a <code>Drop</code> or <code>Log</code> overflow)
 answers as a refusal, not as a run with empty outputs. Admission also refuses, across the workflows the version calls:</p>
 <div class="table-wrap"><table>
 <thead>
@@ -313,8 +312,7 @@ are imported first. A graph whose device or room references cannot be resolved a
 validation is refused with the diagnostics a publish would answer. Drafts of a host transaction are published after
 the commit, callee first, and a refused publish leaves a draft.</p>
 <p>A workflow's folder is the <code>folderId</code> key of its host metadata (the only key accepted), a GUID in <code>D</code> form. A workflow
-with a live execution refuses deletion with 409. Each replica's <code>workflow</code> reconciler cancels the runs it held for a
-deleted workflow and writes one <code>automation.run.cancelled_by_delete</code> audit entry per run.</p>
+with an unfinished run refuses deletion with 409.</p>
 <h2 id="automations-and-save-time-validation">Automations and save-time validation</h2>
 <h3 id="a-trigger-that-could-never-fire-is-refused-at-save">A trigger that could never fire is refused at save</h3>
 <p>A trigger that never fires would show a healthy card, so the save refuses a device-bound trigger whose device does not exist, a state-change key the device cannot resolve (channel membership comes
@@ -345,142 +343,125 @@ decrypted at run time becomes a random string, so a webhook check refuses every 
 refresh the tracked copies, and only then decide and write. A writer that skips this can deadlock or overwrite.</li>
 </ul>
 <h2 id="triggers">Triggers</h2>
-<h3 id="triggers-lie-in-three-lanes-feed-host-and-leader">Triggers lie in three lanes: feed, host and leader</h3>
+<h3 id="four-sources-one-path">Four sources, one path</h3>
 <div class="table-wrap"><table>
 <thead>
 <tr>
-<th>Lane</th>
+<th>Source</th>
 <th>Types</th>
-<th>Where armed</th>
+<th>Evaluated on</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Feed</td>
-<td><code>StateChange</code>, <code>DeviceEvent</code>, geofence enter and leave, the camera triggers</td>
-<td>Every replica, because the replica that ingested an event is the only one that can fire on it</td>
+<td>Device report</td>
+<td><code>StateChange</code>, <code>DeviceEvent</code>, the camera triggers</td>
+<td>The replica that processes the report, on its in-process feeds. A helper change is such an event too.</td>
 </tr>
 <tr>
-<td>Host</td>
-<td>A trigger type declared by a pooled plugin, on a clustered backend</td>
-<td>The replica that holds the pool's session, whichever replica holds the <code>trigger-host</code> unit kind</td>
+<td>Location report</td>
+<td>Geofence enter and leave</td>
+<td>The replica that takes the report, after it won the crossing</td>
 </tr>
 <tr>
-<td>Leader</td>
-<td><code>Cron</code>, <code>Sun</code>, <code>Webhook</code>, and every pooled type on an unclustered backend</td>
-<td>The replica holding the <code>trigger-host</code> unit kind</td>
+<td>Webhook call</td>
+<td><code>Webhook</code></td>
+<td>The replica that receives the call</td>
+</tr>
+<tr>
+<td>Clock</td>
+<td><code>Cron</code>, <code>Sun</code></td>
+<td>The replica that holds the clock grain</td>
 </tr>
 </tbody>
 </table></div>
-<p>The lane is a function of the trigger type id alone. A feed id is in the feed lane. A type id that a pooled plugin
-declares in its manifest is in the host lane when the plugin's assigned pool has one session for the whole cluster. Every
-other id is in the leader lane. An unclustered backend has no host lane.</p>
-<p>The declaration is the same on every backend that has the plugin installed, so every backend reads the same lane for a
-type. A type whose registration was withdrawn at the pool's host after a verification refusal stays in the host lane.
-There, a trigger of it is recorded as not registered, and the pooled alert says so. A manifest that declares a built-in
-or feed id is refused at registration with an error. It is still armed, once, at the pool's host with the built-in
-factory; nothing more is done for a hand-crafted manifest. Two plugins that declare one trigger type id are refused the
-same way: the second registration is refused with an error that names the plugin holding the id. The lane lookup reads
-the declaration of one of the two, in no fixed order, so the refused id may be placed by the plugin that lost it; nothing
-more is done for that hand-crafted case.</p>
-<p>Two loops run on every replica and share one runner. The leader loop runs only under the <code>trigger-host</code> kind and arms the
-leader and feed lanes. The every-replica loop arms the feed lane and the host rows whose pool has a session on this
-replica. A replica that holds both runs both loops over one set of armed triggers. A trigger armed by one loop and wanted
-by the other is adopted, not stopped, so it does not flap.</p>
-<p>The runner records the lane each armed trigger was armed under. A stop, a removal, a stale-arm restart and a forced restart
-act on that recorded lane, never on the lane the type has now, so a type that changes lane on one replica keeps its arm
-until the loop that owns it decides. Losing <code>trigger-host</code> stops the leader lane only; a host-lane or feed trigger stays
-armed. The every-replica loop's shutdown stops the feed and host lanes only.</p>
-<p>A type restart request is taken by the loop of its lane: the leader loop takes every request but those of host-lane
-types, and the every-replica loop takes those, so a restart of a pooled type restarts its arm at the replica that hosts
-the pool.</p>
-<p>A pool session published at a replica wakes the every-replica loop, so a host-lane trigger arms when its pool is admitted
-instead of at the next 30 s cycle. The wake also makes the next pass read the open pooled alerts again, so a pool that
-moved here has its alert cleared on that pass. A pooled trigger that meets the not-pool-host refusal in a race is logged at
-Information and left to the replica that hosts the pool.</p>
-<p>An arm failure carries its lane and pool. Each loop clears the failures of its own lanes whose trigger it no longer
-wants, so a host-lane failure goes when the pool's session ends on this replica. The leader loop raises
-<code>automation.trigger_unarmed</code> for the failures of the leader and feed lanes. The every-replica loop of a clustered
-backend raises <code>automation.pooled_trigger_unarmed</code>, one alert per automation and pool, and clears only the open alerts of
-pools whose session is on this replica. Each reconcile keeps its own pass state.</p>
-<p>Some failures have no signal:</p>
+<p>Each source builds one record of the fire: the automation, the trigger with the type and configuration it was matched
+with, the time of the event, the payload, the firing device and an optional minimum interval. All four hand it to one
+service, <code>IAutomationFires</code>, which ends in one call, <code>IAutomationRunStarts.StartAsync</code>. That call returns when the start is
+accepted, queued or refused, and never waits for the run.</p>
+<p>An event reaches exactly one replica, so there is one evaluation and one fire, and no replica is responsible for a
+trigger. Two events are protected by a conditional write instead, because two replicas can meet them at once: a schedule
+by its mark and a geofence crossing by its latch. When a replica dies, the reports go to another replica, which holds the
+same triggers in memory. Only fires that wait in the dead replica's queues are lost
+(<a href="../../operations/running-multiple-replicas/#automations-when-a-replica-dies">running multiple replicas</a>).</p>
+<p>The trigger types are a static catalogue: the id, the texts, the configuration fields and the payload fields. The screens,
+the validation at save and the protection of secrets read it. A plugin contributes no trigger type.</p>
+<h3 id="matching-holds-no-state">Matching holds no state</h3>
+<p>An index of the enabled triggers by device and by helper is built from the automation configuration the replica has
+loaded, and is built again when that configuration changes. The matchers are functions of the trigger's configuration and
+the event. Nothing is started or stopped when an automation changes, and nothing has to be restored after a restart.</p>
+<p>A handler on a feed does no I/O: it matches and queues the fire, because the ingest of a device waits for it. A trigger
+whose configuration cannot be parsed is left out of the index with one warning and is named by the alert
+<code>automation.trigger_unarmed</code>.</p>
+<h3 id="one-clock-grain-serves-every-schedule">One clock grain serves every schedule</h3>
+<p><code>AutomationClockGrain</code> is a grain of the <a href="../cluster/#the-backend-cluster">backend cluster</a> with one activation for the
+installation. It reads every enabled trigger of the enabled automations with one query, when it activates, when the
+automation configuration changes and at least every 60 seconds, and sets its timer to the nearest due time, at most 60
+seconds ahead. It also evaluates helpers that depend on the time (<a href="#evaluation">evaluation</a>) and keeps the alert
+<code>automation.trigger_unarmed</code>.</p>
 <ul>
-<li>A pool with no host raises no pooled alert, because nothing arms the trigger and no replica reports it. The pool's own
-absence alert covers it, and only once the pool's required process count is above 0 and the first dial window has
-passed.</li>
-<li>An open pooled alert of a pool that has no host stays open. That includes the alert of a trigger whose type was
-meanwhile assigned elsewhere. It clears when the pool has a host again, or when the automation's trigger is disabled and
-a host passes.</li>
-<li>An open pooled alert stays open when the backend runs unclustered: no replica hosts the pool then, the trigger arms in
-the leader lane, and nothing clears the alert. The operator silences it, or restores clustering so that a host passes
-and clears it.</li>
-<li>A trigger armed twice because a host moved between two passes fires twice. The same holds while replicas apply
-different configuration generations: a type placed in a pool on a cluster is
-armed at the replica that holds <code>trigger-host</code>, which still reads the leader lane, and at the pool's host, which already
-reads the host lane, until the first applies the generation. A fire without a fire key is not de-duplicated.</li>
+<li><strong>The mark.</strong> <code>automations.trigger_marks</code> stores per schedule the time up to which its occurrences are handled. Before
+a start the clock advances the mark with one statement that writes only when the stored time is earlier. If no row
+changed, another activation handled the occurrence and nothing starts. The mark is written first, so a crash between
+mark and start loses that occurrence and never runs it twice. A replica that is shutting down no longer advances marks,
+so an occurrence that falls due meanwhile is caught up by the next one.</li>
+<li><strong>The start point.</strong> The clock looks at occurrences later than the mark (the trigger's creation while it has none) and
+later than the last edit of the automation. Enabling or editing an automation therefore never runs a past occurrence.</li>
+<li><strong>Catching up.</strong> The newest occurrence that is at most 10 minutes old runs once. When every open one is older, the mark
+moves to now and <code>automation.schedule_missed</code> is raised with the first missed time. A start that fails or is not decided
+within 30 seconds is reported the same way. The 10 minutes are a constant: a field per trigger would serve few people.</li>
+<li><strong>Failover.</strong> After a crash of its replica the grain activates on another one within seconds to about a minute, after a
+power cut within about 70 seconds. The marks make it run what was due in between.</li>
+<li><strong>Plugins first.</strong> A clock that has just activated starts nothing until every enabled plugin instance runs, for at most
+2 minutes, because a run that starts earlier could not command a device. After a start of the only backend it also waits
+for the adapters, within the same 2 minutes.</li>
+<li><strong>PostgreSQL away.</strong> The mark, the gate and the run all need it, so nothing starts. The clock keeps its last list and
+tries again at each tick, under the same 10-minute rule.</li>
 </ul>
-<p>Fire de-duplication collapses the feed-driven fan-out, so anything a feed-driven trigger remembers between fires must
-be cluster-wide state (<a href="../constraints/#no-correctness-critical-state-in-one-replicas-memory">no in-memory correctness state</a>).</p>
-<h3 id="arming-and-rebuilding">Arming and rebuilding</h3>
-<p>A trigger plugin keeps state between events, so a sync rebuilds it only when its type or configuration changes (a
-rebuilt state-change trigger's first event only seeds its last value). Run parameters,
-match conditions and sibling sets are read from the rows when a worker takes the run up, never captured at arm time, and
-the fire-time gate refuses a run from a plugin whose type or configuration differs from the row.</p>
-<p>A sync cycle reads the enabled triggers and the device set from one generation pin
-(<a href="../constraints/#configuration-derived-state-is-read-through-a-generation">generations</a>). A write wakes the sync lanes
-only once the replica's generation holds it, because an earlier wake would read the old pin and arm nothing. Both lanes
-also sync every 30 s. A trigger plugin's <code>StartAsync</code> has 5 s: a start that has not finished is abandoned, recorded as
-failed to arm and never armed. <code>StopAsync</code> and <code>DisposeAsync</code> each have 30 s.</p>
-<p>A <code>Cron</code> schedule fires at the household's local wall-clock time, and an unset or unknown zone degrades to UTC. A <code>Sun</code>
-trigger has no firing time until the household coordinates are set, and it writes no execution record to say why.</p>
+<p>A <code>Cron</code> schedule fires at the household's local wall-clock time, read again at each tick, and an unset or unknown zone
+degrades to UTC. A <code>Sun</code> trigger has no firing time until the household coordinates are set, and it writes no execution
+record to say why.</p>
 <h3 id="state-change-triggers">State-change triggers</h3>
 <ul>
 <li>A missing canonical value is a clean non-fire, never a raw-payload comparison.</li>
-<li>Edge detection runs under a per-trigger lock against the last value the instance saw, and the trigger fires after
-releasing it, because a fire that writes the watched helper re-enters the trigger. The value carried by the change is
-preferred over a re-read, so two changes in one ingest batch keep the intermediate edge.</li>
+<li>The previous value is read from the row that the sink's upsert replaced, and the current one from the report itself. No
+trigger remembers a value and none is read back from the database, so two changes in one ingest batch keep the
+intermediate edge and the first alarm of a CO, smoke or leak automation after a restart fires.</li>
+<li>A first report, or one whose replaced row holds no typed state for the capability, has no previous value and does not
+fire. A repeated report has no edge.</li>
+<li>A batch that fails before its commit is processed again, and the repeated upserts then find no difference. The feed
+messages collected before the failure are therefore still sent, so the edge is not lost.</li>
 <li>An absent operator means equality, and an unrecognised one makes the trigger silent. An absent value satisfies
 nothing, not even <code>ne</code>.</li>
-<li>A change older than the configured maximum age has its side effect dropped, and the state is still stored.</li>
+<li>A change older than the configured maximum age has its side effect dropped, and the state is still stored. A later
+fresh report of the same value has no edge.</li>
 <li>A trigger reacts to a device or a helper, never both.</li>
 </ul>
-<p>An instance with no reference (created, edited, enabled, restarted or failed over to), or one that missed writes, takes
-its previous value from the typed state of the row the sink's upsert replaced, so the first alarm of a CO, smoke or leak
-automation is not lost to seeding.</p>
 <h3 id="the-fire-payload">The fire payload</h3>
 <p>A trigger type declares the leaves it populates. Each fire carries them into the run as <code>${trigger.&lt;field&gt;}</code>, into a
 wait-for-trigger block's trigger data and into the stored suspension, and a declared field is always present (null when
 the device reported nothing).</p>
 <ul>
-<li><code>id</code> and <code>firedAt</code> are written last by the host, and a plugin value for either is dropped. <code>id</code> is the trigger's own
+<li><code>id</code> and <code>firedAt</code> are written last by the host. <code>id</code> is the trigger's own
 id and does not tell two runs apart.</li>
 <li>A key breaking the payload bounds is dropped on its own and recorded in the run history by name and rule, never by
 value. The namespace is empty inside a sub-canvas.</li>
 </ul>
-<h3 id="fire-de-duplication">Fire de-duplication</h3>
-<p>One fire is collapsed across replicas by a window claim. Its key uses only what every copy of one occurrence carries
-byte for byte (the source's observed-at, a producer event id, the raw vendor payload, canonical values, the trigger row
-id), never a machine name, process id or clock reading. An event with no derivable key is refused rather than fired
-unkeyed.</p>
-<p>A key with an observed-at names an occurrence and is claimed once per window. A key without one names only a payload,
-is marked <code>payload:</code> and is held by the first process that claims it, which admits and renews the window while every
-other process is refused. The cost is an under-fire when only a peer saw a repeat. A mixed fleet would claim two keys
-for one copy, which the <a href="../../operations/upgrading/#the-full-stop">full-stop rule</a> excludes.</p>
 <h3 id="camera-triggers">Camera triggers</h3>
 <p>Object detection and plate recognition have their own trigger types, bound to the canonical camera type and event tokens,
 so every camera plugin drives them. Their filters only narrow: an unrecognised plate match mode falls back to the
 narrowest one, and a zoneless detection never matches a zone filter.</p>
-<p>The minimum interval between camera-detection fires is a cluster-wide window claim under the <code>cooldown</code> use, keyed on
-the trigger row id plus camera, object class and zone. It is taken before the fire and never released, so a run the
-concurrency mode drops still spends the window. While Redis does not answer, the claim admits and logs a warning once
-per trigger.</p>
+<p>The minimum interval of the object, sound and motion triggers is a row per trigger and subject in
+<code>automations.trigger_marks</code>. The subject is the object class and zone, the sound class or the motion. One conditional
+upsert takes the interval, so it holds across replicas and restarts. It is taken before the match gate and never
+released, so a run the gate or the concurrency mode drops still spends it.</p>
 <p>A watched plate list holds registration numbers only, with no names and no mapping to a person. A plate that fires a workflow is written raw into the trigger envelope, execution variables, debug snapshots, audit
 metadata, device-event history and the realtime push, bounded by retention (ninety days for event history and terminal
-execution state, a year for audit by default, seven days for debug snapshots). A plate is a claim by whatever published
+execution state, a year for audit by default, 24 hours after a debug session's last use for its snapshots). A plate is a claim by whatever published
 to the camera's broker, so a wrong firing on a gate automation can open the gate. See <a href="../camera-media/">camera media</a> and
 <a href="../constraints/#a-camera-events-source-does-not-matter">a camera event's source</a>.</p>
 <h3 id="a-webhook-is-a-fire-signal-not-a-data-channel">A webhook is a fire signal, not a data channel</h3>
-<p>The webhook endpoint is anonymous, rate-limited per webhook id across every replica, and optionally protected by a
+<p>The webhook endpoint is anonymous, rate-limited per webhook id on each replica, and optionally protected by a
 shared secret compared in constant time. The body is never mapped into workflow inputs, because that would be an
 untrusted path into blocks, scripting included.</p>
 <ul>
@@ -488,9 +469,12 @@ untrusted path into blocks, scripting included.</p>
 its secret is only logged.</li>
 <li>An unknown id, an inactive trigger and a wrong secret answer identically, so ids cannot be enumerated. An
 unconfigured secret leaves the id open to anyone who can reach it.</li>
-<li>Every replica serves the endpoint. A non-leader resolves the webhook from PostgreSQL, answers 202 and queues the fire
-on its own run queue. Users see and replay only their own webhooks: an invocation record carries the owner of the
-trigger at the time of the call, and a record without an owner is never served.</li>
+<li>Every replica serves the endpoint and looks the webhook up in PostgreSQL. It stores the call, waits until the start is
+decided and then answers 202, also when the gate or the run mode refuses the start. When the call cannot be stored or
+the start fails, it answers 503 with <code>Retry-After</code>, so 202 always means that the call was handled. The caller's
+connection counts only until the call is stored.</li>
+<li>Users see and replay only their own webhooks: an invocation record carries the owner of the trigger at the time of the
+call, and a record without an owner is never served. A replay takes the same path without the secret check.</li>
 </ul>
 <h3 id="location-fixes-presence-and-geofence-crossings">Location fixes, presence and geofence crossings</h3>
 <p>Each location report is attributed to a reporter, a handset identified by source kind and label. The label is stored
@@ -502,109 +486,68 @@ row a merge removed, or taking it over from another device), never moving a row 
 the limit the answer is 409 with <code>errorCode</code> <code>location.reporter-limit</code>.</p>
 <p>A geofence crossing is computed per reporter from that reporter's previous fix. PostgreSQL decides which crossings are
 news (an upsert with zero affected rows means the direction was already announced). A reporter with no previous fix
-seeds the latch and never announces. Only the claim winner publishes a presence change.</p>
+seeds the latch and never announces. The replica that won a crossing starts the geofence triggers for it. After the first
+save of a report the work no longer depends on the phone's connection, so a phone that drops the line loses no arrival,
+and a notification that fails is logged and does not stop the triggers.</p>
 <p>A report with <code>sentAtUtc</code>, as the phone's has, is dated by its age (now minus the gap between the client's send and
 capture stamps), so a clock offset neither reorders fixes nor moves them into the future. A report without it keeps the
 client time, clamped to now when it is more than five minutes ahead. A fix captured before the reporter's latest stored
 fix is history only: it moves neither presence nor a geofence latch and is not published, so a replayed backlog cannot
 announce a leave the phone is already past.</p>
-<p>Geofences are circles with no hysteresis margin. A geofence trigger defaults to the automation's owner and refuses
-another user unless explicitly authorised.</p>
+<p>Geofences are circles with no hysteresis margin. A geofence trigger follows the automation's owner, and one
+whose configuration names another user never fires. One report gives at most one fire per trigger.</p>
 <h2 id="from-fire-to-run">From fire to run</h2>
-<h3 id="a-fire-queues-its-run-and-never-runs-it-on-the-thread-that-fired">A fire queues its run and never runs it on the thread that fired</h3>
-<p>The fire callback bounds the payload and queues the fire on a bounded per-replica queue with two lanes. Waiters are
-woken first on a small notification lane, so a run cannot be resumed by the fire that started it. The run then goes on
-a run lane drained by <code>MaxConcurrent</code> workers, because running it inline would stall every later state change behind a
-sleeping automation. A full lane drops the newest fire and counts it, and queued runs are lost with the pod. A sleeping
-run holds its worker, so the worker count must exceed the long sleepers expected at once.</p>
-<p>Each fire takes an ordering ticket in its automation's chain, and its run waits until the fire before it has been
-admitted, or goes ahead unordered after <code>AdmissionOrderWaitSeconds</code> (30 by default). The chain is per replica, so the
-order is best effort.</p>
-<p>When a worker takes a run up, it re-checks the automation. A disabled or deleted automation or trigger skips the run.
-An <code>All</code> automation evaluates its siblings, and a leaf that cannot be evaluated holds the run back. A failure to read
-the mode itself runs the automation, because holding back every <code>Any</code> automation on a transient fault would silence the
-home. Wakes still go out on a held-back fire.</p>
-<h3 id="a-run-starts-at-the-host-of-its-pools">A run starts at the host of its pools</h3>
-<p>In a cluster, the run of a fire and a debug run start at the backend that hosts the pools of the run's pooled blocks,
-blocks of the workflows it calls included, when another backend hosts all of them. The worker that took the run up
-sends the start there and holds the fire's ordering ticket until the host's admission has decided. The host takes it
-only onto a run worker that is free now and declines it otherwise. A host that declines or does not take the start
-leaves the run here, and a host that took it without answering leaves nothing to start here.
-A workflow a script starts and a run through the library's <code>/execute</code> endpoint start where they are asked
-(<a href="../cluster/#a-workflow-run-starts-at-the-host-of-its-pools">the run start</a>). Each block call still goes to the pool's
-host by itself when that is another backend, so a run whose pools move while it runs completes.</p>
-<h3 id="run-modes-are-budgeted-per-workflow-with-three-cluster-gates">Run modes are budgeted per workflow, with three cluster gates</h3>
-<p>One coordinator per workflow applies its mode (<code>Single</code>, <code>Restart</code>, <code>Queued</code>, <code>Parallel</code>), and the budget is per
-workflow, not per trigger. Coordinators are per replica, so three cross-replica gates hold the budget: a run lock for
-<code>Single</code> and <code>Restart</code>, a held-slot gate for <code>Parallel</code> and <code>Queued</code>, and fire de-duplication. A host that leaves one
-unfilled does not start, and the error names the missing seams. Above one replica the newest <code>Restart</code> trigger is
-decided by a generation read from the database, not by a clock.</p>
-<p>The run lock is a cluster mutex. A held key and a replica that is not serving both answer <code>null</code>, never a throw,
-because a throw reads as &quot;degrade open&quot; and would run unlocked. The lock reads invalid from a fence's first step and
-from drain start, so a run ends at its next heartbeat, at most 10 s later. A readmitted replica does not resume a run it
-lost (<a href="../constraints/#the-tenure-contract">held tenures</a>). The run-slot gate holds one self-renewing PostgreSQL slot per
-run, and an acquire the database cannot answer admits the run on its in-process permit
-(<a href="../constraints/#postgres-arbitrates-ownership-windows-are-redis-claims">Postgres arbitrates held slots</a>).</p>
-<p>Restart supersession, debugger commands and breakpoint sets travel on Reeve's cluster bus with Reeve's channel names and
-message bodies. Changing one of these shapes is a wire change that would silence mid-rollout peers.</p>
+<h3 id="every-fire-takes-the-same-steps">Every fire takes the same steps</h3>
+<ol>
+<li>The minimum interval, for a camera trigger that has one.</li>
+<li>Whether the owner of the workflow may view the firing device.</li>
+<li>The payload bounds.</li>
+<li>The wake of every run that waits for this trigger. It comes before the start, so a run cannot be resumed by the fire
+that started it, and it goes out even when the gate then refuses the new run.</li>
+<li>The match gate. It reads the automation from PostgreSQL at that moment. A disabled, deleted or edited automation or
+trigger skips the run, and so does an automation that cannot be read. An <code>All</code> automation evaluates its siblings, and
+a leaf that cannot be evaluated holds the run back.</li>
+<li>The start, which returns with the admission decision while the run goes on.</li>
+</ol>
+<p>A device or location report does not wait for these steps. Its fires go into one of eight bounded in-memory queues, chosen
+by the automation, because a run or a database read in the feed would stall every later state change of the device. Each
+queue is read in order, so the starts of one automation keep the order of their events on that replica. A full queue drops
+the newest fire and counts it, and queued fires are lost with their replica. A webhook call and the clock await the steps
+instead, because the caller needs the answer.</p>
+<h3 id="a-run-is-driven-by-its-grain">A run is driven by its grain</h3>
+<p>A start goes through <a href="../cluster/#the-front-door">the front door</a> on the replica that is asked, and the run is then driven
+by its <a href="../cluster/#the-workflow-run-grain">run grain</a>, whichever silo holds it.</p>
+<h3 id="run-modes-are-budgeted-per-workflow">Run modes are budgeted per workflow</h3>
+<p>A workflow's mode (<code>Single</code>, <code>Restart</code>, <code>Queued</code>, <code>Parallel</code>) is applied per workflow, not per trigger. The budget is
+kept in the run store in PostgreSQL and decided under a lock on the workflow's budget row, by the
+<a href="../cluster/#the-workflow-grain">workflow grain</a> when it admits or promotes a run. A running run and a run parked on a
+<code>WaitForDuration</code> hold a place; a run parked on a trigger or a condition does not.</p>
 <h2 id="waits-suspension-and-recovery">Waits, suspension and recovery</h2>
-<h3 id="wait-blocks-suspend-to-the-database-and-exactly-one-wake-resumes-a-run">Wait blocks suspend to the database, and exactly one wake resumes a run</h3>
-<p><code>WaitForTrigger</code>, <code>WaitTemplate</code>, <code>WaitForProperty</code> and a long <code>WaitForDuration</code> store their state as a suspension row
-and survive a restart. Trigger fires and the typed canonical feed (active source only) publish wakes for the rows parked
-on them. A <code>WaitTemplate</code> is evaluated on the waker's pass every <code>Workflow:WaitPollIntervalSeconds</code>. One
-compare-and-swap decides which wake resumes the run. A wait answers at once if its predicate already holds, and a wait
-inside a container is refused, because nothing could resume it.</p>
-<p>A <code>WaitForDuration</code> of at least <code>Workflow:Engine:DurableSleepParkWhenAtLeastSeconds</code> (30 s by default; empty disables)
-parks as a <code>Sleep</code> suspension instead of holding the run, its slot and its outputs in memory. It parks only on the root
-canvas of a root run in <code>Single</code> or <code>Restart</code> mode with no debugger, recorded run log, execution timeout or
-multi-attempt retry. Otherwise it sleeps in process. Outputs before the sleep come back as JSON shapes after the wake.</p>
-<h3 id="execution-state-changes-only-by-compare-and-swap">Execution state changes only by compare-and-swap</h3>
-<p>Execution state is transient state in PostgreSQL, protected only by database backup. Every transition is one conditional
-<code>UPDATE</code> on the expected status. A lost race is an answer, and the caller re-reads. Optional fences narrow a swap:</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Fence</th>
-<th>Prevents</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Expected owner replica</td>
-<td>A recovered owner flipping back a row a peer legitimately reclaimed</td>
-</tr>
-<tr>
-<td>Expected block path</td>
-<td>A late resume of a wait the run has walked past re-entering it</td>
-</tr>
-<tr>
-<td>Expected wait key</td>
-<td>An old row put back after the run parked again re-running the segment between</td>
-</tr>
-<tr>
-<td>Expected version</td>
-<td>A retry landing on a row other than the one it read</td>
-</tr>
-</tbody>
-</table></div>
-<p>Ending a row works only while this replica owns it. Only failed runs get audit rows, and audit metadata never carries
-variables.</p>
+<h3 id="wait-blocks-park-the-run-in-the-database">Wait blocks park the run in the database</h3>
+<p><code>WaitForTrigger</code>, <code>WaitTemplate</code>, <code>WaitForProperty</code> and every <code>WaitForDuration</code> park the run in its stored row, so it
+survives a restart. A trigger wait is woken by a fire and a property wait by a device report, through
+<a href="../cluster/#waking-a-parked-run">the waker</a>. A <code>WaitTemplate</code> is evaluated again every
+<code>Workflow:WaitPollIntervalSeconds</code>, and a timeout is a reminder or a timer of the run grain. Every delivery carries the
+run's wait sequence, so a repeated or late one does nothing. A wait answers at once if its predicate already holds, and a
+wait may sit inside a container.</p>
+<p>A wait's timeout and a sleep's end are measured on the workflow clock
+(<a href="../constraints/#one-clock">One clock</a>).</p>
+<h3 id="a-run-changes-only-under-its-revision">A run changes only under its revision</h3>
+<p>The run row is the single truth, and each commit is conditioned on the revision the driver read. A commit that loses is
+read again. Audit metadata never carries variables.</p>
 <h3 id="recovery">Recovery</h3>
-<p>The library's sweep finds the runs a dead replica left behind. A recovered run is replayed from the start only when
-every block in its pinned definition, including every block inside a container, is idempotent. Otherwise it ends
-<code>Failed</code>. A replay that admission refuses is retried only for <code>RefusedReplayGiveUpAfterSeconds</code> after the run started,
-then ends <code>Failed</code> with <code>not_admitted</code>. Recovery does not run in safe mode, nor while a pooled plugin's blocks are not
-yet registered at boot. Retention deletes a terminal row after ninety days, so the journal reconciler first closes the
-open journal entries that row names.</p>
-<p>Structured workflow values pass through the library's bounded redaction, which masks sensitive keys at every depth. The
-engine checkpoint is never logged. Container deadlines are unset by default, because a guessed deadline can cut a branch
-between opening and closing a valve.</p>
+<p>A running run holds a reminder that brings it back when its silo is lost, and a silo that starts calls every running and
+parked run (<a href="../cluster/#the-workflow-run-grain">the run grain</a>). A leaf that was running runs again only if its block is
+idempotent. A run that cannot be linked again from the versions it pins ends <code>Failed</code>.</p>
+<p>Structured workflow values pass through the library's bounded redaction, which masks sensitive keys at every depth.
+Container deadlines are unset by default, because a guessed deadline can cut a branch between opening and closing a
+valve.</p>
 <h3 id="the-workflow-debugger">The workflow debugger</h3>
-<p>The debugger's pause-and-resume rendezvous lives in one replica's memory, the one narrow exception to
-<a href="../constraints/#no-correctness-critical-state-in-one-replicas-memory">no in-memory correctness state</a>. The commands are
-step, step into, step over, resume and kill. Mutating variables is refused, because an injected value can land in the
-wrong type slot. A command sent to a replica that does not hold the session is not confirmed, and a lost command leaves
-the run paused until the orphan timeout (300 s by default) kills it.</p>
+<p>A debugged run holds its pause in its <a href="../cluster/#the-debugger-of-a-machine-run">run grain</a>, and a session grain holds
+the session and its snapshots in memory. Every replica answers a command. The commands are step, step into, step over,
+resume and kill. Mutating variables is refused, because an injected value can land in the wrong type slot. A pause nobody
+answers within the orphan timeout (300 s by default) cancels the run. A run that loses its silo goes on without its
+debugger.</p>
 <h2 id="blocks-the-host-provides">Blocks the host provides</h2>
 <h3 id="scripts-run-in-the-csharp-script-plugin-behind-workflowsscripting">Scripts run in the <code>csharp-script</code> plugin behind <code>workflows.scripting</code></h3>
 <p>The host ships no script block. The id <code>CSharpScript</code> belongs to the native plugin type <code>csharp-script</code>: the registry
@@ -621,10 +564,11 @@ much as after. See
 <code>script-plugin-missing</code>, naming the plugin. The per-minute alert reconciliation raises the condition alert
 <code>workflow.script_plugin_missing</code> with the number of workflows whose current version holds the block while scripting is
 on and no <code>csharp-script</code> installation exists, and clears it once one does or no such workflow is left.</p>
-<p>A resume is not admitted again. A run parked ahead of a <code>CSharpScript</code> node that wakes while the block is not
-registered, because the plugin is not installed, its pool is starting or has crashed, or its registration was refused,
-finds its pinned version failing to compile with <code>block-type-unknown</code>; the resumer abandons the run with the reason
-<code>pinned_version_uncompilable</code>. A run that wakes after the block is registered again resumes.</p>
+<p>A wake is not admitted again. A run parked ahead of a <code>CSharpScript</code> node that wakes while the block is not registered,
+because the plugin is not installed, its pool is starting or has crashed, or its registration was refused, waits for the
+block and ends <code>machine_block_not_registered</code> once it has been missing for
+<code>Workflow:Engine:RefusedReplayGiveUpAfterSeconds</code>
+(<a href="../cluster/#the-workflow-run-grain">a block that is not registered</a>).</p>
 <p><code>Managed:Capabilities:CSharpScripting</code>, read once at start, can switch the block off. It is then missing from the
 registry, the palette and the compile, and no plugin, <code>csharp-script</code> included, can register the id <code>CSharpScript</code>.</p>
 <ul>
@@ -641,7 +585,7 @@ not listed, although its start is refused too.</li>
 <h3 id="other-block-rules">Other block rules</h3>
 <ul>
 <li>Notification sinks receive text only, never device ids or media links (a link would need a credential in the URL).</li>
-<li>Each factory states its idempotence, because recovery replays only idempotent graphs and the default is <code>false</code>.
+<li>Each factory states its idempotence, because recovery runs an interrupted block again only when it is idempotent, and the default is <code>false</code>.
 Set-property commands an absolute value, never a flip. A raw vendor-property write is non-idempotent.</li>
 <li>A Room or DeviceType filter that is present but unresolvable throws instead
 of broadening the set. Raw vendor-property blocks are a labelled escape hatch: pass-through, no coercion, audited.</li>
@@ -663,11 +607,15 @@ Expressions are parsed and size-checked at write time.</p>
 <ul>
 <li>Evaluation is trailing-edge debounced: a request inside a helper's debounce window is kept and one evaluation runs
 when the window ends. A request during an evaluation marks the helper dirty and one more pass follows.</li>
+<li>Helpers that read the clock are requested by the <a href="#one-clock-grain-serves-every-schedule">clock grain</a> every
+<code>Helpers:TimeTickIntervalSeconds</code>, and evaluated on its replica. When the clock starts and when the set of replicas
+changes, it requests every helper with a dependency once, so a change that a dead replica had not evaluated is caught
+up.</li>
 <li>Every pass takes a per-helper PostgreSQL advisory lock before it reads the helper, its inputs and its stored value,
 because every replica runs a dispatcher and a worker. The change event is emitted after the commit, and the value is
 written only when it changed.</li>
-<li>The dispatcher dispatches only when a helper in the current generation's graph depends on the device or the event
-comes from a helper, and never on a replica that is not serving. The freshness gate runs before dispatch, so a stale
+<li>The dispatcher dispatches only when a helper in the current graph depends on the device or the event
+comes from a helper. The freshness gate runs before dispatch, so a stale
 replay cannot chain into automations.</li>
 <li>Counter increments are debounced per replica (200 ms) and flushed under a per-helper cluster-wide advisory lock, so
 none is lost across replicas.</li>
@@ -711,8 +659,10 @@ per-plugin command failure counter, not the server-error alert.</p>
 <h3 id="dispatch-and-capture">Dispatch and capture</h3>
 <p>Activation dispatches different devices concurrently, at most 8 at a time, each in its own DI scope. A device's actions
 stay one batched command in saved order, and order across devices is not guaranteed. Typed refusals and timeouts are
-skips. Any other fault or a caller cancellation aborts the activation and cancels in-flight siblings, which can leave up
-to eight command-log rows <code>Pending</code>.</p>
+skips. Any other fault fails the activation, but only after every other device got its command. An activation over the
+API goes on when its caller leaves and ends after 30 seconds at the latest with a 504
+(<a href="../device-drivers/#a-command-outlives-its-caller">A command outlives its caller</a>). That limit, or the cancellation of
+an activating workflow step, can leave up to eight command-log rows <code>Pending</code> until the command cleanup marks them.</p>
 <p>&quot;Capture current state&quot; takes controllable capabilities whose catalogue role resolves to <code>Control</code> (no role also does),
 and only resting tokens of command capabilities, since replaying &quot;stop&quot; halts a cover part-way. A <code>Setting</code> or
 <code>Diagnostic</code> is left out, because replaying a calibration or schedule rewrites the device's configuration. A new action
@@ -764,9 +714,9 @@ imports. Update and repair are edits by the user who runs them, who needs <code>
 empty upstream that changed still swaps, and an unresolvable commit counts as unchanged and leaves the catalogue
 untouched. The recorded commit advances only after the swap and blob promotion, so a failure before the swap leaves the
 catalogue as it was, and a failure during blob promotion is healed by the next sync.</p>
-<p>Background sync and the daily binding re-validation each run on the one replica owning that kind and write one audit
-row. A manual &quot;Sync now&quot; runs the same cycle on the replica that serves it. Every sync of a repository holds that
-repository's cluster mutex, and a sync whose lease is lost stops where it is.</p>
+<p>The periodic sync and the daily binding re-validation are <a href="../cluster/#background-work">maintenance steps</a>, which run once in
+the home, and write one audit row. A manual &quot;Sync now&quot; runs the same cycle. Every sync of a repository runs in that repository's sync grain, one after
+another (<a href="../cluster/#one-grain-syncs-a-repository">cluster</a>).</p>
 <p>Re-validation resolves entities with the entity-level validator, because a schema-only check never notices that a
 device is gone. A stale installation flips to <code>BindingError</code>, and its workflow, when it was on, is switched off. A
 blueprint that left the catalogue flips none of its installations. Blueprint content is read as a workflow export, and

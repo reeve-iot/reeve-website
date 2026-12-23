@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -200,18 +199,18 @@ GitHub
 <td>Read through the host and hold nothing.</td>
 </tr>
 <tr>
-<td>Causing an effect from an observation observer</td>
-<td>Where observation replication is on and a copy runs beside the owner's, the observer runs on every replica but the owner, so a device event or reply it emits happens once per replica, on top of the owner's. A native plugin has one copy on a cluster and is never observed there.</td>
-<td>Apply state only and leave effects to the ingestor. See <a href="#adapter-frames-and-observation">adapter frames and observation</a>.</td>
+<td>Building state in an <code>IAdapterObservationConsumer</code></td>
+<td>The host never calls the observation interfaces, so the state stays empty.</td>
+<td>Build the state and cause the effects in the ingestor. See <a href="#adapter-frames">adapter frames</a>.</td>
 </tr>
 <tr>
 <td>Opening a long-lived connection without a lease</td>
-<td>A native plugin has one copy, but while a pool is replaced or a type moves to another pool, the instance can run in two processes for up to the grace of the session, and a frozen pool for a moment after it; each opens its own socket to the same device.</td>
+<td>A native plugin has one copy, but an instance of a plugin that also runs outside a pool has a copy on every replica, and a pooled copy can overlap a zombie one (a frozen or partitioned pool process that was replaced) until that process notices it was declared dead; each opens its own socket to the same device.</td>
 <td>Take a connection-ownership lease, observe its <code>Lost</code> token or poll <code>IsStillOwnedAsync</code>, and close the connection on loss.</td>
 </tr>
 <tr>
 <td>Reading a <code>null</code> lease as final</td>
-<td>The replica is not serving yet or is fenced, or a peer owns the resource. The connection never opens, or opens only at the next discovery scan.</td>
+<td>Your instance still holds the resource. The connection never opens, or opens only at the next discovery scan.</td>
 <td>Retry the acquire on a bounded interval and after <code>Lost</code> or an eviction. See <a href="#connection-ownership">connection ownership</a>.</td>
 </tr>
 <tr>
@@ -255,7 +254,7 @@ GitHub
 <p>A plugin lives in its own repository. The product tree carries no plugin source. The versioned SDK package, the compatibility check and the publisher index keep plugins consistent with the host, so a breaking SDK change surfaces at your build, not at someone's runtime. A repository that holds several plugins still builds and tests every plugin on each change, and publishes each one on its own version bump.</p>
 <p>Reference only the published packages: the plugin abstractions, the contracts, the authoring helpers, the sidecar wire-protocol contracts if you write a sidecar client, and NuGet packages. Never reference the product source tree. See <a href="../../reference/plugins/#what-a-plugin-may-reference">what a plugin may reference</a>.</p>
 <h2 id="the-manifest">The manifest</h2>
-<p><code>reeve-plugin.json</code> travels with the artifact and is saved in the install directory. Field names are case-sensitive.</p>
+<p><code>reeve-plugin.json</code> travels with the artifact and is saved on the installation record. Field names are case-sensitive.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -288,7 +287,7 @@ GitHub
 <tr>
 <td><code>capabilities</code></td>
 <td>no</td>
-<td>Strings naming what the plugin provides: <code>input</code>, <code>output</code>, <code>notification</code>, <code>trigger</code> or <code>block</code>. <code>reeve-plugindev validate</code> refuses a declared <code>input</code>, <code>output</code> or <code>notification</code> the factory's plugin type does not implement, and the marketplace filters on the list.</td>
+<td>Strings naming what the plugin provides: <code>input</code>, <code>output</code>, <code>notification</code> or <code>block</code>. <code>reeve-plugindev validate</code> refuses a declared <code>input</code>, <code>output</code> or <code>notification</code> the factory's plugin type does not implement, and the marketplace filters on the list.</td>
 </tr>
 <tr>
 <td><code>sha256</code></td>
@@ -456,13 +455,14 @@ public IReadOnlyCollection&lt;PluginConfigField&gt; ConfigurationSchema =&gt;
 library, such as MQTTnet, and connects to the broker the owner types into its config. It needs no permission for
 that connection: like any raw socket it passes neither the host list nor the address check. A manifest that requests
 <code>mqtt.outbound</code> is refused as an unknown code.</p>
-<p>The client carries what the host does not: a client id unique per replica (build it from <code>IPluginHostServices.ReplicaId</code>,
-the instance id and the connection's role; for a native plugin, which has one copy, <code>ReplicaId</code> is the id of the backend
-that hosts its pool and changes when the pool moves, and an id derived from it stays unique because there is one copy),
-reconnects and resubscription, and TLS checked with <code>IHostTlsTrust</code>. A connection that publishes a retained status topic
-with a will is opened only by the process that holds the instance's connection-ownership lease, so the dropped link of a
-second process does not mark the topic offline.
-<a href="https://github.com/reeve-iot/reeve-common-plugins">reeve-common-plugins</a> has three plugins written this way.</p>
+<p>The client carries what the host does not: a client id unique per replica (build it from
+<code>IPluginHostServices.ReplicaId</code>, the instance id and the connection's role; for a native plugin, which has one copy,
+<code>ReplicaId</code> is the id of the replica that answered the instance's spec at its start, which can change when the instance
+starts again, and an id derived from it stays unique because there is one copy), reconnects and resubscription, and TLS
+checked with <code>IHostTlsTrust</code>. A connection that publishes a retained status topic with a will is opened only by the
+process that holds the instance's connection-ownership lease, so the dropped link of a second process does not mark the
+topic offline. <a href="https://github.com/reeve-iot/reeve-common-plugins">reeve-common-plugins</a> has three plugins written this
+way.</p>
 <p>A plugin build that still uses <code>IMqttEgress</code> is refused with <code>preflight_host_type_missing</code>: the pool refuses it when
 it describes the assembly, at the first use of the type on each pool process, and <code>reeve-plugindev validate</code> refuses it
 before the build is installed.</p>
@@ -473,7 +473,7 @@ before the build is installed.</p>
 <p>A native plugin's manifest needs a <code>declared</code> section: what the plugin's code says about itself, in the form the
 backend reads without loading the code. It holds the factory section (display name, description, category,
 configuration schema, discovery matchers, requested permissions, device types and hosts, and whether the factory
-supports the config flow) and the parts section (the workflow blocks, triggers and alert subscribers, ordered by type
+supports the config flow) and the parts section (the workflow blocks and alert subscribers, ordered by type
 id and class name). The tool generates it and checks it. Do not write it by hand: <code>reeve-plugindev declare</code> rewrites
 it from the build, <code>pack</code> writes it into the packed manifest, and <code>validate</code> compares it with the code.</p>
 <p>Pack with the <code>Reeve.PluginDev</code> of the SDK you build against and leave the SDK reference where it is. <code>pack</code> sets each
@@ -484,22 +484,21 @@ plugin needs a member it adds; your users then upgrade the platform first.</p>
 <li><strong>Where it lives.</strong> In the packed manifest of a release, which is the manifest the backend installs, and in the copy
 of <code>reeve-plugin.json</code> in a build output when <code>declare</code> runs there (a generated project's build does). The manifest
 you commit does not hold it: <code>pack</code> never writes the source manifest.</li>
-<li><strong>One plugin type per assembly.</strong> The entry assembly exports at most one plugin type (a block-only or trigger-only
+<li><strong>One plugin type per assembly.</strong> The entry assembly exports at most one plugin type (a block-only
 plugin exports none), and its type id is the manifest's <code>pluginTypeId</code>. <code>declare</code> and <code>pack</code> refuse an assembly with
 several, and a build that references an assembly it does not ship and the plugin host does not provide.</li>
 <li><strong>The schema version.</strong> <code>declared.schemaVersion</code> is 1, and a backend reads a section whose version is at least
 <code>PluginDeclarationSchema.Minimum</code> (1); a lower one is refused with the advice to pack again. The records the section
 holds grow only by members a reader can do without, which the strict reader exempts from its required set when they
 are added; a member a reader needs raises that minimum, so a release packed before the change must be packed again.</li>
-<li><strong>The bounds.</strong> At most 256 blocks, 64 triggers, 64 alert subscribers and 256 entries in any other list, 2048
+<li><strong>The bounds.</strong> At most 256 blocks, 64 alert subscribers and 256 entries in any other list, 2048
 characters in any text, and 1 MiB for the whole manifest. A refusal names the member path
 (<code>declared.parts.blocks[1].inputs[0].type</code>) and never a value.</li>
 <li><strong>What stays hand-written.</strong> Everything else in the manifest: the identity and version fields, <code>capabilities</code>,
 <code>permissions</code>, <code>deviceTypes</code>, <code>hosts</code>, <code>deployment</code>, <code>discoveryMatchers</code> and the committed <code>minSdkVersion</code>.</li>
 </ul>
 <p>A native plugin directory needs a <code>reeve-plugin.json</code> that carries the section. The backend finds a native plugin only
-through its manifest and loads no assembly itself, so a <code>Reeve.Plugins.*.dll</code> with no manifest beside it is not loaded
-(the host logs an error naming the file and audits <code>plugin.load.rejected</code> with the reason <code>manifest_missing</code>), and a
+through its manifest and loads no assembly itself, so a <code>Reeve.Plugins.*.dll</code> with no manifest beside it is not found, and a
 manifest without the section makes its type unavailable (<code>declaration_missing</code>). The plugin template's build writes the
 section into the manifest copy of the build output, so a directory a generated project builds is a plugin directory as
 it is. A project that is built without the template has a source manifest without the section, and a backend does not
@@ -510,9 +509,8 @@ type with <code>declaration_mismatch</code> when they differ (the text names the
 runtime environment can differ between the machine that packed the release and the host that runs it, and such a plugin
 is refused at its first use on the hosts where it differs. Build every declared text from constants. On a plain install
 the refusal is the install's outcome (<em>Rejected</em>). An update of a plugin that has a workload is answered 201 and the
-refusal comes at the roll's first turn, after the workload has moved: the roll halts, Retry does not change the refusal
-(it acknowledges it, and the roll can end with the refused version pinned), and the operator gives the update up and
-installs the previous version. <code>reeve-plugindev pack</code> refuses builds that declare different things, and
+refusal comes when a replica activates the committed version, after the workload has moved: the instances read faulted,
+and the operator installs the previous version. <code>reeve-plugindev pack</code> refuses builds that declare different things, and
 <code>reeve-plugindev validate</code> compares the declaration with the code and runs the host-type check; run both before a
 release is published.</p>
 <p>An install, an update and a sync refuse a native release without the section (<code>declaration_missing</code>) and one whose
@@ -534,8 +532,8 @@ refuses a section that declares no factory and no part (<code>nothing_declared</
 <h2 id="factory-registration-and-lifecycle">Factory, registration and lifecycle</h2>
 <p>An assembly that declares factories but no registration contributes nothing: <code>reeve-plugindev declare</code> writes a section
 without a factory, and the install is refused as <code>nothing_declared</code> when the section holds no part either. A factory
-reaches the host only through a registration. An assembly with no factory types at all is unaffected, so a block-only or
-trigger-only plugin ships its own registration kind and installs normally.</p>
+reaches the host only through a registration. An assembly with no factory types at all is unaffected, so a block-only
+plugin ships its own registration kind and installs normally.</p>
 <p>The factory declares the plugin type id, display name, description, category and the flat configuration schema, and creates instances given the instance id, the persisted configuration and the host facade.</p>
 <pre><code class="language-csharp">public sealed class MyPluginFactory : IPluginFactory
 {
@@ -613,17 +611,19 @@ habits keep that working:</p>
 <li><code>Headers</code> carries only <code>Accept</code>, <code>Accept-Language</code>, <code>Accept-Encoding</code>, <code>Content-Type</code>, <code>Content-Length</code>, <code>User-Agent</code> and <code>X-Request-Id</code>. The caller's credentials never reach the plugin.</li>
 <li><code>Body</code> is the request body as text, or null when there is none.</li>
 </ul>
-<p>The answer is the <code>HttpEndpointResponse</code> the handler returns. A status of 0 or below answers 200. Only content and caching headers reach the client, and every response carries <code>X-Content-Type-Options: nosniff</code> and <code>Content-Security-Policy: sandbox</code>, so a served page runs no script. A handler that throws answers 500, and the exception does not reach the client. The host waits for the acknowledgement of the request's writes as it does for its own routes.</p>
+<p>The answer is the <code>HttpEndpointResponse</code> the handler returns. A status of 0 or below answers 200. Only content and caching headers reach the client, and every response carries <code>X-Content-Type-Options: nosniff</code> and <code>Content-Security-Policy: sandbox</code>, so a served page runs no script. A handler that throws answers 500, and the exception does not reach the client.</p>
 <p>A request reaches a running instance of the type whose grant includes <code>http.endpoints</code>. Without one the path answers 404. Which instance answers when several run is not defined, so serve what belongs to the plugin type rather than to one instance.</p>
 <h2 id="using-the-host-facade">Using the host facade</h2>
 <p>Fetch a gated capability from the bag and degrade when it is absent. Never catch an exception to discover a denial. The baseline capabilities are always present and need no declaration: logger, audit sink, own-device event sink, private memory cache, issue registry, instance-scoped data protector, replica id and connection-ownership lease.</p>
 <p><code>IOutputPluginLocator</code> is present in every facade and returns only the running output instances of your own plugin type:
-the instance's type, or the type your manifest declares for a type-level part such as an alert subscriber, that run in
-your own pool process. A second plugin type exported from the same assembly is another type and is not returned, and the
+the instance's type, or the type your manifest declares for a type-level part such as an alert subscriber. The locator of
+an instance lists those that run in your own pool process; the locator of a type-level part lists those of every replica
+of the pool. A second plugin type exported from the same assembly is another type and is not returned, and the
 parts of an assembly installed without a manifest belong to its file name, so their locator returns nothing. To reach
 another plugin type, use <code>IPeerPluginInvoke</code>, which the <code>plugins.invoke</code> grant gates.</p>
-<p>The locator returns the running instances themselves, which live in the same pool process as your
-subscriber but in another load context: use them inside the delivery that located them and do not keep them, and
+<p>The locator returns the running instances themselves when they live in the same pool process as your
+subscriber, but in another load context, and an object that forwards only the calls of <code>INotificationSink</code> to the instance when
+it runs on another silo of the pool (an instance that has stopped since the pool last saw it fails at the call): use them inside the delivery that located them and do not keep them, and
 cross to them only through SDK interfaces such as <code>INotificationSink</code>, never by casting to a type of your own assembly.
 An instance pinned to another version of the type is returned too; to pick instances by class, compare
 <code>GetType().FullName</code>. The locator does not check whether the replica is eligible, so on
@@ -634,71 +634,44 @@ type reads the locator again at its next delivery.</p>
 <p><code>IHostTlsTrust</code> is also baseline. A plugin that opens its own TLS connection passes its <code>ValidationCallback</code> (or <code>IsTrusted</code>, for a client that takes a predicate), so the connection trusts the system roots and then the operator's <code>Tls__TrustedCaCertificates</code> list. A wrong host name is never rescued by the list. The <code>http.outbound</code> client already applies it.</p>
 <h3 id="connection-ownership">Connection ownership</h3>
 <p>Take a lease from <code>IPluginConnectionOwnership</code> before you open a long-lived connection to a resource, and dispose it when the connection closes.</p>
-<p>A <code>null</code> lease means &quot;not now&quot;, never &quot;never&quot;: a peer owns the resource, or this replica is not serving (starting, fenced or draining). An exception from <code>TryAcquireAsync</code> is transient as well, because the mutex lets a database error propagate. A plugin retries on a bounded interval, and again after <code>Lost</code> fires or its connection is evicted. The host starts your instance only after the replica first serves, but a fence or a drain later on refuses leases again, and <code>Lost</code> fires then. Close the connection first, dispose the lease, and go back to acquiring. The connection and the retry loop belong to the plugin, and the host does not call you when a lease becomes free.</p>
-<p>A native plugin has one copy, so a command or resync normally reaches the instance that holds the lease: a request that
-lands on another replica is forwarded to the host of the pool. It can reach an instance that does not hold the lease
-while two processes run the plugin at once, as when a pool is replaced or moved. Pass it to the holder instead of
-opening a second connection:</p>
+<p>A <code>null</code> lease means &quot;not now&quot;, never &quot;never&quot;: your instance still holds the resource. A plugin retries on a bounded interval, and again after <code>Lost</code> fires or its connection is evicted. When <code>Lost</code> fires, close the connection first, dispose the lease, and go back to acquiring. The connection and the retry loop belong to the plugin, and the host does not call you when a lease becomes free.</p>
+<p>A command or resync that finds no lease in the code that received it is passed to the holder instead of opening a second
+connection:</p>
 <pre><code class="language-csharp">public Task SendDeviceCommandAsync(string deviceSourceId, DeviceCommand command, CancellationToken ct) =&gt;
     lease is not null
         ? SendOverMyConnectionAsync(deviceSourceId, command, ct)
         : ownership.SendDeviceCommandToHolderAsync(LeaseResourceFor(deviceSourceId), deviceSourceId, command, ct);
 </code></pre>
-<p><code>SendDeviceCommandToHolderAsync</code> (typed and raw) and <code>TriggerResyncOnHolderAsync</code> look up the replica that holds the lease on the resource id, send it the call, and run your own instance's <code>IInputPlugin</code> method there. The plugin type and instance are the caller's own, so a plugin reaches only its own instance's leases. When the calling replica holds the lease itself, the call runs locally without a hop and the plugin's own exception comes back unchanged. Otherwise the outcome is one of these exceptions:</p>
+<p><code>SendDeviceCommandToHolderAsync</code> (typed and raw) and <code>TriggerResyncOnHolderAsync</code> run your own instance's <code>IInputPlugin</code> method when the instance holds the lease on the resource id, and your exception comes back unchanged. Otherwise they throw <code>PluginHolderUnavailableException</code>, and the call ran nowhere, so a retry is safe:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
-<th>Exception</th>
+<th><code>Reason</code></th>
 <th>Meaning</th>
-<th>Retry</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>PluginHolderUnavailableException</code> (<code>Reason</code>: <code>NoHolder</code>, <code>NotTaken</code>, <code>HolderMoved</code>, <code>AlreadyForwarded</code>)</td>
-<td>The call ran nowhere</td>
-<td>Safe, also for a command that is not idempotent</td>
+<td><code>NoHolder</code></td>
+<td>Your instance holds no lease on the resource</td>
 </tr>
 <tr>
-<td><code>PluginHolderCallUnconfirmedException</code></td>
-<td>The holder may have run it (no answer in time, the relay failed, or the answer could not be read)</td>
-<td>Only an idempotent command</td>
-</tr>
-<tr>
-<td><code>PluginHolderCallFailedException</code> (<code>ReasonCode</code>: <code>not-supported</code>, <code>invalid-argument</code>, <code>timeout</code>, <code>forwarded-again</code>, <code>error</code>)</td>
-<td>The holder answered with a failure: your plugin threw there, or the holder failed while handling it</td>
-<td>As for a local failure</td>
-</tr>
-<tr>
-<td><code>OperationCanceledException</code></td>
-<td>Your token was cancelled. The call may have run</td>
-<td>Only an idempotent command</td>
+<td><code>AlreadyForwarded</code></td>
+<td>The call was made inside a call that was already passed to the holder</td>
 </tr>
 </tbody>
 </table></div>
-<p><code>PluginHolderCallUnconfirmedException</code> derives from <code>TimeoutException</code>, so a command log that records timeouts records an unconfirmed forward as timed out, not failed. No message text crosses replicas: the holder logs the plugin's exception and answers its reason code. The call does not wait for a new holder, so a button press during a failover fails at once. A holder that cannot read the call, because it carries a field or value that holder's host does not know, does not take it, and the call fails as <code>NotTaken</code>. The answer budget is the workload gateway's command timeout, <code>Workloads:Gateway:CommandTimeoutSeconds</code>, capped at <code>Cluster:ActionTimeBudget</code> minus 2 s.</p>
-<p><strong>One hop per async flow.</strong> While the holder runs a forwarded call, any holder member called on the same async flow throws <code>PluginHolderUnavailableException</code> with <code>AlreadyForwarded</code>. The mark flows with the async context, so work your plugin starts during a forwarded call (a <code>Task.Run</code>, a timer, a cancellation callback) inherits it. Start such work from your own loops, not from inside the command. Work handed to a loop that was already running does not carry the mark, so a connection worker that forwards a queued command again sends a second hop. Forward only from the method the host called. When your own method calls a holder member after it already acted, an <code>AlreadyForwarded</code> refusal does not mean nothing ran.</p>
-<p>A pooled plugin, which is every native plugin, takes the same lease and gets the same behaviour: <code>TryAcquireAsync</code>,
-<code>Lost</code> and <code>DisposeAsync</code> work as above, and the holder members run your own method on the replica that holds the lease.
-The differences are these:</p>
+<p><strong>One hop per async flow.</strong> While the holder runs a forwarded call, any holder member called on the same async flow throws <code>PluginHolderUnavailableException</code> with <code>AlreadyForwarded</code>. The mark flows with the async context, so work your plugin starts during a forwarded call (a <code>Task.Run</code>, a timer, a cancellation callback) inherits it. Start such work from your own loops, not from inside the command. Work handed to a loop that was already running does not carry the mark, so a connection worker that forwards a queued command again starts a second forwarded call. Forward only from the method the host called. When your own method calls a holder member after it already acted, an <code>AlreadyForwarded</code> refusal does not mean nothing ran.</p>
+<p>The pool of the plugin grants the lease. An instance is one instance in one pool process, and the backend starts it in
+another pool only after the pool it left has stopped it, so no peer holds its resource:</p>
 <ul>
-<li>A holder call that another replica's pool ran fails with a reason code: your exception does not cross, only its code
-(<code>not-supported</code>, <code>invalid-argument</code>, <code>timeout</code>, <code>forwarded-again</code>, <code>error</code>) in <code>PluginHolderCallFailedException</code>. A
-holder call that waits longer than 45 s in your own pool is a <code>PluginHolderCallUnconfirmedException</code>.</li>
-<li>A holder member called inside a call that was forwarded to you throws <code>PluginHolderUnavailableException</code> with
-<code>AlreadyForwarded</code>, and your pool refuses it without a call.</li>
-<li><code>TryAcquireAsync</code> throws <code>InvalidOperationException</code> until the instance has been created, so a factory or constructor cannot take a lease; take it from <code>StartAsync</code> on, or from a feed handler, which runs only once the instance is live. A lease taken before the instance is published could not be told that it is lost. Subscribing to a state feed in the constructor is allowed.</li>
-<li>One instance holds at most 256 leases. The acquire after that throws <code>InvalidOperationException</code>, as every reached per-instance limit does (see <a href="#limits-of-a-pooled-instance">limits</a>). Dispose a lease you no longer need.</li>
-<li><code>IsStillOwnedAsync</code> is a check against a deadline your pool keeps, never a call. It answers false as soon as the loss
-is known and when the deadline has passed, which is at most the mutex's remaining validity after the last time the
-backend confirmed the lease. The pool learns of a renewal at its next check, up to 5 s later, and counts its deadline
-from the moment it asked, so a lease tolerates few missed renewals. With the default mutex timing
-(<code>ClusterMutex:TimeToLive</code> 30 s, <code>RenewInterval</code> 10 s, <code>Cluster:SafetyMargin</code> 3 s as the Helm chart sets it) the mutex
-is still valid 17 s after a renewal interval, and the host refuses to start when that validity is
-under 12 s.</li>
-<li>Close the connection when <code>Lost</code> fires. The pool runtime acknowledges the loss notice by itself, whatever your plugin
-does with <code>Lost</code>. A pool that is stuck or paused and cannot acknowledge it within 2 s is abandoned: the backend ends
-its session, and every instance in it restarts when the pool connects again.</li>
+<li>The lease is granted while your instance runs. <code>TryAcquireAsync</code> answers <code>null</code> only for a resource your own instance
+already holds, and it makes no call.</li>
+<li>A lease ends when you dispose it, and all of your leases end when your instance stops, reloads or moves to another pool:
+<code>Lost</code> fires and <code>IsStillOwnedAsync</code> answers false. A process that is frozen or cut off from its pool cannot learn it,
+so a zombie copy keeps its connection until the process notices that its silo was declared dead and stops that silo
+with its instances. <code>IsStillOwnedAsync</code> is a local check, never a call. The next run of the instance takes its leases from <code>StartAsync</code> again.</li>
+<li>There is no limit on the number of leases an instance holds.</li>
 </ul>
 <p>A change of <code>Views</code>, <code>NavigationEntries</code> or <code>InstanceActionFlows</code> shows one page load late: the backend
 answers the last list it read and refreshes it in the background. A getter among them that throws leaves its list out
@@ -713,9 +686,7 @@ and it is abandoned after 2 s. While the pool restarts a view is dropped, the di
 marker and a removal shows no notice, and its delivery is logged as failed and never retried.</p>
 <p>Its <code>IPluginDrainable</code> works in a pool (see <a href="#limits-of-a-pooled-instance">limits of a pooled instance</a>), and so do its
 <code>IAdapterTelemetryIngestor</code> and <code>IAdapterDataFrameIngestor</code>, whose calls each end after 30 s there (see
-<a href="#adapter-frames-and-observation">adapter frames</a>). So do its <code>IAdapterObservationConsumer</code> and
-<code>IAdapterObservationCheckpointSource</code> (see <a href="#opting-in-iadapterobservationconsumer">opting in</a> and
-<a href="#checkpoints-iadapterobservationcheckpointsource">checkpoints</a>). Its <code>ICameraWebRtcSource</code>, <code>ICameraMediaSource</code> and
+<a href="#adapter-frames">adapter frames</a>). Its <code>ICameraWebRtcSource</code>, <code>ICameraMediaSource</code> and
 <code>ICameraPlaneIngestSource</code> work, but each read ends after 10 s, and so
 does <code>CanNegotiateAsync</code>; an open and a send of a WebRTC session end after 30 s and its close after 10 s (see <a href="#limits-of-a-pooled-instance">limits of
 a pooled instance</a>). A signal you raise before <code>OpenWebRtcSessionAsync</code> returns reaches
@@ -725,16 +696,16 @@ subscribers are described by the pool and each runs in a type scope of the
 pool, built from the host services, a logger factory and a logger only. The bus queues an alert for it instead of
 awaiting the subscriber, so <code>PublishAsync</code> has returned before the subscriber ran, order per subscriber is kept, and an
 alert is lost when no pool replica is published within 30 seconds of its turn, 64 alerts already wait or the slot is
-replaced while they wait. Its trigger types
-are registered in the backend from the pool's description, under the rule that the id of a trigger type is its plugin's
-own (see <a href="../../reference/automation-and-workflows/#triggers">Triggers</a>), and its triggers (see <a href="#triggers-of-a-pooled-type">triggers of a pooled
-type</a>), workflow blocks (see <a href="#blocks-of-a-pooled-type">blocks of a pooled type</a>),
+replaced while they wait. Its workflow blocks (see <a href="#blocks-of-a-pooled-type">blocks of a pooled type</a>),
 configuration flows, repair flows and instance action flows run in the pool. A flow step sees the host
-services of the plugin except the ones that belong to an instance (see &quot;Multi-step configuration&quot;); an action step's
-audit sink, logger, issue registry, data protector and own-device event sink are its instance's. Keep long-lived
-connections in the instance.</p>
+services of the plugin except the ones that belong to an instance (see &quot;Multi-step configuration&quot;). An action step's
+audit sink, logger, issue registry, data protector and own-device event sink are its instance's, and its cache and the
+facades handed out in the step are made for that step. A repair step has all of its host services made for that step.
+The cache and the facades of an action or repair step are guaranteed for that step only: they may be released when
+<code>SubmitAsync</code> returns, so keep state that lasts across steps in the flow's own state. Keep long-lived connections in
+the instance.</p>
 <h3 id="reporting-plugin-issues">Reporting plugin issues</h3>
-<p><code>RaiseIssueAsync(code, severity, message, ...)</code> and <code>ClearIssueAsync(code, ...)</code> report one issue per plugin instance and code. Use <code>IssueReport</code> to scope an issue to a device or node and attach a documentation link. The subject becomes part of the alert's identity, so clear the same subject with <code>ClearIssueAsync(code, subject, cancellationToken)</code>. A code the host maps to a core alert kind (such as <code>plugin.secret_unreadable</code>, <code>plugin.roll_incomplete</code> or <code>workload.diagnostic</code>) has a fixed identity: a non-blank subject on it, raised or cleared, throws <code>ArgumentException</code>. A <code>DocsUrl</code> must be an absolute HTTPS URL, and other links are rejected with <code>ArgumentException</code>.</p>
+<p><code>RaiseIssueAsync(code, severity, message, ...)</code> and <code>ClearIssueAsync(code, ...)</code> report one issue per plugin instance and code. Use <code>IssueReport</code> to scope an issue to a device or node and attach a documentation link. The subject becomes part of the alert's identity, so clear the same subject with <code>ClearIssueAsync(code, subject, cancellationToken)</code>. A code the host maps to a core alert kind (such as <code>plugin.secret_unreadable</code> or <code>workload.diagnostic</code>) has a fixed identity: a non-blank subject on it, raised or cleared, throws <code>ArgumentException</code>. A <code>DocsUrl</code> must be an absolute HTTPS URL, and other links are rejected with <code>ArgumentException</code>.</p>
 <pre><code class="language-csharp">await context.HostServices.IssueRegistry.RaiseIssueAsync(
     new IssueReport
     {
@@ -747,8 +718,7 @@ connections in the instance.</p>
 await context.HostServices.IssueRegistry.ClearIssueAsync(&quot;node_unavailable&quot;, nodeId, cancellationToken);
 </code></pre>
 <h3 id="replica-id-cache-and-released-resources">Replica id, cache and released resources</h3>
-<p>The replica id names the backend replica that hosts your pool. It is stable for that backend process's lifetime and
-changes when the pool moves to another backend. Set <code>REPLICA_ID</code> (typically the pod name) if you want to recognise it in
+<p>The replica id names the backend replica that serves the call. It is stable for that backend process's lifetime. Set <code>REPLICA_ID</code> (typically the pod name) if you want to recognise it in
 logs. It is not your plugin instance id, which reaches you as the <code>instanceId</code> argument of <code>Create</code> and stays the same
 wherever the pool runs. Tell processes apart with the replica id, and use the instance id for anything that must agree
 across moves, such as a shared-subscription group name.</p>
@@ -761,9 +731,9 @@ subscriptions when the instance stops and when a config-flow or action-flow step
 of those past that call, including from a background task you start. The audit sink, logger, issue registry, data
 protector and own-device event sink hold nothing to release and stay usable, so a background run may keep writing audit
 rows through <code>context.HostServices.AuditSink</code>. In a <a href="../../operations/plugin-pools/">plugin pool</a> these five come from
-the running instance for an action-flow step, so they last as long as the instance. A config-flow step there has no
-instance behind it, so all of its host services end when its <code>SubmitAsync</code> returns: write the audit rows and logs of a
-config flow before the step returns. A client you were vended also stops working once its facade is released, for
+the running instance for an action-flow step, so they last as long as the instance, while its cache and facades end
+with the step. A repair step and a config-flow step there have no instance behind their host services, so all of them
+end when its <code>SubmitAsync</code> returns: write the audit rows and logs of such a flow before the step returns. A client you were vended also stops working once its facade is released, for
 instance after a grant change rebuilds it.</p>
 <p>The facade has no service provider, scope factory, raw data-protection provider, raw HTTP client factory or raw distributed-cache connection. Outbound HTTP goes through the vended, allowlisted client. The distributed cache is a narrow surface with a per-instance key namespace, string values and bounded expiry, and no compare-and-swap, so do not build a leader election on it.</p>
 <h3 id="reporting-device-state">Reporting device state</h3>
@@ -777,21 +747,18 @@ instance after a grant change rebuilds it.</p>
 <p><strong>Ordering.</strong> State updates are buffered and availability is written immediately, so an availability verdict can reach the database before the state update it accompanied. Both land, and the order is unspecified.</p>
 <p><strong>Reported keys.</strong> <code>CanonicalDevice.ReportedKeys</code> (init-only) carries the canonical capability keys the arriving message carried, as opposed to values your driver re-sends from its cache (a merged device's other topics, a connect dump, a heartbeat). It decides one thing: a metric a DeltaUsage meter sums is stored even when equal to the last one, but only when the message reported it. Leave it null and every series is change-only, so equal consecutive deltas are one row. It is ingest metadata, never saved and never sent to a client. A broker replay reports nothing: <code>MqttInboundMessage.Retain</code> is true for a retained delivery, and the initial state a source dumps on connect or reconnect is the same re-sent cache, so name no keys for either.</p>
 <p><strong>Availability.</strong> A state update already implies online. If a device is reachable but has nothing new to say, publish state and leave availability alone. Report offline only when the source cannot be reached.</p>
-<p><strong>Session plugins.</strong> A session plugin's devices go Offline when its session is gone. A workload that declares <code>health.mode: adapter-session</code> means the host records every device of the instance Offline once the session has been absent for 180 s. Only your driver's reports lift that, or a start of the plugin while the session is up for the devices that session has reported. The snapshot you send on every connect must therefore report each device you know, from a real read, and a device you leave out stays Offline until you report it. Only a discovery or a health write in the current session counts as reported. A state-only report that changes no health does not, so that device stays Offline after a start until its next report. Report a device's health only from the session: a report made while it is absent clears the mark and the host sets it again on its next tick.</p>
+<p><strong>Session plugins.</strong> A session plugin's devices go Offline when its session is gone. A workload that declares <code>health.mode: adapter-session</code> means the host records every device of the instance Offline once the session has been absent for 90 s. Only your driver's reports lift that, or a start of the plugin while the session is up for the devices that session has reported. The snapshot you send on every connect must therefore report each device you know, from a real read, and a device you leave out stays Offline until you report it. Only a discovery or a health write in the current session counts as reported. A state-only report that changes no health does not, so that device stays Offline after a start until its next report. Report a device's health only from the session: a report made while it is absent clears the mark and the host sets it again on its next tick.</p>
 <p><strong>State feed.</strong></p>
 <ul>
-<li>Each handler you subscribe to the device-state or typed-state feed of <code>IDeviceReadAccess</code> gets its own queue of 256 snapshots and runs off the host's ingest path, one snapshot at a time, each device source's in order. When a handler falls behind and its queue is full, a newer snapshot of a device source replaces the one of that source still queued, so the handler loses only intermediate states, never a source's latest. The host logs a warning about it at most once a minute. The queue is bounded by count, not by size, and past 256 it holds at most one snapshot per device source. The token a handler receives is cancelled when its subscription is released. A plugin subscribed to both feeds gets no ordering between them.</li>
-<li>On a cluster, the feeds of a plugin that has one copy (a native plugin, see <a href="#adapter-frames-and-observation">adapter frames and
-observation</a>) carry the states every backend ingests, not only those of the backend
-that hosts its pool. The typed feed does not deliver a state older than one it has already delivered for that source,
-except just after a source moves between backends: a state from another backend can then arrive after a newer local
-one, and the source's next change corrects it. The plain feed has no version, so a state can arrive more than once and
-out of order, and the last value your handler got can be older than the stored one until the source's next change:
-read the current state through <code>IDeviceReadAccess</code> when order matters. A state published while Redis was interrupted
-is lost, and the source's next change corrects it. A new subscription sees the states other backends ingest after one
-or two status intervals, and the first states of a device that is new to the fleet reach it only once the backend
-hosting the pool has applied the device. See <a href="../../operations/running-multiple-replicas/#the-state-feed-of-a-plugin-with-one-copy">the state feed of a plugin with one
-copy</a>.</li>
+<li>Each handler you subscribe to the device-state or typed-state feed of <code>IDeviceReadAccess</code> gets its own queue of 256 snapshots and runs off the host's ingest path, one snapshot at a time, each device source's in order (for the states one backend replica ingests; see below for several). When a handler falls behind and its queue is full, a newer snapshot of a device source replaces the one of that source still queued, so the handler loses only intermediate states, never a source's latest. The host logs a warning about it at most once a minute. The queue is bounded by count, not by size, and past 256 it holds at most one snapshot per device source. The token a handler receives is cancelled when its subscription is released. A plugin subscribed to both feeds gets no ordering between them.</li>
+<li>On a cluster, the feeds of a native plugin carry the states every backend ingests: each backend sends the states it
+ingests to your instance in its pool. The queue and your handler run in the pool, so a backend never waits for a slow
+handler. The states one backend sends for a device source reach your handler in the order it sent them, and one that
+another state overtook on the way is dropped. The states two backends send for one device have no order between them,
+and the last value your handler got can be older than the stored one: read the current state through
+<code>IDeviceReadAccess</code> when order matters. A typed state carries the version of its source, and one that is not newer than
+one your handler has seen for that source is dropped, from whichever backend it comes. A state sent while your instance
+is not running, or before it subscribed, is dropped and the next one arrives, whenever you subscribe. See <a href="../../operations/running-multiple-replicas/#the-state-feed-of-a-pooled-plugin">the state feed of a pooled plugin</a>.</li>
 <li>The typed snapshot pushed to consumers of the state feed is a flat camelCase property map whose key names are a frozen contract: <code>state</code> for gang index 0 and <code>state_l{index+1}</code> beyond it, following the Zigbee2MQTT convention. Nothing type-checks them, so a rename breaks every consumer silently. Unmapped properties fill the gaps, re-typed to their declared JSON value kind and never overwriting a key a typed arm already set.</li>
 </ul>
 <h3 id="reporting-camera-motion">Reporting camera motion</h3>
@@ -802,28 +769,37 @@ copy</a>.</li>
 <li><code>camera.motionStarted</code> and <code>camera.motionStopped</code> are the host's alone, one pair per stretch with the stretch id as <code>EventId</code>. Both event paths refuse them from a plugin. Automations, the camera's history, the dashboard badge and the baby monitor follow them.</li>
 <li>Pass the time the detector saw the motion as the observed-at when you have one. A heartbeat more than the hold behind its arrival is dropped.</li>
 <li>The camera's owner state <code>camera.motion</code> stays what the owner says. A camera whose plugin reports motion as state needs no heartbeat code, because the host turns that state into heartbeats through the host adapter.</li>
-<li>Heartbeats are dropped while Redis is unreachable, so no camera has motion then.</li>
+<li>A heartbeat the camera's motion gate cannot take is dropped and the next one repeats it.</li>
+</ul>
+<h3 id="reporting-that-somebody-listens">Reporting that somebody listens</h3>
+<p>A plugin that detects sounds on a camera also reports that it is listening. Contribute the device event <code>camera.listening</code> onto the camera every 5 seconds while the detector works, and set <code>SoundClass</code> in the payload to the sound it hears at that moment. Leave the class out when it hears none, and send one event for each class when it hears several. When the detector stops or you can no longer tell, stop sending.</p>
+<ul>
+<li>The <a href="../../reference/baby-monitor/#listening-reports">baby monitor</a> is the only reader. It counts a named class as a repeated detection, and a profile with sound classes shows <code>not-listening</code> when no report arrives for 20 seconds.</li>
+<li>Only a device of type <code>Camera</code> accepts it. It is never published or stored, so it starts no automation and fills no history. Send <code>camera.soundDetected</code> as well, once when a sound begins.</li>
 </ul>
 <h2 id="write-as-if-the-plugin-ran-in-its-own-process">Write as if the plugin ran in its own process</h2>
 <p>A native plugin runs in a pool process apart from the backend, the workload of a <code>plugin-pool</code> application that Reeve
-deploys through its workload provider (<a href="../../operations/plugin-pools/">plugin pools</a>). The code does not share a process with the host, and it has one copy: the instance runs in the pool
-at the pool's host, the backend replica that holds the pool's session, and nowhere else.
-The unit is one package. Every instance of the package and its type-level parts (trigger and workflow-block
+deploys through its workload provider (<a href="../../operations/plugin-pools/">plugin pools</a>). The code does not share a process with the host, and it has one copy: the instance runs in the pool, and nowhere else.
+The unit is one package. Every instance of the package and its type-level parts (workflow-block
 registrations, alert subscribers, config, repair and action flows) share it, and nothing else is guaranteed to share
 it, neither the host nor another package. Do not rely on static state either way: an instance runs in a load context of
 its own, while the type-level parts of one assembly share a type context. Keep shared state behind the host facade or in
 your storage.</p>
+<p>Type-level code may run in several pool processes at once, so a type-level part must not assume it is the only copy in its pool; the SDK page <a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-processes.md">plugin processes</a> describes what that means for a plugin.</p>
 <p>What a plugin notices in a pool:</p>
 <ul>
 <li><strong>Static state.</strong> Never shared with the backend. The framework's statics are the pool process's, shared with the other
 plugins of the pool; a static field of your own assembly is per load context.</li>
-<li><strong>Working directory.</strong> The working directory is the pool host's, so a relative path resolves there and not where the
+<li><strong>Working directory.</strong> The working directory is the pool process's, so a relative path resolves there and not where the
 backend runs. Use a path the host services or your configuration give you.</li>
 <li><strong>The assembly's directory.</strong> Write nothing in the directory of your build, in any pool: no cache, no log, no native
-library unpacked at first use. The host offers a plugin no directory to write to. What it would have kept in a file
-goes into <code>IObjectStorageAccess</code>, which keeps objects by key and is handed over with the <code>storage</code> permission, or
-into <code>IPluginDistributedCache</code>, which keeps a string value by key for the time you give, at most 30 days, and is
-handed over with the <code>cache</code> permission. A native library belongs in the build's own files, where it is listed. The
+library unpacked at first use. The host offers a plugin no directory to write to. What must last goes
+into <code>IObjectStorageAccess</code>, which keeps objects by key and is handed over with the <code>storage</code> permission, or into
+<code>ISettingsStoreAccess</code>, handed over with the <code>settings</code> permission. <code>IPluginDistributedCache</code> (the <code>cache</code> permission)
+keeps a string value by key for at most 30 days, and a value may be gone at any time, before its time to live too: a
+database crash or a failover empties the cache. Keep there only what the plugin can fetch or compute again. A marker
+set with <code>TrySetAsync</code>, for example &quot;already sent&quot;, can be lost as well, so the action behind it may then happen
+twice. A native library belongs in the build's own files, where it is listed. The
 rule is the platform's and binds every plugin in every pool; what a pool does about a file written there, and what it
 does not detect, is in <a href="../../architecture/security/known-limitations/#a-native-plugin-is-not-contained">known
 limitations</a>.</li>
@@ -839,7 +815,7 @@ meter</a>).</li>
 starts is not exported.</li>
 <li><strong>Isolation.</strong> The pool process is the unit of isolation, not the instance. The backend authenticates the pool, so any
 instance in it can name any other instance of the same pool on a <code>host.*</code> call, which includes reading its tokens and
-configuration, using its egress grant, taking its leases and setting its OAuth refresh context, within that instance's
+configuration, using its egress grant and setting its OAuth refresh context, within that instance's
 grant. Do not rely on another type in the pool being unable to reach your instance: the native types assigned to one
 pool share it, and no configuration separates two pooled types of one pool from each other.</li>
 <li>The client <code>IHttpEgress.CreateHttpClient</code> vends in the pool process reaches the network through the backend's SOCKS5
@@ -860,7 +836,7 @@ check always follow the request URI. Your own sockets and clients bypass the pro
 <li>The host loads the whole object into memory before the first byte arrives, so opening a read can take a while and
 throws <code>TimeoutException</code> after 2 minutes. An object of more than about 2 GiB cannot be read.</li>
 <li>The host closes a stream, an upload or a key listing that you have not used for 2 minutes, and the next use throws <code>IOException</code>, as does one made after the instance was restarted. Every read of a stream fails only with <code>IOException</code>, the first failing read included, or with your own cancellation; the synchronous <code>Read</code> waits for the next chunk for at most the deadline of a call. The 2 minutes count the time between your calls: the pool makes one call per chunk of at most 256 KiB read or written (a slow upload sends smaller chunks) and one per 500 keys listed. A reader that takes longer than 2 minutes to consume one chunk, or a consumer that takes longer than 2 minutes per page of a listing, finds it closed. An upload sends what it has once a read returns 30 seconds or more after its last chunk, so a slow source is fine as long as no single read of it blocks for more than about 90 seconds (2 minutes less the 30-second interval). A read you cancel leaves its stream unusable: later reads throw <code>IOException</code>.</li>
-<li>An instance has at most 64 open streams, listings and feed subscriptions in all and at most 4 uploads running at once, and the one beyond the limit throws <code>IOException</code> from the storage. The instances of one pool replica together have at most 16 uploads open, and the seventeenth throws <code>IOException</code> too; the inner exception names the limit reached (<code>uploads</code> for your own count, <code>replica-uploads</code> for the pool replica's). An upload that is still open 15 minutes after it was opened is closed however steadily you feed it: the next chunk throws <code>IOException</code> and nothing is stored, so split a longer transfer into several objects. <code>PutStreamAsync</code> of any size, and <code>PutBytesAsync</code> of more than 256 KiB, are uploads and can throw <code>IOException</code>. Read a stream to its end or dispose it, finish or cancel an upload, and enumerate a listing to its end or leave the loop.</li>
+<li>An instance has at most 64 open streams, listings and WebRTC sessions in all and at most 4 uploads running at once, and the one beyond the limit throws <code>IOException</code> from the storage. The instances of one pool replica together have at most 16 uploads open, and the seventeenth throws <code>IOException</code> too; the inner exception names the limit reached (<code>uploads</code> for your own count, <code>replica-uploads</code> for the pool replica's). An upload that is still open 15 minutes after it was opened is closed however steadily you feed it: the next chunk throws <code>IOException</code> and nothing is stored, so split a longer transfer into several objects. <code>PutStreamAsync</code> of any size, and <code>PutBytesAsync</code> of more than 256 KiB, are uploads and can throw <code>IOException</code>. Read a stream to its end or dispose it, finish or cancel an upload, and enumerate a listing to its end or leave the loop.</li>
 <li>An object over the storage's size cap throws <code>ArgumentException</code>, at the start of an upload when its size hint
 exceeds the cap and otherwise at a chunk or at the end of the upload.</li>
 <li>An upload that fails, is cancelled or is cut off (its instance stops, its pool is lost) before its last bytes reached the storage stores nothing. Every backend stores a put only when its source has ended, so a source that is aborted, idle for 2 minutes or open for 15 minutes after its last byte also stores nothing and leaves an object that was there before. On the S3 backend a source that does not match a non-zero size hint fails a put that is not sensitive and stores nothing, while the filesystem and database backends, and a sensitive put on any backend, store the source at its real length, so pass the exact length or none. Once the end of the stream has been handed to the storage, a commit that was cancelled or ran out of its budget may or may not have been stored: read the key before you retry.</li>
@@ -870,21 +846,21 @@ exceeds the cap and otherwise at a chunk or at the end of the upload.</li>
 <li>The handlers of the device state and typed state feeds have these properties:
 <ul>
 <li>A handler has 30 seconds per snapshot. Honour its token: when the deadline passes the token is cancelled and that update is dropped. A handler that ignores its token may still be running when the next snapshot arrives, so it must be safe to run concurrently with itself.</li>
-<li>An instance has at most 8 feed subscriptions. <code>Subscribe</code> blocks on a call to the host and can throw <code>InvalidOperationException</code> (the limit, see <a href="#limits-of-a-pooled-instance">limits</a>) or <code>TimeoutException</code>. Unsubscribing one handler and at once subscribing another at the limit can be refused: retry.</li>
-<li>A state that does not fit into one frame (1 MiB) after JSON escaping, from about 170 KiB of state, is dropped with a warning.</li>
+<li><code>Subscribe</code> and <code>Unsubscribe</code> make no call to the host and do not block.</li>
+<li>A state that does not fit into one call (1 MiB) after JSON escaping, from about 170 KiB of state, is not sent to your instance, and the host logs a warning.</li>
 <li>A handler may be subscribed in the constructor, but an update published before the instance has been created is dropped, so the first update it sees can follow <code>StartAsync</code>.</li>
 </ul>
 </li>
-<li>Values in <code>object?</code> bags are JSON-shaped: a string, a boolean, a number, null or a <code>JsonElement</code>. That covers flow answers and <code>ConfigFlowResult.Finish</code>, trigger fire payloads, audit and issue metadata, diagnostics, discovery metadata and adapter message properties. The host already hands flow answers over as a string or a <code>JsonElement</code>, never as the CLR type a step's field suggests.</li>
+<li>Values in <code>object?</code> bags are JSON-shaped: a string, a boolean, a number, null or a <code>JsonElement</code>. That covers flow answers and <code>ConfigFlowResult.Finish</code>, audit and issue metadata, diagnostics, discovery metadata and adapter message properties. The host already hands flow answers over as a string or a <code>JsonElement</code>, never as the CLR type a step's field suggests.</li>
 <li>Only the SDK's own subtypes cross. Report <code>CanonicalDevice</code> and <code>TypedDiscoveredDevice</code> through the records <code>Reeve.Contracts</code> and the SDK define, never a subclass of your own. The host drops a state whose <code>CanonicalDevice</code> is not a <code>Reeve.Contracts</code> type and logs why. A discovered device of an unknown subtype is stored as <code>Unknown</code>.</li>
 <li>A discovered device carries every feature its record requires, such as a light's <code>State</code>, a cover's <code>Position</code> or a lock's <code>LockState</code>. The host refuses a discovery that leaves one null, names the missing capability key in the error, and stores nothing for that device.</li>
 <li>A completed <code>IDeviceEventSink</code> call means accepted, not stored. A state change completes once the host has buffered it. The host applies one source's states in order and, under ingest pressure, keeps the latest and may drop the ones before it. The other calls complete once applied today, but do not depend on that.</li>
 </ul>
 <h3 id="limits-of-a-pooled-instance">Limits of a pooled instance</h3>
-<p>A pooled instance holds at most 64 handles in all (streams, listings, feed subscriptions and WebRTC sessions), 4
-uploads, 8 feed subscriptions, 48 WebRTC sessions and 256 connection leases. The call that would exceed one of them is
+<p>A pooled instance holds at most 64 handles in all (streams, listings and WebRTC sessions), 4
+uploads and 48 WebRTC sessions. The call that would exceed one of them is
 refused with one failure whatever the resource: an <code>InvalidOperationException</code> whose message names the resource
-(<code>handles</code>, <code>uploads</code>, <code>subscriptions</code> or <code>leases</code>) and the limit. The session you are asked to open beyond the 48, or
+(<code>handles</code> or <code>uploads</code>) and the limit. The session you are asked to open beyond the 48, or
 beyond the 64 handles, is not a failure of yours: the viewer is told your camera is out of resources, and
 <code>OpenWebRtcSessionAsync</code> is not called. The sessions the media plane holds for a host-negotiated camera count among the
 48. An object storage operation reports a reached limit as <code>IOException</code> with the <code>InvalidOperationException</code> as the
@@ -898,8 +874,7 @@ failure is logged, as one that throws is, and the adapter session stays open. Th
 dispatch closes a session only when one envelope's dispatch outlasts it, for example a snapshot whose frames each wait
 their 30 s. Each frame call that waits holds one of the instance's 16 places until it answers or its 30 s end, one per
 adapter session, so a plugin that hangs in its ingest with many adapter sessions delays its own commands by up to 30 s.
-An observation and a gap notice hold a place the same way, for up to 30 s, and a checkpoint call for up to the handover
-drain timeout plus 10 s, at least 30 s. The payload of a data frame crosses as a string and must fit one 1 MiB call once
+The payload of a data frame crosses as a string and must fit one 1 MiB call once
 JSON has escaped it: a frame that does not is refused before it reaches you and dropped the same way. The backend's
 proxy escapes the payload when it writes the call: a quotation mark and each of the HTML-sensitive characters <code>&lt;</code>, <code>&gt;</code>,
 <code>&amp;</code> and <code>'</code> grow sixfold under the default encoder, and non-ASCII characters grow by less, so the practical ceiling of a
@@ -1047,44 +1022,15 @@ every request.</li>
 <code>WorkflowVersionRefusedException</code> and <code>WorkflowParkedException</code> as a host-started run, and refuses a cycle and a chain
 deeper than ten. A block of your type in the started workflow fails with <code>plugin-block-nested-places-taken</code> when all
 16 places of your type or all 32 block places the types share are taken.</li>
-<li>An execution forwarded from another backend to the backend that hosts your pool is served there as the same owner, in
-the same execution and on the same trigger chain, and a workflow it triggers runs on that backend. The forward's
-budget of five minutes bounds such an execution, the workflows it triggers included: at its end the scope ends, the
-triggered run is cancelled and the node fails with <code>plugin-block-forward-timeout</code>.</li>
+<li>The binding of a run's scope is homed at the replica that runs the workflow, so a script host call is served there as the
+same owner, in the same execution and on the same trigger chain, and a workflow it triggers runs on that replica. If that
+replica stops, the pool closes the scope and the triggered run ends with it.</li>
 </ul>
-<h3 id="triggers-of-a-pooled-type">Triggers of a pooled type</h3>
-<p>The triggers of a native plugin run in the pool: the backend registers their types from the <code>declared</code> section of its
-<code>reeve-plugin.json</code> and arms each trigger in a scope of its own. What you meet:</p>
-<ul>
-<li>The <code>CancellationToken</code> your <code>StartAsync</code> receives lives until the trigger is stopped or its scope closes; it is
-cancelled before <code>StopAsync</code> is called.</li>
-<li>Your <code>ILogger</code> is the only host service of the scope: there is no facade, no egress gate and no other capability, and its category is <code>Plugin.&lt;plugin type id&gt;.&lt;trigger id&gt;</code> in the pool's log. A client your trigger builds itself reaches
-the network from the pool process, with the backend's network.</li>
-<li>The runner gives your <code>StartAsync</code> its usual 5 s, and they also cover the opening of your scope, so the
-first arm of your type on a new pool process, which verifies your assembly there and loads it, can run out of them and
-is tried again at the next pass. With no pool running the arm fails at once, and a pool that restarts has each of its
-triggers armed again with a new <code>Create</code> and <code>StartAsync</code>, without an alert while it comes back. A <code>StartAsync</code> that
-never returns is tried again at every pass and each try stays in the pool until it restarts.</li>
-<li>After a pool restart the old trigger's <code>StopAsync</code> is never called, because its process died, and the new trigger is
-created and started without it. Whatever your <code>StartAsync</code> registers elsewhere, such as a subscription at a remote
-service, must tolerate being registered a second time.</li>
-<li>A fire after the stop began is dropped and the call returns normally. Fires of one trigger reach the backend in the
-order you made them.</li>
-<li>A <code>DateTime</code> or <code>DateTimeOffset</code> value in a fire payload is dropped and logged at Warning naming the key, and the run
-it wakes carries no note of it. Send a date as an
-ISO string or a number. A date inside a nested object crosses as its ISO text.</li>
-<li>A number in a fire payload arrives in the backend as a 64-bit integer when it is one and as a <code>double</code> otherwise, and
-a payload fits one call of about a mebibyte of JSON.</li>
-<li>A fire that cannot be delivered, because the backend refused it, it is over the limit or its scope closed, is dropped
-and <code>FireAsync</code> returns normally with a Warning in the log, and only your own cancelled token is thrown on.</li>
-<li>A fire made after a start of the backend starts a run that is skipped, not queued, until the backend has finished
-registering the blocks, trigger types and alert subscribers of every pooled plugin, not only yours. A pooled plugin
-whose description failed is registered later and is not waited for.</li>
-<li>A trigger type id must be your plugin's own: an id that a built-in type or another plugin holds
-is refused for your plugin alone and its other trigger types are registered.</li>
-<li>An update of your plugin restarts its armed triggers on the new version at the next sync, without a restart of the
-backend, and an uninstall stops them.</li>
-</ul>
+<h3 id="a-plugin-starts-automations-through-its-devices">A plugin starts automations through its devices</h3>
+<p>A plugin contributes no trigger type. Report what happened as a state or as a device event of a device, and the
+installation's <code>StateChange</code> and <code>DeviceEvent</code> triggers and the camera triggers start the automation
+(<a href="../../reference/automation-and-workflows/#triggers">triggers</a>). A trigger type that the <code>declared</code> section lists beside
+other parts is ignored with one warning, and a plugin that declares nothing else is refused as <code>nothing_declared</code>.</p>
 <h3 id="alert-subscribers-of-a-pooled-type">Alert subscribers of a pooled type</h3>
 <p>The alert subscribers of a native plugin run in the pool, each in a scope of its own
 that the pool activates when the first alert reaches it. What you meet:</p>
@@ -1100,10 +1046,10 @@ that took longer than 30 seconds are not repeated.</li>
 loggers write under the category of the alert bus whatever category your class asks for.</li>
 <li>A subscriber that is disposable is disposed when its slot is replaced or withdrawn.</li>
 </ul>
-<h2 id="adapter-frames-and-observation">Adapter frames and observation</h2>
+<h2 id="adapter-frames">Adapter frames</h2>
 <p>A plugin that runs a sidecar receives the sidecar's frames through two optional interfaces on the plugin object.</p>
 <ul>
-<li><code>IAdapterDataFrameIngestor</code> claims the <code>DATA</code> kinds private to your plugin. Without it they are discarded. The sidecar sends them with the session client's <code>PublishAsync(payload, dataKind, typeInfo)</code> (<code>publishData</code> in Node). That refuses a frame above the gateway's 1 MiB cap and, like every publish method of the client, throws when the payload cannot be serialized. The frames are best-effort, so a kind that holds current state is re-published from the observer's <code>OnSnapshotSent</code>.</li>
+<li><code>IAdapterDataFrameIngestor</code> claims the <code>DATA</code> kinds private to your plugin. Without it they are discarded. The sidecar sends them with the session client's <code>PublishAsync(payload, dataKind, typeInfo)</code> (<code>publishData</code> in Node). That refuses a frame above the gateway's 1 MiB cap and, like every publish method of the client, throws when the payload cannot be serialized. The frames are best-effort, so a kind that holds current state is re-published from the session client's <code>OnSnapshotSent</code>.</li>
 <li><code>IAdapterTelemetryIngestor</code> runs your own parse of the typed discovered-device and device-state frames.</li>
 </ul>
 <p>Both are called on your plugin's one copy for the frames of every session of its workloads, and must not throw and must
@@ -1113,94 +1059,19 @@ not block.</p>
 of one adapter session reach your plugin one after the other, in the order the adapter sent
 them, while each call honours its token. A call ends after 30 s (see <a href="#limits-of-a-pooled-instance">limits of a pooled
 instance</a>).</p>
-<p>A native plugin has one copy, and no other replica holds one. On a cluster the backend that holds an adapter session may
-not be the one that hosts the pool, and for the plugin observation replication is off: the host replicates no frames and
-never calls <code>ObserveAsync</code>, <code>OnObservationGapAsync</code> or the checkpoint members. <code>IWorkloadObservationView</code> reads <code>Local</code>
-while any backend holds the session, and <code>GetSessionOwnershipAsync</code> answers <code>Local</code> and never <code>Remote</code>. The ingestors of
-that plugin receive the telemetry, discovery and data frames of every session of its workloads, whichever backend holds
-the session: a backend that does not host the pool forwards each frame to the host as one call, the frames of one
-session arrive in the order the session sent them, and a frame that cannot be forwarded is dropped and never retried.
-The frames of two sessions of one workload (the adapter reconnected to another backend) are not ordered against each
-other, and the new session's snapshot re-asserts. When the pool's process is replaced, each backend that holds a session
-of the instance asks it to reconnect once its table shows the new incarnation, so the snapshot reaches the new copy one
-or two status intervals after the start. The rest of this section is the contract of observation replication, which
-concerns a plugin that has a copy beside the owner's. A native plugin has none on a cluster, and the replay tool below
-checks the contract.</p>
-<p>A copy beside the owner's hears nothing of those frames. If your plugin builds state from them (a registry of devices,
-an attribute cache, the key a peer announced), that copy does not have it. Observation replication hands it the frames
-you ask for. It runs when <code>Workloads:ObservationReplication:Enabled</code> is true. When unset, it follows
-<code>Coordination:Clustered</code>. It is never on for a plugin with one copy on a cluster.</p>
-<h3 id="opting-in-iadapterobservationconsumer">Opting in: <code>IAdapterObservationConsumer</code></h3>
-<p><code>ObservedDataKinds</code> lists your private <code>DATA</code> kinds to replicate, and <code>ObservedTelemetry</code> the well-known frames
-(<code>State</code>, <code>Discovered</code>, <code>Snapshot</code>), each a separate opt-in. Both are read once per session and must be constant for a
-plugin version. They are read once, when the instance is created, and not again until it is created again. A
-replica whose plugin version opts into something else reports the instance as not replicated. The version is
-the one of your plugin's assembly, as the pool reports it. A kind you do not list never leaves the
-owner's process, so never list a correlated reply or a frame carrying a secret, such as a key-value store, credentials
-or signalling.</p>
-<p><code>ObserveAsync</code> is state application only. It receives the frames on every replica except the owner, in stream order,
-never concurrently with this instance's ingestor, observer or restore. That holds only while your calls honour
-their tokens (see <a href="#limits-of-a-pooled-instance">limits of a pooled instance</a>).</p>
-<ul>
-<li>It must not call a facade that causes an effect (device events, commands, replies to the adapter), because the owner's ingestor already did, once.</li>
-<li>It must not read the local clock. Time-derived state uses <code>ReceivedAtUtc</code>, the owner's receive time, which is the same on every replica (and is not the device's time).</li>
-<li>It must be idempotent. After a checkpoint restore, frames the checkpoint already contains may be delivered again.</li>
-</ul>
-<p>Extract the state application from your ingestor and call it from both. The ingestor applies state and then acts, and the observer applies state and stops. Two copies drift, and the replicas then disagree with the owner silently.</p>
-<p>An observer that throws has that one frame skipped and logged, and it is reported as a gap, <code>ObserverFailed</code>: your state
-now lacks a frame, so this replica's view of the instance reads incomplete until a checkpoint holding the frame is
-restored. A slow one fills its queue, which is reported as <code>ReaderOverflow</code>. An observation or a gap notice
-that takes more than 30 s, or that does not fit one 1 MiB call once JSON has escaped it, counts as a failed observer in
-the same way. At that 30 s the backend stops waiting and goes on with the next observation, gap notice or restore, so an
-observer that ignores its token is still running when the next call reaches it.</p>
-<h3 id="what-a-gap-means">What a gap means</h3>
-<p><code>OnObservationGapAsync</code> says that frames may be missing for that instance on this replica. It never says which. The reason tells an operator why. For your code every reason means the same: until a checkpoint covering the gap is restored, do not treat your state for that instance as complete. A gap can arrive on the owner too, as <code>OwnerIncomplete</code>: the session started cold, or took over from one that ended unclean, and frames it never received are lost. A plugin whose adapter re-announces its state only on request should re-read it then.</p>
-<h3 id="checkpoints-iadapterobservationcheckpointsource">Checkpoints: <code>IAdapterObservationCheckpointSource</code></h3>
-<p><code>CreateCheckpointAsync</code> runs on the owner after a handover, every <code>CheckpointIntervalSeconds</code> when something new was
-ingested, and when a replica asks. Return your state for the instance as JSON, and <code>Complete = true</code> only if you vouch
-that it is whole. The owner's own incompleteness overrides your claim. The host records its position before calling you,
-so the checkpoint must contain everything ingested up to then, and it may contain more. Serialise it against your own
-state application. Never put a secret in it, because checkpoints are stored in Redis. One larger than half the
-instance's share is rejected. A create ends after the handover drain timeout plus 10 s, at least 30 s,
-and a create that ignores its token keeps running after it. After <code>OwnerIncomplete</code>,
-the owner stays incomplete until you return <code>Complete = true</code> from a checkpoint created after that notification.</p>
-<p><code>RestoreCheckpointAsync</code> replaces this replica's state for the instance. It is never called while this process holds a
-live session for the instance, nor concurrently with its ingestor or observer, and replay continues from the
-checkpoint's position. It has the handover drain timeout to return. Past it the token is cancelled, the restore counts
-as failed and is retried with back-off once your call returns, so honour the token. The backend's call has that timeout
-plus 10 s, and at least 30 s, so the timeout above is always the one that applies to you, and at that timeout the
-backend stops waiting: the instance's observations then go on at once, and the retry may call restore again while your
-first call is still running. The token is cancelled in the pool, but a restore that ignores it keeps running there,
-concurrently with those observations and with the retry.</p>
-<p>Without a checkpoint source, a gap on a replica never closes: its view stays incomplete, and your command paths stay on their fallback.</p>
-<h3 id="proving-your-observer-reeve-plugindev-observe-replay">Proving your observer: <code>reeve-plugindev observe replay</code></h3>
-<p>The two rules above (apply state and stop, and share the code with the ingestor) are discipline, and nothing in the host enforces them. The kit does, by simulating an owner and a follower in memory:</p>
-<pre><code>reeve-plugindev observe replay --plugin &lt;your.dll&gt; --frames &lt;frames.jsonl&gt; \
-                               [--instance &lt;guid&gt;] [--timeout-seconds 30]
-</code></pre>
-<p>It loads your plugin twice, as an owner and a follower, each with a host facade of its own, like two replicas holding two copies. Each frame reaches the owner the way the host delivers it, decided by the same routing function the gateway calls: a private kind goes through <code>IngestAdapterDataFrameAsync</code>, <code>state</code> and <code>discovered</code> frames go through <code>IAdapterTelemetryIngestor</code> (<code>IngestDeviceStateAsync</code>, <code>IngestDiscoveredDeviceAsync</code>), a snapshot goes through the same two members entry by entry, and <code>health</code> goes to no plugin ingestor. A discovered device with a capability ending in <code>-candidate</code> goes to the host's discovery pipeline and never to your telemetry ingestor, so the replay does not give it to yours either. A plugin that opts into <code>ObservedTelemetry.State</code> therefore passes only when its telemetry ingestor and its observer build the same state, and a data-frame ingestor that ignores <code>state</code>, as its contract says, is not held against it. The frames of the kinds your plugin replicates are then handed, in order, to the follower's <code>ObserveAsync</code>, after one cold-start gap, as the host's reader opens it. The same rule the host uses decides which kinds those are: the data kinds in <code>ObservedDataKinds</code>, plus <code>state</code>, <code>discovered</code> and snapshot frames when <code>ObservedTelemetry</code> asks for them. The run fails when any of these happens:</p>
-<ul>
-<li>The follower called a facade member that causes an effect (a device event, a command, a reply to the adapter, an issue, an audit row, a checkpoint hint). The verdict names the member. The refusal is recorded on the facade side as the call is made, so catching the exception in your observer does not hide it. The owner's facade allows the same calls, because the ingestor is meant to act.</li>
-<li>The follower's state differs from the owner's. Both sides' <code>CreateCheckpointAsync</code> JSON is compared after the same frames, as data (property order and whitespace do not count), and the first differing path is printed with what each side had there.</li>
-<li>The follower's observer threw on a frame, or did not finish applying one within <code>--timeout-seconds</code>. Every replicated frame has to have been applied before the run can pass.</li>
-<li>The owner's checkpoint is empty, or the same before and after the replay, or the follower's is empty. A <code>CreateCheckpointAsync</code> returning a constant compares equal to itself on every run, so nothing it passes means anything. The two sides are not compared at all once one of these holds.</li>
-</ul>
-<p>Exit 0 passes, 3 is one of the failures above, and 2 is a usage error. These are usage errors rather than verdicts, because a run that hits them certifies nothing:</p>
-<ul>
-<li>A plugin with no <code>IAdapterObservationCheckpointSource</code>. Without one there is no state to compare, and nothing for a replica to close a gap with.</li>
-<li>A frames file holding no kind the plugin replicates. A mistyped <code>kind</code> is the usual cause. The refusal prints the kinds the plugin opted into beside the kinds in the file.</li>
-<li>Neither copy publishing a checkpoint at all. A source that answers <code>null</code> on both sides is the same hole as having no source. An owner that publishes something the follower cannot match is the verdict above, not this.</li>
-<li>An option of the transport (<code>--redis</code>, <code>--allow-shared-redis</code>, <code>--batch-interval-ms</code>, <code>--poll-ms</code>). The replay has none.</li>
-<li>A <code>--timeout-seconds</code> below 1 or above 86400.</li>
-</ul>
-<p>The replay checks what your plugin must satisfy. It does not run the transport between replicas: the host's writer, its Redis streams, the share each replica gets, gaps after the first, trimming and checkpoint restore belong to the host and are tested there, so a pass here says nothing about them.</p>
-<p>The frames file is JSON lines, one frame per line. A kind your plugin does not replicate reaches the owner by the route above and goes no further, exactly as the gateway would treat it:</p>
-<pre><code>{&quot;kind&quot;:&quot;sensorReading&quot;,&quot;messageId&quot;:&quot;m1&quot;,&quot;receivedAtMs&quot;:1726531200001,&quot;payload&quot;:{&quot;sensor&quot;:&quot;kitchen&quot;,&quot;value&quot;:21}}
-</code></pre>
-<p>An ingestor that throws on a frame is logged as a warning and the replay carries on, as the gateway keeps a session whose sink threw. The frame is still handed to the follower, so if your ingestor threw before applying it, the follower's state differs from the owner's and the run fails on that.</p>
-<p>The replay holds a replica to the owner, so it catches a replica that drifts. It cannot tell whether the owner itself is whole: if your ingestor builds the wrong state, a follower that builds the same wrong state passes. Completeness still rests on what your checkpoint vouches for.</p>
-<h3 id="reading-freshness-iworkloadobservationview">Reading freshness: <code>IWorkloadObservationView</code></h3>
-<p>Fetch it with <code>TryGet&lt;IWorkloadObservationView&gt;()</code>. It comes with <code>workloads.command</code>, answers only for your own workload instances, and never throws. Anything it cannot answer is <code>Unavailable</code>.</p>
+<p>A native plugin has one running copy, whatever the number of backend replicas. The ingestors of that copy receive the
+telemetry, discovery and data frames of every session of its workloads, whichever backend holds the session: the backend
+that holds it sends each frame to your instance as one call, the frames of one session arrive in the order the session
+sent them, and a frame that cannot be delivered is dropped and never retried. The frames of two sessions of one workload
+(the adapter reconnected to another backend) are not ordered against each other, and the new session's snapshot
+re-asserts. When the pool's process is replaced, each backend that holds a session of the instance asks it to reconnect
+once the pool's observation shows the new incarnation, so the snapshot reaches the new copy shortly after the start.</p>
+<p>Build your state from the frames and cause their effects in the ingestor. Because no second copy has to follow the
+first, the host does not call <code>IAdapterObservationConsumer</code> and <code>IAdapterObservationCheckpointSource</code>. A plugin that
+implements them still loads and starts, and their members are never invoked.</p>
+<h3 id="is-the-adapter-connected-iworkloadobservationview">Is the adapter connected: <code>IWorkloadObservationView</code></h3>
+<p>Fetch it with <code>TryGet&lt;IWorkloadObservationView&gt;()</code>. It comes with <code>workloads.command</code> and answers only for your own
+workload instances. The answer is always about your one copy:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -1211,31 +1082,17 @@ concurrently with those observations and with the retry.</p>
 <tbody>
 <tr>
 <td><code>Local</code></td>
-<td>This replica holds the session, so your own state is the owner's. <code>Complete</code> is the owner's completeness. A plugin that has one copy on a cluster reads <code>Local</code> while any backend holds the session.</td>
-</tr>
-<tr>
-<td><code>Replicated</code></td>
-<td>State arrives through replication. <code>Complete</code>, <code>BehindOwner</code> and <code>OwnerPaused</code> say how far to trust it. It stays <code>Replicated</code> while the adapter is offline.</td>
+<td>A backend holds the adapter's session, so your copy receives its frames. <code>Complete</code> is <code>true</code>.</td>
 </tr>
 <tr>
 <td><code>Unavailable</code></td>
-<td>Nothing is replicated to this replica: one replica, replication off, a failed Redis read, an owner not replicating, or a plugin version mismatch. Behave exactly as a non-owner did without replication.</td>
+<td>No backend is known to hold a session, or the workload instance is not yours. Read what you translate against.</td>
 </tr>
 </tbody>
 </table></div>
-<p>On a command path that translates against state, call <code>CatchUpAsync</code> with a short timeout. It waits until this replica
-has applied everything the owner had assigned when the call started, and answers from one published status of the
-replica that says how far it has applied. Use your state only when the result is <code>Local</code>, or <code>Replicated</code> with
-<code>Complete</code> and not <code>OwnerPaused</code>. <code>Complete</code> is <code>false</code> when the status has not applied up to the owner's position,
-as when the wait ended at its timeout or a poll failed, when the owner's log could not be read at all, and when a frame
-the plugin threw on or skipped is not restored yet. A restore that takes the replica back to a checkpoint does not end
-the wait: the frames after the checkpoint are read and applied again first. A timeout of zero or less does not wait and
-polls nothing: it answers from the status this replica last published, by the same rule. Otherwise read what you
-translate against, as you would without replication. <code>GetFreshnessAsync</code> answers without waiting, from the status last
-published, and a status published after the plugin threw on a frame is not <code>Complete</code>
-until a checkpoint that holds the frame is restored.
-<code>RequestCheckpointAsync</code> hints the owner to publish a checkpoint. It is lossy and rate-limited, so calling it in a loop
-costs one write.</p>
+<p><code>Replicated</code> is never answered, <code>BehindOwner</code> is always <code>null</code> and <code>OwnerPaused</code> is always <code>false</code>. <code>CatchUpAsync</code> gives
+the same answer as <code>GetFreshnessAsync</code> and does not wait for its timeout. <code>RequestCheckpointAsync</code> does nothing.
+<code>GetSessionOwnershipAsync</code> likewise answers <code>Local</code> while any backend holds the session, and never <code>Remote</code>.</p>
 <h2 id="writing-a-canonical-driver">Writing a canonical driver</h2>
 <p>If your plugin reports device state, it must translate onto the canonical model in both directions.</p>
 <p>The canonical vocabulary (device types, capabilities, value kinds, enum tokens, units) is a closed, core-owned set. A plugin maps onto it and cannot invent a capability. Adding a new one is a core change. A vendor field with no canonical capability becomes a structured unmapped property, usable from workflows and never from typed features. Unmapped properties are read-only in practice, because a raw write is validated against capability rows that only the canonical descriptor creates.</p>
@@ -1276,8 +1133,7 @@ costs one write.</p>
 }
 </code></pre>
 <p>The host calls it after an operator's removal of a source or of a whole logical device has committed. The replica that
-served the request makes the call, and forwards it to the host of your pool when it does not host it, so the handler
-runs once, in your pool. Reach a connection that another process holds the way your other commands do.
+served the request makes the call to your instance in its pool, so the handler runs once, in your pool. Reach a connection that another process holds the way your other commands do.
 One call per instance carries all of its sources in that removal. <code>RemainingSourceIds</code> is every source the instance
 still has, read after the commit.</p>
 <p>The host does not call it when the source went away because your plugin reported it (<code>IDeviceEventSink.DeviceRemovedAsync</code>), a merge or a detach moved it, or the removal was refused or rolled back. A source removed together with its plugin instance is not announced either.</p>
@@ -1331,14 +1187,14 @@ other scope of the type.</p>
     Options = nodes.Select(n =&gt; new PluginConfigFieldOption(n.Id.ToString(), $&quot;{n.Name} ({n.Id})&quot;)).ToArray(),
 }
 </code></pre>
-<p>Options are sent for <code>Select</code> fields only. The automation editor does not render trigger configuration from the field list, so a trigger field declared <code>Select</code> gets no select there. The companion app renders no config forms, so it needs nothing.</p>
+<p>Options are sent for <code>Select</code> fields only. The companion app renders no config forms, so it needs nothing.</p>
 <h3 id="client-gated-flows-and-client-value-steps">Client-gated flows and client-value steps</h3>
 <p>An action flow can name a client capability through <code>RequiredClientCapability</code>. Clients list the flow only when they support it, and the web application supports none. Such a flow can open on a <code>ClientValue</code> step, whose single answer field <code>value</code> the host encrypts at rest, decrypts only for <code>SubmitAsync</code>, and never logs. The host knows no capability and no kind. The plugin and the client own the strings. Repair flows refuse a <code>ClientValue</code> step. How to declare both, and the kind vocabulary, are in <a href="../client-value-flows/">client-gated flows</a>.</p>
 <h3 id="action-results">Action results</h3>
 <p>An action flow's <code>Finish</code> dictionary reaches the client as the action's result and is never stored. The web dialog renders <code>Description</code> as text, draws <code>QrCode</code> as a QR code and lists every other key (except <code>Success</code>) as a line. The phone lists every key as a <code>key: value</code> line. The web dialog's &quot;shown once, not stored&quot; warning follows the <code>QrCode</code> result.</p>
 <h3 id="when-a-flow-ends-without-the-plugin-ending-it">When a flow ends without the plugin ending it</h3>
-<p>An action flow (<code>IInstanceActionFlow</code>) and a config flow (<code>IConfigFlowFactory</code>) can override <code>OnFlowEndedAsync(flowId, reason, ct)</code>. The host calls it, at most once and best-effort, when it ends the flow for the plugin: the operator aborts, a step times out or throws, or the flow reaches its deadline. A flow whose end the plugin decided (Finish or Error) claims that end first, so a later abort or timeout never calls the hook. An abort that lands while a step still runs does call it, and what the step returns afterwards is discarded.</p>
-<p>The call runs in the background without the end waiting for it, is time-bounded, and a throw is only logged. It can arrive after the operator started a new flow, so a hook that stops a shared resource checks that it still belongs to the flow. It goes to the replica that ran the steps when that replica answers, and otherwise runs on the replica that decided the end, so reach the work through something shared and ignore a flow id you hold nothing for. The default does nothing. The table of endings, the guarantees and the cases where the plugin is not told (host stopping, a long sweeper outage, a flushed Redis) are in <a href="../flow-end-hook/">the flow end hook</a>.</p>
+<p>An action flow (<code>IInstanceActionFlow</code>) and a config flow (<code>IConfigFlowFactory</code>) can override <code>OnFlowEndedAsync(flowId, reason, ct)</code>. The host calls it, at most once and best-effort, when it ends the flow for the plugin: the operator aborts, a step times out or throws, or the flow reaches its deadline. A flow whose end the plugin decided (Finish or Error) is over at that moment, so a later abort or timeout never calls the hook. An abort that lands while a step still runs does call it, and what the step returns afterwards is discarded.</p>
+<p>The call runs in the background without the end waiting for it, is time-bounded, and a throw is only logged. It can arrive after the operator started a new flow, so a hook that stops a shared resource checks that it still belongs to the flow. It runs on the replica that decided the end, which need not be one that ran a step, so reach the work through something shared and ignore a flow id you hold nothing for. The default does nothing. The table of endings, the guarantees and the cases where the plugin is not told (the host stops, or the replica that holds the flow does) are in <a href="../flow-end-hook/">the flow end hook</a>.</p>
 <h3 id="oauth">OAuth</h3>
 <p>Reeve can play either side of an OAuth exchange, and the two are separate stores so a compromise of one cannot decrypt the other:</p>
 <div class="table-wrap"><table>
@@ -1372,7 +1228,7 @@ other scope of the type.</p>
 </ul>
 <p>The tokens reach your submit of the OAuth step in <code>ConfigFlowContext.OAuth</code> and stay with the flow, so the flow may continue with more steps after the authorisation. Whichever step returns <code>Finish</code> saves them with the instance.</p>
 <p>A token response without a positive <code>expires_in</code> counts as valid for 3600 seconds.</p>
-<p>A background service refreshes tokens ahead of expiry and honours refresh-token rotation. When the provider rejects the refresh grant, or after repeated transient failures, it marks the instance as requiring re-authentication, audits <code>plugin.oauth.reauth_required</code> and raises the <code>oauth.reauth_required</code> issue on the instance. That is an Error alert that tells the operator to sign in again through Edit configuration. A successful refresh, or an options flow that saves new tokens, clears the flag and the alert.</p>
+<p>The host refreshes the token when the plugin asks for it and it is about to expire, and honours refresh-token rotation, so ask for the token before each use instead of keeping it. While the provider cannot be reached or refuses, the plugin gets the stored token until it expires, and then an <code>InvalidOperationException</code> that names the cause. When the provider answers <code>invalid_grant</code>, or the stored sign-in cannot be decrypted, the host marks the instance as requiring re-authentication, audits <code>plugin.oauth.reauth_required</code> and raises the <code>oauth.reauth_required</code> issue on the instance. That is an Error alert that tells the operator to sign in again through Edit configuration. A successful refresh, or an options flow that saves new tokens, clears the flag and the alert.</p>
 <h2 id="discovery-matchers">Discovery matchers</h2>
 <p>A factory may declare matchers that prefill the install form from a discovery candidate. Matching is AND across criteria, case-insensitive, and the first match wins in registration order. An unknown matcher type rejects the whole plugin at load. Discovery never installs anything by itself: an operator always reviews.</p>
 <div class="table-wrap"><table>
@@ -1451,7 +1307,7 @@ other scope of the type.</p>
 <li>A serialised payload past one mebibyte is discarded whole, with a too-large marker, never truncated.</li>
 <li>Collection runs on a thread-pool thread inside the HTTP request, not on your receive loop, so it must never block synchronously.</li>
 </ul>
-<p>Name your meter <code>Reeve.Plugins.&lt;typeId&gt;</code>, within the plugin meter namespace <code>Reeve.Plugins.*</code>, and your instruments are exported to the same pipeline as core metrics with no host change. The host subscribes to the whole namespace by wildcard, so never add your meter name to host startup. Tag measurements with low-cardinality labels (outcome, result, operation), never with device ids or payloads.</p>
+<p>Name your meter <code>Reeve.Plugins.&lt;typeId&gt;</code>, within the plugin meter namespace <code>Reeve.Plugins.*</code>, and your instruments are exported to the same pipeline as core metrics with no host change. The host subscribes to the whole namespace by wildcard, so never add your meter name to host startup. Tag measurements with low-cardinality labels (outcome, result, operation), never with device ids or payloads. The backend adds the label <code>pool_process</code> to every series, so a tag of that name is refused.</p>
 <h3 id="how-the-pool-collects-your-meter">How the pool collects your meter</h3>
 <p>A plugin creates its meter and instruments from the framework's <code>System.Diagnostics.DiagnosticSource</code>; no host service
 is involved. The pool listens to every meter in the namespace, and the backend exports what it hears under the same
@@ -1466,7 +1322,7 @@ must return quickly and must not throw; a callback that throws is logged when th
 not on every round, and its measurements of that round are missing. A callback that never returns also holds back
 the pool's exit until the backend stops the pool.</li>
 <li><strong>Disposal.</strong> Dispose the meter when your instance is disposed. An undisposed meter keeps its instruments and series
-until the pool restarts; the backend drops them when the meter is disposed, and all of them when the pool's session
+until the pool restarts; the backend drops them when the meter is disposed, and all of them when the pool's process
 ends. The 256 meters and 1024 instruments are counted for the whole pool: a plugin that creates a meter per instance
 and never disposes it adds one at every create of an instance (a configuration change, an update, a recovery), and
 once the table is full no plugin of the pool gets a new instrument until a plugin disposes a meter or the pool

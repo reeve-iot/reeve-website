@@ -91,7 +91,6 @@ GitHub
 <a href="../../architecture/applications/" style="padding: 7px 12px; color: #475569">Applications</a>
 <a href="../../architecture/clients/" style="padding: 7px 12px; color: #475569">Clients</a>
 <a href="../../architecture/cluster/" style="padding: 7px 12px; color: #475569">Cluster</a>
-<a href="../../architecture/applied-snapshots/" style="padding: 7px 12px; color: #475569">Applied snapshots</a>
 <a href="../../architecture/camera-media/" style="padding: 7px 12px; color: #475569">Camera media</a>
 <a href="../../architecture/camera-webrtc-signalling/" style="padding: 7px 12px; color: #475569">Camera WebRTC signalling</a>
 <a href="../../architecture/baby-monitor/" style="padding: 7px 12px; color: #475569">Baby monitor</a>
@@ -294,7 +293,7 @@ dotnet test mobile/Reeve.Mobile.Tests
 <li>Never save a malformed base URL.</li>
 <li>Sign-out also removes the cookie copy in the WebView jar.</li>
 </ul>
-<p>Several Android surfaces outlive the session on a shared phone, so sign-out scrubs them. The scrub runs only for a proven teardown (a logout, a background 401, or a cold-start probe with a real HTTP status), never for &quot;no session resolved right now&quot;. It clears pinned and dynamic shortcuts, home-screen widget plates, Device Controls placeholders and Quick Settings tiles, the system clipboard (only when the clip carries the app's own label), the in-memory two-factor and recovery-code carriers, the location reporter's retry queue, the favourites state and, last, the on-disk offline cache.</p>
+<p>Several Android surfaces outlive the session on a shared phone, so sign-out scrubs them. The scrub runs only for a proven teardown (a logout, a background 401, or a cold-start probe with a real HTTP status), never for &quot;no session resolved right now&quot;. It clears pinned and dynamic shortcuts, home-screen widget plates, Device Controls placeholders and Quick Settings tiles, the system clipboard (only when the clip carries the app's own label), the in-memory two-factor and recovery-code carriers, the location reporter's retry queue, the record of the messages already shown, the favourites state and, last, the on-disk offline cache.</p>
 <p>Sign-in restores only what latched: shortcuts that resolve against devices the new user can see, a widget repaint and a Device Controls reload. Give anything that touches the network at sign-in its own time bound, because the <code>HttpClient</code> default timeout is 130 seconds.</p>
 <h3 id="second-factor-step-up-and-recovery-codes">Second factor, step-up and recovery codes</h3>
 <ul>
@@ -331,8 +330,8 @@ dotnet test mobile/Reeve.Mobile.Tests
 </ul>
 <h3 id="device-stream-background-delivery-and-location">Device stream, background delivery and location</h3>
 <ul>
-<li>The device hub reconnect schedule never gives up (the SignalR default stops after about 30 seconds). Rebuild a connection by state, because one whose negotiation threw stays non-null but disconnected.</li>
-<li>The server mutes the device stream while the app is hidden and unheld, and the client retries unmuting on a timer. Automation notifications arrive either way. After a mute, reconnect or restart, raise &quot;frames may have been missed&quot; so screens reload, but not for the process's first connection.</li>
+<li>One loop in <code>DeviceUpdatesClient</code> holds the device hub connection and never gives up. SignalR's automatic reconnect stays off, so nothing else opens a connection. Every reason to try now (foreground, network, a screen) goes through the loop's one wake signal.</li>
+<li>The server mutes the device stream while the app is hidden and unheld, and the client retries unmuting on a timer. Automation notifications arrive either way, and <code>AutomationNotificationPresenter</code> reads the ones missed while disconnected. After a mute, reconnect or restart, raise &quot;frames may have been missed&quot; so screens reload, but not for a first connection made at the first try.</li>
 <li>&quot;Notify me when the app is closed&quot; is opt-in and off by default. The hub stays up in the background only when the preference reads true or a baby-monitor session is live. An unreadable preference hangs up.</li>
 <li>Location sharing consent defaults on, and the GPS loop and foreground service start and stop with it. Polling slows when the battery is low or the phone is not moving.</li>
 </ul>
@@ -393,7 +392,7 @@ dotnet test mobile/Reeve.Mobile.Tests
 </ul>
 <h3 id="baby-monitor-sessions">Baby monitor sessions</h3>
 <ul>
-<li>A lost link is a status, never a ring. A loss problem chimes once per problem episode, and a heard ring episode is persisted so a kill before the write repeats the ring on the next start.</li>
+<li>A lost link is a status first. <code>BabyMonitorSessionMachine</code> turns a loss of any kind that lasts 5 minutes into one ring (<code>RingKind.Lost</code>) per problem episode, and an episode ring in any room replaces it. The problem notification sounds once per problem episode, and a heard ring episode is persisted so a kill before the write repeats the ring on the next start.</li>
 <li>Arm the dead-man alarm ahead of time with an interval that exceeds the link-loss bound. A background 401 looks like a sign-out, so only an explicit sign-out ends sessions.</li>
 <li>The two alarm sounds, <code>baby_monitor_chime.wav</code> and <code>baby_monitor_pulse.wav</code>, are generated by <code>mobile/tools/generate-baby-monitor-sounds.py</code>.</li>
 </ul>
