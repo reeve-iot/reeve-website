@@ -214,8 +214,8 @@ GitHub
 </tr>
 <tr>
 <td>Plugin pool</td>
-<td>optional</td>
-<td>A container of the backend's own image that runs plugin types apart from the backend, on the network of the site; see <a href="../plugin-pools/">plugin pools</a></td>
+<td>for plugins</td>
+<td>A container that runs plugin types apart from the backend; Reeve deploys it; see <a href="../plugin-pools/">plugin pools</a></td>
 </tr>
 </tbody>
 </table></div>
@@ -226,9 +226,8 @@ Bring your own; see <a href="../observability/">Observability</a> and <a href=".
 <li><strong>Images.</strong> The published images (<code>ghcr.io/reeve-iot/reeve-backend</code>, <code>reeve-frontend</code>, <code>reeve-matter-bridge</code> and <code>reeve-media-plane</code>) are multi-architecture images for linux/amd64 and linux/arm64. The backend image is built on Microsoft's
 <code>aspnet:11.0</code> image, whose userland is Ubuntu 26.04 LTS (glibc 2.43, OpenSSL 3.5); an image you derive from it
 installs Ubuntu 26.04 packages. The machine's own distribution does not matter to the containers.</li>
-<li><strong>Docker Compose.</strong> Docker Engine with the Compose plugin (profiles and <code>--profile '*'</code> are used). The
-Docker workload provider needs the daemon socket and the host's docker group id, which only the opt-in
-<code>docker-compose.docker-workloads.yml</code> overlay provides; see <a href="../deployment/#the-docker-socket">The Docker socket</a>. Podman works best-effort through its
+<li><strong>Docker Compose.</strong> Linux with Docker Engine and the Compose plugin, and <code>openssl</code> for the setup script. Reeve
+runs pools and plugin containers through the daemon's socket, which <code>setup.sh</code> sets up; rootless Docker works too. See <a href="../deployment/#the-docker-socket">The Docker socket</a>. Podman works best-effort through its
 Docker-compatible socket.</li>
 <li><strong>Kubernetes.</strong> Kubernetes 1.30 or newer (the chart's <code>kubeVersion</code>) and Helm 3.8 or newer. The backend pod's <code>preStop</code> hook is the
 native sleep action, which needs 1.30. Optional pieces the chart can use: an ingress

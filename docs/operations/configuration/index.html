@@ -2307,7 +2307,7 @@ listed, with the settings the backend refuses at start, in
 <p>The Compose stack lives in <code>deploy/</code>. <code>docker-compose.yml</code> is the base; overlays are added with further <code>-f</code> flags.
 How to bring it up is in <a href="../deployment/">deployment</a>.</p>
 <h3 id="the-env-file">The <code>.env</code> file</h3>
-<p>Copy <code>deploy/.env.example</code> to <code>deploy/.env</code>. The base file reads these variables; a variable it substitutes with a
+<p><code>scripts/setup.sh</code> creates <code>deploy/.env</code> from <code>deploy/.env.example</code>. The base file reads these variables; a variable it substitutes with a
 default may be left out.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -2324,6 +2324,12 @@ default may be left out.</p>
 <td><code>reeve</code>, <code>reeve</code> (in <code>.env.example</code>)</td>
 <td>the database container and <code>ConnectionStrings__PrimaryDatabase</code></td>
 <td>Database name and owner. Required: the base file has no default</td>
+</tr>
+<tr>
+<td><code>REEVE_VERSION</code></td>
+<td>the release the checkout belongs to</td>
+<td>the tag of the backend and frontend images</td>
+<td>Another published release, or <code>local</code> for <a href="../../development/getting-started/#running-the-stack">images built from the checkout</a></td>
 </tr>
 <tr>
 <td><code>POSTGRES_PORT</code></td>
@@ -2483,20 +2489,26 @@ default may be left out.</p>
 </tr>
 <tr>
 <td><code>DOCKER_GID</code></td>
-<td>none; required by <code>docker-compose.docker-workloads.yml</code></td>
+<td>none; required by <code>docker-compose.docker-workloads.yml</code>, written by <code>setup.sh</code></td>
 <td>the backend's supplementary group</td>
-<td>The group owning <code>/var/run/docker.sock</code> on the host (<code>stat -c '%g' /var/run/docker.sock</code>). Read only by the Docker workloads overlay</td>
+<td>The group owning the Docker socket as a container sees it. Read only by the Docker workloads overlay</td>
+</tr>
+<tr>
+<td><code>DOCKER_SOCKET</code></td>
+<td><code>/var/run/docker.sock</code></td>
+<td>the Docker workloads overlay's mount</td>
+<td>The Docker socket on the host. <code>setup.sh</code> writes it when Docker listens elsewhere, as rootless Docker does</td>
 </tr>
 <tr>
 <td><code>COMPOSE_FILE</code></td>
-<td>unset</td>
+<td>unset; <code>setup.sh</code> writes <code>docker-compose.yml:docker-compose.docker-workloads.yml</code></td>
 <td>Compose itself</td>
-<td><code>docker-compose.yml:docker-compose.docker-workloads.yml</code> keeps the Docker workloads overlay in every later <code>docker compose</code> command run in <code>deploy/</code></td>
+<td>Keeps the Docker workloads overlay in every later <code>docker compose</code> command run in <code>deploy/</code></td>
 </tr>
 <tr>
 <td><code>VITE_API_BASE_URL</code></td>
 <td>empty</td>
-<td>frontend build argument</td>
+<td>frontend build argument of <code>docker-compose.build.yml</code></td>
 <td>Must stay empty: the application calls the API on its own origin</td>
 </tr>
 <tr>
@@ -2548,8 +2560,12 @@ on port 5433 and the test broker fixture on 1884. <code>deploy/demo.env.example<
 <td>The base stack: TimescaleDB, the backend and the frontend. The Matter bridge and the media plane are not part of it: Reeve deploys them as applications (<a href="../matter-bridge/#deploying-it">Matter bridge</a>, <a href="../media-plane/#deploying-it">media plane</a>), the bridge through the Docker workloads overlay or, without it, the Manual provider, and the media plane only through the Docker workloads overlay</td>
 </tr>
 <tr>
+<td><code>docker-compose.build.yml</code></td>
+<td>For development. Builds the backend and frontend images from the checkout</td>
+</tr>
+<tr>
 <td><code>docker-compose.docker-workloads.yml</code></td>
-<td>Opt-in. Gives the backend the Docker socket, the socket's group (<code>DOCKER_GID</code>) and the <code>reeve-workloads</code> network, so the Docker workload provider can run sidecars and plugin pools, and advertises the egress proxy there as <code>reeve-backend</code>. Root on the host; single backend only. See <a href="../deployment/#the-docker-socket">the Docker socket</a></td>
+<td>Turned on by <code>setup.sh</code>. Gives the backend the Docker socket, the socket's group (<code>DOCKER_GID</code>) and the <code>reeve-workloads</code> network, so the Docker workload provider can run sidecars and plugin pools, and advertises the egress proxy there as <code>reeve-backend</code>. Single backend only. See <a href="../deployment/#the-docker-socket">the Docker socket</a></td>
 </tr>
 <tr>
 <td><code>docker-compose.multi.yml</code></td>
@@ -2621,25 +2637,23 @@ replaces an existing file.</p>
 <tbody>
 <tr>
 <td><code>timescaledb</code></td>
-<td><code>timescale/timescaledb:2.32.1-pg18</code>. <code>PGDATA=/var/lib/postgresql/data/pgdata</code>, because PostgreSQL 18 refuses the volume root as its data directory. <code>max_connections=100</code> (raise it together with both pools) and <code>shared_buffers=128MB</code>. Memory limit 512 MiB, stop grace 1 minute</td>
+<td><code>timescale/timescaledb:2.32.3-pg18</code>. <code>PGDATA=/var/lib/postgresql/data/pgdata</code>, because PostgreSQL 18 refuses the volume root as its data directory. <code>max_connections=100</code> (raise it together with both pools) and <code>shared_buffers=128MB</code>. Memory limit 512 MiB, stop grace 1 minute</td>
 </tr>
 <tr>
 <td><code>backend</code></td>
-<td>Built from the repository root (the build uses central package management). <code>ASPNETCORE_URLS=http://+:8080</code>, the variables above, published on <code>127.0.0.1:${BACKEND_PORT}</code> (<code>8080</code>), memory limit 1 GiB. <code>stop_grace_period: 55s</code>, which is <code>Hosting__ShutdownTimeoutSeconds</code> (45) plus 10 s. The health check asks <code>/health/ready</code> every 10 s and gives the first start five minutes. WebAuthn uses <code>RpName=Reeve</code>, and <code>RpId=localhost</code> with the origins <code>http://localhost:5173</code> and <code>http://127.0.0.1:5173</code> unless <code>.env</code> sets the <code>AUTHENTICATION__WEBAUTHN__*</code> variables above; set them for any other host name</td>
+<td><code>ghcr.io/reeve-iot/reeve-backend</code>. <code>ASPNETCORE_URLS=http://+:8080</code>, the variables above, published on <code>127.0.0.1:${BACKEND_PORT}</code> (<code>8080</code>), memory limit 1 GiB. <code>stop_grace_period: 55s</code>, which is <code>Hosting__ShutdownTimeoutSeconds</code> (45) plus 10 s. The health check asks <code>/health/ready</code> every 10 s and gives the first start five minutes. WebAuthn uses <code>RpName=Reeve</code>, and <code>RpId=localhost</code> with the origins <code>http://localhost:5173</code> and <code>http://127.0.0.1:5173</code> unless <code>.env</code> sets the <code>AUTHENTICATION__WEBAUTHN__*</code> variables above; set them for any other host name</td>
 </tr>
 <tr>
 <td><code>frontend</code></td>
-<td>Built from <code>frontend/</code>; nginx serves the application and proxies <code>/api</code> and <code>/hubs</code> to the backend (camera sockets live under <code>/api</code>). Health check <code>/healthz</code>, memory limit 64 MiB</td>
+<td><code>ghcr.io/reeve-iot/reeve-frontend</code>; nginx serves the application and proxies <code>/api</code> and <code>/hubs</code> to the backend (camera sockets live under <code>/api</code>). Health check <code>/healthz</code>, memory limit 64 MiB</td>
 </tr>
 </tbody>
 </table></div>
 <p>Volume: <code>postgres-data</code>. The Docker workload provider puts every workload on the <code>reeve-workloads</code> bridge network, which the
 Docker workloads overlay declares.</p>
-<p><strong>The Docker socket is root on the host.</strong> The base backend has no socket and no docker group, and Automatic then
-resolves to the Manual provider. <code>docker-compose.docker-workloads.yml</code> mounts <code>/var/run/docker.sock</code> and joins the
-socket's group (<code>DOCKER_GID</code>) so the Docker workload provider can run sidecars; anything that controls the backend
-process can then start a privileged container. Add it only when you run workloads on Docker; see
-<a href="../deployment/#the-docker-socket">the Docker socket</a>.</p>
+<p><strong>The Docker socket.</strong> <code>docker-compose.docker-workloads.yml</code> mounts it and joins its group (<code>DOCKER_GID</code>), so Reeve can run
+pools and plugin containers. Without the overlay Automatic resolves to the Manual provider. What the socket grants, and
+how to run without root on the machine, is in <a href="../deployment/#the-docker-socket">the Docker socket</a>.</p>
 <h2 id="configuration-files">Configuration files</h2>
 <h3 id="balancernginxconf"><code>balancer/nginx.conf</code></h3>
 <p>The balancer of the multi-replica overlay. It round-robins with no session affinity, resolves replicas through
@@ -3254,7 +3268,7 @@ unless it speaks PROXY protocol to the controller, and so does a cloud load bala
 <tr>
 <td><code>backend.shutdown.timeoutSeconds</code></td>
 <td><code>45</code></td>
-<td><code>Hosting__ShutdownTimeoutSeconds</code> (5-600): one budget for the whole stop, spent by hosted services one after another (trigger-run drain, plugin shutdown, the blocked-egress writer, durable-sleep saves, the stop of the backend cluster's silo, up to 30 s). Size it against the plugins you run.</td>
+<td><code>Hosting__ShutdownTimeoutSeconds</code> (5-600): one budget for the whole stop, spent step by step: first the wait for running workflow blocks, up to 20 s, then the hosted services one after another (trigger-run drain, plugin shutdown, the blocked-egress writer, durable-sleep saves, the stop of the backend cluster's silo, up to 30 s). Size it against the plugins you run.</td>
 </tr>
 <tr>
 <td><code>backend.shutdown.gracePeriodSeconds</code></td>

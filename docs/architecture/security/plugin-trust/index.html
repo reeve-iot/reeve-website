@@ -239,7 +239,7 @@ provider runs it differ in what a plugin of the pool reaches of the backend:</p>
 <tr>
 <td>Network</td>
 <td>The network namespace of its own pod (never the node's), not the backend's loopback: what the cluster's network lets a pod reach, the database included unless a network policy of your own stops it</td>
-<td>The stack's default network: the backend and every other service of it, the database included by network, whose password only the backend mounts</td>
+<td>The network <code>reeve-workloads</code>: the backend and the other workloads, and not the database</td>
 </tr>
 <tr>
 <td>IPC namespace, user id</td>
@@ -475,19 +475,17 @@ visible afterwards in the informational note and the audit trail, but nothing wi
 record which exact bytes were approved, because a digest axis would demand a manual acknowledgement for every
 release of every privileged plugin.</p>
 <h2 id="the-docker-socket">The Docker socket</h2>
-<p>The Docker workload provider drives the host's Docker daemon through <code>/var/run/docker.sock</code>. The Compose
-stack leaves the socket out: it is mounted, together with the socket's group, only by the opt-in
-<code>docker-compose.docker-workloads.yml</code> overlay (<a href="../../../operations/deployment/#the-docker-socket">deployment</a>).
-Without it the Automatic provider setting resolves to Manual. The Helm chart never mounts a socket; its Kubernetes
+<p>The Docker workload provider drives the host's Docker daemon through its socket. The overlay
+<code>docker-compose.docker-workloads.yml</code>, which <code>setup.sh</code> turns on, mounts it together with the socket's group
+(<a href="../../../operations/deployment/#the-docker-socket">deployment</a>). Without the overlay the Automatic provider setting resolves to Manual. The Helm chart never mounts a socket; its Kubernetes
 provider works through a namespaced Role. The overlay refuses an unset <code>DOCKER_GID</code>.</p>
 <p><strong>What the socket grants.</strong> The socket is the daemon's full API with no authorisation of its own. Whoever can
 open it can create a container that is privileged, runs in the host's PID and network namespaces, and
-bind-mounts the host's root filesystem. That is root on the host, not a narrower Docker permission.</p>
-<p><strong>Who holds it.</strong> Everything that runs in the backend process: the host itself. A pool, the
-default pool of the chart's Deployment and of the Compose service included, runs in a container of its own and holds the
-socket only where the operator mounted it, and so does every plugin of it (see <a href="#how-a-plugin-runs">how a plugin runs</a>).
-A plugin needs no permission to reach the socket; it opens the same file the provider does. A
-remote-code-execution bug in the backend, or in any library it loads, is root on the host too.</p>
+bind-mounts the host's root filesystem. With Docker in its default mode that is root on the host, not a narrower Docker
+permission; with rootless Docker it is what the user who runs the daemon may do.</p>
+<p><strong>Who holds it.</strong> Only the backend process. Plugins and workflow scripts run in a pool, a container of its own that does not get the
+socket (see <a href="#how-a-plugin-runs">how a plugin runs</a>). A
+remote-code-execution bug in the backend, or in any library it loads, holds it too.</p>
 <p><strong>A read-only mount restricts nothing.</strong> <code>:ro</code> on the socket's bind mount stops the container from replacing
 or removing the socket file. Connecting to a Unix socket is not a write to the filesystem, so every API call,
 container creation included, still goes through.</p>
@@ -520,7 +518,7 @@ so it would admit them for any caller.</p>
 </tr>
 <tr>
 <td>Rootless Docker, or rootless Podman</td>
-<td>The daemon runs as an unprivileged user, so its socket grants that user, not root. Bind that socket to <code>/var/run/docker.sock</code> in the backend in place of the host's, and make sure the backend's user can open it. Device passthrough, host networking and privileged workloads are limited or unavailable; Podman is supported best-effort through its Docker-compatible socket</td>
+<td>The daemon runs as an unprivileged user, so its socket grants that user, not root. <code>setup.sh</code> recognises rootless Docker and mounts its socket. Device passthrough, host networking and privileged workloads are limited or unavailable; Podman is supported best-effort through its Docker-compatible socket</td>
 </tr>
 <tr>
 <td><code>userns-remap</code></td>
@@ -542,8 +540,8 @@ workload.</li>
 <a href="../network-egress/">network egress</a>.</li>
 <li><strong>Review parked updates</strong> rather than approving them unread; a park means the release asked for
 something the current grant does not give.</li>
-<li><strong>Leave the Docker socket out</strong> unless you run workloads on Docker. With it, every native plugin is
-root on the host; see <a href="#the-docker-socket">the Docker socket</a>.</li>
+<li><strong>Consider rootless Docker</strong> for a Compose install, so that the backend's Docker socket does not grant root on
+the machine; see <a href="#the-docker-socket">the Docker socket</a>.</li>
 </ol>
 <h2 id="why-a-park-or-a-refusal-happened">Why a park or a refusal happened</h2>
 <div class="table-wrap"><table>

@@ -342,8 +342,9 @@ database needs longer. Set the timeout with <code>backend.extraEnv</code>.</p>
 </tr>
 </tbody>
 </table></div>
-<p>The timeout is one budget, not one per service. The host stops its hosted services one after another under it, so what
-the earlier ones spend is gone. The services that spend it include the fire queues draining,
+<p>The timeout is one budget, not one per service. The host first waits up to 20 s for the workflow blocks that run on the
+replica, then stops its hosted services one after another under the same budget, so what is spent earlier is gone. The
+services that spend it include the fire queues draining,
 plugin shutdown stopping every running instance in turn, and the blocked-egress writer draining its buffer. Several reach third-party code, so size the window
 against the plugins and triggers you actually run.</p>
 <p>A service that honours the shutdown token is cut off when the budget runs out, but stopping and disposing a trigger
@@ -734,7 +735,7 @@ single replica gets one too, and a drain of its node then waits until you delete
     requests: { cpu: 100m, memory: 128Mi }
 </code></pre>
 <h2 id="plugin-pools">Plugin pools</h2>
-<p>The chart runs no plugin pool. Reeve deploys each pool as an application of the type <code>plugin-pool</code> from Settings &gt;
+<p>The chart runs no plugin pool. Reeve deploys each pool as an application of the type <code>plugin-pool</code> from Extensions &gt;
 Plugins &gt; Pools, through the workload provider, which on Kubernetes needs <code>workloads.kubernetes.enabled</code> (<a href="#workload-settings">workload
 settings</a>). Reeve generates the pool's token and hands it to the pool's pod, so no token is in your
 values. The pool runs the image <code>ghcr.io/reeve-iot/reeve-plugin-pool</code> at the running Reeve version; the setting
@@ -745,7 +746,7 @@ pools</a> describes the pool's settings, its token and its updates.</p>
 <p>The chart refuses to render when:</p>
 <ul>
 <li><code>pools</code> is set, even as an empty list: the chart runs no pool, so remove the block and deploy each pool in
-Settings &gt; Plugins &gt; Pools (<a href="../upgrading/#plugin-pools-are-reeve-applications">upgrading</a>);</li>
+Extensions &gt; Plugins &gt; Pools (<a href="../upgrading/#plugin-pools-are-reeve-applications">upgrading</a>);</li>
 <li><code>defaultPool</code> is set: the Pools tab chooses the default pool;</li>
 <li><code>backend.poolEgressProxy.port</code> is not a port or is 8080, the backend's own HTTP port; on a multi-replica render too;</li>
 <li><code>backend.silo.port</code> is not a port, is 8080, or equals <code>backend.poolEgressProxy.port</code>;</li>

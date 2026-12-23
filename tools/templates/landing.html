@@ -3,32 +3,45 @@
 <p style="margin-top: 14px; max-width: 700px; font-size: 18px; line-height: 1.6">Everything here describes Reeve as it is now. Start with the quick start, then follow the question you have.</p>
 
 <section id="quick-start" style="margin-top: 36px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 12px; padding: 28px">
-<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px">
 <h2 style="font-weight: 600; font-size: 26px; color: #1B4332">Quick start</h2>
-<span style="font-size: 13.5px; color: #5C6878">Needs Docker with the Compose plugin</span>
-</div>
-<div style="margin-top: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px">
+<div style="margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px">
 <div style="min-width: 0">
-<h3 style="font-family: 'Inter', system-ui, sans-serif; font-size: 15.5px; font-weight: 600; letter-spacing: 0; color: #22302A">Try the demo household</h3>
-<p style="margin-top: 4px; font-size: 14.5px">Rooms, virtual devices, scenes and a library of workflows, seeded on first start.</p>
-<pre style="margin-top: 12px; padding: 14px 16px; background: #143329; border-radius: 8px; font-size: 12.5px; line-height: 1.8; color: #F8F4ED; white-space: pre; overflow-x: auto">cd deploy
-cp demo.env.example .env
-echo "DOCKER_GID=$(stat -c '%g' \
-  /var/run/docker.sock)" >> .env
-./scripts/bootstrap-secrets.sh
-docker compose -f docker-compose.yml \
-  -f docker-compose.docker-workloads.yml up -d</pre>
-<p style="margin-top: 10px; font-size: 13.5px; color: #5C6878">The demo hands the backend the host's Docker socket. Run it on a machine you can spare.</p>
+<h3 style="font-family: 'Inter', system-ui, sans-serif; font-size: 15.5px; font-weight: 600; letter-spacing: 0; color: #22302A">Docker</h3>
+<p style="margin-top: 4px; font-size: 14.5px">A Linux machine with Docker and the Compose plugin.</p>
+<pre style="margin-top: 12px; padding: 14px 16px; background: #143329; border-radius: 8px; font-size: 12.5px; line-height: 1.8; color: #F8F4ED; white-space: pre; overflow-x: auto">git clone --depth 1 --branch v1.6.0 \
+  https://github.com/reeve-iot/reeve.git
+cd reeve/deploy
+./scripts/setup.sh
+docker compose up -d --wait</pre>
+<p style="margin-top: 10px; font-size: 13.5px; color: #5C6878">The password of <code style="font-size: 12.5px; color: #22302A">admin</code> is in <code style="font-size: 12.5px; color: #22302A">secrets/bootstrap-admin-password</code>. Reeve runs plugins as containers through <a href="{{page:operations/deployment.md}}#the-docker-socket" style="font-weight: 600; text-decoration: underline; text-underline-offset: 3px">the Docker socket</a>; rootless Docker works too.</p>
 </div>
 <div style="min-width: 0">
-<h3 style="font-family: 'Inter', system-ui, sans-serif; font-size: 15.5px; font-weight: 600; letter-spacing: 0; color: #22302A">Run a real instance</h3>
-<p style="margin-top: 4px; font-size: 14.5px">The platform with no demo content, and no Docker socket for the backend.</p>
-<pre style="margin-top: 12px; padding: 14px 16px; background: #143329; border-radius: 8px; font-size: 12.5px; line-height: 1.8; color: #F8F4ED; white-space: pre; overflow-x: auto">cd deploy
-cp .env.example .env
-./scripts/bootstrap-secrets.sh
-docker compose up -d</pre>
-<p style="margin-top: 10px; font-size: 13.5px; color: #5C6878">Then open <code style="font-size: 12.5px; color: #22302A">http://localhost:5173</code> and sign in as <code style="font-size: 12.5px; color: #22302A">admin</code> with the password the script wrote to <code style="font-size: 12.5px; color: #22302A">deploy/secrets/bootstrap-admin-password</code>; Reeve asks you to change it at the first sign-in. For Kubernetes and GitOps, read <a href="{{page:operations/deployment.md}}" style="font-weight: 600; text-decoration: underline; text-underline-offset: 3px">Deployment</a>.</p>
+<h3 style="font-family: 'Inter', system-ui, sans-serif; font-size: 15.5px; font-weight: 600; letter-spacing: 0; color: #22302A">Kubernetes</h3>
+<p style="margin-top: 4px; font-size: 14.5px">Kubernetes 1.30 or newer with a default StorageClass, and Helm.</p>
+<pre style="margin-top: 12px; padding: 14px 16px; background: #143329; border-radius: 8px; font-size: 12.5px; line-height: 1.8; color: #F8F4ED; white-space: pre; overflow-x: auto">BASE=https://raw.githubusercontent.com/reeve-iot/reeve/v1.6.0/deploy/helm/quickstart
+kubectl create namespace reeve
+kubectl -n reeve create secret generic reeve-secrets \
+  --from-literal=database-password="$(openssl rand -hex 32)" \
+  --from-literal=jwt-signing-key="$(openssl rand -hex 64)" \
+  --from-literal=oidc-state-signing-key="$(openssl rand -hex 48)" \
+  --from-literal=bootstrap-admin-password="$(openssl rand -hex 16)"
+kubectl -n reeve apply -f $BASE/database.yaml
+helm install reeve oci://ghcr.io/reeve-iot/charts/reeve \
+  --version 1.6.0 -n reeve -f $BASE/values.yaml
+kubectl -n reeve rollout status deployment/reeve-backend
+kubectl -n reeve get secret reeve-secrets \
+  -o jsonpath='{.data.bootstrap-admin-password}' | base64 -d; echo
+kubectl -n reeve port-forward service/reeve-frontend 5173:80</pre>
+<p style="margin-top: 10px; font-size: 13.5px; color: #5C6878">The last but one command prints the password of <code style="font-size: 12.5px; color: #22302A">admin</code>. For an Ingress and a database with a standby, read <a href="{{page:operations/deployment.md}}#kubernetes-and-helm" style="font-weight: 600; text-decoration: underline; text-underline-offset: 3px">Kubernetes and Helm</a>.</p>
 </div>
+</div>
+<div style="margin-top: 24px; border-top: 1px solid #E7DFD1; padding-top: 20px">
+<h3 style="font-family: 'Inter', system-ui, sans-serif; font-size: 15.5px; font-weight: 600; letter-spacing: 0; color: #22302A">Then, in the browser</h3>
+<ol style="margin-top: 6px; padding-left: 20px; font-size: 14.5px; line-height: 1.6">
+<li style="margin-top: 6px">Open <code style="font-size: 12.5px; color: #22302A">http://localhost:5173</code>, sign in as <code style="font-size: 12.5px; color: #22302A">admin</code> and set your own password.</li>
+<li style="margin-top: 6px">Switch the menu from <strong>Basic</strong> to <strong>Advanced</strong>, open <strong>Extensions &gt; Plugins &gt; Pools</strong> and choose <strong>Deploy pool</strong>. When it shows <strong>Connected</strong>, choose <strong>Make default</strong>.</li>
+<li style="margin-top: 6px">Install plugins from the <strong>Marketplace</strong> tab, which fills within a few minutes of the first start, or choose <strong>Seed demo content</strong> in <strong>System &gt; Home settings</strong> for a furnished home with simulated devices.</li>
+</ol>
 </div>
 </section>
 
