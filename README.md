@@ -35,9 +35,9 @@ generator exit non-zero. The pages are still written, so the problem can be look
 exits non-zero is not committed. A sentence the generic rule cannot shorten cleanly gets an exact
 rewrite in `SOURCE_EDITS`; a rewrite whose source text no longer matches is reported.
 
-The argument is a Reeve checkout, normally on `main`. The sidebar order and labels are the `NAV` list in
-`tools/build_docs.py`; a new Markdown page is reported until it is added there. The page frame is
-`tools/templates/page.html` and the documentation landing page is `tools/templates/landing.html`.
+The argument is a Reeve checkout, normally on `main`. The menus are the lists `GUIDE_NAV` and
+`TECHNICAL_NAV` in `tools/build_docs.py`; a new Markdown page is reported until it is added there. The page frame is
+`tools/templates/page.html`, and the start pages of the two parts are `landing.html` and `technical.html` beside it.
 
 The generator's unit tests use the standard library next to the same `markdown-it-py`:
 

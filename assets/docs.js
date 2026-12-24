@@ -43,19 +43,26 @@
     return true;
   }
 
+  // The guide and the technical docs are two parts. Answers from the part the reader is in come first.
+  var part = document.body.getAttribute("data-part") || "guide";
   function search(query) {
     var terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-    var results = [];
-    if (!terms.length) return results;
+    var here = [], there = [];
+    if (!terms.length) return here;
+    function add(page, result) { (page.p === part ? here : there).push(result); }
     index.forEach(function (page) {
-      if (score(page.t + " " + page.g, terms)) results.push({ title: page.t, where: page.g, url: page.u });
+      if (score(page.t, terms)) add(page, { title: page.t, where: page.g, url: page.u });
     });
     index.forEach(function (page) {
       page.h.forEach(function (h) {
-        if (score(h[0], terms)) results.push({ title: h[0], where: page.t, url: page.u + "#" + h[1] });
+        if (score(h[0], terms)) add(page, { title: h[0], where: page.g + " / " + page.t, url: page.u + "#" + h[1] });
       });
     });
-    return results.slice(0, 12);
+    index.forEach(function (page) {
+      var found = here.concat(there).some(function (r) { return r.url.split("#")[0] === page.u; });
+      if (page.w && !found && score(page.w, terms)) add(page, { title: page.t, where: page.g, url: page.u });
+    });
+    return here.slice(0, 12).concat(there.slice(0, here.length ? 4 : 12));
   }
 
   function render() {

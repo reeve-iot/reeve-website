@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from build_docs import INTERNAL_MENTION, NAV, SDK_DOCS_URL, SITE_ORIGIN, Site, canonical_url  # noqa: E402
+from build_docs import GUIDE_JARGON, GUIDE_NAV, INTERNAL_MENTION, NAV, SDK_DOCS_URL, SITE_ORIGIN, Site, canonical_url, prose_text, search_words  # noqa: E402
 
 ADR_URL = "https://github.com/reeve-iot/reeve-workloads/blob/main/docs/adr/0016-an-example-record.md"
 
@@ -84,14 +84,56 @@ class NavigationTest(unittest.TestCase):
             self.assertEqual(site.navigation_problems(), [])
 
 
+class PartsTest(unittest.TestCase):
+    def nav(self, key):
+        with tempfile.TemporaryDirectory() as tmp:
+            return Site(Path(tmp)).render_nav(key)
+
+    def test_a_guide_page_shows_the_menu_of_the_guide_and_one_link_to_the_technical_docs(self):
+        nav = self.nav("guide/backup.md")
+        self.assertIn(">Install with Docker</a>", nav)
+        self.assertNotIn(">Cluster</a>", nav)
+        self.assertEqual(nav.count('href="../../technical/"'), 1)
+
+    def test_a_technical_page_shows_the_technical_menu_and_one_link_to_the_guide(self):
+        nav = self.nav("architecture/cluster.md")
+        self.assertIn(">Deployment</a>", nav)
+        self.assertNotIn(">Install with Docker</a>", nav)
+        self.assertEqual(nav.count('href="../../"'), 1)
+
+    def test_the_navigation_holds_every_page_in_its_own_part(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Site(Path(tmp))
+            site.pages = {key: None for _, items in NAV for key, _ in items if not key.startswith("https://")}
+            self.assertEqual(site.navigation_problems(), [])
+        self.assertTrue(all(key == "" or key.startswith("guide/") for _, items in GUIDE_NAV for key, _ in items))
+
+    def test_words_the_guide_does_not_use_are_caught_and_others_are_not(self):
+        for text in ("Every replica is a silo", "an Orleans cluster", "a workload", "the .NET runtime", "HTTP endpoints"):
+            with self.subTest(text=text):
+                self.assertIsNotNone(GUIDE_JARGON.search(text))
+        for text in ("a second copy of Reeve", "the plugin container", "please release the lock", "patch the wall"):
+            with self.subTest(text=text):
+                self.assertIsNone(GUIDE_JARGON.search(text))
+
+
+class ProseTextTest(unittest.TestCase):
+    def test_search_words_hold_each_word_of_the_page_once_with_labels_and_code(self):
+        self.assertEqual(search_words("<p>Backup, a <strong>backup</strong> of <code>.env</code> &amp; 14 days</p>"), "backup days env")
+
+    def test_labels_and_code_are_left_out_and_the_rest_is_kept(self):
+        self.assertEqual(prose_text("<p>Open <strong>Network egress</strong> or <code>epoch</code> &amp; read</p>").split(),
+                         ["Open", "or", "&", "read"])
+
+
 class ExternalNavigationEntryTest(unittest.TestCase):
     def site(self, tmp):
         return Site(Path(tmp))
 
-    def test_an_external_entry_is_rendered_as_a_link_to_its_address_on_every_page(self):
+    def test_an_external_entry_is_rendered_as_a_link_to_its_address_on_every_technical_page(self):
         with tempfile.TemporaryDirectory() as tmp:
             site = self.site(tmp)
-            for key in ("", "faq.md", "operations/deployment.md"):
+            for key in ("technical.md", "faq.md", "operations/deployment.md"):
                 with self.subTest(key=key):
                     nav = site.render_nav(key)
                     self.assertIn(f'<a href="{SDK_DOCS_URL}/plugin-dev-cli.md"', nav)
@@ -131,6 +173,7 @@ class SitemapTest(unittest.TestCase):
             f"{SITE_ORIGIN}/",
             f"{SITE_ORIGIN}/changelog/",
             f"{SITE_ORIGIN}/docs/",
+            f"{SITE_ORIGIN}/docs/technical/",
             f"{SITE_ORIGIN}/docs/changelog/",
             f"{SITE_ORIGIN}/docs/operations/",
             f"{SITE_ORIGIN}/docs/operations/deployment/",

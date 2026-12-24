@@ -1,123 +1,78 @@
-<p style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5C6878">Docs / Overview</p>
-<h1 id="overview" style="margin-top: 10px; font-weight: 600; font-size: clamp(34px, 3.6vw, 44px); line-height: 1.12; color: #1B4332">Documentation</h1>
-<p style="margin-top: 14px; max-width: 700px; font-size: 18px; line-height: 1.6">Everything here describes Reeve as it is now. Start with the quick start, then follow the question you have.</p>
+<h1 style="font-weight: 600; font-size: clamp(32px, 3.6vw, 46px); line-height: 1.1; color: #1B4332">Welcome to Reeve</h1>
+<p style="margin-top: 14px; max-width: 700px; font-size: 18px; line-height: 1.6">This guide takes you from an empty machine to a home that runs itself. You do not have to be a programmer. If you can copy a command into a terminal, you can do all of it.</p>
+<div style="margin-top: 22px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 20px">
+<a href="{{page:guide/what-is-reeve.md}}" style="display: block; background: #FFFFFF; border: 1px solid #E7DFD1; border-top: 4px solid #C9A267; border-radius: 12px; padding: 22px 24px">
+<strong style="font-family: 'Spectral', Georgia, serif; font-size: 21px; font-weight: 600; color: #1B4332">I am new here</strong>
+<span style="display: block; margin-top: 6px; font-size: 15px; color: #475569">What Reeve does, and whether it suits you.</span>
+</a>
 
-<section id="quick-start" style="margin-top: 36px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 12px; padding: 28px">
-<h2 style="font-weight: 600; font-size: 26px; color: #1B4332">Quick start</h2>
-<div style="margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px">
-<div style="min-width: 0">
-<h3 style="font-family: 'Inter', system-ui, sans-serif; font-size: 15.5px; font-weight: 600; letter-spacing: 0; color: #22302A">Docker</h3>
-<p style="margin-top: 4px; font-size: 14.5px">A Linux machine with Docker and the Compose plugin.</p>
-<pre style="margin-top: 12px; padding: 14px 16px; background: #143329; border-radius: 8px; font-size: 12.5px; line-height: 1.8; color: #F8F4ED; white-space: pre; overflow-x: auto">git clone --depth 1 --branch v1.6.0 \
-  https://github.com/reeve-iot/reeve.git
-cd reeve/deploy
-./scripts/setup.sh
-docker compose up -d --wait</pre>
-<p style="margin-top: 10px; font-size: 13.5px; color: #5C6878">The password of <code style="font-size: 12.5px; color: #22302A">admin</code> is in <code style="font-size: 12.5px; color: #22302A">secrets/bootstrap-admin-password</code>. Reeve runs plugins as containers through <a href="{{page:operations/deployment.md}}#the-docker-socket" style="font-weight: 600; text-decoration: underline; text-underline-offset: 3px">the Docker socket</a>; rootless Docker works too.</p>
-</div>
-<div style="min-width: 0">
-<h3 style="font-family: 'Inter', system-ui, sans-serif; font-size: 15.5px; font-weight: 600; letter-spacing: 0; color: #22302A">Kubernetes</h3>
-<p style="margin-top: 4px; font-size: 14.5px">Kubernetes 1.30 or newer with a default StorageClass, and Helm.</p>
-<pre style="margin-top: 12px; padding: 14px 16px; background: #143329; border-radius: 8px; font-size: 12.5px; line-height: 1.8; color: #F8F4ED; white-space: pre; overflow-x: auto">BASE=https://raw.githubusercontent.com/reeve-iot/reeve/v1.6.0/deploy/helm/quickstart
-kubectl create namespace reeve
-kubectl -n reeve create secret generic reeve-secrets \
-  --from-literal=database-password="$(openssl rand -hex 32)" \
-  --from-literal=jwt-signing-key="$(openssl rand -hex 64)" \
-  --from-literal=oidc-state-signing-key="$(openssl rand -hex 48)" \
-  --from-literal=bootstrap-admin-password="$(openssl rand -hex 16)"
-kubectl -n reeve apply -f $BASE/database.yaml
-helm install reeve oci://ghcr.io/reeve-iot/charts/reeve \
-  --version 1.6.0 -n reeve -f $BASE/values.yaml
-kubectl -n reeve rollout status deployment/reeve-backend
-kubectl -n reeve get secret reeve-secrets \
-  -o jsonpath='{.data.bootstrap-admin-password}' | base64 -d; echo
-kubectl -n reeve port-forward service/reeve-frontend 5173:80</pre>
-<p style="margin-top: 10px; font-size: 13.5px; color: #5C6878">The last but one command prints the password of <code style="font-size: 12.5px; color: #22302A">admin</code>. For an Ingress and a database with a standby, read <a href="{{page:operations/deployment.md}}#kubernetes-and-helm" style="font-weight: 600; text-decoration: underline; text-underline-offset: 3px">Kubernetes and Helm</a>.</p>
-</div>
-</div>
-<div style="margin-top: 24px; border-top: 1px solid #E7DFD1; padding-top: 20px">
-<h3 style="font-family: 'Inter', system-ui, sans-serif; font-size: 15.5px; font-weight: 600; letter-spacing: 0; color: #22302A">Then, in the browser</h3>
-<ol style="margin-top: 6px; padding-left: 20px; font-size: 14.5px; line-height: 1.6">
-<li style="margin-top: 6px">Open <code style="font-size: 12.5px; color: #22302A">http://localhost:5173</code>, sign in as <code style="font-size: 12.5px; color: #22302A">admin</code> and set your own password.</li>
-<li style="margin-top: 6px">Switch the menu from <strong>Basic</strong> to <strong>Advanced</strong>, open <strong>Extensions &gt; Plugins &gt; Pools</strong> and choose <strong>Deploy pool</strong>. When it shows <strong>Connected</strong>, choose <strong>Make default</strong>.</li>
-<li style="margin-top: 6px">Install plugins from the <strong>Marketplace</strong> tab, which fills within a few minutes of the first start, or choose <strong>Seed demo content</strong> in <strong>System &gt; Home settings</strong> for a furnished home with simulated devices.</li>
-</ol>
-</div>
-</section>
+<a href="{{page:guide/install-docker.md}}" style="display: block; background: #FFFFFF; border: 1px solid #E7DFD1; border-top: 4px solid #C9A267; border-radius: 12px; padding: 22px 24px">
+<strong style="font-family: 'Spectral', Georgia, serif; font-size: 21px; font-weight: 600; color: #1B4332">I want to install it</strong>
+<span style="display: block; margin-top: 6px; font-size: 15px; color: #475569">You need a small computer with Docker and about five minutes.</span>
+</a>
 
-<h2 style="margin-top: 48px; font-weight: 600; font-size: 26px; color: #1B4332">Find your way</h2>
-<div style="margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px">
-
+<a href="{{page:guide/coming-from-home-assistant.md}}" style="display: block; background: #FFFFFF; border: 1px solid #E7DFD1; border-top: 4px solid #C9A267; border-radius: 12px; padding: 22px 24px">
+<strong style="font-family: 'Spectral', Georgia, serif; font-size: 21px; font-weight: 600; color: #1B4332">I come from Home Assistant</strong>
+<span style="display: block; margin-top: 6px; font-size: 15px; color: #475569">Bring your devices, and see what the things you know are called here.</span>
+</a>
+</div>
+<div style="margin-top: 22px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 20px">
 <section style="background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 12px; padding: 22px 24px">
-<p style="font-size: 13px; color: #5C6878">How do I run and operate it?</p>
-<h3 style="margin-top: 2px; font-weight: 600; font-size: 21px; color: #1B4332">Operations</h3>
-<div style="margin-top: 10px; display: flex; flex-direction: column; font-size: 14.5px; font-weight: 500">
-<a href="{{page:operations/deployment.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Deployment</a>
-<a href="{{page:operations/running-multiple-replicas.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Running multiple replicas</a>
-<a href="{{page:operations/backup-and-restore.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Backup and restore</a>
+<h2 style="font-weight: 600; font-size: 21px; color: #1B4332">Set up</h2>
+<p style="margin-top: 4px; font-size: 14.5px; color: #5C6878">From nothing to your first lamp.</p>
+<div style="margin-top: 12px; display: flex; flex-direction: column; font-size: 15px; font-weight: 500">
+<a href="{{page:guide/what-you-need.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">What you need</a>
+<a href="{{page:guide/install-docker.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Install with Docker</a>
+<a href="{{page:guide/install-kubernetes.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Install on Kubernetes</a>
+<a href="{{page:guide/first-steps.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">First steps</a>
 </div>
 </section>
 
 <section style="background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 12px; padding: 22px 24px">
-<p style="font-size: 13px; color: #5C6878">How do the parts fit together?</p>
-<h3 style="margin-top: 2px; font-weight: 600; font-size: 21px; color: #1B4332">Architecture</h3>
-<div style="margin-top: 10px; display: flex; flex-direction: column; font-size: 14.5px; font-weight: 500">
-<a href="{{page:architecture/device-model.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Device model</a>
-<a href="{{page:architecture/cluster.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Cluster</a>
-<a href="{{page:architecture/constraints.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Constraints</a>
+<h2 style="font-weight: 600; font-size: 21px; color: #1B4332">Use</h2>
+<p style="margin-top: 4px; font-size: 14.5px; color: #5C6878">What you do with it every day.</p>
+<div style="margin-top: 12px; display: flex; flex-direction: column; font-size: 15px; font-weight: 500">
+<a href="{{page:guide/devices-and-rooms.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Devices and rooms</a>
+<a href="{{page:guide/automations.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Automations</a>
+<a href="{{page:guide/scenes-and-helpers.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Scenes and helpers</a>
+<a href="{{page:guide/dashboards.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Dashboards</a>
+<a href="{{page:guide/energy.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Energy</a>
+<a href="{{page:guide/cameras.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Cameras</a>
 </div>
 </section>
 
 <section style="background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 12px; padding: 22px 24px">
-<p style="font-size: 13px; color: #5C6878">What can I connect?</p>
-<h3 style="margin-top: 2px; font-weight: 600; font-size: 21px; color: #1B4332">Plugins</h3>
-<div style="margin-top: 10px; display: flex; flex-direction: column; font-size: 14.5px; font-weight: 500">
-<a href="{{page:reference/integrations.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Integrations</a>
-<a href="{{page:reference/plugin-installs.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Installing plugins</a>
-<a href="{{page:operations/matter-bridge.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Matter bridge</a>
+<h2 style="font-weight: 600; font-size: 21px; color: #1B4332">Share</h2>
+<p style="margin-top: 4px; font-size: 14.5px; color: #5C6878">For everybody at home.</p>
+<div style="margin-top: 12px; display: flex; flex-direction: column; font-size: 15px; font-weight: 500">
+<a href="{{page:guide/people-and-access.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">People and access</a>
+<a href="{{page:guide/phone-app.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Phone app</a>
+<a href="{{page:guide/apple-google-alexa.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Apple Home, Google Home and Alexa</a>
 </div>
 </section>
 
 <section style="background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 12px; padding: 22px 24px">
-<p style="font-size: 13px; color: #5C6878">How does one component work?</p>
-<h3 style="margin-top: 2px; font-weight: 600; font-size: 21px; color: #1B4332">Reference</h3>
-<div style="margin-top: 10px; display: flex; flex-direction: column; font-size: 14.5px; font-weight: 500">
-<a href="{{page:reference/devices.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Devices</a>
-<a href="{{page:reference/automation-and-workflows.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Automation and workflows</a>
-<a href="{{page:reference/expressions.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Expressions</a>
+<h2 style="font-weight: 600; font-size: 21px; color: #1B4332">Look after</h2>
+<p style="margin-top: 4px; font-size: 14.5px; color: #5C6878">So that it stays reliable.</p>
+<div style="margin-top: 12px; display: flex; flex-direction: column; font-size: 15px; font-weight: 500">
+<a href="{{page:guide/plugins.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Plugins</a>
+<a href="{{page:guide/remote-access.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Reach it from your phone</a>
+<a href="{{page:guide/updating.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Updating</a>
+<a href="{{page:guide/backup.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Backup</a>
+<a href="{{page:guide/security.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Security</a>
+<a href="{{page:guide/several-machines.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Several machines</a>
 </div>
 </section>
 
 <section style="background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 12px; padding: 22px 24px">
-<p style="font-size: 13px; color: #5C6878">How do I write and publish a plugin?</p>
-<h3 style="margin-top: 2px; font-weight: 600; font-size: 21px; color: #1B4332">Development</h3>
-<div style="margin-top: 10px; display: flex; flex-direction: column; font-size: 14.5px; font-weight: 500">
-<a href="{{page:development/plugin-contribution-kit.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Contribution kit</a>
-<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Plugin development CLI</a>
-<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Plugin test kit</a>
+<h2 style="font-weight: 600; font-size: 21px; color: #1B4332">Get help</h2>
+<p style="margin-top: 4px; font-size: 14.5px; color: #5C6878">When something does not work.</p>
+<div style="margin-top: 12px; display: flex; flex-direction: column; font-size: 15px; font-weight: 500">
+<a href="{{page:guide/troubleshooting.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Troubleshooting</a>
+<a href="{{page:guide/faq.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Questions and answers</a>
+<a href="{{page:guide/words.md}}" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Words used in Reeve</a>
+<a href="https://github.com/reeve-iot/reeve/discussions" style="padding: 7px 0; border-top: 1px solid #E7DFD1">Ask in the discussions</a>
 </div>
 </section>
-
-<section style="background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 12px; padding: 22px 24px">
-<p style="font-size: 13px; color: #5C6878">What is the security posture?</p>
-<h3 style="margin-top: 2px; font-weight: 600; font-size: 21px; color: #1B4332">Security</h3>
-<div style="margin-top: 10px; display: flex; flex-direction: column; font-size: 14.5px; font-weight: 500">
-<a href="{{page:architecture/security/authorization.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Authorization</a>
-<a href="{{page:architecture/security/plugin-trust.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Plugin trust</a>
-<a href="{{page:architecture/security/known-limitations.md}}" style="padding: 6px 0; border-top: 1px solid #E7DFD1">Known limitations</a>
 </div>
-</section>
-
-</div>
-
-<section style="margin-top: 48px; background: #1B4332; border-radius: 12px; padding: 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 40px">
-<div style="flex: 1 1 380px; min-width: 0">
-<h2 style="font-weight: 600; font-size: 24px; color: #F8F4ED">The source is the other half of the documentation.</h2>
-<p style="margin-top: 8px; font-size: 15px; color: rgba(248,244,237,0.84)">Report a problem, read the changelog, or start from the example plugin.</p>
-</div>
-<div style="display: flex; flex-wrap: wrap; gap: 12px">
-<a href="https://github.com/reeve-iot/reeve/issues" style="display: inline-flex; align-items: center; min-height: 46px; padding: 0 20px; background: #C9A267; border-radius: 8px; color: #143329; font-size: 14.5px; font-weight: 600">Open an issue</a>
-<a href="{{page:../CHANGELOG.md}}" style="display: inline-flex; align-items: center; min-height: 46px; padding: 0 20px; border: 1.5px solid rgba(248,244,237,0.45); border-radius: 8px; color: #F8F4ED; font-size: 14.5px; font-weight: 600">Full changelog</a>
-<a href="https://github.com/reeve-iot/reeve-sdk/tree/main/templates/Reeve.PluginTemplate" style="display: inline-flex; align-items: center; min-height: 46px; padding: 0 20px; border: 1.5px solid rgba(248,244,237,0.45); border-radius: 8px; color: #F8F4ED; font-size: 14.5px; font-weight: 600">Example plugin</a>
-</div>
-</section>
+<p style="margin-top: 32px; font-size: 15.5px">Do you need every setting, or do you want to write a plugin? That is in the <a href="{{page:technical.md}}" style="font-weight: 600; text-decoration: underline; text-underline-offset: 3px">technical docs</a>.</p>
