@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Helm chart settings · Reeve technical docs</title>
-<meta name="description" content="The settings of the Reeve Helm chart that need an explanation beyond the value&#x27;s name. The install steps are in the chart README, and every value with its default is in the Helm chart values reference">
+<meta name="description" content="This page explains the settings of the Reeve Helm chart that need more than the value&#x27;s name. The install steps are in the chart README, and every value with its default is in the Helm chart values re">
 <link rel="canonical" href="https://reeve-iot.dev/docs/operations/helm-values/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,9 +166,9 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="helm-chart-settings">Helm chart settings</h1>
-<p>The settings of the Reeve Helm chart that need an explanation beyond the value's name. The install steps are in the
-<a href="https://github.com/reeve-iot/reeve/blob/main/deploy/helm/reeve/README.md">chart README</a>, and every value with its default is in the
-<a href="../configuration/#helm-chart-values">Helm chart values</a> reference.</p>
+<p>This page explains the settings of the Reeve Helm chart that need more than the value's name. The install steps are in
+the <a href="https://github.com/reeve-iot/reeve/blob/main/deploy/helm/reeve/README.md">chart README</a>, and every value with its default is in the <a href="../configuration/#helm-chart-values">Helm chart
+values</a> reference.</p>
 <p>The chart sets <code>REPLICA_ID</code> from each pod name at every replica count. The
 backend refuses to start without one. Entries you add under <code>backend.extraEnv</code> must not assign duplicate ids, because
 the list of running replicas and the ownership of exclusive work use the id of each live replica.</p>
@@ -410,9 +410,9 @@ the UI, or <code>workloads.kubernetes.clusterRole.enabled: true</code> so Reeve 
   defaultStorageClassName: longhorn
 </code></pre>
 <h2 id="mqtt-integrations">MQTT integrations</h2>
-<p>The chart deploys no MQTT broker and the backend needs none. An MQTT integration (Zigbee2MQTT, Home Assistant
-discovery, Frigate events and the like) connects to the broker named in its plugin instance's configuration. Any
-MQTT 3.1.1 or 5 broker works. Under a <a href="../deployment/#network-policy">network policy</a> of your own, the backend pods
+<p>An MQTT integration (Zigbee2MQTT, Home Assistant discovery, Frigate events and the like) connects to the broker named in
+its plugin instance's configuration. Any MQTT 3.1.1 or 5 broker works, so keep the one you run: the chart deploys none,
+and the backend itself needs none. Under a <a href="../deployment/#network-policy">network policy</a> of your own, the backend pods
 need egress to the broker's port.</p>
 <h2 id="ingress">Ingress</h2>
 <p>The chart renders two Ingress objects. The first carries <code>/</code> and <code>/api</code> with these annotations of ingress-nginx:</p>
@@ -629,21 +629,20 @@ workload that should see the new list (on the Manual provider, render the artifa
 Kubernetes, Docker and the Loki sink are not covered; see <a href="../../architecture/security/network-egress/#tls-trust-for-a-private-ca">Network
 egress</a>.</p>
 <h2 id="oidc">OIDC</h2>
-<p>The chart has no <code>oidc</code> values for providers. Identity providers (authority, client ID, scopes, role claim and client
-secret) are configured through the administration UI or API and stored in the database. A deployment can instead
-declare them as the <code>Managed:Oidc</code>
-<a href="../managed-configuration/">managed configuration</a> through <code>managed.files</code> or
-<code>managed.existingConfigMap</code>. A client secret is then the <code>ClientSecret</code>, <code>ClientSecret_FILE</code> or <code>ClientSecret_REF</code> of
-a declared provider, and a file or reference is resolved when the backend starts.</p>
+<p>Identity providers (authority, client ID, scopes, role claim and client secret) are configured through the
+administration UI or API and stored in the database, so the chart has no <code>oidc</code> values for them. A deployment can
+instead declare them as the <code>Managed:Oidc</code> <a href="../managed-configuration/">managed configuration</a> through <code>managed.files</code> or
+<code>managed.existingConfigMap</code>. A client secret is then the <code>ClientSecret</code>, <code>ClientSecret_FILE</code> or <code>ClientSecret_REF</code> of a
+declared provider, and a file or reference is resolved when the backend starts.</p>
 <p><code>authentication.oidc.callbackBaseUrl</code> is the public address of the frontend (the callback is built from it), and
 <code>authentication.oidc.allowInsecureMetadata</code> and <code>allowPrivateMetadata</code> relax the checks on provider metadata
 addresses. Both default to <code>false</code>.</p>
 <h2 id="workload-settings">Workload settings</h2>
-<p>The chart has no workload-settings values. The deployment declares the provider entries and the selection as the
-<code>Managed:WorkloadProviders</code> and <code>Managed:WorkloadOrchestrator</code>
-<a href="../workloads-configuration/#managed-workload-settings">managed configuration</a> through <code>managed.files</code> or
-<code>managed.existingConfigMap</code>. They apply only when every backend replica declares the same content. Without these
-sections the settings stay the administration panel's.</p>
+<p>Workload settings are made in the administration panel, and the chart has no values for them. To keep them in your
+deployment instead, declare the provider entries and the selection as the <code>Managed:WorkloadProviders</code> and
+<code>Managed:WorkloadOrchestrator</code> <a href="../workloads-configuration/#managed-workload-settings">managed configuration</a> through
+<code>managed.files</code> or <code>managed.existingConfigMap</code>. They apply only when every backend replica declares the same content.
+Without these sections the settings stay the administration panel's.</p>
 <pre><code class="language-yaml">managed:
   files:
     workloads.json:
@@ -692,8 +691,8 @@ cluster's CA bundle (<code>ca.crt</code>, from the <code>kube-root-ca.crt</code>
 <h2 id="scaling">Scaling</h2>
 <pre><code class="language-yaml">replicaCount: 3
 </code></pre>
-<p>The chart renders no HorizontalPodAutoscaler: you scale by changing <code>replicaCount</code>. Rate limits
-count per replica, so N replicas allow up to N times as many tries.</p>
+<p>You scale by changing <code>replicaCount</code>; the chart renders no HorizontalPodAutoscaler. Rate limits count per replica, so N
+replicas allow up to N times as many tries.</p>
 <p><code>replicaCount</code> controls the backend and is also the frontend default. Set <code>frontend.replicaCount</code> to scale the
 stateless frontend independently. The pods of each prefer different nodes (a preferred hostname anti-affinity):
 <code>affinity</code> replaces that rule for the backend pods and <code>frontend.affinity</code> for the frontend pods, and <code>{}</code> disables it.</p>
@@ -723,11 +722,11 @@ single replica gets one too, and a drain of its node then waits until you delete
     requests: { cpu: 100m, memory: 128Mi }
 </code></pre>
 <h2 id="plugin-pools">Plugin pools</h2>
-<p>The chart runs no plugin pool. Reeve deploys each pool as an application of the type <code>plugin-pool</code> from Extensions &gt;
-Plugins &gt; Pools, through the workload provider, which on Kubernetes needs <code>workloads.kubernetes.enabled</code> (<a href="#workload-settings">workload
-settings</a>). Reeve generates the pool's token and hands it to the pool's pod, so no token is in your
-values. The pool runs the image <code>ghcr.io/reeve-iot/reeve-plugin-pool</code> at the running Reeve version; the setting
-<code>Workloads:ProductImages:Components:plugin-pool</code> (<code>Ref</code>, <code>Tag</code>, <code>Digest</code>, see <a href="../workloads-configuration/">workloads
+<p>Reeve deploys each plugin pool itself, not the chart: a pool is an application of the type <code>plugin-pool</code>, deployed from
+Extensions &gt; Plugins &gt; Pools through the workload provider, which on Kubernetes needs <code>workloads.kubernetes.enabled</code>
+(<a href="#workload-settings">workload settings</a>). Reeve generates the pool's token and hands it to the pool's pod, so no token
+is in your values. The pool runs the image <code>ghcr.io/reeve-iot/reeve-plugin-pool</code> at the running Reeve version; the
+setting <code>Workloads:ProductImages:Components:plugin-pool</code> (<code>Ref</code>, <code>Tag</code>, <code>Digest</code>, see <a href="../workloads-configuration/">workloads
 configuration</a>) names another, for instance through <code>backend.extraEnv</code>. <a href="../plugin-pools/">Plugin
 pools</a> describes the pool's settings, its token and its updates.</p>
 <p>Each pod of a pool is one replica of it and listens on three ports: 11111, which the replicas of the pool use to talk to each other, 30000, the gateway port, which the backend connects to, and 8081 for its health endpoint (<a href="../plugin-pools/#the-pools-health-endpoint">the health endpoint</a>), which the <code>plugin-pool</code> application sets and exposes. Only the first two carry cluster traffic. Neither is a chart value, and the chart renders no Service and no NetworkPolicy for them. Every backend pod has to reach the gateway port of each pool pod, and the pods of one pool each other's two ports (<a href="../plugin-pools/#the-pools-ports">the pool's ports</a>, <a href="../deployment/#network-policy">network policy</a>). The pools' clusters are stored in the schema <code>cluster</code> of the application database, or of the database that <code>postgresql.clusterStore.database</code> names (<a href="#the-cluster-store">the cluster store</a>).</p>
@@ -757,19 +756,22 @@ dial. The proxy listens on <code>0.0.0.0</code> only, so a cluster whose pod add
 as the primary family) advertises a pod address the proxy does not answer on, and a plugin that needs the network
 through the proxy cannot reach it there.</p>
 <h2 id="plugin-files">Plugin files</h2>
-<p>No plugin ships in the image. Installed plugins live in the cluster's object storage, and the database records what is
-installed, so the chart has no volume for them. A backend pod unpacks what it needs of a plugin below <code>/tmp</code>. A replica
-that finds no usable copy in object storage downloads the plugin from its source again, and an unreachable source never
-blocks the boot (<a href="../../reference/plugin-installs/#where-an-installed-artifact-lives">where an installed artifact
+<p>Installed plugins live in the cluster's object storage, and the database records what is installed, so they need no
+volume in the chart. The image ships without any. A backend pod unpacks what it needs of a plugin below <code>/tmp</code>. A
+replica that finds no usable copy in object storage downloads the plugin from its source again, and an unreachable
+source never blocks the boot (<a href="../../reference/plugin-installs/#where-an-installed-artifact-lives">where an installed artifact
 lives</a>).</p>
 <h2 id="database-migration">Database migration</h2>
 <p>The backend migrates the database when it starts. The first pod applies the migrations under a database lock, and the
-others wait for the lock and find nothing left to do. A pod that has waited 2 minutes goes on without the lock, so set
-<code>replicaCount: 1</code> for an upgrade whose migration takes longer. A migration that fails ends the process with a message
-in the log of that pod, and Kubernetes starts it again:</p>
+others wait until the lock is free, however long that takes, and find nothing left to do. A waiting pod logs
+<code>Another replica holds the start lock</code> every 30 seconds. You can keep your <code>replicaCount</code> for a long migration; what has
+to cover it is the <code>startupProbe</code>, about 30 minutes by default, for the pod that migrates and for those that wait. A
+migration that fails ends the process with a message in the log of that pod, and Kubernetes starts it again:</p>
 <pre><code class="language-bash">kubectl logs -l app.kubernetes.io/instance=&lt;release&gt;,app.kubernetes.io/component=backend --prefix --tail=200
 </code></pre>
-<p>With <code>backend.strategy: Recreate</code> no pod of the old build is running by then.</p>
+<p>With <code>backend.strategy: Recreate</code> no pod of the old build is running by then. If another replica is still alive when a pod
+has to migrate, the pod waits up to 2 minutes for it to stop, then refuses to start and names it
+(<a href="../upgrading/#how-start-up-enforces-it">how start-up enforces it</a>).</p>
 <h2 id="health-checks">Health checks</h2>
 <ul>
 <li>The liveness probe (<code>/health/live</code>) checks that the pod is alive.</li>

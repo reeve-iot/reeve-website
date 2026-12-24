@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plugin trust: what to install, and from whom · Reeve technical docs</title>
-<meta name="description" content="Installing a plugin is a trust decision. This page states exactly what that decision buys you, and what it does not. How plugins are built, distributed and loaded is in plugins.">
+<meta name="description" content="Installing a plugin is a trust decision, like installing any other program on your server. This page helps you make it: how a plugin runs and what it can reach, what a signature proves, and what you a">
 <link rel="canonical" href="https://reeve-iot.dev/docs/architecture/security/plugin-trust/">
 <link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Plugin trust</a>
 <a href="../secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,8 +166,9 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../../">guide</a>.</p>
 <article class="doc">
 <h1 id="plugin-trust-what-to-install-and-from-whom">Plugin trust: what to install, and from whom</h1>
-<p>Installing a plugin is a trust decision. This page states exactly what that decision buys you, and
-what it does not. How plugins are built, distributed and loaded is in <a href="../../plugins/">plugins</a>.</p>
+<p>Installing a plugin is a trust decision, like installing any other program on your server. This page helps you make it:
+how a plugin runs and what it can reach, what a signature proves, and what you agree to when you grant a permission.
+How plugins are built, distributed and loaded is in <a href="../../plugins/">plugins</a>.</p>
 <h2 id="how-a-plugin-runs">How a plugin runs</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -183,7 +184,7 @@ what it does not. How plugins are built, distributed and loaded is in <a href=".
 </tr>
 <tr>
 <td>Isolation</td>
-<td><strong>None.</strong> A <a href="../../plugins/#the-connection-of-a-pool">pool</a> has the user, files and network its operator gives its container, none of which the backend decides (the image's default user is <code>app</code>); load contexts are for reload, not containment. A native plugin has a process of its own, which <a href="#what-separates-a-native-plugin">separates it from its neighbours</a> and does not contain it. What a pool shares with the backend is <a href="#what-a-plugin-of-the-default-pool-shares-with-the-backend">stated below</a></td>
+<td>The <a href="../../plugins/#the-connection-of-a-pool">pool</a> is a container apart from the backend, with the user, files and network its operator gives it, none of which the backend decides (the image's default user is <code>app</code>). <strong>Inside the pool a plugin is not contained</strong>: load contexts are for reload, not containment. A native plugin has a process of its own, which <a href="#what-separates-a-native-plugin">separates it from its neighbours</a> and does not contain it. What a pool shares with the backend is <a href="#what-a-plugin-of-the-default-pool-shares-with-the-backend">stated below</a></td>
 </tr>
 <tr>
 <td>Capabilities</td>
@@ -222,13 +223,14 @@ neither the pool's files nor those of another plugin. On a kernel without Landlo
 included, and the pool logs a Warning.</li>
 <li>It has a memory limit of its own.</li>
 </ul>
-<p>What it does not have:</p>
+<p>What to know when you rely on this separation:</p>
 <ul>
-<li><strong>A limit on the network.</strong> Nothing enforces which hosts and ports it reaches with its own sockets, the same as for a
-.NET plugin. The granted hosts bind only requests through the egress proxy.</li>
-<li><strong>A user of its own.</strong> It has the pool's user id.</li>
-<li><strong>Protection from a .NET plugin of the same pool.</strong> A .NET plugin runs in the pool process, which starts and serves
-the native ones, and can do to them whatever the pool can.</li>
+<li><strong>Its network is open.</strong> Nothing enforces which hosts and ports it reaches with its own sockets, the same as for a
+.NET plugin. The granted hosts bind only requests through the egress proxy. A network policy or an egress firewall
+around the pool sets a limit.</li>
+<li><strong>It shares the pool's user id.</strong></li>
+<li><strong>A .NET plugin of the same pool has power over it.</strong> A .NET plugin runs in the pool process, which starts and serves
+the native ones, and can do to them whatever the pool can. Give a native plugin a pool of its own if that matters.</li>
 </ul>
 <p>This limits accidents and makes a hostile plugin's work harder. It does not make an untrusted publisher safe: install a
 native plugin under the same rule as any other.</p>
@@ -302,10 +304,10 @@ when it may have left the pool: the new token restarts the pool's workload with 
 old holder is refused at the cluster endpoints. See <a href="../../../operations/plugin-pools/#the-token-and-its-rotation">plugin
 pools</a>.</p>
 <h2 id="what-the-backend-takes-on-trust-from-a-pool">What the backend takes on trust from a pool</h2>
-<p>A pool speaks a private envelope protocol to the backend over grain calls, as a peer on the network. Its token admits a process the operator
-started from the backend's image, and a .NET plugin in a pool can do everything a pool process can do over the same grains,
-so the backend bounds what it can and names what it cannot. What the backend takes on trust from a pool that was
-admitted:</p>
+<p>A pool speaks a private envelope protocol to the backend over grain calls, as a peer on the network. Its token admits a
+process the operator started from the backend's image, and a .NET plugin in a pool can do everything a pool process can
+do over the same grains, so the backend sets a bound wherever it can, and this section names the rest. What the backend
+takes on trust from a pool that was admitted:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -394,9 +396,8 @@ carries a files digest and the path of the entry within the build. A pool has no
 the backend serves it the files of a build only through the two calls in the table above, and the pool loads its own
 fetched copy. The pool checks each fetched file against the size and the SHA-256 of the list the same backend sent, and
 checks the copy again before a load, which detects a damaged transfer or a copy that changed on the pool's disk, not a
-backend that names another build. The architecture of a pool is in
-<a href="../../plugins/#the-connection-of-a-pool">plugins</a>, and the copies a pool keeps are in
-<a href="../known-limitations/#a-plugin-is-not-contained">known limitations</a>.</p>
+backend that names another build. The architecture of a pool is in <a href="../../plugins/#the-connection-of-a-pool">plugins</a>,
+and the copies a pool keeps are in <a href="../known-limitations/#a-plugin-is-trusted-code">security boundaries</a>.</p>
 <h2 id="signing">Signing</h2>
 <p>Releases are signed with ML-DSA-65 (FIPS 204, verified through the platform's <code>MLDsa</code>): a build over the digest of its file listing, a single file over its SHA-256,
 each together with the digest of the manifest (<a href="../../../reference/plugin-distribution/#signing">the exact payloads</a>). Verification runs <strong>before</strong> the
@@ -447,11 +448,10 @@ repository fails verification. The digest an index names for an OCI artefact pro
 the bytes are the ones the index meant; it says nothing about who built them, so it never stands in for a
 signature.</p>
 <p>The catalogue's verified badge is computed from <code>Plugins:VerifiedPublicKeys</code> and the built-in official publisher key,
-and only for an installation whose signature verified. <strong>A plugin author cannot
-set it from the manifest</strong>, and there is no author-declared quality tier or certification programme: a
-self-declared tier signals nothing, and provenance is the only trust signal. Signatures are not forced on
-every plugin, because the project runs no key infrastructure for third-party authors; the update-review path
-handles a takeover instead.</p>
+and only for an installation whose signature verified. <strong>A plugin author cannot set it from the manifest</strong>, and there
+is no author-declared quality tier: provenance is the only trust signal. Signing is the author's choice. For an
+unsigned plugin, the update review shows you when the identity behind a release has changed, and waits for your
+decision.</p>
 <p>A signed plugin still has the full power of the pool process once loaded. A signature tells you <em>who</em> built the
 artefact, not what it does.</p>
 <h2 id="permissions-and-the-install-gate">Permissions and the install gate</h2>
@@ -480,13 +480,13 @@ must contain every required code. Updating one applies a <em>transition</em> rul
 currently-granted required code is refused. Grants narrowed while a permission was still advisory stay
 editable instead of being permanently trapped.</p>
 <h2 id="privileged-workloads">Privileged workloads</h2>
-<p>Some plugins ship a container workload alongside the half that runs in a pool. Whether an update escalates
-privilege is computed <strong>server-side</strong>, by comparing the recorded consented profile against a profile
-derived from the release manifest and the resubmitted parameters
-(<a href="../../constraints/#the-server-decides-whether-a-privileged-update-needs-fresh-consent">constraint</a>). The browser cannot manufacture
-coverage: a parameter reaching a wider posture widens the candidate, which is the side tested for
-containment. Privileged fields are disclosed verbatim at consent rather than blocked by a deny-list, which
-would be both circumventable and paternalistic.</p>
+<p>Some plugins ship a container workload alongside the half that runs in a pool. Whether an update escalates privilege is
+computed <strong>server-side</strong>, by comparing the recorded consented profile against a profile derived from the release
+manifest and the resubmitted parameters
+(<a href="../../constraints/#the-server-decides-whether-a-privileged-update-needs-fresh-consent">constraint</a>). The browser
+cannot manufacture coverage: a parameter reaching a wider posture widens the candidate, which is the side tested for
+containment. Privileged fields are disclosed verbatim at consent, so you see exactly what you approve. There is no
+deny-list behind it, because one would be easy to get around.</p>
 <p>Coverage by a prior install is the only way to skip a fresh acknowledgement. The evaluation fails
 closed on a fresh install, a missing recorded profile, an added workload, or any derivation error, and
 it writes its own audit action when coverage is used.</p>
@@ -494,11 +494,11 @@ it writes its own audit action when coverage is used.</p>
 <a href="../authorization/#paired-codes-and-administrator-only-codes">authorization</a>). Minting or revealing a live
 workload credential needs it too, and is checked before any instance is resolved. A workload's parameter
 reads use a default-deny mask: a value is returned only when the manifest positively proves it non-secret.</p>
-<p><strong>Operator caveat: the workload image digest is deliberately not a consent axis.</strong> A new build of an
-already-consented privileged plugin's workload auto-applies with no consent signal. The change is
-visible afterwards in the informational note and the audit trail, but nothing withholds it. Consent does not
-record which exact bytes were approved, because a digest axis would demand a manual acknowledgement for every
-release of every privileged plugin.</p>
+<p><strong>Consent covers the profile of a workload and not its image digest</strong>, so approve a privileged workload only from a
+publisher you trust with later releases too. A new build of an already-consented privileged plugin's workload
+auto-applies with no consent signal. The change is visible afterwards in the informational note and the audit trail,
+but nothing withholds it. Consent does not record which exact bytes were approved, because a digest axis would demand a
+manual acknowledgement for every release of every privileged plugin.</p>
 <h2 id="the-docker-socket">The Docker socket</h2>
 <p>The Docker workload provider drives the host's Docker daemon through its socket. The overlay
 <code>docker-compose.docker-workloads.yml</code>, which <code>setup.sh</code> turns on, mounts it together with the socket's group
@@ -553,8 +553,8 @@ so it would admit them for any caller.</p>
 </table></div>
 <h2 id="operator-checklist">Operator checklist</h2>
 <ol>
-<li><strong>Know the publisher.</strong> This is the whole control. Would you run their other
-software on this host?</li>
+<li><strong>Know the publisher.</strong> Install their plugin only if you would run their other software on this host too. This is the
+control that counts, and the steps below only support it.</li>
 <li><strong>Turn on signature enforcement</strong> once your trusted key list reflects the publishers you actually
 use.</li>
 <li><strong>Pin a key on a repository</strong> you want narrowed, and remember the pin is exclusive.</li>

@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -480,7 +480,7 @@ deploy the media plane in Integrations, Media Plane.</p>
 <thead>
 <tr>
 <th>Setting</th>
-<th>Now</th>
+<th>Where it comes from</th>
 </tr>
 </thead>
 <tbody>
@@ -595,9 +595,9 @@ gets back an origin naming <code>/api/stream.mp4</code> and <code>/api/frame.jpe
 stop together.</p>
 <p>The remux reads anonymously and its source carries no credential. The plane authenticates RTSP against the same
 account as its control API, and go2rtc keeps every registered source verbatim in a stream table its API serves back,
-so giving the remux the plane's password would publish it. The plane instead has one anonymous reader limited to
-<code>127.0.0.1/32</code> and to <code>read</code>, which only a process in its own container can be, and the entrypoint starts go2rtc with
-the password removed from its environment.</p>
+so a source that named the plane's password would show it there. The plane instead has one anonymous reader limited to
+<code>127.0.0.1/32</code> and to <code>read</code>, which only a process in its own container can be. go2rtc holds the password only to guard
+its own API, and <code>/api/config</code>, which would return it, is not among the routes it serves.</p>
 <h3 id="passing-through-or-re-encoding">Passing through or re-encoding</h3>
 <p>Before registering a camera on the remux, the backend reads the plane's runtime path endpoint (<code>v3/paths/get/&lt;path&gt;</code>,
 whose <code>tracks2</code> carries codec, profile and resolution). The configuration endpoint cannot answer this, because a path
@@ -633,9 +633,10 @@ and the backend reads the stream table back instead of trusting the status code.
 and the backend registers one per camera when a viewer asks.</li>
 <li>Seeding <code>streams</code> as an empty flow mapping breaks its YAML writer, and every write then fails with
 <code>yaml: line N: did not find expected key</code>. The configuration carries no such key.</li>
-<li>It enforces <code>api.username</code> and <code>api.password</code> for callers outside loopback, but the plane configures none and the
-backend has no setting for one, and its API dials any address a caller names. Reachability is the whole of its
-access control (<a href="../../architecture/security/known-limitations/#the-remux-api-takes-no-credential">known limitations</a>).</li>
+<li>It asks callers outside loopback for <code>api.username</code> and <code>api.password</code>, and loopback callers too once
+<code>api.local_auth</code> is on. The entrypoint sets all three, so every caller presents the plane's account. The API dials any
+address an authenticated caller names, so keep its port on the provider's own network as well
+(<a href="#access-and-topology">access and topology</a>).</li>
 </ul>
 <p>A deleted camera leaves its remux stream behind. The plane path sweep does not reach the remux's table. The leftover
 entry has an idle producer that dials nothing and is cleared by a restart, because the configuration lives in a

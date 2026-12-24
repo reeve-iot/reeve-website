@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Media plane · Reeve technical docs</title>
-<meta name="description" content="An optional shared media server that every camera publishes into and every viewer reads from, so a browser needs one reachable port instead of a route to each camera&#x27;s workload. It is a Reeve applicat">
+<meta name="description" content="The media plane is an optional media server that all cameras share: they publish into it and every viewer reads from it, so a browser needs one reachable port instead of a route to each camera&#x27;s workl">
 <link rel="canonical" href="https://reeve-iot.dev/docs/operations/media-plane/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,12 +166,12 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="media-plane">Media plane</h1>
-<p>An optional shared media server that every camera publishes into and every viewer reads from, so a browser needs one
-reachable port instead of a route to each camera's workload. It is a Reeve <a href="../../architecture/applications/">application</a>
-of the type <code>media-plane</code>: Reeve deploys it through its workload provider, generates its credentials and finds it on
-its own. Until it is deployed, every camera keeps the transport its plugin gives it, and an installation that never
-deploys it is unaffected by everything below. Only a plugin that declares a plane ingest for a camera is routed
-through it.</p>
+<p>The media plane is an optional media server that all cameras share: they publish into it and every viewer reads from it,
+so a browser needs one reachable port instead of a route to each camera's workload. It is a Reeve
+<a href="../../architecture/applications/">application</a> of the type <code>media-plane</code>: Reeve deploys it through its workload
+provider, generates its credentials and finds it on its own.</p>
+<p>Cameras play without it too, over the transport their plugin gives them. Once the plane is deployed, the cameras whose
+plugin declares a plane ingest go through it, and the others stay as they are.</p>
 <p>How the plane works inside, and every parameter, port and backend setting in one place, is in
 <a href="../../reference/media-plane/">the media plane reference</a>.</p>
 <h2 id="what-it-runs">What it runs</h2>
@@ -184,8 +184,8 @@ in-memory scratch directories, <code>/tmp</code> and <code>/config</code>. Its h
 <code>container</code>). It requests 100m CPU and 128 MiB and is limited to 2 CPUs and 1 GiB. The image of a deployed plane is
 the <code>media-plane</code> product image of the running Reeve version; pin it by digest as described in
 <a href="../workloads-configuration/#settings">workloads configuration</a>.</p>
-<p>The plane is a single workload with one replica. Sessions live in the server's memory, so a second instance would hold
-half the cameras, and an installation deploys at most one plane.</p>
+<p>An installation runs one plane, which serves all its cameras. It is a single workload with one replica, so every
+session is held in the memory of one server.</p>
 <h2 id="deploying-it">Deploying it</h2>
 <p>The page is <strong>Integrations, Media Plane, Overview</strong> (<code>/app/admin/media-plane</code>), which <code>cameras.media.view</code> opens; the
 deployment card is shown only to a user with <code>integrations.manage</code>, and anyone else reads there whether the plane is
@@ -273,7 +273,7 @@ provider's own network.</p>
 <h2 id="publishing-the-media-port">Publishing the media port</h2>
 <p><strong>The number viewers reach must be 8189.</strong> MediaMTX announces its own port to viewers. A port that something rewrites
 on the way answers the signalling normally, announces candidates and then carries nothing, with no error on either
-side. Nothing in Reeve can see a router that maps 8189 to another number outside.</p>
+side. Check the forward on your router yourself, because Reeve cannot see a rule that maps 8189 to another number.</p>
 <p>The reserved parameter <code>network.externalService</code> publishes it:</p>
 <div class="table-wrap"><table>
 <thead>
@@ -358,13 +358,13 @@ the preflight report the degradation.</li>
 load balancer's or the host's; <code>publicHost</code> is the name from outside, worth setting only once the media port is
 forwarded. Both are announced when both are set, the viewer picks the one it can reach, and a name is resolved per
 session, so a dynamic DNS name follows the address.</p>
-<p><strong>Both empty with no STUN server is a working server nobody can connect to.</strong> The plane then announces only its own
-interfaces' addresses, inside Kubernetes the pod's and on Docker the container's, and every negotiation ends on the
-browser's ICE deadline. STUN gives viewers outside the home an address but none on the local network, so <code>lanHost</code>
-stays in every setup.</p>
+<p><strong>Set <code>lanHost</code> in every setup.</strong> With both hosts empty and no STUN server, the plane announces only its own
+interfaces' addresses, inside Kubernetes the pod's and on Docker the container's, which viewers normally cannot reach,
+and every negotiation ends on the browser's ICE deadline. STUN gives viewers outside the home an address but none on the
+local network.</p>
 <p>Changing an announced address restarts the plane and ends every session on it.</p>
 <h2 id="viewers-outside-the-home">Viewers outside the home</h2>
-<p>Three setups are supported. An installation that configures none of them serves viewers on the local network only.</p>
+<p>Viewers on the local network need none of this. To reach viewers outside the home, choose one of three setups.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -497,7 +497,8 @@ core. <code>encoder</code> <code>vaapi</code> (Intel and AMD) asks for the GPU, 
 nothing for it and report the fallback (<code>feature-degraded:privileges.deviceResources</code>). On Kubernetes the cluster needs
 that vendor's device plugin; without it the pod stays <code>Pending</code> because no node offers the resource.</p>
 <p>On Docker, when the node inventory has not seen the device, the preflight warns and the plane runs without the render
-group: encodes then fall back to software. NVIDIA (<code>--gpus</code>) is not supported.</p>
+group: encodes then fall back to software. Hardware encoding is for Intel and AMD GPUs. Reeve does not pass an NVIDIA
+card through (<code>--gpus</code>), so keep <code>encoder</code> at <code>none</code> there.</p>
 <p>With <code>vaapi</code>, the plane uses the device named in <code>gpu</code>, or else the first <code>/dev/dri/renderD*</code> in the container. With no
 render device at all, or with a <code>gpu</code> that is not a character device in the container, it starts with software
 encoding and logs <code>media-plane: MEDIA_PLANE_ENCODER is vaapi but … so the remux encodes in software</code>: give it the
@@ -507,9 +508,9 @@ encoders the remux could actually reach.</p>
 <p>Reeve generates the plane's password and the backend-ingest secret at the first deployment and keeps them in its
 database (integration setting <code>mediaPlane/credentials</code>), protected by ASP.NET Data Protection with the purpose
 <code>Reeve.MediaPlane.Credentials.v1</code>. The plane's account is <code>reeve</code>; Reeve hands its password to the container as a
-provisioned credential, the variable <code>MTX_AUTHINTERNALUSERS_0_PASS</code>, and the remux process does not get it. Nothing is
-supplied by the operator, and no setting of the backend names them. Back up the Data Protection key ring with the
-database (<a href="../backup-and-restore/">backup and restore</a>).</p>
+provisioned credential, the variable <code>MTX_AUTHINTERNALUSERS_0_PASS</code>. The same account and password guard the remux's
+API. Nothing is supplied by the operator, and no setting of the backend names them. Back up the Data Protection key ring
+with the database (<a href="../backup-and-restore/">backup and restore</a>).</p>
 <p>Removing the application with its data forgets both, and a new deployment gets new ones. A removal that keeps the data
 keeps them.</p>
 <p>If this installation's Data Protection keys cannot read them, for example after restoring the database without its key
@@ -531,7 +532,7 @@ nothing is reading it, so a viewer already watching keeps their stream to its en
 <h2 id="backend-settings">Backend settings</h2>
 <p><code>Cameras:MediaPlane</code> keeps only what belongs to a backend replica rather than to the plane: the viewer STUN list, the
 replica's own ingest address and three tuning values. They are listed in
-<a href="../../reference/media-plane/#backend-settings">the reference</a>, together with the settings the backend now refuses at
+<a href="../../reference/media-plane/#backend-settings">the reference</a>, together with the settings the backend refuses at
 start. Every one of them is read at start, so changing one is a backend restart. That costs the sessions in flight and
 nothing else: a viewer reconnects and the camera's path is registered again on its next negotiation.</p>
 <h2 id="troubleshooting">Troubleshooting</h2>
@@ -570,7 +571,7 @@ nothing else: a viewer reconnects and the camera's path is registered again on i
 <td>Correct the parameter it names, or deploy the plane from Reeve</td>
 </tr>
 <tr>
-<td>The plane's container keeps restarting and logs <code>one of MediaMTX and go2rtc ended</code></td>
+<td>The plane's container keeps restarting and logs <code>media-plane: MediaMTX ended (status N), so the plane stops.</code> or the same for go2rtc</td>
 <td>One of the two processes stopped, so the plane stopped with it</td>
 <td>Read the lines before it in the workload's log for the process's own reason</td>
 </tr>

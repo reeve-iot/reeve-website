@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Expressions · Reeve technical docs</title>
-<meta name="description" content="A small infix language available on workflow block input ports. It replaces the three-block &quot;fetch, compare, branch&quot; chain and is not a scripting language. It is small enough to audit by hand and has ">
+<meta name="description" content="Expressions let you write a calculation or a comparison straight into the input of a workflow block, where you would otherwise chain three blocks to fetch, compare and branch. The language is a small ">
 <link rel="canonical" href="https://reeve-iot.dev/docs/reference/expressions/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,10 +166,10 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="expressions">Expressions</h1>
-<p>A small infix language available on workflow block input ports. It replaces the three-block &quot;fetch, compare,
-branch&quot; chain and is not a scripting language. It is small enough to audit by hand and has no reflection or eval
-surface. The language is closed: there is no hook to register a function, and an unknown name is refused when the
-expression is typed.</p>
+<p>Expressions let you write a calculation or a comparison straight into the input of a workflow block, where you would
+otherwise chain three blocks to fetch, compare and branch. The language is a small infix one, small enough to audit by
+hand, with no reflection or eval surface. It is also closed: there is no hook to register a function, and an unknown name
+is refused when the expression is typed.</p>
 <h2 id="the-expr-opt-in">The <code>expr:</code> opt-in</h2>
 <p>The engine inspects every resolved input value after config merge and upstream binding. A string starting with the
 literal prefix <code>expr:</code> has the prefix stripped and the remainder evaluated. Anything else is left untouched,
@@ -280,7 +280,7 @@ calls and variable resolution.</p>
 <tr>
 <td><code>helper</code></td>
 <td><code>${helper.&lt;name&gt;}</code> or <code>${helper.&lt;device&gt;.&lt;helper&gt;}</code></td>
-<td>Resolves live against <a href="../helpers/">helpers</a>. One segment names a helper attached to no device; two name a helper of the live (not retired) device with that friendly name. A path that matches no helper, or more than one, is refused when the expression is checked and reads as absent in a run. Boolean answers as <code>Boolean</code>, Number as <code>Number</code>, Counter as <code>Int</code>, and DateTime as <code>Int</code>, its whole Unix seconds (the term of <code>${now.epoch}</code>); an expression-derived helper answers the result type it declared (required at create, declared once, never changed), and one that declares none is refused.</td>
+<td>Resolves live against <a href="../helpers/">helpers</a>. One segment names a helper attached to no device; two name a helper of the live (not retired) device with that friendly name. A path that matches no helper, or more than one, is refused when the expression is checked and reads as absent in a run. Boolean answers as <code>Boolean</code>, Number as <code>Number</code>, Counter as <code>Int</code>, and DateTime as <code>Int</code>, its whole Unix seconds (the term of <code>${now.epoch}</code>); an expression-derived helper answers the result type it declared (required at create, changed only through a <a href="../helpers/#type-change">type change</a>), and one that declares none is refused.</td>
 </tr>
 </tbody>
 </table></div>
@@ -421,13 +421,12 @@ did not resolve, <code>overflow</code>, <code>division-by-zero</code>, <code>nar
 takes over. There is no lenient mode in which such a failure reads as null.</p>
 <h2 id="deferred-evaluation">Deferred evaluation</h2>
 <p>Expression inputs are pre-evaluated before a block runs. The exception is the wait-for-expression block, which needs
-the literal string so the resumption service can re-run it on every helper-change event or poll tick while the run is
-suspended.</p>
+the literal string so that it can be evaluated again at each poll tick while the run is suspended.</p>
 <p>A block factory opts an input out of pre-evaluation through its raw-expression input set, which is empty by default. A
 block that stores the expression and re-evaluates it later under its own scheduler must declare its raw-expression
 input names. A block that only consumes an evaluated result needs to do nothing.</p>
 <h2 id="preview-endpoint">Preview endpoint</h2>
-<p><code>POST /api/expressions/preview</code> takes <code>{ &quot;expression&quot;: &quot;expr:1 + 1&quot;, &quot;contextScope&quot;: &quot;global&quot; }</code> and answers <code>{ &quot;ok&quot;: true, &quot;value&quot;: 2, &quot;type&quot;: &quot;Number&quot;, &quot;error&quot;: null, &quot;elapsedMicroseconds&quot;: 312 }</code>. A failure returns <code>ok: false</code> with
+<p><code>POST /api/expressions/preview</code> takes <code>{ &quot;expression&quot;: &quot;expr:1 + 1&quot;, &quot;contextScope&quot;: &quot;global&quot; }</code> and answers <code>{ &quot;ok&quot;: true, &quot;value&quot;: 2, &quot;type&quot;: &quot;Int&quot;, &quot;error&quot;: null, &quot;elapsedMicroseconds&quot;: 312 }</code>. A failure returns <code>ok: false</code> with
 <code>error: { message, position, suggestion, ruleId }</code>; a syntax error, a depth or node-count breach among them, answers <code>200</code>
 this way. A request the endpoint cannot take answers <code>400</code> before anything is parsed: a missing or malformed body, no
 expression, an expression over 4096 characters, a body that names <code>contextScope</code> more than once, or a context scope

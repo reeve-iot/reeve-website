@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -169,7 +169,7 @@ GitHub
 <p>How to move a Reeve installation to another release and back. This page holds the rules that apply to every upgrade. What a particular release changes, and any step it needs, is in <a href="../../changelog/">the changelog</a>. Read the entries of every release between the running build and the target before you start.</p>
 <p>One rule covers every upgrade: <strong>stop all replicas, then start the new image.</strong> A release without a migration may also replace the replicas one at a time. Going back over a migration is a restore of the backup.</p>
 <h2 id="version-compatibility">Version compatibility</h2>
-<p>Every backend assembly reports one host version, set in <code>backend/Directory.Build.props</code>. It is the host's capability and contract line: the number a widget's <code>minBackendVersion</code> is checked against. It is not a marketing version. A plugin's floor is not checked against it: a plugin names the Reeve SDK it was built on, and the backend also reports the SDK it provides (<code>sdkVersion</code> in the system status), see <a href="#plugin-compatibility">plugin compatibility</a>.</p>
+<p>Every backend assembly reports one host version, set in <code>backend/Directory.Build.props</code>. It is the number a widget's <code>minBackendVersion</code> is checked against. A plugin's floor is not checked against it: a plugin names the Reeve SDK it was built on, and the backend also reports the SDK it provides (<code>sdkVersion</code> in the system status), see <a href="#plugin-compatibility">plugin compatibility</a>.</p>
 <ul>
 <li>A release build reports its tag (<code>1.0.0</code>). A build from another commit reports the version in <code>backend/Directory.Build.props</code> with build metadata after a <code>+</code>. The compatibility check drops the metadata, so such a build of <code>1.0.0</code> meets a floor of <code>1.0.0</code>.</li>
 <li>A stable image reports a release version. A release-candidate image reports its <code>-rc.N</code> version, and a prerelease label sorts below the equal release, so a release candidate of <code>1.1.0</code> does not meet a floor of <code>1.1.0</code>.</li>
@@ -177,7 +177,7 @@ GitHub
 </ul>
 <h3 id="which-releases-need-every-replica-stopped">Which releases need every replica stopped</h3>
 <p>A release with a database migration does, and its <a href="../../changelog/">changelog</a> entry says so. A release without one may roll: the replicas are replaced one at a time, and two builds serve side by side over one database until the last old one is gone. When you are not sure, stop all replicas; that is always right.</p>
-<p>If you get it wrong, the start is the guard. A build that has to migrate does not start while another replica runs (<a href="#how-start-up-enforces-it">how start-up enforces it</a>), and nothing has been migrated by then. System status and <code>/version</code> show which build a replica runs.</p>
+<p>The start checks this for you. A build that has to migrate does not start while another replica runs (<a href="#how-start-up-enforces-it">how start-up enforces it</a>), and nothing has been migrated by then. System status and <code>/version</code> show which build a replica runs.</p>
 <h2 id="before-you-start">Before you start</h2>
 <ul>
 <li>Take a database backup and verify it, together with the Data Protection key ring (<a href="../backup-and-restore/#restoring">backup and restore</a>). Going back over a migration is a restore, and some releases encrypt data irreversibly on their first start.</li>
@@ -197,6 +197,9 @@ its manifest, which a release built on the SDK has). One that lacks it stays ins
 <code>declaration_missing</code>, and an auto-update offers no release that was synced without one
 (<a href="../troubleshooting/#a-plugin-type-the-backend-refuses">troubleshooting</a>). An auto-update that follows patch
 releases takes no release of a higher minor, so a plugin whose release raises the minor is updated by hand.</li>
+<li>Choose a time when nobody relies on the baby monitor. While Reeve is stopped, no alarm reaches any phone, and the
+upgrade to 1.6.0 also loses an alarm that is open at that moment (<a href="#the-baby-monitor-during-the-upgrade">the baby monitor during the
+upgrade</a>).</li>
 <li>Check that the fleet is healthy: every replica is listed on the Cluster tab and answers.</li>
 <li>Confirm someone holds <code>workloads.approve</code>, so a workload that asks for consent can be approved.</li>
 <li>Read the changelog of every release in between, for a prerequisite or a behaviour that differs while two builds run side by side.</li>
@@ -360,8 +363,8 @@ pool's own log, in the workload's log of the UI, and not in the backend's.</li>
 with exit code 5; deleting a pool refuses first (a pool that holds types, a pool that is busy), then revokes the
 token, marks its replicas as gone, withdraws the connections of every backend replica, deletes the list of the pool's
 replicas, purges the stored state, tears the workload down and removes the row (<a href="../plugin-pools/">plugin pools</a>).</li>
-<li>The accepted limits of the pool model, such as a list of running replicas that stands still while the backend is away,
-are in <a href="../../architecture/security/known-limitations/#pool-replicas">known limitations</a>.</li>
+<li>How a pool behaves in rare cases, such as a list of running replicas that stands still while the backend is away, is
+described in <a href="../../architecture/security/known-limitations/#pool-replicas">pool replicas</a>.</li>
 </ul>
 <h3 id="plugin-pools-are-reeve-applications">Plugin pools are Reeve applications</h3>
 <p>A pool is an <a href="../plugin-pools/">application</a> of the type <code>plugin-pool</code> that Reeve deploys through its workload provider,
@@ -786,6 +789,19 @@ import.</li>
 <li><strong>A plugin whose block uses <code>ISubCanvasExecutor</code> is refused</strong> at load with <code>preflight_host_type_missing</code>, which names
 the type. Update the plugin.</li>
 </ul>
+<h3 id="the-baby-monitor-during-the-upgrade">The baby monitor during the upgrade</h3>
+<p>A baby-monitor alarm that is open when you upgrade to 1.6.0 is lost: the new release starts without it and rings only for
+new sound or motion. While every replica is stopped, nobody watches the room and no phone rings for it.</p>
+<ol>
+<li>Upgrade while nobody relies on the baby monitor. If a child is asleep, check on them yourself from the moment you stop
+Reeve until step 3 has worked.</li>
+<li>If you use the Frigate events plugin, update it right after the backend, to a release that reports <code>camera.listening</code>.
+That release needs the new backend, so it cannot be installed earlier. Until it runs, a profile with sound classes
+shows that nobody listens.</li>
+<li>On each phone, open the baby monitor, see that the room is being watched, and press <strong>Test alarm</strong>. Rely on the monitor
+again once the phone has rung. The test checks the way to the phone, so look also that the room shows no camera or
+listening problem.</li>
+</ol>
 <h3 id="workflows-that-call-a-workflow-with-its-own-run-policy">Workflows that call a workflow with its own run policy</h3>
 <p>A workflow that calls one, through a <code>SubWorkflow</code> block, that has its own execution timeout or a retry policy of more
 than one attempt does not start: the start is refused with <code>subworkflow-callee-run-policy</code>. The alert
@@ -955,7 +971,7 @@ pools</a>).</p>
 <li><a href="../backup-and-restore/#restoring">Restore the backup taken before the upgrade</a>. What was written since is lost.</li>
 <li>Start the old build.</li>
 </ol>
-<p>Without a migration between the two releases, start the old image; nothing has to be restored. Going forward to a release with the fix is preferred over both.</p>
+<p>Without a migration between the two releases, start the old image; nothing has to be restored. When a release with the fix is out, going forward to it is better than either.</p>
 <h2 id="plugin-compatibility">Plugin compatibility</h2>
 <p>A plugin manifest declares the minimum SDK it needs. A plugin with no floor, or one built for another SDK major, is refused in both modes. <code>Repositories:CompatibilityEnforcement</code> defaults to <code>Enforce</code>: a plugin whose floor is above the SDK this backend provides is not loaded, and the refusal is audited, naming the SDK floor and the SDK this backend provides. <code>Warn</code> loads only that case (<code>sdk_too_old</code>) anyway. The check runs at install, at reload and at cold start. A reload judges its target before it stops the instance, so a reload the check refuses leaves the running instance running and answers 409 with the reason.</p>
 <p>At install, under <code>Enforce</code>, an install refuses with <code>sdk_too_old</code>, <code>sdk_major_mismatch</code>, <code>sdk_floor_missing</code>, <code>target_framework_unsupported</code> or <code>runtime_identifier_unsupported</code> before anything is written: no artifact is fetched, no version pin moves, and the running instance keeps serving its version. Under <code>Warn</code> the install proceeds. What an install answers when this backend cannot offer the version it installed is in <a href="../../architecture/plugins/#an-install-reports-why-its-version-is-not-offered">the table of an install's outcome</a>.</p>
@@ -1029,7 +1045,7 @@ end.</p>
 <li>Probe <code>/health/live</code> and <code>/health/ready</code>. Both must answer healthy.</li>
 </ol>
 <p>The script exits 0 on success, 64 on a usage error, 65 when <code>helm</code> or <code>kubectl</code> is missing, no cluster is reachable or the release history cannot be read (in both modes), and 67 when <code>helm rollback</code> fails. A rollback changes the image and nothing in the database.</p>
-<p><strong>It does not revert the schema.</strong> There are no downgrade shims, and no <code>Down</code> migration runs. An older build does not start on a database a newer one has migrated, so a rollback over a migration also needs the backup (<a href="#going-back-to-an-older-version">going back to an older version</a>).</p>
+<p><strong>It does not revert the schema.</strong> No <code>Down</code> migration runs. An older build does not start on a database a newer one has migrated, so a rollback over a migration also needs the backup (<a href="#going-back-to-an-older-version">going back to an older version</a>).</p>
 <p><strong>It does not clean up workloads.</strong> The workloads the orchestrator manages keep running whatever the backend does, so a binary-only rollback leaves them in place. If you remove the orchestrator altogether, nothing reconciles or revokes them, no chart owns them, and they keep the host access they were granted. To clean up:</p>
 <ol>
 <li>Inventory them by the installation label, never by a reconstructed name.</li>
@@ -1037,7 +1053,7 @@ end.</p>
 <li>Audit the nodes that ran privileged workloads.</li>
 </ol>
 <p><strong>Workload settings.</strong> They live in <code>integration.workload_settings</code>, and the pause lives in <code>core.runtime_settings</code>. They can also be declared as <code>Managed:WorkloadProviders</code> and <code>Managed:WorkloadOrchestrator</code> (<a href="../workloads-configuration/#managed-workload-settings">workload settings (managed)</a>). While either feature is managed, nobody can change the workload settings in the panel, the pause included. To go back to the panel, restart the replicas without the sections; the settings stay as declared.</p>
-<h2 id="changes-that-cost-the-operator-something">Changes that cost the operator something</h2>
+<h2 id="changes-to-plan-for">Changes to plan for</h2>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -1056,7 +1072,7 @@ end.</p>
 </tr>
 <tr>
 <td>Losing the bridge's fabric volume</td>
-<td>The same, and there is no other recovery path</td>
+<td>The same, unless you have a backup of the volume. There is no other way to recover it</td>
 </tr>
 <tr>
 <td>Deleting a plugin instance</td>

@@ -103,7 +103,7 @@ GitHub
 <a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -277,11 +277,11 @@ devices, settings and health show up in the home.</p>
 <em>sees and configures</em>. A plugin that needs no out-of-process code has no adapter; a plugin installed
 but never configured is not yet an integration.</p>
 </blockquote>
-<p><strong>Plugin type</strong> — the identity a plugin declares. Permission grants are keyed to it, and peer calls
-address it. <strong>Plugin instance</strong> — one configured, running copy of a type; the unit of settings, health,
-issues, views, sidecars and tokens. <strong>Dispatch check</strong> — the test a replica applies before handing a running plugin instance to a
-request or to background work: the replica must be eligible for work, and the instance must run in the pool its type is
-assigned to. A refusal reads as &quot;not running&quot;.</p>
+<p><strong>Plugin type</strong> — the identity a plugin declares. Permission grants are keyed to it, and peer calls address it. <strong>Plugin
+instance</strong> — one configured, running copy of a type; the unit of settings, health, issues, views, sidecars and tokens.</p>
+<p><strong>Dispatch check</strong> — the test a replica applies before handing a running plugin instance to a request or to background
+work: the replica must be eligible for work, and the instance must run in the pool its type is assigned to. A refusal
+reads as &quot;not running&quot;.</p>
 <p><strong>Manifest</strong> — the plugin's declaration: entry file (an assembly or an executable), requested permissions and hosts,
 compatibility range, optional signature, discovery matchers, configuration schema, and any workload
 deployment section.</p>
@@ -317,11 +317,11 @@ no capability by name.</p>
 client agree on. The host stores it encrypted for the life of the flow and never logs it.</p>
 <p><strong>Imported Thread network</strong> — a Thread network the Matter integration did not get from its own parameters
 but read from a hub with a built-in border router, stored protected in the plugin's storage. It carries its
-origin and import date, and the operator's configured Thread source wins over it.
-<strong>Sharing code</strong> — the short-lived numeric code a hub shows under &quot;Share Thread network credentials&quot;
+origin and import date, and the operator's configured Thread source wins over it.</p>
+<p><strong>Sharing code</strong> — the short-lived numeric code a hub shows under &quot;Share Thread network credentials&quot;
 (Thread 1.4 ePSKc). It lets Reeve read the hub's Thread network once; each entry uses one of its ten
-attempts, and the code is single-use.
-<strong>Active Timestamp</strong> — the version stamp of a Thread active dataset. The Thread status shows it for each border
+attempts, and the code is single-use.</p>
+<p><strong>Active Timestamp</strong> — the version stamp of a Thread active dataset. The Thread status shows it for each border
 router.</p>
 <h2 id="automation">Automation</h2>
 <p><strong>Workflow</strong> — a versioned, typed node graph executed by topological sort. The unit of authoring,
@@ -340,9 +340,8 @@ restart.</p>
 paused at a wait block, survivable across restart.</p>
 <p><strong>Concurrency mode</strong> — how repeated fires of one workflow interact: single, restart, queued or
 parallel, with an overflow behaviour for the excess.</p>
-<p><strong>Scene</strong> — a stored set of canonical device actions applied as one unit, with its own access control.
-No graph, no branching, no state, no conditions. Application is partial by design: undispatchable
-actions are reported as skipped rather than aborting the rest.</p>
+<p><strong>Scene</strong> — a stored set of canonical device actions applied as one unit, with its own access control. No graph, no
+branching, no state, no conditions. It applies every action it can, and reports the ones it could not send as skipped.</p>
 <p><strong>Blueprint</strong> — a checksummed, repository-distributed workflow <em>template</em> with typed install-time
 inputs, substituted once at install to generate a real workflow. A <strong>blueprint installation</strong> is the
 record binding those inputs to concrete entities; it owns the generated workflow and can enter a
@@ -358,7 +357,7 @@ expressions, immutable in slug and type after creation, and its writes ride the 
 synthetic events — which is what lets ordinary state-change triggers fire on them.</p>
 <blockquote>
 <p>Reach for a helper when automations need to remember something between runs — a mode, a threshold, a
-count — and inventing a fake device would be a lie.</p>
+count — and there is no real device behind it.</p>
 </blockquote>
 <h2 id="deployment">Deployment</h2>
 <p><strong>Workload</strong> — a unit of out-of-process code declared in a plugin's deployment manifest section and

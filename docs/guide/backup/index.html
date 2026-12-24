@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Backup and restore · Reeve guide</title>
-<meta name="description" content="Set up a nightly backup with the scripts that come with Reeve, and check that it works. It takes about ten minutes. Do it as soon as your home runs on Reeve.">
+<meta name="description" content="Reeve fits into the backup you already have. Its data is in a PostgreSQL database, and it comes with scripts that save the database to an ordinary file, check that file and restore it. Your usual tool">
 <link rel="canonical" href="https://reeve-iot.dev/docs/guide/backup/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -99,8 +99,10 @@ GitHub
 <p class="docs-crumb">Guide / Running Reeve</p>
 <article class="doc">
 <h1 id="backup-and-restore">Backup and restore</h1>
-<p>Set up a nightly backup with the scripts that come with Reeve, and check that it works. It takes about ten minutes. Do it
-as soon as your home runs on Reeve.</p>
+<p>Reeve fits into the backup you already have. Its data is in a PostgreSQL database, and it comes with scripts that save
+the database to an ordinary file, check that file and restore it. Your usual tool, such as restic or a NAS job, takes it
+from there.</p>
+<p>This page sets up a nightly backup and tests it, which takes about ten minutes. Do it as soon as your home runs on Reeve.</p>
 <h2 id="what-to-back-up">What to back up</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -133,8 +135,8 @@ as soon as your home runs on Reeve.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Zigbee2MQTT and your MQTT broker are programs of their own. Back up their folders too, or you will have to pair your
-Zigbee devices again.</p>
+<p>Zigbee2MQTT and your MQTT broker are programs of their own. Back up their folders too, so that you don't have to pair
+your Zigbee devices again.</p>
 <p>The database also holds the key that protects the passwords stored in it, for example the one for your MQTT broker. So
 whoever has the backup can read them. Keep it as safe as the passwords themselves.</p>
 <h2 id="back-up-with-docker">Back up with Docker</h2>
@@ -155,11 +157,11 @@ done
 <p>Open the list of scheduled jobs with <code>crontab -e</code> and add this line. Change the path if Reeve is somewhere else:</p>
 <pre><code class="language-text">0 3 * * * cd ~/reeve/deploy &amp;&amp; ./scripts/backup-db.sh &amp;&amp; find backups -name '*.sql.gz' -mtime +14 -delete
 </code></pre>
-<p>It makes a backup at three in the morning and deletes those older than two weeks. Let your usual tool, such as restic or
-a NAS job, copy the folder away afterwards.</p>
+<p>It makes a backup at three in the morning and deletes those older than two weeks. Let the tool that backs up your other
+things copy the folder to another machine afterwards.</p>
 <h2 id="test-it">Test it</h2>
-<p>Find out now whether the backup works, not on the day you need it. This command restores the file into a temporary
-database, looks inside and deletes it again. Your running Reeve is not touched:</p>
+<p>Try the backup once while everything is fine. This command restores the file into a temporary database, looks inside and
+deletes that database again. Your running Reeve is not touched:</p>
 <pre><code class="language-bash">./scripts/verify-backup.sh --input backups/reeve-20261223-030000.sql.gz
 </code></pre>
 <p>It should end with <strong>VERIFICATION PASSED</strong>. Do this once now, and then every month or so.</p>
@@ -211,8 +213,8 @@ people still sign in with their own. Passkeys work only under the same domain na
 restore</a> in the technical docs before you start the
 plugins that use them.</p>
 <h2 id="on-kubernetes">On Kubernetes</h2>
-<p>The scripts are for Docker. On Kubernetes, set up the backup yourself: back up the volume of the database with the tool
-you already use for the cluster, or run the database with
+<p>The scripts on this page are for Docker. On Kubernetes, add Reeve to the backup you have for the cluster: include the
+volume of the database in the tool you already use, or run the database with
 <a href="../../operations/deployment/#postgresql-with-a-standby-cloudnativepg">CloudNativePG</a>, which can make backups by itself.
 Save the secret <code>reeve-secrets</code> too.</p>
 <h2 id="next">Next</h2>

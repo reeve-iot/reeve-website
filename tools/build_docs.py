@@ -117,7 +117,7 @@ TECHNICAL_NAV = [
         ("architecture/security/network-egress.md", "Network egress"),
         ("architecture/security/plugin-trust.md", "Plugin trust"),
         ("architecture/security/secrets-and-audit.md", "Secrets and audit"),
-        ("architecture/security/known-limitations.md", "Known limitations"),
+        ("architecture/security/known-limitations.md", "Security boundaries"),
     ]),
     ("Reference", [
         ("reference/README.md", "Overview"),

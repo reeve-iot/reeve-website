@@ -103,7 +103,7 @@ GitHub
 <a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -327,6 +327,10 @@ to 14 seconds to start; the plane keeps starting the source after go2rtc gives u
 Holding the path open for the probe would keep the camera's encoder allocated all day for a check every 30 seconds. A plane
 camera that is really down is reported up to 16 seconds after the probe starts, and the viewer-facing snapshot still uses one
 attempt.</p>
+<h3 id="a-plugin-call-that-never-returns-keeps-that-cameras-picture-check-failing">A plugin call that never returns keeps that camera's picture check failing</h3>
+<p>The slot of a probe call belongs to the camera and the step, not to the loaded plugin, so a call that never returns keeps
+that camera's picture check failing until the backend restarts, even across a plugin reload. The phone shows it as a
+<code>no-picture</code> status, and rings once if it lasts five minutes. Restart the backend to clear it.</p>
 <h3 id="a-fault-is-raised-after-60-seconds-and-cleared-after-30-and-needs-positive-evidence-to-clear">A fault is raised after 60 seconds and cleared after 30, and needs positive evidence to clear</h3>
 <p>A signal is raised when it has read <code>Failing</code> for <code>HealthFailingSeconds</code> (60) and clears after <code>Ok</code> for half of
 that. A gap with no observation, or time moving backwards, ends both runs, while a raised signal stays raised across a
@@ -408,7 +412,7 @@ filter.</p>
 <p>Automation notifications. They use three fixed channels, because Android freezes a channel's importance at creation.
 Their intents use <code>AddFlags</code> (<code>SetFlags</code> would drop <code>NewTask</code>), their ids skip the baby monitor's reserved ids, and the
 counter restarts with the process.</p>
-<h2 id="gaps">Gaps</h2>
+<h2 id="when-a-replica-stops-or-is-lost">When a replica stops or is lost</h2>
 <ul>
 <li>The replica that holds the room stops in an orderly way: the next call starts the room elsewhere, usually within a second.</li>
 <li>The replica is lost: the cluster needs some seconds to notice, and sounds in that time are lost unless the detector repeats
@@ -417,11 +421,6 @@ them. A cry that goes on is heard again with the next <code>camera.listening</co
 <li>An alarm whose state was not stored before the loss is a new episode afterwards and rings again.</li>
 <li>While the database is away, a room that is running goes on and one that has to start cannot.</li>
 </ul>
-<h2 id="known-limitations">Known limitations</h2>
-<h3 id="a-plugin-call-that-never-returns-keeps-that-cameras-picture-check-failing">A plugin call that never returns keeps that camera's picture check failing</h3>
-<p>The slot of a probe call belongs to the camera and the step, not to the loaded plugin, so a call that never returns keeps
-that camera's picture check failing until the backend restarts, even across a plugin reload. The effect is a
-<code>no-picture</code> status, and one ring if it lasts five minutes.</p>
 </article>
 </main>
 </div>

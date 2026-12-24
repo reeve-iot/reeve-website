@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Devices · Reeve technical docs</title>
-<meta name="description" content="Reeve models a device as a canonical, strongly typed entity. Plugins do all vendor translation in both directions. Nothing in the host, the API or the frontend parses a vendor key or coerces a wire va">
+<meta name="description" content="Reeve models a device as a canonical, strongly typed entity, so a light looks and behaves like a light whoever made it. Plugins do all vendor translation in both directions. Nothing in the host, the A">
 <link rel="canonical" href="https://reeve-iot.dev/docs/reference/devices/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,7 +166,7 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="devices">Devices</h1>
-<p>Reeve models a device as a canonical, strongly typed entity. Plugins do all vendor translation in both directions. Nothing in the host, the API or the frontend parses a vendor key or coerces a wire value, and supporting a new vendor needs no change outside its plugin.</p>
+<p>Reeve models a device as a canonical, strongly typed entity, so a light looks and behaves like a light whoever made it. Plugins do all vendor translation in both directions. Nothing in the host, the API or the frontend parses a vendor key or coerces a wire value, and supporting a new vendor needs no change outside its plugin.</p>
 <p>This page covers the device model, the device API, the rules a driver follows, and the findings Reeve raises when a device changes under the things that refer to it. For the architecture behind it see <a href="../../architecture/device-model/">Device model</a>; for writing a driver see <a href="../../development/plugin-authoring/">Plugin authoring</a>.</p>
 <h2 id="the-two-addressable-layers">The two addressable layers</h2>
 <div class="table-wrap"><table>
@@ -635,7 +635,7 @@ GitHub
 <h3 id="matter-exposure-annotation">Matter exposure annotation</h3>
 <p>When a structural change alters the endpoints Reeve exposes to Matter for a device whose exposure is switched on, and the reporting source is the active one, the event records which endpoints were removed, re-identified, made read-only, made controllable again or added. The warning alert <code>device.exposure_changed</code> is raised when an endpoint was removed, re-identified or made read-only, because Google Home and Apple Home treat those as new or broken accessories, and you must re-add the device there. Failover, source removal and passthrough changes announce nothing.</p>
 <p>The endpoints follow the Matter bridge's mappers: a switch or outlet has one endpoint per declared channel, or a default endpoint 0 (never commandable) when it declares none; a scene controller has one button endpoint per declared channel; other types have a single endpoint. <code>Unknown</code> devices have none. An endpoint is commandable only while its capability and its channel both are.</p>
-<p>A re-home re-identifies every endpoint of the old device. A collapse into an exposed device raises the alert whenever exposed devices it replaced were retired, moved or lost their active source, and adds the &quot;re-add&quot; sentence. An unexposed device that receives the exposure appears as a new accessory. The annotation is an approximation for sensors and coordinators, whose endpoints depend on bridge configuration. A sensor that declares only capabilities the bridge ignores can raise a spurious alert.</p>
+<p>A re-home re-identifies every endpoint of the old device. A collapse into an exposed device raises the alert whenever exposed devices it replaced were retired, moved or lost their active source, and adds the &quot;re-add&quot; sentence. An unexposed device that receives the exposure appears as a new accessory. The annotation is an approximation for sensors and coordinators, whose endpoints depend on bridge configuration. A sensor that declares only capabilities the bridge ignores can raise the alert although nothing changed in the home apps.</p>
 <h3 id="re-discovery">Re-discovery</h3>
 <p><code>POST api/devices/sources/{sourceId}/rediscover</code> (<code>devices.manage</code>) asks the source's plugin to describe the device again and answers <code>202</code> with a job. <code>GET …/rediscover/{jobId}</code> (<code>devices.view</code>) reads it.</p>
 <div class="table-wrap"><table>

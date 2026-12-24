@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Questions and fixes · Reeve technical docs</title>
-<meta name="description" content="Common questions, and what to do about a specific error. Look for the text you see on the screen or in the log. The full tables for a running installation are in Troubleshooting; option names and defa">
+<meta name="description" content="Answers to common questions, and fixes for specific errors. To find an error, search this page for the text you see on the screen or in the log. The full tables for a running installation are in Troub">
 <link rel="canonical" href="https://reeve-iot.dev/docs/faq/">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,22 +166,25 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../">guide</a>.</p>
 <article class="doc">
 <h1 id="questions-and-fixes">Questions and fixes</h1>
-<p>Common questions, and what to do about a specific error. Look for the text you see on the screen or in the log. The full
-tables for a running installation are in <a href="../operations/troubleshooting/">Troubleshooting</a>; option names and defaults are
-in <a href="../operations/configuration/">Configuration</a>.</p>
+<p>Answers to common questions, and fixes for specific errors. To find an error, search this page for the text you see on
+the screen or in the log. The full tables for a running installation are in
+<a href="../operations/troubleshooting/">Troubleshooting</a>; option names and defaults are in
+<a href="../operations/configuration/">Configuration</a>.</p>
 <h2 id="running-reeve">Running Reeve</h2>
 <h3 id="what-does-readiness-tell-me-and-what-should-i-alert-on">What does readiness tell me, and what should I alert on?</h3>
-<p>Readiness says only that the replica has started and is not stopping. PostgreSQL and everything else that all replicas share are left out of it. Alert on
-<code>/health/details</code>; it answers in full only to an administrator's session or token. See
+<p>Readiness tells the balancer that the replica has started and is not stopping. PostgreSQL and everything else that all
+replicas share are left out of it, so a short database outage does not take every replica out of rotation at once. Alert
+on <code>/health/details</code>; it answers in full only to an administrator's session or token. See
 <a href="../operations/observability/">Observability</a>.</p>
 <h3 id="who-should-hold-workloadsapprove">Who should hold <code>workloads.approve</code>?</h3>
-<p>Only someone you would trust with root on the nodes. It approves privileged containers, device passthrough and host
-paths. In the same way, install a plugin only from a publisher you would trust to run any program on the
-host: nothing sandboxes a plugin, .NET or native, and network policy and an egress firewall are the only containment.</p>
+<p>Only someone you would trust with root on the nodes, because it approves privileged containers, device passthrough and
+host paths. Choose plugins with the same care, and install one only from a publisher you would trust to run any program
+on the host. A plugin, .NET or native, is trusted code and does not run in a sandbox: the only limits on it are the ones
+you set with a network policy and an egress firewall.</p>
 <h3 id="the-page-shows-a-network-error-right-after-a-restart-from-the-cluster-tab">The page shows a network error right after a restart from the Cluster tab</h3>
-<p>Cause: the restart succeeded. Stopping the host would close the socket that carries the <code>202</code> acknowledgement, so
-the host acknowledges first and stops a moment later; the page then loses its connection.</p>
-<p>Fix: nothing. Wait for the replica to come back and reload.</p>
+<p>The restart worked. Stopping the host would close the socket that carries the <code>202</code> acknowledgement, so the host
+acknowledges first and stops a moment later, and the page then loses its connection. Wait for the replica to come back
+and reload.</p>
 <h3 id="a-plugin-is-installed-but-not-offered">A plugin is installed but not offered</h3>
 <p>Cause: this backend refuses the installed version, for example because it needs a newer Reeve. The badge of the plugin's
 instances and the replica's log name the reason. Installing a plugin never needs a restart.</p>
@@ -194,8 +197,9 @@ outcome</a> and
 <p>The runtime image needs the <code>libgssapi-krb5-2</code> package, which <code>backend/docker/runtime-deps.sh</code> installs. When you build
 an image on another base, install it as well.</p>
 <h3 id="the-postgresql-18-container-will-not-initialise">The PostgreSQL 18 container will not initialise</h3>
-<p>PostgreSQL 18 refuses a data volume mounted directly at the data root. Mount the volume one level up, as the shipped
-Compose files do, and do not override <code>PGDATA</code>.</p>
+<p>PostgreSQL 18 refuses a data volume mounted directly at the data root. Keep the data in a subdirectory of the mount, as
+the shipped Compose file does: it mounts the volume at <code>/var/lib/postgresql/data</code> and sets
+<code>PGDATA=/var/lib/postgresql/data/pgdata</code>, so leave that setting as it is.</p>
 <h2 id="networks-proxies-and-sign-in">Networks, proxies and sign-in</h2>
 <h3 id="behind-a-reverse-proxy-oauth-redirects-fail-or-adapter-sessions-never-connect">Behind a reverse proxy, OAuth redirects fail or adapter sessions never connect</h3>
 <p>Cause: an OAuth callback is built from the externally visible URL; if Reeve does not know it, the redirect URI does
@@ -223,7 +227,7 @@ client; behind a CDN, let only the CDN's ranges reach the origin, or direct call
 and the recovery are in <a href="../operations/troubleshooting/#signing-in-permissions-and-network-access">Signing in, permissions and network access</a>.</p>
 <h3 id="android-passkeys-fail-their-origin-check-with-nothing-logged">Android passkeys fail their origin check, with nothing logged</h3>
 <p>Cause: <code>/.well-known/assetlinks.json</code> is answered <code>200</code> with <code>content-type: text/html</code> because the single-page
-application's fallback serves the path. That is worse than a 404, because status-only uptime checks pass; Google's
+application's fallback serves the path. An uptime check that looks at the status alone passes on it, while Google's
 verifier reports <code>ERROR_CODE_WRONG_CONTENT_TYPE</code>.</p>
 <p>Fix: serve the file as <code>application/json</code>, with no redirect. The path is fixed by the Digital Asset Links
 specification and has no sub-path form (<code>https://host/x</code> never verifies). A one-line check:</p>
@@ -234,9 +238,8 @@ and the asset-links file answer HTML too, so the chart refuses it at render time
 <code>subPath</code>, because a directory mount over <code>.well-known/</code> would hide the other files there. See
 <a href="../operations/deployment/">Deployment</a> for <code>deploy/scripts/verify-assetlinks.sh</code>.</p>
 <h3 id="passkey-enrolment-says-the-server-is-not-configured-or-answers-503">Passkey enrolment says the server is not configured, or answers 503</h3>
-<p>Cause: the enrolment endpoints answer 503 with a specific detail when WebAuthn is not configured on the deployment.
-That is a deployment fact, not a fault. An ingress with no healthy backend also answers 503, so the client decides by
-the detail and the status together.</p>
+<p>Cause: the enrolment endpoints answer 503 with a specific detail until WebAuthn is configured on the deployment. An
+ingress with no healthy backend also answers 503, so the client decides by the detail and the status together.</p>
 <p>Fix: configure WebAuthn (the relying-party identifier and origins) in the deployment. If the 503 carries no such
 detail, check the backend and ingress health.</p>
 <h2 id="plugins-and-workloads">Plugins and workloads</h2>
@@ -249,8 +252,8 @@ refusal for a protocol-floor raise means the update cannot keep its session and 
 <li>409: an install, update or uninstall of the plugin is running, or the install was closed while it ran. Wait until
 it ends, then retry.</li>
 </ul>
-<p>An unattended auto-update that escalates privileges is parked for an operator to approve, not failed. A parked
-version that needs a newer Reeve (a higher SDK floor) is skipped quietly, because approving cannot fix it.</p>
+<p>An unattended auto-update that escalates privileges is parked until an operator approves it. A parked version that
+needs a newer Reeve (a higher SDK floor) is skipped quietly, because an approval alone would not make it run.</p>
 <h3 id="uninstall-is-refused-because-workload-instances-did-not-reach-terminating">Uninstall is refused because workload instances did not reach Terminating</h3>
 <p>Cause: uninstall tears the workloads down and requires every row to reach <code>Terminating</code>; a row left in another state
 with its instance gone would be reconciled by nobody.</p>
@@ -313,10 +316,10 @@ The claim and its data stay on the cluster but cannot be chosen from Reeve.</p>
 while the provider is still unknown). Changing a node selector is a relocation, not an edit, so the edit form offers
 no field for it: use Relocate on a Kubernetes instance, plan first, then execute.</p>
 <h3 id="the-orphans-card-is-missing-or-shows-an-error">The Orphans card is missing or shows an error</h3>
-<p>The card renders nothing when no container is stranded. An error means the container runtime cannot be inspected
-(the Docker socket is unreachable); that is a state to fix, not a transient failure, and it is not retried
-automatically. Restore access to the socket on the host (on Compose, <code>docker-compose.docker-workloads.yml</code> and
-<code>DOCKER_GID</code>) and reload. Leave containers of another installation alone.</p>
+<p>The card belongs to the Docker provider and stays hidden while no container is stranded. An error means that Reeve
+cannot inspect the container runtime (the Docker socket is unreachable), so it cannot tell whether anything is stranded.
+Restore access to the socket on the host (on Compose, <code>docker-compose.docker-workloads.yml</code> and <code>DOCKER_GID</code>) and reload
+the page; the card does not retry by itself. Leave containers of another installation alone.</p>
 <h3 id="every-workload-call-fails-with-403-on-kubernetes">Every workload call fails with 403 on Kubernetes</h3>
 <p>Cause: workloads are enabled with <code>serviceAccount.create=false</code> and no <code>serviceAccount.name</code>, so the backend runs
 under the namespace's default account with no workload RBAC (the chart refuses to render that combination), or a
@@ -328,8 +331,9 @@ hand-edited Role lacks <code>patch</code> (every scan Job create then answers 40
 device types are hidden; unavailable devices stay visible. The household's per-device shown or hidden choice beats the
 category rule (hidden applies in Basic only). A new integration's devices are found in the Advanced device lists.</p>
 <h3 id="why-do-camera-tiles-show-no-picture">Why do camera tiles show no picture?</h3>
-<p>A snapshot dials the camera and wakes battery or cloud cameras, so tiles ask for nothing. The picture starts from the
-device drawer, or from a tap on the phone unless automatic previews are on. A camera with privacy on is never fetched.</p>
+<p>A snapshot dials the camera and wakes a battery or cloud one, so a tile waits until you ask for the picture. Open the
+device drawer, or tap for a preview on the phone, where you can also turn automatic previews on. A camera with privacy
+on is never fetched.</p>
 <h3 id="a-meter-shows-a-unit-warning">A meter shows a unit warning</h3>
 <p>Cause: the meter's unit is checked against the source property's unit and the utility type. <code>kWh</code> and <code>watt_hour</code>
 differ by a factor of 1000, and a convertible unit of the wrong quantity (such as <code>watt_hour</code> on water) would be summed
@@ -344,9 +348,9 @@ previous reading; a smaller fall counts no use and becomes the new baseline.</p>
 <h3 id="the-map-shows-grey-sheets-or-blank-tiles">The map shows grey sheets or blank tiles</h3>
 <p>Cause: the map measures its container once, when it mounts. A map inside a drawer that is still animating, a hidden
 tab, a collapsed section or a container that changes size later keeps its first size and shows grey bands or nothing.
-Tiles come from OpenStreetMap, so an installation without internet access shows blank tiles.</p>
-<p>Fix: the shared map component re-measures on container resize; use it for any new map. On an installation without
-internet access, accept blank tiles or provide a tile source.</p>
+Blank tiles can also mean that the browser cannot reach OpenStreetMap, where the tiles come from.</p>
+<p>Fix: the shared map component re-measures on container resize; use it for any new map. For the tiles, let the browser
+reach <code>tile.openstreetmap.org</code>.</p>
 <h2 id="cameras-and-media">Cameras and media</h2>
 <h3 id="a-camera-tile-stays-dark-under-a-network-policy">A camera tile stays dark under a network policy</h3>
 <p>Cause: a hop the camera path needs is not allowed by a network policy of your own. A denied hop reports no error anywhere: the camera registers and the
@@ -379,9 +383,10 @@ boot. Mapping gaps are reported, never fatal.</li>
 </ul>
 <h3 id="a-device-exposed-in-reeve-is-missing-in-google-home-apple-home-or-alexa">A device exposed in Reeve is missing in Google Home, Apple Home or Alexa</h3>
 <p>Cause: the device produced no Matter endpoint: its type is not mapped, its plan is empty, or the mapper produced an
-endpoint that matter.js rejects. The bridge logs it at warn and counts it in a gauge of exposed devices without an
-endpoint; a non-zero value is a defect worth reporting, unless the device is an appliance the bridge does not expose.
-Health, the endpoint gauge and the UI look healthy otherwise.</p>
+endpoint that matter.js rejects. The bridge logs it at warn and counts it in the gauge
+<code>matter_bridge_devices_without_endpoints</code>. Look at that one first, because readiness, the count of bridged endpoints and
+the Devices tab all look healthy in this case. When it is above zero and the device is not an appliance the bridge
+leaves out, please report it.</p>
 <p>Also check: a camera with no media plane is exposed as a snapshot camera; coordinators are exposed only when opted in;
 only washers, dryers and dishwashers among appliances are exposed (<code>bridge.appliance_class_not_bridged</code>); Google Home
 ignores room hints and asks you to place each device.</p>
@@ -390,7 +395,8 @@ ignores room hints and asks you to place each device.</p>
 <p>Cause: the system caches Device Controls titles indefinitely and the app can overwrite them only through a live
 subscription; Quick Settings tiles repaint only while active; launchers keep a widget's signed-out plate until
 something repaints it.</p>
-<p>Fix: it clears at the next listening window or sign-in. Taps and commands always re-check the signed-in user.</p>
+<p>Fix: it clears by itself at the next listening window or sign-in. Before you hand the phone to somebody else, look over
+its tiles, widgets and pinned shortcuts. Taps and commands always re-check the signed-in user.</p>
 <h3 id="the-camera-view-says-unavailable-on-a-plain-http-server-or-sign-in-through-the-browser-hangs">The camera view says unavailable on a plain-HTTP server, or sign-in through the browser hangs</h3>
 <p>Cause: the WebView drops a <code>Secure</code> cookie on HTTP, so the embedded preview is anonymous; the app sends <code>Secure</code> only
 for HTTPS. The system browser runs in its own task, so backing out of it may never deliver a callback.</p>
@@ -417,10 +423,9 @@ and keep the row.</p>
 without it every Credential Manager call answers unavailable. A device too old to serve passkeys reports the same.</p>
 <p>Fix: use a phone with Google Play services, or sign in with a password and second factor.</p>
 <h3 id="why-does-pairing-show-a-count-up-clock-and-four-steps-instead-of-a-percentage">Why does pairing show a count-up clock and four steps instead of a percentage?</h3>
-<p>The app makes no progress claim it cannot back: nothing reports a count of devices heard, and commissioning has no
-honest percentage. The spine shows the four steps, highlighting only the current one. The clock counts elapsed time
-against a &quot;usually 0:30&quot; mark and explains the delay after it. Digits sit in fixed-width cells so they do not jitter
-every second.</p>
+<p>Commissioning reports the step it is on and no percentage, so the app shows exactly that: four steps, with the current
+one highlighted. The clock counts elapsed time against a &quot;usually 0:30&quot; mark, and explains the delay once it passes that
+mark.</p>
 <h2 id="plugin-development">Plugin development</h2>
 <h3 id="plugin-restore-fails-with-nu1101-for-a-reeve-package">Plugin restore fails with NU1101 for a <code>Reeve.*</code> package</h3>
 <p>Cause: the plugin repository carries a <code>nuget.config</code> whose package-source mapping does not route the package to

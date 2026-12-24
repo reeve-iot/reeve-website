@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Known limitations · Reeve technical docs</title>
-<meta name="description" content="Residual risks the platform accepts, stated so an operator can decide what to do about them. Each entry says what happens, why it is accepted, what mitigates it, and what an operator should know. The ">
+<title>Security boundaries · Reeve technical docs</title>
+<meta name="description" content="Reeve signs people in, checks their rights on every request, encrypts the secrets it stores and guards the outbound requests of its core features. The rest belongs to your network, your platform and t">
 <link rel="canonical" href="https://reeve-iot.dev/docs/architecture/security/known-limitations/">
 <link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Known limitations</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -165,55 +165,68 @@ GitHub
 <p class="docs-crumb">Technical docs / Security</p>
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../../">guide</a>.</p>
 <article class="doc">
-<h1 id="known-limitations">Known limitations</h1>
-<p>Residual risks the platform accepts, stated so an operator can decide what to do about them. Each entry
-says what happens, why it is accepted, what mitigates it, and what an operator should know. The models
-these limitations sit in are described in <a href="../authentication/">authentication</a>,
-<a href="../authorization/">authorization</a>, <a href="../network-egress/">network egress</a>, <a href="../plugin-trust/">plugin trust</a>
-and <a href="../secrets-and-audit/">secrets and audit</a>.</p>
-<h2 id="code-that-runs-with-full-trust">Code that runs with full trust</h2>
-<h3 id="a-plugin-is-not-contained">A plugin is not contained</h3>
-<p>A plugin runs in a
-<a href="../../plugins/#the-connection-of-a-pool">pool</a>, a container of its own: a .NET plugin in the pool's process, a native
-plugin, which is a Linux program, in a process beside it. Reeve deploys the pool as an
-application through the workload provider, which runs it as the user and group 1654 with a read-only root file system,
-a disk scratch directory for its files and a memory scratch <code>/tmp</code>, on the provider's network (<a href="../../../operations/plugin-pools/#settings-of-the-pool">the pool's
-settings</a>). It has the network of its own container or pod and
-none of the backend's files, secrets, environment, loopback or ServiceAccount token (what a pool
-shares is <a href="../plugin-trust/#what-a-plugin-of-the-default-pool-shares-with-the-backend">stated in plugin trust</a>). The
-plugin can reach whatever its process can read or connect to, whatever its declared permissions say. The permission
-prompt is consent and an audit trail, not containment. Mitigation: install plugins only from publishers you would
-let run any program on the server, and pin or trust signing keys. See
-<a href="../plugin-trust/#how-a-plugin-runs">plugin trust</a>.</p>
-<p>A native plugin is separated from the pool and from other plugins by its process and, where the kernel has it, by
-Landlock. That is no containment either (<a href="../plugin-trust/#what-separates-a-native-plugin">what separates a native plugin</a>).
-Four gaps are accepted:</p>
+<h1 id="security-boundaries">Security boundaries</h1>
+<p>Reeve signs people in, checks their rights on every request, encrypts the secrets it stores and guards the outbound
+requests of its core features. The rest belongs to your network, your platform and the people you give rights to. This
+page draws that line entry by entry: what to do or how something works, and what to know before you rely on it. The
+models behind the entries are described in <a href="../authentication/">authentication</a>, <a href="../authorization/">authorization</a>,
+<a href="../network-egress/">network egress</a>, <a href="../plugin-trust/">plugin trust</a> and <a href="../secrets-and-audit/">secrets and audit</a>.</p>
+<h2 id="what-to-set-up-first">What to set up first</h2>
 <ul>
-<li><strong>Its network is not limited.</strong> It opens any port to any address the container reaches. The kernel's own means covers
-TCP ports only and no addresses, and a .NET plugin has no such limit either. Mitigation: a network policy or an egress
-firewall around the pool containers.</li>
-<li><strong>A kernel without Landlock separates no files.</strong> The plugin can then read the pool's files, its environment and token,
-and the files of other plugins. The pool starts it all the same and logs a Warning, because the plugin is trusted code either way.
-Before Linux 6.12 it can also signal the other processes of the pool, which the pool logs as well. Mitigation: run
-the pools on Linux 6.12 or later with Landlock on.</li>
-<li><strong>Its memory limit counts the data of one process.</strong> A process it starts has the same limit again, and shared memory and
-the files in its private directory below <code>/tmp</code> are not counted. All of it counts toward the pool's container. When
-that runs out, the kernel may end the whole container on Kubernetes, with every plugin of the replica. Mitigation: give
-a plugin that needs much memory a pool of its own.</li>
-<li><strong>Backend and pools need one architecture.</strong> The backend picks the build of a native plugin for the platform it runs on
-itself and does not ask the pool for its own. In a cluster of mixed nodes a pool on the other architecture gets a
-program it cannot start, and the instances fault with a text that says so. Mitigation: keep the backend and the pools on
-nodes of one architecture.</li>
+<li>Put HTTPS in front of Reeve, set the <a href="#set-the-trusted-networks-to-your-proxy">trusted networks</a> to your proxy, and
+let nothing reach the backend around it.</li>
+<li>Keep the database, the ports of the plugin pools and the <a href="#keep-the-remux-api-inside-your-network">remux API</a> inside
+your own network. On Kubernetes that takes a <a href="../../../operations/deployment/#network-policy">network policy</a> of
+yours. On a Docker host, keep containers you do not trust off Reeve's networks and close the ports with a host
+firewall.</li>
+<li><a href="#a-plugin-is-trusted-code">Install plugins</a> only from publishers you would let run any program on the server, and
+leave the <code>workflows.scripting</code> permission with administrators.</li>
+<li><a href="#choose-strong-bootstrap-secrets">Choose strong bootstrap secrets</a> before the first start, <a href="../secrets-and-audit/#wrapping-the-key-ring-with-an-external-kek">wrap the key
+ring</a> with a key kept outside the database, and
+guard backups like the secrets in them.</li>
+<li>Give every role and every <a href="#give-a-personal-access-token-a-narrow-scope">personal access token</a> only what it needs.</li>
 </ul>
-<p>A pool runs a plugin from its own copy of the build, which it fetches into
-<code>reeve-pool-files/{pool id}</code> in its disk scratch directory, mounted at <code>/var/lib/reeve</code>. Four limits follow
-(<a href="../../plugins/#the-pools-directory-for-plugin-files-and-its-fetch">the pool's directory</a>):</p>
+<h2 id="code-that-runs-with-full-trust">Code that runs with full trust</h2>
+<h3 id="a-plugin-is-trusted-code">A plugin is trusted code</h3>
+<p>Install plugins only from publishers you would let run any program on the server, and pin or trust their signing keys.
+A plugin can reach whatever its process can read or connect to, whatever its declared permissions say: the permission
+prompt is consent and an audit trail, not containment.</p>
+<p>A plugin runs in a <a href="../../plugins/#the-connection-of-a-pool">pool</a>, a container of its own: a .NET plugin in the pool's
+process, a native plugin, which is a Linux program, in a process beside it. Reeve deploys the pool as an application
+through the workload provider, which runs it as the user and group 1654 with a read-only root file system, a disk
+scratch directory for its files and a memory scratch <code>/tmp</code>, on the provider's network (<a href="../../../operations/plugin-pools/#settings-of-the-pool">the pool's
+settings</a>). It has the network of its own container or pod and
+none of the backend's files, secrets, environment, loopback or ServiceAccount token (what a pool shares is <a href="../plugin-trust/#what-a-plugin-of-the-default-pool-shares-with-the-backend">stated in
+plugin trust</a>). See <a href="../plugin-trust/#how-a-plugin-runs">how a plugin
+runs</a>.</p>
+<p>A native plugin is separated from the pool and from other plugins by its process and, where the kernel has it, by
+Landlock. This limits accidents and is no containment (<a href="../plugin-trust/#what-separates-a-native-plugin">what separates a native
+plugin</a>). Four things to arrange around it:</p>
 <ul>
-<li>The pool holds a copy of every build it has run until its process starts again, and it empties the directory only
-then. An uninstall, an update and a release leave what was fetched, so the files of an uninstalled type, and of
-every earlier version, stay on the pool's disk until the pool or the backend restarts, and the directory grows by
-one build per version the pool has run. Restart the pool to free the space and to remove the files of a type that must
-be gone.</li>
+<li><strong>Limit its network from outside.</strong> Put a network policy or an egress firewall around the pool containers. Without
+one, a native plugin opens any port to any address the container reaches, as a .NET plugin does: the kernel's own
+means covers TCP ports only and no addresses.</li>
+<li><strong>Run the pools on Linux 6.12 or later with Landlock on.</strong> On a kernel without Landlock the plugin can read the
+pool's files, its environment and token, and the files of other plugins. The pool starts it all the same and logs a
+Warning, because the plugin is trusted code either way. Before Linux 6.12 it can also signal the other processes of
+the pool, which the pool logs as well.</li>
+<li><strong>Give a plugin that needs much memory a pool of its own.</strong> The memory limit of a native plugin counts the data of
+one process. A process it starts has the same limit again, and shared memory and the files in its private directory
+below <code>/tmp</code> are not counted. All of it counts toward the pool's container. When that runs out, the kernel may end
+the whole container on Kubernetes, with every plugin of the replica.</li>
+<li><strong>Keep the backend and the pools on nodes of one architecture.</strong> The backend picks the build of a native plugin for
+the platform it runs on itself and does not ask the pool for its own. In a cluster of mixed nodes a pool on the other
+architecture gets a program it cannot start, and the instances fault with a text that says so.</li>
+</ul>
+<p>A pool runs a plugin from its own copy of the build, which it fetches into <code>reeve-pool-files/{pool id}</code> in its disk
+scratch directory, mounted at <code>/var/lib/reeve</code>. Four things follow (<a href="../../plugins/#the-pools-directory-for-plugin-files-and-its-fetch">the pool's
+directory</a>):</p>
+<ul>
+<li>Restart the pool to free the space and to remove the files of a type that must be gone. The pool holds a copy of
+every build it has run until its process starts again, and it empties the directory only then. An uninstall, an
+update and a release leave what was fetched, so the files of an uninstalled type, and of every earlier version, stay
+on the pool's disk until the pool or the backend restarts, and the directory grows by one build per version the pool
+has run.</li>
 <li>One pool process uses one directory, and nothing locks it. A second process started on the same directory empties
 it, and the first refuses its next load with a text that says to restart the pool. Each replica of a pool has a
 directory of its own, so the case is a directory mounted by hand into two containers of one pool.</li>
@@ -233,56 +246,58 @@ file beside the assembly could be loaded.</li>
 copy. The backend does not detect the file for a build whose signature it does not verify: a build that is not
 signed, a build whose signer no configured key accepts, or any build on a platform that cannot verify signatures; the
 rule holds all the same.</p>
-<h3 id="a-plugins-manifest-is-not-signed">A plugin's manifest is not signed</h3>
-<p>A plugin's <code>reeve-plugin.json</code> carries the <code>declared</code> section that the backend builds the plugin's type, its
-workflow blocks and alert subscribers from, and the manifest is not covered by the artifact's signature: a
-signature covers the build's files, and the manifest is written by the host or the packer beside them. The backend reads the
-section from the installation record, so whoever can write the database can change it. Verification before the first use limits what that buys: the pool
-describes the plugin at the first use of a type on each pool process and the backend refuses the type when the
-description differs from the section, so a section cannot make an assembly do or declare something it does not
-contain. A native plugin is described from the declaration packed into its build, and its program is checked for the
-operations the declaration needs, not for its texts. The section grants nothing by itself: every permission, host and device type a plugin holds is an operator's
-grant, clamped to what the manifest requests, and consent is recorded per grant, so a changed section can widen only
-what a plugin requests and never what it holds. Mitigation: keep the
-database writable only by the backend.</p>
-<h3 id="a-plugins-own-http-client-bypasses-the-egress-guard">A plugin's own HTTP client bypasses the egress guard</h3>
-<p>Only the HTTP client the host vends to a plugin is guarded. A plugin that builds its own client
-reaches any address, and the call appears in neither the block log nor the call log. The host does not
-try to intercept such calls in the application. Mitigation: a Kubernetes network policy or an egress firewall around the backend.</p>
-<h3 id="a-plugin-reaches-the-network-through-the-proxy-only-by-its-vended-client">A plugin reaches the network through the proxy only by its vended client</h3>
+<h3 id="what-a-signature-says-about-a-manifest">What a signature says about a manifest</h3>
+<p>Keep the database writable only by the backend. A plugin's <code>reeve-plugin.json</code> carries the <code>declared</code> section that the
+backend builds the plugin's type, its workflow blocks and alert subscribers from. The signature of a signed release
+covers the manifest together with the files (<a href="../../../reference/plugin-distribution/#signing">signing</a>). After the
+install the backend reads the section from the installation record, so whoever can write the database can change it.</p>
+<p>Verification before the first use limits what such a change buys: the pool describes the plugin at the first use of a
+type on each pool process and the backend refuses the type when the description differs from the section, so a section
+cannot make an assembly do or declare something it does not contain. A native plugin is described from the declaration
+packed into its build, and its program is checked for the operations the declaration needs, not for its texts. The
+section grants nothing by itself: every permission, host and device type a plugin holds is an operator's grant, clamped
+to what the manifest requests, and consent is recorded per grant, so a changed section can widen only what a plugin
+requests and never what it holds.</p>
+<h3 id="the-egress-guard-covers-the-client-reeve-gives-a-plugin">The egress guard covers the client Reeve gives a plugin</h3>
+<p>Requests through the HTTP client the host vends to a plugin pass the guard and reach the granted hosts only. A plugin
+that builds its own client reaches any address, and the call appears in neither the block log nor the call log. To limit
+those calls too, put a Kubernetes network policy or an egress firewall around the backend and the pools.</p>
+<h3 id="the-egress-proxy-and-a-plugins-own-sockets">The egress proxy and a plugin's own sockets</h3>
 <p>A plugin sends its vended HTTP client's requests through the backend's SOCKS5 proxy, where the grant and the address
-rule apply: a plugin of a <a href="../../plugins/#the-connection-of-a-pool">pool</a> goes through the proxy's listener,
-which exists when <code>Plugins:Pools:EgressProxy</code> is set. Its own sockets do not pass the proxy. A pool has the network its
-operator gives its container, which the backend does not see, so a raw socket or a client the plugin builds itself
-reaches any address the container reaches, and the backend sees nothing of it. Mitigation: a network policy or an egress
-firewall around the backend container and around the pool containers.</p>
-<p>For .NET plugins the unit of isolation is the pool process, not the instance or the scope. The backend authenticates the
-pool, not the binding, so their code can name any instance and any binding of its pool on every <code>host.*</code> call. Within the grant of
-the one it names, that includes reading its tokens and configuration and using its egress grant; it can also read the proxy credentials of every binding in the process from memory,
-so one binding can borrow another's egress and file certificate reports for it. The password crosses the pools' network
-in clear, because SOCKS5 username and password authentication is not encrypted, and it protects one binding and its
-allowlist, not the backend. Every destination host name and port and the whole request and answer of a plain-HTTP target
-cross that hop in clear too, and TLS on the pool's gateway URL does not cover the proxy's port. When that URL is <code>http</code>
-or <code>ws</code>, the session itself is unencrypted as well (<a href="../../../operations/plugin-pools/#with-the-manual-provider">with the Manual
-provider</a>). Every .NET plugin type assigned to a pool shares that
-pool's process; no configuration separates two of them from each other. A native plugin names only the instances and
-scopes of its own process and holds only their credentials. See <a href="../../plugins/#the-pool-process-is-the-unit-of-isolation">the pool process is the
-unit of isolation</a>.</p>
+rule apply: a plugin of a <a href="../../plugins/#the-connection-of-a-pool">pool</a> goes through the proxy's listener, which
+exists when <code>Plugins:Pools:EgressProxy</code> is set. Its own sockets do not pass the proxy. A pool has the network its
+operator gives its container, so a raw socket or a client the plugin builds itself reaches any address the container
+reaches, and the backend sees nothing of it. A network policy or an egress firewall around the backend container and
+around the pool containers sets the limit for those.</p>
+<p>Give .NET plugins that must be kept apart a pool each. For them the unit of isolation is the pool process, not the
+instance or the scope: every .NET plugin type assigned to a pool shares that pool's process, and no configuration
+separates two of them from each other. The backend authenticates the pool, not the binding, so their code can name any
+instance and any binding of its pool on every <code>host.*</code> call. Within the grant of the one it names, that includes
+reading its tokens and configuration and using its egress grant; it can also read the proxy credentials of every
+binding in the process from memory, so one binding can borrow another's egress and file certificate reports for it. A
+native plugin names only the instances and scopes of its own process and holds only their credentials. See <a href="../../plugins/#the-pool-process-is-the-unit-of-isolation">the pool
+process is the unit of isolation</a>.</p>
+<p>Keep the proxy's port and the pools' network private. The password crosses that network in clear, because SOCKS5
+username and password authentication is not encrypted, and it protects one binding and its allowlist, not the backend.
+Every destination host name and port and the whole request and answer of a plain-HTTP target cross that hop in clear
+too, and TLS on the pool's gateway URL does not cover the proxy's port. When that URL is <code>http</code> or <code>ws</code>, the session
+itself is unencrypted as well (<a href="../../../operations/plugin-pools/#with-the-manual-provider">with the Manual provider</a>).</p>
 <p>The proxy password of an instance is its pool id under ASP.NET data protection, which every replica can check and which
 does not change with a restart of the instance. A password that was read off the network therefore stays valid, at every
 replica, for as long as the instance is enabled and its type is assigned to that pool. The password of a type scope is
 random, held in memory by the replica that opened the scope and valid at that replica only; presented to another one it
 is answered as wrong credentials.</p>
-<p>Further consequences an operator should know:</p>
+<p>What else an operator should know:</p>
 <ul>
+<li>The listener is open to whoever can reach its port. Who can reach the port is the operator's network setting.</li>
 <li>The 128 handshakes that may be pending are one pool for every binding of the listener and are counted before
 authentication. The listener also counts the places per source address, so one address holds at most 64 of them, and
 the refusing Warning is throttled (<a href="../network-egress/#limits">the limits</a>, <a href="../network-egress/#what-the-log-holds">the
 log</a>). Established relays and dials in progress are unaffected. The listener has
 no limit on authentication attempts, since a password is 32 random bytes.</li>
-<li>The listener is open to whoever can reach its port. Who can reach the port is the operator's network setting.</li>
-<li>Nothing bounds the total number of relays across bindings: each binding has at most 256, and every relay holds two
-sockets on the backend. An idle relay holds no buffer; a buffer is rented only while a chunk is being copied.</li>
+<li>Each binding has at most 256 relays, and every relay holds two sockets on the backend. Nothing bounds the total
+number of relays across bindings. An idle relay holds no buffer; a buffer is rented only while a chunk is being
+copied.</li>
 <li>The host in a refused admission is whatever the pool names, checked for syntax only, so a pool process can create
 blocked-egress rows and <code>egress.denied</code> alerts for hosts outside its grant. It cannot clear them: an alert is cleared
 only by a connect through the proxy.</li>
@@ -297,234 +312,241 @@ request to any further pair asks the backend every time.</li>
 that host raises no <code>tls.certificate_rejected</code> alert. The request is refused.</li>
 </ul>
 <p>See <a href="../network-egress/#egress-of-a-pooled-plugin">egress of a pooled plugin</a>.</p>
-<h3 id="a-frozen-pool-runs-old-copies">A frozen pool runs old copies</h3>
-<p>The backend cannot kill a pool. When the pool's silo is lost, the backend's clients stop reaching it and the pool's
-instances are started again elsewhere only after the cluster has declared the silo dead, counting on the pool to have
-exited by then. A pool that is frozen for longer than that, such as a paused container, can run its old copies of the instances for a moment after the backend released them
-and started them again. Their calls to the backend fail, because their silo is gone, and their connection leases are not lost either: a pooled lease is
-kept by the pool process itself, so a frozen copy still holds the leases it granted itself and the backend cannot take them. What they do on their own,
-over a device connection of the plugin's own, the backend does not see. It is accepted because a process in another
-container cannot be ended from the backend, and a frozen process that thaws finds its silo declared dead, stops that
-silo with its old copies and starts a new one. A .NET plugin that does not stop within 5 s keeps running until the process is
-replaced; a native one is killed. Mitigation: do not pause a pool container, and give it a restart policy.</p>
-<h3 id="the-mirrored-meters-of-a-pool-grow-until-the-pool-leaves-the-roster">The mirrored meters of a pool grow until the pool leaves the roster</h3>
+<h3 id="do-not-pause-a-pool-container">Do not pause a pool container</h3>
+<p>Leave a pool container running, and give it a restart policy. A pool that is frozen, such as a paused container, can
+run its old copies of the instances for a moment after the backend has started them again elsewhere.</p>
+<p>The backend cannot end a process in another container. When the pool's silo is lost, the backend's clients stop
+reaching it and the pool's instances are started again only after the cluster has declared the silo dead, counting on
+the pool to have exited by then. A frozen process that thaws after that finds its silo declared dead, stops that silo
+with its old copies and starts a new one. Until then the calls of the old copies to the backend fail, because their
+silo is gone. Their connection leases are not lost: a pooled lease is kept by the pool process itself, so a frozen copy
+still holds the leases it granted itself and the backend cannot take them. What the copies do on their own, over a
+device connection of the plugin's own, the backend does not see. A .NET plugin that does not stop within 5 s keeps
+running until the process is replaced; a native one is killed.</p>
+<h3 id="restart-a-pool-whose-mirrored-metrics-grow">Restart a pool whose mirrored metrics grow</h3>
 <p>The backend mirrors the meters a pool declares and caps them at 256 meters and 1024 instruments, counting an instrument
 that the pool completed as gone. A completed instrument keeps its .NET instrument in a meter that holds another one, so
-a pool that completes and recreates instruments grows the meters of the backend replica that mirrors them until its pool process leaves the pool's membership or the pool leaves that replica's roster. It is accepted
-because a plugin in any pool can do the same, the token of a pool admits only a process the operator started from the
-backend's image, and the mirror of a pool process is replaced when it restarts and released when its silo leaves the pool's membership. Mitigation: restart the pool that does it. See <a href="../plugin-trust/#what-the-backend-takes-on-trust-from-a-pool">what the
-backend takes on trust from a pool</a>.</p>
-<h3 id="a-replica-that-drops-out-of-a-pools-registry-keeps-exporting-its-last-mirrored-values">A replica that drops out of a pool's registry keeps exporting its last mirrored values</h3>
+a pool that completes and recreates instruments grows the meters of the backend replica that mirrors them until its
+pool process leaves the pool's membership or the pool leaves that replica's roster. A plugin in any pool can cause
+this, and the token of a pool admits only a process the operator started from the backend's image. A restart of the
+pool clears it: the mirror of a pool process is replaced when it restarts and released when its silo leaves the pool's
+membership. See <a href="../plugin-trust/#what-the-backend-takes-on-trust-from-a-pool">what the backend takes on trust from a
+pool</a>.</p>
+<h3 id="mirrored-metrics-after-a-replica-leaves-a-pools-registry">Mirrored metrics after a replica leaves a pool's registry</h3>
 <p>The pool sends its plugin metrics to one backend replica and keeps it while that replica stays registered. A backend
 replica that drops out of the pool's registry while it keeps running, for instance after a long stall, is replaced by
 another replica, and the mirror it holds is not told. It keeps exporting its last mirrored values, observable
-instruments and gauges included, until it restarts or the pool leaves its roster. It is accepted because a replica
-that stops registering is rare and the values are only an export. Mitigation: restart that replica.</p>
-<h3 id="two-pool-processes-of-one-version-can-be-different-builds">Two pool processes of one version can be different builds</h3>
-<p>A pool process and the backend should be the same build, and the build identity is the informational version and the
-source identity described in <a href="../../plugins/#builds-that-meet-in-a-pool">builds that meet in a pool</a>. The sources of
-<code>Reeve.PluginHost</code> are not in it, so two pool processes of one version that differ only there are admitted as one build, and
-a hand-built pool process with stale host code runs against a backend of the same version string. It is accepted because a
-released image has its own version, and hashing the host's sources into a project the host references would change the
-build order. Mitigation: run a pool from the image of the release, never from a hand-built host.</p>
-<h3 id="a-plugins-own-processexit-handler-is-not-covered-by-the-exit-bound">A plugin's own <code>ProcessExit</code> handler is not covered by the exit bound</h3>
-<p>After its stop begins, a pool process ends within 25 s whatever its plugins do, through <code>Environment.Exit</code>. A
-<code>ProcessExit</code> handler of a .NET plugin runs inside <code>Environment.Exit</code> and is not covered: a handler that never returns keeps
-the process alive: nothing asks it to stop and it does not exit, so the workload provider does not restart it either. It is accepted
-because a handler that never returns is a defect of the plugin, and the case is rare. Mitigation: none that acts by
-itself; an operator who finds a pool still running after its stop began stops and starts it on its card in the Pools
-tab, and the container's stop timeout then ends the process.</p>
+instruments and gauges included, until it restarts or the pool leaves its roster. The case is rare and touches only the
+exported values. Restart that replica to end it.</p>
+<h3 id="run-a-pool-from-the-release-image">Run a pool from the release image</h3>
+<p>Start every pool from the image of the release, never from a hand-built host. A pool process and the backend should be
+the same build, and the build identity is the informational version and the source identity described in <a href="../../plugins/#builds-that-meet-in-a-pool">builds that
+meet in a pool</a>. A released image has its own version. The sources of
+<code>Reeve.PluginHost</code> are not in the identity, because hashing them into a project the host references would change the
+build order. Two pool processes of one version that differ only there are therefore admitted as one build, and a
+hand-built pool process with stale host code runs against a backend of the same version string.</p>
+<h3 id="stopping-a-pool-that-does-not-exit">Stopping a pool that does not exit</h3>
+<p>If you find a pool still running after its stop began, stop and start it on its card in the Pools tab. The container's
+stop timeout then ends the process.</p>
+<p>After its stop begins, a pool process ends within 25 s whatever its plugins do, through <code>Environment.Exit</code>. The one
+exception is a <code>ProcessExit</code> handler of a .NET plugin, which runs inside <code>Environment.Exit</code>: a handler that never
+returns keeps the process alive. Nothing asks it to stop and it does not exit, so the workload provider does not
+restart it either. Such a handler is a defect of the plugin, and the case is rare.</p>
 <h3 id="workflow-scripts-run-with-full-trust">Workflow scripts run with full trust</h3>
-<p>The C# scripting block, provided by the plugin <code>csharp-script</code>, compiles and runs user code in that plugin's pool with
-the pool's privileges and the script host's access as the workflow owner. A sandbox is not achievable in process,
-because reflection defeats any allowlist. The whole safeguard is the
-Administrator-only <code>workflows.scripting</code> permission, checked when a workflow is authored and again when it
-runs against the workflow's owner. Treat that permission as deploy access to the host, and never feed
-untrusted input into a script.</p>
+<p>Treat the <code>workflows.scripting</code> permission as deploy access to the host, and never feed untrusted input into a script.
+The C# scripting block, provided by the plugin <code>csharp-script</code>, compiles and runs user code in that plugin's pool with
+the pool's privileges and the script host's access as the workflow owner. The permission is Administrator-only, and it
+is checked when a workflow is authored and again when it runs against the workflow's owner. It is the whole safeguard:
+a sandbox is not achievable in process, because reflection defeats any allowlist.</p>
 <h3 id="the-docker-socket-gives-the-backend-control-of-the-host">The Docker socket gives the backend control of the host</h3>
-<p>On Compose the backend holds the Docker socket, through the overlay <code>docker-compose.docker-workloads.yml</code> that <code>setup.sh</code>
-turns on, so that Reeve can run pools and plugin containers. With Docker in its default mode, anyone who controls the
-backend process is root on the host: a read-only mount does not restrict the API, and a socket
-proxy cannot filter the container-create body the provider needs. Pools, and so plugins and workflow scripts, do not get
-the socket. Mitigation: rootless Docker or Podman, the Manual provider without the overlay, the Kubernetes provider, or
-a dedicated virtual machine. See
-<a href="../plugin-trust/#the-docker-socket">the Docker socket</a>.</p>
+<p>On Compose the backend holds the Docker socket, through the overlay <code>docker-compose.docker-workloads.yml</code> that
+<code>setup.sh</code> turns on, so that Reeve can run pools and plugin containers for you. Pools, and so plugins and workflow
+scripts, do not get the socket. With Docker in its default mode, anyone who controls the backend process is root on the
+host: a read-only mount does not restrict the API, and a socket proxy cannot filter the container-create body the
+provider needs.</p>
+<p>To narrow that, choose rootless Docker or Podman, the Manual provider without the overlay, the Kubernetes provider, or
+a dedicated virtual machine. The options are compared in <a href="../plugin-trust/#the-docker-socket">the Docker socket</a>.</p>
 <h2 id="network-reach">Network reach</h2>
-<h3 id="the-camera-proxy-and-media-plane-clients-bypass-the-ssrf-guard">The camera proxy and media-plane clients bypass the SSRF guard</h3>
-<p>These clients must reach in-cluster addresses, which the guard blocks at connect time, so they are built
-without it (see <a href="../network-egress/#clients-that-do-not-use-the-guard">network egress</a>). A plugin that
-controls its camera origin can therefore make the backend send requests to internal addresses. Mitigation:
-the plugin's grant model limits who can install such a plugin, the clients never follow redirects, and the
-media plane's address is derived from the workload Reeve deployed for it, never from a plugin. Operators should treat a camera plugin as able
-to reach anything the backend can reach.</p>
+<h3 id="camera-and-media-clients-reach-internal-addresses">Camera and media clients reach internal addresses</h3>
+<p>Treat a camera plugin as able to reach anything the backend can reach, and choose who may install one accordingly. The
+clients of the camera proxy and the media plane exist to reach in-cluster addresses, which the SSRF guard blocks at
+connect time, so they are built without it (see <a href="../network-egress/#clients-that-do-not-use-the-guard">network egress</a>).
+A plugin that controls its camera origin can therefore make the backend send requests to internal addresses. The
+plugin's grant model limits who can install such a plugin, the clients never follow redirects, and the media plane's
+address is derived from the workload Reeve deployed for it, never from a plugin.</p>
 <h3 id="private-host-allowlist-entries-open-every-port">Private-host allowlist entries open every port</h3>
 <p>An entry on the private-host allowlist matches the host only; a port written on it is ignored. Naming a
 private host opens all of its ports to every caller of the guard. Unblocking a private
 address from the block log asks for confirmation, because it is the usual pivot of a server-side request
 forgery.</p>
 <h3 id="a-plugin-reaches-every-lan-address-its-grant-names-including-the-reeve-hosts-own">A plugin reaches every LAN address its grant names, including the Reeve host's own</h3>
-<p>A plugin reaches private LAN addresses (RFC 1918, <code>fc00::/7</code>, <code>fec0::/10</code>) through any host it is granted. A plugin granted
-<code>&quot;*&quot;</code> therefore reaches every LAN address: the backend's own pod or container address, the node, the Docker
-bridge gateway, and every in-cluster Service and pod. A granted public name whose DNS later answers with a LAN
-address reaches that address too. Only loopback, link-local, carrier-grade NAT, multicast and the unspecified
-addresses stay closed. Mitigation: a service there that must stay out of plugins' reach needs its own
-authentication or a network policy; <code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code> refuses a LAN address reached
-through a fixed manifest name, but not through <code>&quot;*&quot;</code> (see
-<a href="../network-egress/#plugin-egress-to-the-lan">network egress</a>).</p>
-<h3 id="the-trusted-network-default-lets-private-callers-choose-their-counted-address">The trusted-network default lets private callers choose their counted address</h3>
-<p>With forwarded headers on and no trust list, the backend trusts loopback and the private ranges. Anything on
-a private network that reaches the backend without going through the proxy can then name the address it is
-counted as, and spread password guesses over invented addresses. The default exists because the in-cluster
-ingress and the Compose proxy both sit in a private range whose exact subnet the deployment cannot know.
-Mitigation: set the trusted networks to the proxy's address or narrowest subnet, and keep the backend
-unreachable except through the proxy. See
-<a href="../authentication/#forwarded-headers-and-trusted-networks">forwarded headers</a>.</p>
-<h3 id="a-shared-or-misconfigured-proxy-shares-one-failed-login-budget">A shared or misconfigured proxy shares one failed-login budget</h3>
-<p>Failed sign-ins are counted per source address. When the proxy chain does not reach the client (an
-untrusted proxy, an uncounted hop, a TCP proxy without PROXY protocol), every client counts as a proxy's
-address, and a few wrong passwords from anyone block sign-in for everyone behind it. An IPv6 client counts per
-/64, so a holder of a /56 or /48 delegation has 256 or 65,536 budgets. More than <code>Auth:Lockout:MaxAttempts</code>
-correct sign-ins racing from one address can briefly see 429. These follow from never locking an account,
-which would let anyone lock anyone out. See
-<a href="../authentication/#timing-and-the-failed-login-lock">the failed-login lock</a>.</p>
-<h3 id="a-password-holder-can-lock-an-accounts-authenticator-codes">A password holder can lock an account's authenticator codes</h3>
-<p>Wrong authenticator codes at sign-in are counted per account, <code>Auth:Lockout:MaxAttempts</code> per window. Whoever
-has the password can spend that budget every window and keep authenticator-code sign-in refused with 429 for
-that account. Backup codes and passkeys still sign in, and setting a new password stops the attacker's supply of
-challenges. Without the count, the same password holder could try about 50 codes a minute from each address.
-See <a href="../authentication/#timing-and-the-failed-login-lock">the failed-login lock</a>.</p>
+<p>A service on your network that must stay out of plugins' reach needs its own authentication or a network policy. A
+plugin reaches private LAN addresses (RFC 1918, <code>fc00::/7</code>, <code>fec0::/10</code>) through any host it is granted, because that
+is where smart home devices live. A plugin granted <code>&quot;*&quot;</code> therefore reaches every LAN address: the backend's own pod or
+container address, the node, the Docker bridge gateway, and every in-cluster Service and pod. A granted public name
+whose DNS later answers with a LAN address reaches that address too. Loopback, link-local, carrier-grade NAT, multicast
+and the unspecified addresses stay closed. <code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code> also refuses a LAN address
+reached through a fixed manifest name, but not through <code>&quot;*&quot;</code> (see <a href="../network-egress/#plugin-egress-to-the-lan">network
+egress</a>).</p>
+<h3 id="set-the-trusted-networks-to-your-proxy">Set the trusted networks to your proxy</h3>
+<p>Set the trusted networks to the proxy's address or narrowest subnet, and keep the backend unreachable except through
+the proxy. With forwarded headers on and no trust list, the backend trusts loopback and the private ranges, because the
+in-cluster ingress and the Compose proxy both sit in a private range whose exact subnet the deployment cannot know.
+Under that default, anything on a private network that reaches the backend without going through the proxy can name the
+address it is counted as, and spread password guesses over invented addresses. See <a href="../authentication/#forwarded-headers-and-trusted-networks">forwarded
+headers</a>.</p>
+<h3 id="failed-sign-ins-are-counted-per-address">Failed sign-ins are counted per address</h3>
+<p>Reeve blocks the address that wrong passwords come from and never the account, so nobody can lock another person's
+password sign-in by guessing. That depends on Reeve seeing the client's address, so check that your proxy chain passes
+it on. When the chain does not reach the client (an untrusted proxy, an uncounted hop, a TCP proxy without PROXY
+protocol), every client counts as a proxy's address, and a few wrong passwords from anyone block sign-in for everyone
+behind it. An IPv6 client counts per /64, so a holder of a /56 or /48 delegation has 256 or 65,536 budgets. More than
+<code>Auth:Lockout:MaxAttempts</code> correct sign-ins racing from one address can briefly see 429. See <a href="../authentication/#timing-and-the-failed-login-lock">the failed-login
+lock</a>.</p>
+<h3 id="authenticator-codes-are-counted-per-account">Authenticator codes are counted per account</h3>
+<p>Wrong authenticator codes at sign-in are counted per account, <code>Auth:Lockout:MaxAttempts</code> per window on each replica, so
+somebody who has the password gets no more tries by using many addresses. Without the count, they could try about 50
+codes a minute from each address. They can still spend that budget every window and keep authenticator-code sign-in
+refused with 429 for that account. Backup codes and passkeys still sign in, and setting a new password stops the
+attacker's supply of challenges. See <a href="../authentication/#timing-and-the-failed-login-lock">the failed-login lock</a>.</p>
 <h3 id="the-workload-handshake-limit-is-per-replica">The workload handshake limit is per replica</h3>
-<p>Failed workload handshakes are limited per source on each replica, in memory, because the limit protects
-that replica's own token and crypto work. A source that spreads attempts over N replicas gets N times the
-budget. The limiter tracks at most 10,000 source windows and evicts the soonest-expiring one beyond that.
-Workload tokens are 256-bit random values, so the limit guards resources, not guessability.</p>
+<p>Failed workload handshakes are limited per source on each replica, in memory, because the limit protects that replica's
+own token and crypto work. Workload tokens are 256-bit random values, so the limit guards resources, not guessability.
+A source that spreads attempts over N replicas gets N times the budget. The limiter tracks at most 10,000 source
+windows and evicts the soonest-expiring one beyond that.</p>
 <h2 id="identity-and-sessions">Identity and sessions</h2>
-<h3 id="administrator-password-sign-in-discloses-administrator-names">Administrator password sign-in discloses administrator names</h3>
-<p>While <code>Authentication:Oidc:AdministratorPasswordSignIn</code> is on and local login is disabled, an account with the
-Administrator role may sign in with its password. The answers differ between administrators and everyone else, so
-anyone who can reach the login page can list the administrator names, and someone holding an administrator's
-password but not their identity-provider session gets past the provider. The setting is off by default and meant for
-the time the provider is down; every start logs a warning and every use is audited as
-<code>auth.login.administrator_password_used</code>. See
-<a href="../authentication/#local-sign-in-and-the-administrator-password">local sign-in and the administrator password</a>.</p>
-<h3 id="group-membership-cannot-demote-the-built-in-administrators-linked-identity">Group membership cannot demote the built-in administrator's linked identity</h3>
-<p>With roles taken from the identity provider, role sync always keeps Administrator on the built-in
-administrator. Removing the linked person from the provider's admin group changes nothing for that account;
-the sync logs a warning each time. Revoke the access by disabling the identity at the provider, or by signing
-in as the built-in administrator, unlinking the identity and rotating the password.</p>
-<h3 id="any-app-can-register-the-mobile-sign-in-callback-scheme">Any app can register the mobile sign-in callback scheme</h3>
-<p>The native OIDC sign-in returns to the app through a custom URI scheme, which any installed app may also
-register. The returned value is a one-time hand-off that is useless without a verifier that never leaves the
-app's process, so an intercepting app gains nothing it can redeem. Safety rests entirely on that verifier.
-An Android App Link would close the gap but needs the deployment's host at build time, which a self-hosted
-deployment cannot provide.</p>
-<h3 id="a-lapsed-identity-provider-signing-certificate-only-warns">A lapsed identity-provider signing certificate only warns</h3>
-<p>When a provider's signing certificate lapses, the backend logs a warning and nothing else; that log line is
-the operator's only notice. Watch for it in the backend log.</p>
-<h3 id="a-webauthn-origin-typo-shows-only-as-failed-passkey-sign-ins">A WebAuthn origin typo shows only as failed passkey sign-ins</h3>
-<p>The WebAuthn configuration validators are deliberately narrow so a half-configured host still boots. An
-origin typed wrongly in a way that is not detectably malformed passes start-up and surfaces only as every
-passkey sign-in failing, with the refused origin named in the log.</p>
-<h3 id="a-personal-access-token-can-carry-anything-its-owner-holds">A personal access token can carry anything its owner holds</h3>
-<p>A token's capability ceiling admits the whole permission catalogue, so a token's reach is its own scope
-intersected with its owner's current permissions. An administrator who issues a token with a wide scope
-issues an administrator credential for scripts. Tokens still cannot manage tokens, clear a second factor,
-or use any session-only surface. Mitigation: request the narrowest scope, a device filter and a CIDR
-allowlist when issuing a token. See <a href="../authorization/#personal-access-tokens">personal access tokens</a>.</p>
-<h3 id="a-plain-http-address-has-no-cross-site-request-check">A plain-HTTP address has no cross-site request check</h3>
-<p>The backend refuses a session-authenticated write or realtime connection that the browser marks as sent by
-another site, but it can only do so when the browser sends <code>Sec-Fetch-Site</code>, and browsers send it only to
-secure origins (HTTPS or <code>localhost</code>). On a plain-HTTP address, such as a LAN IP, a page on another port of
-the same host, or any other same-site page, can still send writes with the user's session; <code>SameSite=Lax</code>
-stops only cross-site ones. A request without the header is let through deliberately, because the phone app,
-scripts and older browsers send none. Mitigation: serve Reeve over HTTPS, and do not run untrusted web
-applications on the same host or a sibling subdomain. See
-<a href="../authentication/#requests-another-site-sends-with-the-session">requests another site sends with the session</a>.</p>
+<h3 id="administrator-password-sign-in-is-for-the-time-the-provider-is-down">Administrator password sign-in is for the time the provider is down</h3>
+<p>Turn <code>Authentication:Oidc:AdministratorPasswordSignIn</code> on when the identity provider is down, and off again once it is
+back. It is off by default. While it is on and local login is disabled, an account with the Administrator role may sign
+in with its password. The answers differ between administrators and everyone else, so anyone who can reach the login
+page can list the administrator names, and someone holding an administrator's password but not their identity-provider
+session gets past the provider. Every start logs a warning and every use is audited as
+<code>auth.login.administrator_password_used</code>. See <a href="../authentication/#local-sign-in-and-the-administrator-password">local sign-in and the administrator
+password</a>.</p>
+<h3 id="the-built-in-administrator-keeps-its-role">The built-in administrator keeps its role</h3>
+<p>With roles taken from the identity provider, role sync always keeps Administrator on the built-in administrator, so a
+mistyped claim or a changed group at the provider cannot demote it. Removing the linked person from the provider's admin group
+therefore changes nothing for that account; the sync logs a warning each time. To revoke the access, disable the
+identity at the provider, or sign in as the built-in administrator, unlink the identity and rotate the password.</p>
+<h3 id="how-the-phones-sign-in-hand-off-is-protected">How the phone's sign-in hand-off is protected</h3>
+<p>The native OIDC sign-in returns to the app through a custom URI scheme, which any installed app may also register. The
+returned value is a one-time hand-off that is useless without a verifier that never leaves the app's process, so an
+intercepting app gains nothing it can redeem. Safety rests entirely on that verifier. An Android App Link would tie the
+return to one app, but it needs the deployment's host at build time, and every self-hosted deployment has a host of its
+own.</p>
+<h3 id="watch-the-log-for-a-lapsed-signing-certificate">Watch the log for a lapsed signing certificate</h3>
+<p>When a provider's signing certificate lapses, sign-in keeps working and the backend logs a warning. That log line is the
+only notice, so watch for it, and rotate the certificate at the provider when it appears.</p>
+<h3 id="check-the-webauthn-origins-when-every-passkey-fails">Check the WebAuthn origins when every passkey fails</h3>
+<p>If every passkey sign-in fails, compare the refused origin named in the log with the origins you configured. The
+WebAuthn configuration validators are narrow so that a half-configured host still boots. An origin typed wrongly in a
+way that is not detectably malformed therefore passes start-up and surfaces only at sign-in.</p>
+<h3 id="give-a-personal-access-token-a-narrow-scope">Give a personal access token a narrow scope</h3>
+<p>Request the narrowest scope that does the job, a device filter and a CIDR allowlist when you issue a token. Its
+capability ceiling admits the whole permission catalogue, so a token's reach is its own scope intersected with its
+owner's current permissions, and an administrator who issues a token with a wide scope issues an administrator
+credential for scripts. Tokens cannot manage tokens, clear a second factor, or use any session-only surface. See
+<a href="../authorization/#personal-access-tokens">personal access tokens</a>.</p>
+<h3 id="serve-reeve-over-https">Serve Reeve over HTTPS</h3>
+<p>Serve Reeve over HTTPS, and do not run untrusted web applications on the same host or a sibling subdomain. The backend
+refuses a session-authenticated write or realtime connection that the browser marks as sent by another site. It can do
+so when the browser sends <code>Sec-Fetch-Site</code>, and browsers send it only to secure origins (HTTPS or <code>localhost</code>). On a
+plain-HTTP address, such as a LAN IP, a page on another port of the same host, or any other same-site page, can still
+send writes with the user's session; <code>SameSite=Lax</code> stops only cross-site ones. A request without the header is let
+through, because the phone app, scripts and older browsers send none. See <a href="../authentication/#requests-another-site-sends-with-the-session">requests another site sends with the
+session</a>.</p>
 <h3 id="a-replica-cut-off-from-the-database-keeps-the-last-rights-it-loaded">A replica cut off from the database keeps the last rights it loaded</h3>
-<p>Rights are decided from a state each replica holds in memory (<a href="../../cluster/#configuration-writes">configuration writes</a>).
-A replica that the message of a change does not reach honours the earlier rights until the sender reaches it or leaves the
-cluster. So does every replica after a change made directly in the database, until the next change of rights or its
-restart. A replica that cannot reach the database honours the last ones it loaded for as long as the cut lasts, and it stays in the load balancer.
-Mitigation: stop a replica that is cut off when a removal must take effect at once.</p>
-<h3 id="time-windows-do-not-hide-history-aggregates-or-realtime-pushes">Time windows do not hide history aggregates or realtime pushes</h3>
-<p>A per-user time window restricts device control and device history only. Analytics series and utility
-metering stay visible outside the window, because they record what already happened, and realtime device
-pushes reach the device's audience without applying windows. A user outside their window can still watch a
-device's state change on an open screen.</p>
-<h3 id="an-expression-helper-shows-values-derived-from-devices-its-reader-cannot-see">An expression helper shows values derived from devices its reader cannot see</h3>
+<p>Stop a replica that is cut off when a removal of rights must take effect at once. Rights are decided from a state each
+replica holds in memory (<a href="../../cluster/#configuration-writes">configuration writes</a>). A replica that the message of a
+change does not reach honours the earlier rights until the sender reaches it or leaves the cluster. So does every
+replica after a change made directly in the database, until the next change of rights or its restart. A replica that
+cannot reach the database honours the last ones it loaded for as long as the cut lasts, and it stays in the load
+balancer.</p>
+<h3 id="what-a-time-window-covers">What a time window covers</h3>
+<p>A per-user time window restricts device control and device history. Analytics series and utility metering stay visible
+outside the window, because they record what already happened, and realtime device pushes reach the device's audience
+without applying windows. A user outside their window can still watch a device's state change on an open screen. To
+hide a device from somebody altogether, use the hidden override instead of a window.</p>
+<h3 id="attach-a-helper-that-summarises-a-restricted-device">Attach a helper that summarises a restricted device</h3>
 <p>A helper attached to a device follows the reader's access to that device: hidden when the device is hidden from the
-user, read-only when the user may only view it. An expression helper is not filtered by the devices its expression
-reads, so a user with <code>dashboards.view</code> sees its value, expression and dependency list even when one of those devices
-is hidden from them. Filtering by expression would mean evaluating every expression's dependencies per reader, which
-the platform does not do. Mitigation: attach a helper that summarises a restricted device to that device, or keep
-such expressions out of a household with per-device restrictions. See <a href="../../../reference/helpers/#api-and-permissions">helpers</a>.</p>
+user, read-only when the user may only view it. If an expression helper summarises a restricted device, attach it to
+that device, or keep such expressions out of a household with per-device restrictions. The devices an expression reads
+do not filter it, because that would mean evaluating every expression's dependencies per reader. A user with
+<code>dashboards.view</code> therefore sees the value, expression and dependency list of an unattached helper even when one of
+those devices is hidden from them. See <a href="../../../reference/helpers/#api-and-permissions">helpers</a>.</p>
 <h3 id="viewing-geofences-shows-their-centres">Viewing geofences shows their centres</h3>
-<p>The home's coordinates are hidden from callers without <code>locations.view</code> or <code>home.manage</code>, but <code>geofences.view</code>
-(held by the default Read-only Viewer role, among others) lists every geofence with its centre and radius. A
-geofence is often drawn on the house, so a viewer can tell where the home is. Accepted: a geofence's centre is
-the data the feature works with. Mitigation: remove <code>geofences.view</code> from any role whose holders should not
-learn the home's location.</p>
+<p>Remove <code>geofences.view</code> from any role whose holders should not learn the home's location. The home's coordinates are
+hidden from callers without <code>locations.view</code> or <code>home.manage</code>, but <code>geofences.view</code> (held by the default Read-only
+Viewer role, among others) lists every geofence with its centre and radius, which is the data the feature works with. A
+geofence is often drawn on the house, so a viewer can tell where the home is.</p>
 <h2 id="plugin-supply-chain">Plugin supply chain</h2>
-<h3 id="older-indexed-versions-are-anchored-only-by-the-registry">Older indexed versions are anchored only by the registry</h3>
-<p>The index document is fetched over HTTPS and names the manifest digest of the version it lists for each OCI plugin
-and widget. For a repository the index owns, that version is the newest one the host offers: a newer tag is not
-recorded, offered as latest or auto-updated until the index lists it, and a release recorded earlier above it is
-withdrawn. A tag that is not a version (<code>latest</code>, <code>stable</code>) or that spells a listed version differently (<code>1.2.00</code>,
-<code>1.2</code>, <code>1.2.0+build</code> for <code>1.2.0</code>) is not offered either, and its recorded release is withdrawn. A widget pulls
-exactly the listed version; when the registry has no tag for it, the sync fails and the cached widget stays. An
-index version that no OCI tag can carry, one that is not a semantic version (<code>nightly</code>, <code>2026.11.20.1</code>) or one with
-build metadata (<code>1.2.0+build</code>, since a tag cannot hold <code>+</code>), fails the sync of the repository it names: nothing is
-offered or pulled, releases recorded earlier and the cached widget stay, and the repository shows the listing as
-its sync error. The listed version is refused, and its recorded release withdrawn, when the registry serves a
-manifest with a different digest; the manifest's config blob and layer are checked against the digests it
-declares. Older versions of the same repository are anchored only in the registry's own manifest, so their
-integrity rests on signature enforcement (<code>Plugins:RequireSignature</code>). The publisher key an index advertises is
-only ever a proposal the operator must accept.</p>
-<h3 id="a-privileged-workloads-new-image-applies-without-fresh-consent">A privileged workload's new image applies without fresh consent</h3>
-<p>The workload image digest is not a consent axis. A new build of an already-consented privileged plugin's
-workload applies on update with no acknowledgement; the change shows afterwards in the informational note and
-the audit trail. Consent is not asked per digest, because that would require an acknowledgement on every release of every
-privileged plugin.</p>
+<h3 id="how-an-indexed-version-is-anchored">How an indexed version is anchored</h3>
+<p>Turn on signature enforcement (<code>Plugins:RequireSignature</code>) if you install versions older than the one an index lists:
+for those, the signature is what vouches for the files.</p>
+<p>The index document is fetched over HTTPS and names the manifest digest of the version it lists for each OCI plugin and
+widget. For a repository the index owns, that version is the newest one the host offers: a newer tag is not recorded,
+offered as latest or auto-updated until the index lists it, and a release recorded earlier above it is withdrawn. A tag
+that is not a version (<code>latest</code>, <code>stable</code>) or that spells a listed version differently (<code>1.2.00</code>, <code>1.2</code>, <code>1.2.0+build</code>
+for <code>1.2.0</code>) is not offered either, and its recorded release is withdrawn. A widget pulls exactly the listed version;
+when the registry has no tag for it, the sync fails and the cached widget stays. An index version that no OCI tag can
+carry, one that is not a semantic version (<code>nightly</code>, <code>2026.11.20.1</code>) or one with build metadata (<code>1.2.0+build</code>, since
+a tag cannot hold <code>+</code>), fails the sync of the repository it names: nothing is offered or pulled, releases recorded
+earlier and the cached widget stay, and the repository shows the listing as its sync error. The listed version is
+refused, and its recorded release withdrawn, when the registry serves a manifest with a different digest; the
+manifest's config blob and layer are checked against the digests it declares. Older versions of the same repository are
+anchored only in the registry's own manifest, so their integrity rests on signature enforcement. The publisher key an
+index advertises is only ever a proposal the operator must accept.</p>
+<h3 id="consent-for-a-privileged-workload-covers-its-later-images">Consent for a privileged workload covers its later images</h3>
+<p>Approve a privileged workload only from a publisher you trust with the images that follow, because the consent is for
+the workload's profile. The workload image digest is not a consent axis: a new build of an already-consented privileged
+plugin's workload applies on update with no acknowledgement, and the change shows afterwards in the informational note
+and the audit trail. Asking per digest would require an acknowledgement on every release of every privileged plugin.</p>
 <h2 id="data-at-rest-and-the-audit-trail">Data at rest and the audit trail</h2>
-<h3 id="the-audit-trail-is-not-tamper-evident">The audit trail is not tamper-evident</h3>
-<p>Audit rows have no append-only constraint and no hash chain. Anyone with write access to the database can
-rewrite history undetectably. The trail is evidence for an investigation, not a ledger. Mitigation: keep
-database write access to the backend and the operators, and keep backups that a database writer cannot
-alter.</p>
-<h3 id="a-denied-audit-export-still-downloads-a-file">A denied audit export still downloads a file</h3>
-<p>The audit export sends its attachment headers before the permission check, so a refused export arrives as a
-downloadable file containing the refusal, and a failure mid-stream leaves a truncated file that looks
-complete. Check the file's content, not only that a download happened.</p>
+<h3 id="protect-the-audit-trail-with-database-access">Protect the audit trail with database access</h3>
+<p>Keep database write access to the backend and the operators, and keep backups that a database writer cannot alter. The
+audit trail is evidence for an investigation, not a tamper-proof ledger: its rows have no append-only constraint and no
+hash chain, so anyone with write access to the database can rewrite history undetectably.</p>
+<h3 id="open-an-audit-export-before-you-file-it">Open an audit export before you file it</h3>
+<p>Check the content of an exported file, not only that a download happened. The audit export sends its attachment headers
+before the permission check, so a refused export arrives as a downloadable file containing the refusal, and a failure
+mid-stream leaves a truncated file that looks complete.</p>
 <h3 id="a-database-backup-carries-the-key-ring">A database backup carries the key ring</h3>
-<p>The data-protection keys live in the same database as the ciphertexts they protect, so a backup decrypts its
-own secrets. Mitigation: wrap the key ring with an external KEK, and protect backups as you protect the
-secrets. Backups taken before the ring was wrapped still hold plaintext keys.</p>
+<p>Wrap the key ring with an external KEK, and protect backups as you protect the secrets. The data-protection keys live
+in the same database as the ciphertexts they protect, so a restored database is readable straight away, and so is a
+backup in the wrong hands: it decrypts its own secrets. Backups taken before the ring was wrapped still hold plaintext
+keys.</p>
 <h3 id="who-may-edit-a-workflow-may-redirect-its-secrets">Who may edit a workflow may redirect its secrets</h3>
-<p>Changing an <code>HttpRequest</code> node's URL while keeping its protected header sends the stored secret to the new
-address, and editing the workflow needs no <code>secrets.bind</code>. Grant workflow editing only to users you trust with
-every credential the workflow holds. A rollback or auto-publish save that commits and then fails can leave the
-references it bound without an audit row.</p>
-<h3 id="bootstrap-secrets-have-no-weak-value-check">Bootstrap secrets have no weak-value check</h3>
-<p>The backend checks the signing keys for presence and a minimum length of 32 characters, and the initial
-administrator password for presence only. There is no weak-value blocklist and no example values ship, so choose strong ones before first start.</p>
-<h3 id="a-private-ca-added-for-outbound-tls-is-not-checked-for-revocation">A private CA added for outbound TLS is not checked for revocation</h3>
+<p>Grant workflow editing only to users you trust with every credential the workflow holds. Changing an <code>HttpRequest</code>
+node's URL while keeping its protected header sends the stored secret to the new address, and editing the workflow
+needs no <code>secrets.bind</code>. A rollback or auto-publish save that commits and then fails can leave the references it bound
+without an audit row.</p>
+<h3 id="choose-strong-bootstrap-secrets">Choose strong bootstrap secrets</h3>
+<p>Choose strong signing keys and a strong initial administrator password before the first start;
+<code>deploy/scripts/bootstrap-secrets.sh</code> generates random ones for Docker Compose. The backend checks the signing keys for
+presence and a minimum length of 32 characters, and the password for presence only. It has no weak-value blocklist, and
+no example values ship.</p>
+<h3 id="revocation-and-a-private-ca">Revocation and a private CA</h3>
 <p>Certificates accepted through <code>Tls__TrustedCaCertificates</code> are not checked for revocation. A plugin that checks a
-certificate with <code>IHostTlsTrust</code>, an MQTT broker's for example, therefore accepts a revoked certificate issued by a listed CA.</p>
-<h3 id="matter-media-tickets-are-replayable-until-they-expire">Matter media tickets are replayable until they expire</h3>
-<p>A media ticket the Matter bridge redeems is not single-use and cannot be revoked before it expires (120
-seconds by default, <code>MediaTicketLifetimeSeconds</code> in the bridge configuration). Anyone who holds a ticket and
-the bridge's workload token can replay it inside that window. The ticket is verified against the shared
-key ring, so any replica redeems what another issued. Keep the lifetime short.</p>
+certificate with <code>IHostTlsTrust</code>, an MQTT broker's for example, therefore accepts a revoked certificate issued by a
+listed CA. If a key of such a certificate may have leaked, issue from a new CA, list that one instead and restart the
+backend.</p>
+<h3 id="keep-matter-media-tickets-short-lived">Keep Matter media tickets short-lived</h3>
+<p>A media ticket the Matter bridge redeems lives for 120 seconds by default (<code>MediaTicketLifetimeSeconds</code> in the bridge
+configuration). Keep that lifetime short: a ticket is not single-use and cannot be revoked before it expires, so anyone
+who holds a ticket and the bridge's workload token can replay it inside that window. The ticket is verified against the
+shared key ring, so any replica redeems what another issued.</p>
 <h3 id="a-commissioned-matter-fabric-acts-with-the-bridges-full-identity">A commissioned Matter fabric acts with the bridge's full identity</h3>
-<p>A Matter fabric carries no user signal, so every controller commissioned onto the bridge can actuate every
-device the bridge identity exposes. Per-fabric or per-user separation on one bridge is not possible.
-Mitigation: run several bridge identities and expose to each only the devices its controllers should reach.</p>
-<h3 id="some-key-exchanges-and-signatures-are-classical-only">Some key exchanges and signatures are classical only</h3>
-<p>Most of Reeve's TLS already agrees on a hybrid key exchange that a future quantum computer cannot break
-(<a href="../network-egress/#key-exchange">key exchange</a>), and its tokens, key ring and envelopes are symmetric with 256-bit
-keys. A secret a plugin seals to an adapter built against SDK 1.9.0 or later (<code>AdapterSecretEncryptor</code>) uses X-Wing,
-which combines ML-KEM-768 with X25519. The following parts still rest only on elliptic curves, which such a computer
-could break, so traffic recorded today could be read then, or a signature forged:</p>
+<p>Run several bridge identities when controllers should reach different devices, and expose to each only the devices its
+controllers should reach. A Matter fabric carries no user signal, so every controller commissioned onto a bridge can
+actuate every device that bridge identity exposes. One bridge cannot separate fabrics or users from each other.</p>
+<h3 id="quantum-resistant-key-exchange-and-what-still-uses-elliptic-curves">Quantum-resistant key exchange, and what still uses elliptic curves</h3>
+<p>Offer the hybrid key exchange at the edge and in PostgreSQL's <code>ssl_groups</code>
+(<a href="../../../operations/requirements/">requirements</a>), and run plugins whose adapters are built against SDK 1.9.0 or
+later. Most of Reeve's TLS already agrees on a hybrid key exchange that a future quantum computer cannot break (<a href="../network-egress/#key-exchange">key
+exchange</a>), and its tokens, key ring and envelopes are symmetric with 256-bit keys. A
+secret a plugin seals to an adapter built against SDK 1.9.0 or later (<code>AdapterSecretEncryptor</code>) uses X-Wing, which
+combines ML-KEM-768 with X25519. The following parts rest only on elliptic curves, which such a computer could break,
+so traffic recorded today could be read then, or a signature forged:</p>
 <ul>
 <li>Camera WebRTC media. The media plane's DTLS (pion/dtls 3) has no ML-KEM.</li>
 <li>Matter. The specification fixes P-256 for commissioning, sessions and fabric certificates.</li>
@@ -533,86 +555,89 @@ adapter publishes an X25519 key, and <code>AdapterSecretEncryptor</code> seals t
 <li>A PostgreSQL server whose <code>ssl_groups</code> stays at the default, an edge without the hybrid group, and Android 8 and 9,
 which have no TLS 1.3.</li>
 </ul>
-<p>Mitigation: offer the hybrid at the edge and in <code>ssl_groups</code>
-(<a href="../../../operations/requirements/">requirements</a>), and run plugins whose adapters are built against SDK 1.9.0 or
-later.</p>
 <h2 id="cameras">Cameras</h2>
-<h3 id="live-camera-streams-are-not-withheld-for-privacy">Live camera streams are not withheld for privacy</h3>
-<p>The server refuses a camera's live snapshot while its privacy shutter is closed or livestream privacy is on.
-It does not refuse the live transports: fragmented MP4 (MSE), the WebSocket stream, WebRTC, and the stream
-the Matter bridge relays to a Matter controller all open whatever the camera's privacy state. They rely on
-the camera honouring its own privacy mode by stopping its media, which the viewer then treats as an outage
-(<a href="../../camera-media/#a-closed-privacy-shutter-withholds-the-still">camera media</a>). A camera that keeps
-streaming while it reports privacy on is shown to every user who may view it. The web and phone camera
-panels play no live picture while livestream privacy is on, but that is a client choice, not a server refusal,
-and a closed shutter does not stop them.
-Mitigation: check that a camera really stops streaming in privacy mode before relying on it, and restrict who
-may view a camera that does not.</p>
-<h3 id="some-access-changes-do-not-end-an-open-camera-stream">Some access changes do not end an open camera stream</h3>
-<p>An open live stream ends on a revocation of the viewer's session or user, on a change to the viewer's
-override or time windows on that camera, and when the time window it was opened in closes
-(<a href="../../camera-media/#access-is-checked-when-a-stream-opens-and-a-revocation-ends-it">camera media</a>). Other
-changes are seen only when the stream is reopened: a new home time zone (the window's end is computed at
-open), a role change of the Matter bridge's user, whose stream is indexed by user and has no session to
-purge, and an override or time window moved to another device by a merge or a detach, which publishes no hint.
-A change committed between a stream's access check and its registration can also miss the hint, and a hint the
-cluster bus loses reaches only the replica that published it: the revalidation pass checks credentials, not
-device access, so nothing catches up on the other replicas. The hint does not wait for the other replicas to load
-the access change, so a replica that has not loaded it yet can admit a reopen under the old access, and nothing ends
-that stream later.
-Mitigation: when a removal must take effect at once, disable the viewer or revoke their sessions.</p>
-<h3 id="the-remux-api-takes-no-credential">The remux API takes no credential</h3>
+<h3 id="camera-privacy-and-live-streams">Camera privacy and live streams</h3>
+<p>Check that a camera really stops streaming in privacy mode before relying on it, and restrict who may view a camera
+that does not. The server refuses a camera's live snapshot while its privacy shutter is closed or livestream privacy is
+on. The live transports open whatever the camera's privacy state: fragmented MP4 (MSE), the WebSocket stream, WebRTC,
+and the stream the Matter bridge relays to a Matter controller. They rely on the camera honouring its own privacy mode
+by stopping its media, which the viewer then treats as an outage (<a href="../../camera-media/#a-closed-privacy-shutter-withholds-the-still">camera
+media</a>). A camera that keeps streaming while it
+reports privacy on is shown to every user who may view it. The web and phone camera panels play no live picture while
+livestream privacy is on, but that is a client choice, not a server refusal, and a closed shutter does not stop them.</p>
+<h3 id="what-ends-an-open-camera-stream">What ends an open camera stream</h3>
+<p>When a removal must take effect at once, disable the viewer or revoke their sessions. An open live stream ends on a
+revocation of the viewer's session or user, on a change to the viewer's override or time windows on that camera, and
+when the time window it was opened in closes (<a href="../../camera-media/#access-is-checked-when-a-stream-opens-and-a-revocation-ends-it">camera
+media</a>). Other changes are seen only
+when the stream is reopened: a new home time zone (the window's end is computed at open), a role change of the Matter
+bridge's user, whose stream is indexed by user and has no session to purge, and an override or time window moved to
+another device by a merge or a detach, which publishes no hint. A change committed between a stream's access check and
+its registration can also miss the hint, and a hint the cluster bus loses reaches only the replica that published it:
+the revalidation pass checks credentials, not device access, so nothing catches up on the other replicas. The hint does
+not wait for the other replicas to load the access change, so a replica that has not loaded it yet can admit a reopen
+under the old access, and nothing ends that stream later.</p>
+<h3 id="keep-the-remux-api-inside-your-network">Keep the remux API inside your network</h3>
 <p>The go2rtc remux's API (port 1984 of the media plane's workload) registers streams, serves stills and fMP4, and lists
-every registered source. Reeve configures no credential on it and the backend sends none, although the image's go2rtc
-enforces <code>api.username</code> and <code>api.password</code> for callers outside loopback. Any pod that reaches the plane's Service on
-Kubernetes, any container on the <code>reeve-workloads</code> network under Docker (other workloads and the plugin pools
-included), and, on the host network, anything that reaches the host on 1984 can therefore read every camera the
-remux carries and register sources of its own. That includes <code>ffmpeg:</code> sources, the kind the backend registers:
-go2rtc then starts ffmpeg in the plane's container with the caller's input (a URL fetched from the plane's network
-position, or a file or device the container can read) and extra ffmpeg arguments of the caller's choosing,
-which can also make ffmpeg write files the container may write. go2rtc refuses <code>exec:</code>, <code>echo:</code> and <code>expr:</code>
-sources and any source containing whitespace from its API, so a caller cannot start another program. The source
-URLs it lists carry no password: the remux reads the plane anonymously from loopback.
-Mitigation: on Kubernetes add a network policy of your own (the chart creates none; it takes effect only on a CNI that
-enforces NetworkPolicy) that admits only the backend to the control, signalling and remux ports, see
-<a href="../../../operations/deployment/#network-policy">Network policy</a>; under Docker keep untrusted containers off the
-<code>reeve-workloads</code> network; on the host network keep 1984 to the backend with a host firewall.</p>
+every registered source. It is meant for the backend alone, so let only the backend reach it:</p>
+<ul>
+<li><strong>On Kubernetes</strong> add a network policy of your own (the chart creates none; it takes effect only on a CNI that
+enforces NetworkPolicy) that admits only the backend to the control, signalling and remux ports, see <a href="../../../operations/deployment/#network-policy">Network
+policy</a>.</li>
+<li><strong>Under Docker</strong> keep untrusted containers off the <code>reeve-workloads</code> network.</li>
+<li><strong>On the host network</strong> keep 1984 to the backend with a host firewall.</li>
+</ul>
+<p>The API asks every caller, loopback included, for the account <code>reeve</code> and the password Reeve generated for the plane, and
+it serves only the routes the backend uses: <code>/api/streams</code>, <code>/api/frame.jpeg</code>, <code>/api/stream.mp4</code> and
+<code>/api/ffmpeg/hardware</code>. The backend sends the account with every call. The network is the second layer, and it is worth
+having, because the calls are plain HTTP and one password opens a lot. Without a rule of yours, the port is open to any
+pod on Kubernetes, to any container on the <code>reeve-workloads</code> network under Docker (other workloads and the plugin pools
+included), and, on the host network, to anything that reaches the host.</p>
+<p>A caller who has the password can read every camera the remux carries and register sources of its own. That includes
+<code>ffmpeg:</code> sources, the kind the backend registers: go2rtc then starts ffmpeg in the plane's container with the caller's
+input (a URL fetched from the plane's network position, or a file or device the container can read) and extra ffmpeg
+arguments of the caller's choosing, which can also make ffmpeg write files the container may write. go2rtc refuses
+<code>exec:</code>, <code>echo:</code> and <code>expr:</code> sources and any source containing whitespace from its API, so a caller cannot start another
+program. The source URLs it lists carry no password: the remux reads the plane anonymously from loopback. The same
+password also opens the plane's control API, which can point a camera at any address and returns a camera's own password
+when read, so give the control port the same rule.</p>
 <h2 id="mobile-client">Mobile client</h2>
-<h3 id="some-surfaces-keep-the-previous-users-labels-after-sign-out">Some surfaces keep the previous user's labels after sign-out</h3>
-<p>Sign-out scrubs every surface the app can clear, but Android limits how fast some can be. Device Controls
-with no live subscription, Quick Settings tile labels and launcher widget plates can show the previous user's
-device names until the system rebinds them or opens a listening window. A pinned shortcut relabel that
-Android rate-limits leaves the old name until the next scrub. Codes and values the app copied stay on the
-clipboard until sign-out, because a timed clear would race a legitimate paste.</p>
-<h2 id="test-only-switches">Test-only switches</h2>
-<h3 id="the-e2e-image-exposes-unauthenticated-test-routes">The E2E image exposes unauthenticated test routes</h3>
-<p>The E2E image (<code>backend/Dockerfile</code>, target <code>e2e</code>) is the production image plus <code>Reeve.Api.E2E.dll</code>. Run under the
-<code>E2E</code> environment, it maps a test controller that answers anonymously (resetting tables, moving the clock, seeding
-rows) and serves stub binaries for plugin release-asset URLs. The production image does not contain that assembly,
-and under <code>E2E</code> it refuses to start rather than run without it, so no configuration gives a production install the
-test surface. Never deploy the E2E image.</p>
+<h3 id="device-names-on-the-phone-after-sign-out">Device names on the phone after sign-out</h3>
+<p>Before you hand a phone to somebody else, look over its Quick Settings tiles, widgets and pinned shortcuts. Sign-out
+scrubs every surface the app can clear, and Android decides how fast some of them follow. Device Controls with no live
+subscription, Quick Settings tile labels and launcher widget plates can show the previous user's device names until the
+system rebinds them or opens a listening window. A pinned shortcut relabel that Android rate-limits leaves the old name
+until the next scrub. Codes and values the app copied stay on the clipboard until sign-out, because a timed clear would
+race a legitimate paste.</p>
+<h2 id="test-images">Test images</h2>
+<h3 id="the-e2e-image-is-for-tests-only">The E2E image is for tests only</h3>
+<p>Never deploy the E2E image: it exposes unauthenticated test routes. The image (<code>backend/Dockerfile</code>, target <code>e2e</code>) is
+the production image plus <code>Reeve.Api.E2E.dll</code>. Run under the <code>E2E</code> environment, it maps a test controller that answers
+anonymously (resetting tables, moving the clock, seeding rows) and serves stub binaries for plugin release-asset URLs.
+The production image does not contain that assembly, and under <code>E2E</code> it refuses to start rather than run without it, so
+no configuration gives a production install the test surface.</p>
 <h2 id="dashboards">Dashboards</h2>
 <h3 id="two-editors-of-one-dashboard-the-later-save-wins">Two editors of one dashboard: the later save wins</h3>
-<p>A dashboard save sends the whole definition and replaces the stored one; there is no version check. When two
-people edit the same dashboard, or one person edits it in two tabs, the later save silently overwrites the
-earlier one, with no conflict prompt. A personal dashboard's save also carries its tab position, so a save from a
-tab opened before a tab reorder elsewhere puts that dashboard back where it was. Accepted because a household rarely edits one dashboard concurrently and a
-lost edit is redone in the editor. A widget re-pointed by a device merge and then overwritten by a stale editor
-shows the removed-device strip, so that loss is visible. Mitigation: edit a shared dashboard from one place at a
-time.</p>
-<h2 id="operational-limitations">Operational limitations</h2>
-<p>These are not security boundaries, but an operator reading the figures they affect should know them.</p>
+<p>Edit a shared dashboard from one place at a time. A dashboard save sends the whole definition and replaces the stored
+one; there is no version check. When two people edit the same dashboard, or one person edits it in two tabs, the later
+save silently overwrites the earlier one, with no conflict prompt. A personal dashboard's save also carries its tab
+position, so a save from a tab opened before a tab reorder elsewhere puts that dashboard back where it was. A widget
+re-pointed by a device merge and then overwritten by a stale editor shows the removed-device strip, so that loss is
+visible.</p>
+<h2 id="operational-notes">Operational notes</h2>
+<p>These entries are about running Reeve rather than about security. They explain figures, messages and short
+interruptions that an administrator may meet.</p>
 <ul>
 <li><strong>One extra telemetry row after a restart or hand-over.</strong> The last stored values live in the memory of the replica
 that receives the reports, so the first reading of each series after a restart is stored even when it repeats the
 last row. A meter that sums deltas counts it.</li>
-<li><strong>Discovery on several replicas is partial.</strong> A scan reports success when it completes on the replica that
-ran it; &quot;scan completed&quot; does not mean every device everywhere was looked for.</li>
-<li><strong>Inbound Matter bridge frames have no database backstop.</strong> A frame lost on the bus between replicas
-is lost for good, and the only trace is a log line.</li>
-<li><strong>A debugged run can lose its debugger.</strong> A run whose replica stops or is lost goes on without it, past its
+<li><strong>A discovery scan speaks for one replica.</strong> It reports success when it completes on the replica that ran it; &quot;scan
+completed&quot; does not mean every device everywhere was looked for.</li>
+<li><strong>Inbound Matter bridge frames travel over the bus only.</strong> A frame lost between replicas is not sent again, and the
+trace it leaves is a log line.</li>
+<li><strong>A debugged run can outlive its debugger.</strong> A run whose replica stops or is lost goes on without it, past its
 breakpoints.</li>
-<li><strong>Some workflow metrics have no measurements.</strong> Suspension outcomes and durations are not counted.</li>
+<li><strong>Workflow metrics leave suspensions out.</strong> Their outcomes and durations are not counted.</li>
 <li><strong>A replica restart's outcome can be ambiguous.</strong> <code>503 REPLICA_NO_ANSWER</code> is also the answer when the replica took the
 request and went down before its reply arrived.</li>
 <li><strong>A camera confidence floor the host cannot use is dropped.</strong> The object-detection trigger then admits every
@@ -621,23 +646,24 @@ detection, and only a log line says so.</li>
 announced again.</li>
 <li><strong>A <em>Rejected</em> badge disappears on restart.</strong> The badge lives in memory, and boot does not raise it again; the
 instance's health shows the refusal when its start meets it.</li>
-<li><strong>A config-flow end hook can be skipped.</strong> If the replica that holds a flow stops, the flow ends without calling the
-plugin's end hook, and nobody is told.</li>
+<li><strong>A flow's end hook runs on the replica that holds the flow.</strong> If the replica that holds a flow stops, the flow ends
+without calling the plugin's end hook, and no notice is shown.</li>
 <li><strong>Matter exposure defaults to native device types.</strong> Controllers that do not know the newer device types see
 those devices only when the optional fallback exposure is enabled.</li>
-<li><strong>A pool whose gateway the backend cannot reach does not work.</strong> Every backend replica connects to the gateway port of
-every pool process itself, and nothing checks that in advance. A pool behind a firewall, a network policy or an
-unpublished port that keeps the backend out runs on its side and is unavailable on the backend's: its types and
-instances fail, and <code>plugin.pool_not_connected</code> is raised once that has lasted two minutes
-(<a href="../../../operations/plugin-pools/#what-not-connected-means">what &quot;not connected&quot; means</a>).</li>
+<li><strong>The backend has to reach the gateway of every pool.</strong> Every backend replica connects to the gateway port of every
+pool process itself, and nothing checks that in advance. A pool behind a firewall, a network policy or an unpublished
+port that keeps the backend out runs on its side and is unavailable on the backend's: its types and instances fail,
+and <code>plugin.pool_not_connected</code> is raised once that has lasted two minutes (<a href="../../../operations/plugin-pools/#what-not-connected-means">what &quot;not connected&quot;
+means</a>).</li>
 <li><strong>Work that lives in one backend process ends with it.</strong> A pooled instance belongs to no backend replica and keeps
 running when one dies. A workflow run, a wizard step, a live camera view, an open object storage transfer and an open
 egress connection belong to the replica that serves them: when it dies they end with an error, and nothing continues
 them on another replica. A command whose answer was lost is reported as timed out, because the plugin may have carried
 it out (<a href="../../../operations/plugin-pools/#what-an-outage-costs">what an outage costs</a>).</li>
-<li><strong>What a plugin reports while no backend answers is kept in memory only.</strong> The pool keeps the newest state,
-availability and description of each device, at most 2,000 reports per instance, and sends them when a replica answers
-again. A button press or a ring in that time is lost, and so is everything kept when the pool process ends first.</li>
+<li><strong>The pool's memory holds what a plugin reports while no backend answers.</strong> The pool keeps the newest state,
+availability and description of each device, at most 2,000 reports per instance, and sends them when a replica
+answers again. A button press or a ring in that time is lost, and so is everything kept when the pool process ends
+first.</li>
 <li><strong>A pooled plugin's object reads hold whole objects in the backend's memory.</strong> A read is served to the pool in
 chunks of 256 KiB, but the backend loads the whole object first. A pooled
 binding can hold up to 64 reads open and each stays until its plugin finishes it or 2 minutes pass without a use,
@@ -663,15 +689,15 @@ type again, the same version included, or restart the backend.</li>
 </ul>
 <h3 id="pool-replicas">Pool replicas</h3>
 <p>A <a href="../../../operations/plugin-pools/">plugin pool</a> runs from 1 to 20 replicas (<a href="../../../operations/plugin-pools/#a-pools-replicas">a pool's
-replicas</a>). It accepts the gaps below, because each is rare or short
-and a mechanism against it would cost more than the gap. Unless an entry says otherwise, nothing has to be done: the
-supervisor's sweep on the departure of a replica, or the backend's ensure every 30 s, starts the instances again.</p>
+replicas</a>). The cases below are rare or short, and unless an entry
+says otherwise a pool gets over them without your help: the supervisor's sweep on the departure of a replica, or the
+backend's ensure every 30 s, starts the instances again.</p>
 <p>What holds for every pool, with one replica or several:</p>
 <ul>
 <li><strong>An instance can briefly run twice.</strong> Orleans guarantees one activation of a grain only eventually, so while a
 replica is declared dead or replaced, the old and the new copy of an instance can both run for a moment, and both can
-act on a connection of the plugin's own. The same happens when a stop fails on the leaving replica while the successor
-starts on another. A <a href="#a-frozen-pool-runs-old-copies">frozen pool</a> is the long form of this case.</li>
+act on a connection of the plugin's own. The same happens when a stop fails on the leaving replica while the
+successor starts on another. A <a href="#do-not-pause-a-pool-container">paused pool</a> is the long form of this case.</li>
 <li><strong>An unplanned death loses state.</strong> Instances of a replica that dies start again without the state they held in memory
 and without a drain. Only a graceful stop saves the drain (<a href="../../../operations/plugin-pools/#when-a-replica-dies">when a replica
 dies</a>). A plugin keeps what must survive in its stores.</li>
@@ -689,12 +715,12 @@ rotation replaces all replicas without a hand-over (<a href="../../../operations
 rotation</a>). The replicas of a deleted pool end the
 same way, because the delete revokes the token first.</li>
 <li><strong>A .NET plugin that crashes its process takes the pool's replicas down one after another.</strong> A native plugin ends its
-own process only. The instance of a .NET plugin starts again on a
-surviving replica and can end that one too, with every other instance there. A crash during the start is held back by
-the growing delay between start attempts, which also holds back the instances that were starting beside it, at most 15
-minutes at a time. A crash after a successful start is not held back: only the workload provider's restart delay slows
-it. Mitigation: disable the instance that crashes, then disable and enable an instance that still waits to end its
-delay, and give a plugin you do not trust to stay up a pool of its own.</li>
+own process only. The instance of a .NET plugin starts again on a surviving replica and can end that one too, with
+every other instance there. A crash during the start is held back by the growing delay between start attempts, which
+also holds back the instances that were starting beside it, at most 15 minutes at a time. A crash after a successful
+start is not held back: only the workload provider's restart delay slows it. Disable the instance that crashes, then
+disable and enable an instance that still waits to end its delay, and give a plugin you do not trust to stay up a
+pool of its own.</li>
 </ul>
 <p>What comes with several replicas:</p>
 <ul>
@@ -724,11 +750,11 @@ on a replica that is stopping too. It stays stopped until the departure of that 
 <ul>
 <li><strong>A call between two builds may fail.</strong> There is no version negotiation. The caller or the next ensure repeats the
 call (<a href="../../plugins/#builds-that-meet-in-a-pool">builds that meet in a pool</a>).</li>
-<li><strong>A verdict of the other build can be kept.</strong> The backend knows the builds of a pool from a view of the membership that
-is up to 2 s old. A describe of a plugin type that a replica of the new build answers just as the rollout begins, or
-one of the old build just as it ends, is judged as the answer of a pool of one build, and a refusal in it is kept. It
-does harm only when the two builds judge the plugin differently: the instance then stays Refused (&quot;does not match its
-manifest&quot;) after the upgrade, until its next configuration write or a restart. Mitigation: restart the instance. Do
+<li><strong>A verdict of the other build can be kept.</strong> The backend knows the builds of a pool from a view of the membership
+that is up to 2 s old. A describe of a plugin type that a replica of the new build answers just as the rollout
+begins, or one of the old build just as it ends, is judged as the answer of a pool of one build, and a refusal in it
+is kept. It does harm only when the two builds judge the plugin differently: the instance then stays Refused (&quot;does
+not match its manifest&quot;) after the upgrade, until its next configuration write or a restart. Restart the instance; do
 not reinstall the plugin.</li>
 </ul>
 </article>

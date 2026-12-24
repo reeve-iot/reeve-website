@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -232,8 +232,8 @@ this SignalR sanitizer. There is no server-sent-event route for workflow node da
 <p>Every client opens the hub WebSocket directly, skipping the <code>/negotiate</code> round trip. A negotiated connection id
 exists only in the memory of the replica that issued it, and a balancer without session affinity sends the
 transport request that follows to another replica, which answers 404. A direct socket is a single request, so
-it works behind plain round-robin. The cost is the fallback: a route that drops WebSocket upgrades gets no
-realtime at all, because the hubs offer the WebSocket transport only.</p>
+it works behind plain round-robin. The route to Reeve has to let WebSocket upgrades through: one that drops them
+gets no realtime at all, because the hubs offer the WebSocket transport only.</p>
 <p>In the web application every hub connection is built by <code>hubConnectionBuilder</code> in <code>frontend/src/lib/hubConnection.ts</code>.
 The Android app's <code>SignalRDeviceHubConnectionFactory</code> sets the same two options (WebSockets only, negotiation skipped).
 Every hub accepts WebSockets only, so a client cannot fall back to server-sent events or long polling.
@@ -299,11 +299,12 @@ connection.</strong> A 401 on that probe is caught by the shared HTTP intercepto
 </tbody>
 </table></div>
 <p>See <a href="../../operations/observability/">operations: observability</a> for the full instrument catalog.</p>
-<h2 id="deliberate-limits">Deliberate limits</h2>
+<h2 id="what-the-device-hub-sends">What the device hub sends</h2>
 <ul>
-<li><strong>No per-device or per-room subscriptions.</strong> A connection cannot narrow what it receives below what its user
-may see; a client that renders a few devices drops the rest of the pushes itself.</li>
-<li><strong>No scene, workflow or helper events</strong> on this hub — those live on other hubs.</li>
+<li><strong>Everything its user may see.</strong> A connection takes no per-device or per-room subscription, so a client that
+renders a few devices drops the rest of the pushes itself.</li>
+<li><strong>Device events, in-app notifications and baby monitor messages.</strong> Workflow events travel on the two workflow hubs, and
+scenes and helpers are read over REST.</li>
 </ul>
 <h2 id="delivery-mechanics">Delivery mechanics</h2>
 <ul>

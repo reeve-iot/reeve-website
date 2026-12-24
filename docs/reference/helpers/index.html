@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Helpers · Reeve technical docs</title>
-<meta name="description" content="A helper is named, persistent automation state, such as a vacation toggle, a guest counter, an &quot;alarm armed&quot; boolean or a tally of how often the door opened today. Helpers let workflows share state ac">
+<meta name="description" content="A helper is named, persistent automation state, such as a vacation toggle, a guest counter, an &quot;alarm armed&quot; boolean or a tally of how often the door opened today. Workflows use helpers to share state">
 <link rel="canonical" href="https://reeve-iot.dev/docs/reference/helpers/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -167,8 +167,8 @@ GitHub
 <article class="doc">
 <h1 id="helpers">Helpers</h1>
 <p>A helper is named, persistent automation state, such as a vacation toggle, a guest counter, an &quot;alarm armed&quot; boolean
-or a tally of how often the door opened today. Helpers let workflows share state across runs without forcing it into
-the device model, which would tie automation state to the lifecycle of an integration.</p>
+or a tally of how often the door opened today. Workflows use helpers to share state from one run to the next. A standalone
+helper belongs to no device or integration, so it stays when you replace either.</p>
 <p>A helper is a separate entity and never a device source. It is either attached to a logical device for grouping or
 standalone.</p>
 <h2 id="types-and-identity">Types and identity</h2>
@@ -208,8 +208,8 @@ standalone.</p>
 </tr>
 </tbody>
 </table></div>
-<p>A wrap-around counter needs both a minimum and a maximum. Configuration validation does not enforce the pairing, and
-a half-configured range produces a wrong value.</p>
+<p>Give a wrap-around counter both a minimum and a maximum. A range with only one of them passes the validation and produces
+a wrong value.</p>
 <p>Names are slugs matching <code>^[a-z0-9_]{1,64}$</code>. The slug cannot change after creation. The display name and the type
 config can change, and the type can change as described in <a href="#type-change">Type change</a>. Slugs are unique per scope:</p>
 <div class="table-wrap"><table>
@@ -246,8 +246,9 @@ helpers a dashboard shows. Changing a value (the value and increment calls the w
 nothing, and the helper's read and value calls answer <code>404</code>.</li>
 <li>When the caller may only view the device, the helper reads normally and its value calls answer <code>403</code>.</li>
 </ul>
-<p>An expression helper is not filtered by the devices its expression reads
-(<a href="../../architecture/security/known-limitations/#an-expression-helper-shows-values-derived-from-devices-its-reader-cannot-see">known limitation</a>).
+<p>An expression helper is not filtered by the devices its expression reads: whoever may read helpers sees its value, its
+expression and its dependency list. To keep a value that comes from a restricted device private, attach the helper to that
+device (<a href="../../architecture/security/known-limitations/#attach-a-helper-that-summarises-a-restricted-device">more on this</a>).
 Helper widgets disable their toggle, slider, input and counter buttons for a user without device control or helper
 management, and, without helper management, on a helper attached to a device the user cannot control. The Helpers page
 is gated on <code>helpers.manage</code>.</p>
@@ -508,7 +509,7 @@ with increment and decrement buttons.</p>
 </tr>
 <tr>
 <td>A wrap-around counter drifts to a nonsense value</td>
-<td>Only one bound was configured. Validation does not catch it.</td>
+<td>Only one bound was configured. Set both the minimum and the maximum.</td>
 </tr>
 </tbody>
 </table></div>

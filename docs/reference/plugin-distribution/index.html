@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -169,12 +169,12 @@ GitHub
 <p>How a plugin is packaged and published, how an operator installs, updates and rolls one back, and
 what the operator is actually deciding when they do.</p>
 <h2 id="what-the-operator-is-trusting">What the operator is trusting</h2>
-<p>Installing a plugin means running someone else's code in a pool, as the pool's operating-system user,
-with full trust. That holds for a .NET plugin and for a <a href="../plugins/#nothing-sandboxes-a-plugin">native plugin</a>, a Linux
-program. There is no sandbox, and the permission grants are <strong>consent and audit, not containment</strong> — see
-<a href="../plugins/#nothing-sandboxes-a-plugin">nothing sandboxes a plugin</a>. Everything on this page therefore
-answers one question: <em>is this artifact the one the publisher I already decided to trust actually shipped?</em> It answers
-nothing about what the code does.</p>
+<p>Installing a plugin means running someone else's code in a pool, as the pool's operating-system user, with full trust.
+That holds for a .NET plugin and for a <a href="../plugins/#a-plugin-runs-with-full-trust">native plugin</a>, a Linux program. There
+is no sandbox, and the permission grants are <strong>consent and audit, not containment</strong> — see <a href="../plugins/#a-plugin-runs-with-full-trust">a plugin runs with full
+trust</a>. Everything on this page therefore answers one question: <em>is this
+artifact the one the publisher I already decided to trust actually shipped?</em> It answers nothing about what the code
+does.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -217,7 +217,7 @@ is verified until an operator trusts it.</p>
 <tr>
 <td><strong>OCI artifact</strong> (a tar layer plus the manifest in the config blob)</td>
 <td>The config and layer digests declared in the manifest, verified against the fetched blobs; for the version an owning index lists, the manifest digest the index names</td>
-<td>Verified and recorded when present; never a hard refusal</td>
+<td>Verified; refused when signatures are required</td>
 </tr>
 <tr>
 <td><strong>GitHub release</strong></td>
@@ -235,8 +235,8 @@ is verified until an operator trusts it.</p>
 <p>OCI is the primary channel. The digest is free, independently verifiable, never expires and works on a
 self-hosted registry. The official plugins are published as OCI artifacts on <code>ghcr.io</code>.</p>
 <p>Signature status describes the artifact, not the transport. An OCI plugin whose release carries a signature and
-whose publisher key is available is recorded as verified, and an instance start re-verifies the same module. Only
-the hard refusal depends on the channel.</p>
+whose publisher key is available is recorded as verified, and an instance start re-verifies the same module. With
+<code>Plugins:RequireSignature</code> on, an unverified install is refused whichever channel it comes from.</p>
 <p>Compiled artifacts come from a release or an OCI reference only. There is no channel that fetches them from a git
 branch.</p>
 <h2 id="the-publisher-index">The publisher index</h2>
@@ -315,8 +315,9 @@ operator has approved by name. The built-in repository host allowlist is <code>g
 <code>raw.githubusercontent.com</code> and <code>ghcr.io</code>. Any other host, such as a self-hosted registry, is added with
 <code>Repositories:AllowedHosts</code>, and a plain-HTTP LAN registry with <code>Repositories:PlainHttpRegistries</code>.</p>
 <h2 id="signing">Signing</h2>
-<p>Signing is opt-in. Reeve runs no key infrastructure, and the takeover threat is handled by the update-review
-dialog.</p>
+<p>Each publisher decides whether to sign. Reeve checks every signature against the keys you trust, and with
+<code>Plugins:RequireSignature</code> on it refuses an install that does not verify. For an unsigned plugin, the update-review
+dialog shows you when the identity behind a release has changed.</p>
 <p>A manifest may carry a base64 ML-DSA-65 <code>signature</code> (FIPS 204, pure mode, empty context; 3309 bytes, 4412 base64 characters). Ed25519 signatures are not accepted. What it signs depends on what the artefact is, and in both cases the signature covers the manifest as well as the files:</p>
 <ul>
 <li><strong>A build</strong> is every file the plugin can load from it: for a .NET plugin the entry assembly, its third-party
@@ -464,13 +465,25 @@ action and changes nothing on its own.</p>
 <p>Confirm the key verifies a real release first. A wrong key turns unsigned into verification-failed
 and raises a critical dropped-signature anomaly on the next update — it fails for every release and
 looks exactly like a wrong key.</p>
-<p>For a single-file artefact the signed payload is the manifest's artifact hash, not the release row's stored digest.
-Verifying against the wrong one produces the same symptom. For a build with more than its entry, build the
-payload from the build directory instead:
-<code>printf 'reeve-build-v1:%s' &quot;$(cd &lt;build-dir&gt; &amp;&amp; find . -type f ! -path ./reeve-plugin.json ! -path ./.artifact-sha256 -printf '%P\0' | LC_ALL=C sort -z | xargs -0 -r sha256sum -- | sha256sum | cut -d' ' -f1)&quot; &gt; payload.bin</code>.</p>
-<pre><code class="language-bash">printf '302a300506032b6570032100' | xxd -r -p &gt; pk.der &amp;&amp; echo '&lt;key-base64&gt;' | base64 -d &gt;&gt; pk.der
-printf '%s' '&lt;manifest sha256&gt;' &gt; payload.bin &amp;&amp; echo '&lt;signature-base64&gt;' | base64 -d &gt; sig.bin
+<p>Unpack the release's layer and run this at its top, with OpenSSL 3.5 or later and <code>jq</code>. <code>build</code> is the directory of the
+build whose signature you check:</p>
+<pre><code class="language-bash">build=net10.0
+listing=$(cd &quot;$build&quot; &amp;&amp; find . -type f ! -path ./reeve-plugin.json ! -path ./.artifact-sha256 -printf '%P\0' \
+  | LC_ALL=C sort -z | xargs -0 -r sha256sum -- | sha256sum | cut -d' ' -f1)
+manifest=$(jq -cjS --arg build &quot;$build&quot; '
+  .builds |= map(select((.targetFramework // .runtimeIdentifier) == $build) | del(.signature, .manifestSha256))
+  | del(.signature, .manifestSha256)' reeve-plugin.json | sha256sum | cut -d' ' -f1)
+printf 'reeve-build-v2:%s:%s' &quot;$listing&quot; &quot;$manifest&quot; &gt; payload.bin
+
+printf '308207b2300b0609608648016503040312038207a100' | xxd -r -p &gt; pk.der &amp;&amp; echo '&lt;key-base64&gt;' | base64 -d &gt;&gt; pk.der
+echo '&lt;signature-base64&gt;' | base64 -d &gt; sig.bin
 openssl pkeyutl -verify -rawin -pubin -inkey pk.der -sigfile sig.bin -in payload.bin
+</code></pre>
+<p>For a single-file artefact, whose manifest has no <code>builds</code>, the payload starts with <code>reeve-file-v2:</code> and names the
+manifest's <code>sha256</code>, not the release row's stored digest. Using the wrong one produces the same symptom as a wrong key.
+Write <code>payload.bin</code> like this and verify it with the last three lines of the block above:</p>
+<pre><code class="language-bash">manifest=$(jq -cjS 'del(.signature, .manifestSha256)' reeve-plugin.json | sha256sum | cut -d' ' -f1)
+printf 'reeve-file-v2:%s:%s' '&lt;manifest sha256&gt;' &quot;$manifest&quot; &gt; payload.bin
 </code></pre>
 <p>Setting or clearing a key revalidates that repository's installed instances immediately. Otherwise an instance
 left verified against a key nobody trusts would make the next update look like a dropped signature and raise a
@@ -699,9 +712,9 @@ required permissions, changed hosts, device types to choose) is not downloaded o
 decides. The operator either
 approves, which re-runs the full verified install against the parked candidate, or rejects,
 which advances the version baseline without installing so the same version is never re-proposed.</p>
-<p>An unnoticed <code>PendingApproval</code> freezes the plugin at its old version
-indefinitely. An auto-update install failure never marks the running instance broken: it is audited,
-the old version keeps running, and the loop continues.</p>
+<p>Look in on parked updates from time to time: a plugin in <code>PendingApproval</code> stays at its old version until somebody
+decides. An auto-update install failure never marks the running instance broken: it is audited, the old version keeps
+running, and the loop continues.</p>
 <p>An unattended install runs as the system principal, the account platform jobs act as: an active administrator,
 the one with the lowest id when there are several, or the administrator with the lowest id when none is active. It
 does not run as whoever added the repository or the index, so deleting or demoting that person does not stop
@@ -798,7 +811,7 @@ it flags the instance for re-authorisation (<code>plugin.oauth.reauth_required</
 <tr>
 <td>A previously verified plugin drops to unsigned after a key change</td>
 <td>Setting or clearing a key revalidates that repository immediately</td>
-<td>Deliberate — a stale verified status would raise a false critical on the next update</td>
+<td>Expected. The status always follows the key that is set, so the next update raises no false critical</td>
 </tr>
 <tr>
 <td>An update stops with a conflict and a list of changes</td>

@@ -103,7 +103,7 @@ GitHub
 <a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -788,8 +788,8 @@ excludes <code>IsDatabaseFault</code>, so an outage does not read as a domain re
 A rename wakes the dependents that reference <code>${device.&lt;oldName&gt;.*}</code>. A logical device is hard-deleted only through
 <code>LogicalDeviceRemoval</code>.</p>
 <h3 id="backup-is-the-infrastructures-job">Backup is the infrastructure's job</h3>
-<p>There is no in-application backup, restore or whole-installation transfer. The operator backs up the database
-with their own tooling, and moving an installation is a database restore on the new host. See
+<p>Operators back up the database with the tools they already use, and moving an installation is a database restore on
+the new host. Keep it so: the application gets no backup, restore or whole-installation transfer of its own. See
 <a href="../../operations/backup-and-restore/">backup and restore</a>.</p>
 <h3 id="retention-and-destructive-steps-fail-closed">Retention and destructive steps fail closed</h3>
 <p>Any retention window read from configuration is range-validated at startup, since a zero or negative value would
@@ -905,8 +905,8 @@ answer fails the switch; it is never skipped.</p>
 <p>The silo of the backend cluster is active before the web server and every other hosted service start, and the process ends
 when its silo cannot start or is declared dead. No code restarts a silo inside a living process
 (<a href="../cluster/#start-and-stop">start and stop</a>).</p>
-<h3 id="replica-local-singletons-are-deliberate">Replica-local singletons are deliberate</h3>
-<p>A singleton that outlives requests on one replica does so by design. The accepted cases are the camera codec memory, the media plane's hardware probe and decorator, the repairs orchestrator and the helper coalescer's pending state. Anything else kept in one replica's memory is a
+<h3 id="which-singletons-may-live-on-one-replica">Which singletons may live on one replica</h3>
+<p>A few singletons outlive requests on one replica. They are the camera codec memory, the media plane's hardware probe and decorator, the repairs orchestrator and the helper coalescer's pending state. Anything else kept in one replica's memory is a
 <a href="#no-correctness-critical-state-in-one-replicas-memory">multi-replica hazard</a>. A mutable per-process coordination
 dictionary in the infrastructure layer is either propagated through the cluster or safe to lose with its replica.</p>
 <h3 id="the-host-never-replaces-the-static-logger">The host never replaces the static logger</h3>
@@ -934,7 +934,7 @@ host that overwrites the static logger disconnects the sink of the host that sta
 <h3 id="a-request-to-another-replica-goes-through-a-port">A request to another replica goes through a port</h3>
 <p>A replica's report, its log lines, its stop, the Matter bridge's pairing actions and its resync are asked through <code>IReplicaRequests</code>, which names one replica and answers <code>Answered</code>, <code>Gone</code> or <code>NoAnswer</code>. A caller treats <code>Gone</code> as &quot;not a replica any more&quot; and <code>NoAnswer</code> as &quot;it may have done it&quot;.</p>
 <h3 id="every-process-has-one-replica-id">Every process has one replica id</h3>
-<p>Every process resolves one replica id (<code>REPLICA_ID</code>, then <code>Workflow:Engine:ReplicaId</code>) and refuses to start without it. No component generates a fallback, since plugins, the backend cluster and the workflow store must name the same replica. Two processes with one id are an operator's mistake that nothing detects. The database is PostgreSQL 18 or newer.</p>
+<p>Every process resolves one replica id (<code>REPLICA_ID</code>, then <code>Workflow:Engine:ReplicaId</code>) and refuses to start without it. No component generates a fallback, since plugins, the backend cluster and the workflow store must name the same replica. Each process needs an id of its own, and nothing detects two that share one. The database is PostgreSQL 18 or newer.</p>
 <h3 id="configuration-writes-are-announced-from-the-statements-themselves">Configuration writes are announced from the statements themselves</h3>
 <p>A write service saves and does nothing else. <code>ConfigChangeInterceptor</code> watches the saves and the statements of <code>ReeveDbContext</code> and <code>WorkflowDbContext</code>, collects the groups a transaction wrote and publishes them once it has committed. A rollback publishes nothing. <code>ConfigTables</code> names every table a group reads, with the columns that count.</p>
 <ul>

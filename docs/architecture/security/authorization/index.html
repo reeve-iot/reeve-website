@@ -103,7 +103,7 @@ GitHub
 <a href="../network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -412,16 +412,15 @@ room subscriptions follow it as well. The access state
 is reloaded after the report has committed, so until that load is done a new presence device has the default
 audience: reads and the push of a second report reach every active holder of <code>devices.view</code> or <code>devices.control</code>.
 Only the push of the report that creates the device is suppressed.</p>
-<p>Geofences are household data with no per-creator filter: <code>geofences.view</code> lists every geofence and
-<code>geofences.manage</code> changes or deletes any of them. Whoever may view geofences sees each one's centre and
-radius, which often reveals where the home is even when the home's own coordinates are hidden from callers
-without <code>locations.view</code> or <code>home.manage</code>; an operator who does not want that removes <code>geofences.view</code> from the
-role in the role editor (see <a href="../known-limitations/#viewing-geofences-shows-their-centres">known limitations</a>).
-The geofence keeps its creator. A member's reported
-location is evaluated against every geofence, and the enter or leave latch is kept per member and zone, so
-one crossing is announced once for the member who made it. A geofence trigger with no zone fires for its
-owner's crossing of any household zone. Deleting a user deletes the geofences they created, with their
-latches; an automation that named one never fires again.</p>
+<p>Geofences are household data with no per-creator filter: <code>geofences.view</code> lists every geofence and <code>geofences.manage</code>
+changes or deletes any of them. Whoever may view geofences sees each one's centre and radius, which often reveals where
+the home is even when the home's own coordinates are hidden from callers without <code>locations.view</code> or <code>home.manage</code>; an
+operator who does not want that removes <code>geofences.view</code> from the role in the role editor (see <a href="../known-limitations/#viewing-geofences-shows-their-centres">security
+boundaries</a>). The geofence keeps its creator. A member's
+reported location is evaluated against every geofence, and the enter or leave latch is kept per member and zone, so one
+crossing is announced once for the member who made it. A geofence trigger with no zone fires for its owner's crossing
+of any household zone. Deleting a user deletes the geofences they created, with their latches; an automation that named
+one never fires again.</p>
 <h3 id="the-access-state">The <code>access</code> state</h3>
 <p>Permission checks, device and scene lists, reads, commands, camera, analytics, utility and the permissions of a session
 are decided by the <code>access</code> state, and a realtime push goes to the audience it holds for the device. The state holds
@@ -502,7 +501,7 @@ do signing out (<code>POST /api/auth/logout</code>) and signing out every sessio
 token cannot end its owner's sessions. <code>GET /api/auth/me</code> answers any authenticated caller.</p>
 <p>The CIDR allowlist handles dual-stack clients (<code>::ffff:x.y.z.w</code> matches <code>x.y.z.0/24</code>), an empty list never
 matches, and creating a token rejects the first malformed entry, so the 400 names the row.</p>
-<p>Scope validation is deliberately asymmetric: a permission code unknown to the catalogue, or above the
+<p>Scope validation is asymmetric: a permission code unknown to the catalogue, or above the
 ceiling, is an error, while a known code the issuing user does not currently hold is only a warning, so a
 token can be pre-issued ahead of a role change. <code>GET /api/users/me/tokens/permissions</code> lists the codes the
 caller may put in a scope: their own permissions clamped to the ceiling.</p>
@@ -650,7 +649,7 @@ purpose.</li>
 <li>A namespace check matches a whole root segment, so <code>ReeveWorkflow.*</code> counts as first-party and
 <code>Contoso.Reeve.X</code> does not.</li>
 </ul>
-<h2 id="rules-that-are-easy-to-get-wrong">Rules that are easy to get wrong</h2>
+<h2 id="rules-to-keep-in-mind">Rules to keep in mind</h2>
 <ul>
 <li>A workflow that runs another workflow re-checks ownership. The target id is node configuration, so the
 sub-workflow block resolves the child against the owner of the workflow running it, and a run started

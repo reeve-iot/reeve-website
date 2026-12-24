@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cameras · Reeve guide</title>
-<meta name="description" content="See your cameras in Reeve, and let an automation react when somebody stands at the door. You need cameras that offer an RTSP stream.">
+<meta name="description" content="See your cameras in Reeve next to the lights and the locks, and let an automation react when somebody stands at the door. Your cameras need to offer an RTSP stream.">
 <link rel="canonical" href="https://reeve-iot.dev/docs/guide/cameras/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -99,14 +99,14 @@ GitHub
 <p class="docs-crumb">Guide / Using Reeve</p>
 <article class="doc">
 <h1 id="cameras">Cameras</h1>
-<p>See your cameras in Reeve, and let an automation react when somebody stands at the door. You need cameras that offer an
-RTSP stream.</p>
-<p>Reeve shows live pictures. For recordings and for recognising people, run <a href="https://frigate.video">Frigate</a> next to it:
-your automations can react to what Frigate sees.</p>
+<p>See your cameras in Reeve next to the lights and the locks, and let an automation react when somebody stands at the door.
+Your cameras need to offer an RTSP stream.</p>
+<p>Reeve gives you the live picture, and you choose the recorder. It works well with <a href="https://frigate.video">Frigate</a>, which
+records and recognises people, and your automations can react to what Frigate sees.</p>
 <p>At the bottom of the menu, switch from <strong>Basic</strong> to <strong>Advanced</strong> first.</p>
 <h2 id="1-start-the-media-plane">1. Start the media plane</h2>
 <p>The media plane is a helper container that fetches the picture from the camera once and passes it on to everybody who
-watches. RTSP cameras stay dark without it. You start it once for all cameras.</p>
+watches. RTSP cameras need it, so start it before you add the first one. You do this once for all cameras.</p>
 <ol>
 <li>Open <strong>Integrations &gt; Media plane</strong>. The <strong>Overview</strong> tab says that it is not deployed.</li>
 <li>Set <strong>Network external service</strong> to <code>host</code>. This opens port 8189 on your machine, which phones and browsers use for
@@ -114,24 +114,25 @@ the picture.</li>
 <li>As <strong>LAN host</strong> enter the address of the machine that runs Reeve, for example <code>192.168.1.20</code>.</li>
 <li>Choose <strong>Review deployment</strong>, read what the container may do, and choose <strong>Deploy the media plane</strong>.</li>
 </ol>
-<p>If the machine has a firewall, allow port 8189 for UDP and TCP. The number has to stay 8189.</p>
+<p>If the machine has a firewall, allow port 8189 for UDP and TCP. The port number is fixed.</p>
 <p>On Kubernetes, choose <code>loadBalancer</code> instead of <code>host</code> and enter the address that the load balancer gets.</p>
 <h2 id="2-add-a-camera">2. Add a camera</h2>
 <ol>
 <li>Find the stream address of your camera. It looks like <code>rtsp://192.168.1.40:554/stream1</code>. The manual or a search for
-the model and &quot;RTSP&quot; helps. In the camera's own app you may have to switch RTSP on.</li>
-<li>Test it with VLC (<strong>Media &gt; Open Network Stream</strong>). If VLC shows nothing, Reeve will not either.</li>
+the model and &quot;RTSP&quot; helps. Some cameras want RTSP switched on in their own app first.</li>
+<li>Test it with VLC (<strong>Media &gt; Open Network Stream</strong>). Once you see a picture there, you know the address is right.</li>
 <li>In Reeve, <a href="../plugins/#install-a-plugin">install the plugin</a> <strong>RTSP Camera</strong> and add an instance. One instance is one
 camera.</li>
 <li>Enter a <strong>Camera name</strong> and the <strong>RTSP stream URL</strong>. The user name and password go into their own fields, not into
 the address.</li>
-<li>If the camera can turn, enter its <strong>ONVIF address</strong> too. Leave it empty otherwise.</li>
+<li>If the camera can turn, enter its <strong>ONVIF address</strong> too. Otherwise leave it empty.</li>
 </ol>
 <p>The camera then appears as a device. Put it <a href="../devices-and-rooms/#put-a-device-in-a-room-and-name-it">in a room</a> and tap
 <strong>Show live</strong>.</p>
 <blockquote>
-<p><strong>Note:</strong> A camera from this plugin always says Online, because Reeve contacts it only when somebody watches. If you
-want to know that a camera has failed, watch it with another tool.</p>
+<p><strong>Note:</strong> Reeve leaves the camera in peace until somebody watches, which saves work for the camera and your Wi-Fi. Online
+therefore means that the camera is set up. To hear about one that has failed, add its address to the tool that monitors
+your network.</p>
 </blockquote>
 <h2 id="3-react-to-what-a-camera-sees">3. React to what a camera sees</h2>
 <p>If you run Frigate, Reeve can use what it recognises: people, cars, number plates, sounds and motion.</p>
@@ -143,9 +144,9 @@ the browser.</li>
 <li>Enter the address of the MQTT broker that Frigate uses, and the name of the camera in Frigate's configuration.</li>
 <li>Switch on <strong>Also report sounds</strong> or <strong>Report motion</strong> if you want them.</li>
 </ol>
-<p>An <a href="../automations/">automation</a> can then start with a trigger such as <strong>Camera — object detected</strong>. For example: Frigate
-sees a person at the front door after dark, and the light comes on.</p>
-<p>Reeve gets the message, not the recording. You still watch recordings in Frigate.</p>
+<p>An <a href="../automations/">automation</a> can then start with a trigger such as <strong>Camera — object detected</strong>. For example, Frigate
+sees a person at the front door after dark, and the light comes on. The recordings stay in Frigate, where you watch
+them.</p>
 <h2 id="if-the-picture-stays-dark">If the picture stays dark</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -169,7 +170,7 @@ sees a person at the front door after dark, and the light comes on.</p>
 </tr>
 <tr>
 <td>No controls to turn the camera</td>
-<td>The camera does not offer them in the way Reeve needs. The picture still works</td>
+<td>Is the <strong>ONVIF address</strong> filled in, and does the camera support ONVIF? The picture works either way</td>
 </tr>
 </tbody>
 </table></div>

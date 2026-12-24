@@ -103,7 +103,7 @@ GitHub
 <a href="security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -168,10 +168,10 @@ GitHub
 <h1 id="architecture">Architecture</h1>
 <p>Reeve is a self-hosted home-automation platform. One backend owns the household's devices, automations,
 scenes, dashboards, accounts and access control; two first-party clients present them; and drivers and
-sidecar workloads reach the actual hardware. Devices, automations and access are core. Protocols are not:
-every vendor integration is a plugin. This page is the map of the system: what each part owns, which way
-the dependencies point, how a value travels in each direction, and which principles a change must keep.
-The topic pages below hold the detail and the rules.</p>
+sidecar workloads reach the actual hardware. Devices, automations and access live in the core, and every
+vendor integration is a plugin with a release cycle of its own. This page is the map of the system: what
+each part owns, which way the dependencies point, how a value travels in each direction, and which
+principles a change must keep. The topic pages below hold the detail and the rules.</p>
 <h2 id="scope">Scope</h2>
 <p>This repository is the platform. It holds:</p>
 <ul>
@@ -181,9 +181,8 @@ The topic pages below hold the detail and the rules.</p>
 <li>the Matter bridge (<code>services/</code>), the service that runs beside the backend, and its wire-protocol contract;</li>
 <li>the deployment artefacts (<code>deploy/</code>: Docker Compose and the Helm chart) and the repository tooling (<code>tools/</code>).</li>
 </ul>
-<p>It holds no plugin source and no plugin SDK. Every plugin lives in its own repository, and the SDK (the packages a
-plugin compiles against, the <code>reeve-plugindev</code> tool and the plugin template)
-lives in <a href="https://github.com/reeve-iot/reeve-sdk">reeve-sdk</a>.</p>
+<p>Every plugin lives in its own repository. So does the plugin SDK: the packages a plugin compiles against, the
+<code>reeve-plugindev</code> tool and the plugin template are in <a href="https://github.com/reeve-iot/reeve-sdk">reeve-sdk</a>.</p>
 <h2 id="where-it-sits-among-the-reeve-repositories">Where it sits among the Reeve repositories</h2>
 <p>Reeve is federated: the platform and every plugin, library and catalogue live in their own repositories
 and release on their own cadence. Nothing in this repository's build assumes a sibling checkout. The
@@ -415,21 +414,23 @@ lives only in one process's memory.</li>
 <li><strong>Contracts grow additively.</strong> Published contracts and persisted enums change by appending, so built
 plugins and stored rows keep working.</li>
 <li><strong>The operator is the source of trust.</strong> A plugin is trusted code,
-workloads run on informed consent, and nothing pretends to be a boundary it is not
-(<a href="security/known-limitations/">known limitations</a>).</li>
+workloads run on informed consent, and the security pages say how far each boundary reaches
+(<a href="security/known-limitations/">security boundaries</a>).</li>
 <li><strong>Deny by default at the edges.</strong> Permissions are a closed catalogue checked in services, outbound
 connections to private addresses are refused unless allowed, and secrets at rest go through
 purpose-isolated protectors (<a href="security/network-egress/">network egress</a>,
 <a href="security/secrets-and-audit/">secrets and audit</a>).</li>
 <li><strong>Gates degrade open; destructive steps fail closed.</strong> A check that only protects latency or tidiness lets
 work through when its dependency is down; a step that deletes or overwrites stops.</li>
-<li><strong>Reeve exports, the infrastructure keeps.</strong> Backups, monitoring stacks and disk watching belong to the
-operator's infrastructure; Reeve exports telemetry and readiness.</li>
+<li><strong>Reeve fits the infrastructure you already run.</strong> Its data is in PostgreSQL, where the backup tools you know can
+reach it, and it exports telemetry and readiness for the monitoring you use. Backups, monitoring stacks and disk
+watching stay with that infrastructure.</li>
 <li><strong>Refuse rare cases.</strong> A case no real data reaches is refused with a clear diagnostic rather than handled
 by a mechanism that costs code and tests for as long as it exists.</li>
 </ul>
-<h3 id="two-things-that-fail-silently">Two things that fail silently</h3>
-<p>Each produces a system that looks healthy and is wrong, with no error to follow:</p>
+<h3 id="two-rules-to-check-by-hand">Two rules to check by hand</h3>
+<p>Breaking either of these raises no error, and the system still looks healthy. Check them whenever you change the
+Matter bridge or a media path:</p>
 <ul>
 <li>A Matter mapper that writes a cluster it did not declare on the endpoint plan freezes every control on
 that device; a Matter node with no declared device type never advertises
@@ -505,7 +506,7 @@ follows no redirects, and media routes take only the session cookie
 </tr>
 <tr>
 <td><a href="security/authentication/">security/</a></td>
-<td><a href="security/authentication/">authentication</a>, <a href="security/authorization/">authorization</a>, <a href="security/network-egress/">network egress</a>, <a href="security/plugin-trust/">plugin trust</a>, <a href="security/secrets-and-audit/">secrets and audit</a>, <a href="security/known-limitations/">known limitations</a></td>
+<td><a href="security/authentication/">authentication</a>, <a href="security/authorization/">authorization</a>, <a href="security/network-egress/">network egress</a>, <a href="security/plugin-trust/">plugin trust</a>, <a href="security/secrets-and-audit/">secrets and audit</a>, <a href="security/known-limitations/">security boundaries</a></td>
 </tr>
 <tr>
 <td><a href="glossary/">glossary.md</a></td>

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your first plugin in 15 minutes · Reeve technical docs</title>
-<meta name="description" content="This tutorial walks a plugin author from a fresh checkout to a plugin published as an OCI artifact that operators can install through the marketplace UI. The kit has three parts:">
+<title>Your first plugin · Reeve technical docs</title>
+<meta name="description" content="If you have a device or use a service that Reeve doesn&#x27;t know yet, you can teach it. A plugin is a small project of your own that brings in devices, controls them, adds a block to the automation edito">
 <link rel="canonical" href="https://reeve-iot.dev/docs/development/plugin-contribution-kit/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -165,15 +165,21 @@ GitHub
 <p class="docs-crumb">Technical docs / Development</p>
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
-<h1 id="your-first-plugin-in-15-minutes">Your first plugin in 15 minutes</h1>
-<p>This tutorial walks a plugin author from a fresh checkout to a plugin published as an OCI artifact that operators
-can install through the marketplace UI. The kit has three parts:</p>
+<h1 id="your-first-plugin">Your first plugin</h1>
+<p>If you have a device or use a service that Reeve doesn't know yet, you can teach it. A plugin is a small project of your
+own that brings in devices, controls them, adds a block to the automation editor or delivers notifications. It lives in
+your repository, you release it when you like, and other people install it from the panel like any other plugin.</p>
+<p>This tutorial goes from an empty folder to a plugin published as an OCI artifact. You generate a project that already
+builds and has a passing test, connect it to a Reeve running on your machine, and see each change shortly after you
+save the file. A git tag then publishes the release. The first two steps need only the .NET SDK, so you can have a plugin
+that builds and passes its test before you set up anything else.</p>
+<p>The kit has three parts:</p>
 <ol>
 <li><strong>A project template.</strong> <code>dotnet new reeve-plugin --kind=Input</code> generates the project, manifest, tests and IDE
 launch profiles with the right interfaces wired. The variant option is <code>--kind</code> because the <code>dotnet new</code> host
 reserves <code>--type</code> for <code>project | item | solution</code>.</li>
 <li><strong>A reload loop.</strong> <code>reeve-plugindev watch</code> rebuilds on file change and drives the host's existing reload endpoint,
-so the development loop matches the production reload path.</li>
+so what you see while developing is what an operator's reload does.</li>
 <li><strong>Pre-flight validation.</strong> <code>reeve-plugindev validate</code> runs it locally. Its pre-flight uses <code>MetadataLoadContext</code>,
 and its default mode then loads the plugin in the tool's own process to compare the manifest's <code>declared</code> section
 with the code; <code>--metadata-only</code> runs no plugin code. It catches a missing factory, a manifest mismatch, a version
@@ -181,9 +187,9 @@ mismatch or a stale declaration before the build is installed. The host's reload
 before it stops the running instance: a declaration that differs from the build, a manifest that is missing or a
 floor the SDK of this Reeve does not meet refuses the reload and the running instance keeps running.</li>
 </ol>
-<p>The tutorial builds a plugin in .NET. For one in Rust, C or another compiled language start at <a href="../plugin-authoring/#native-plugins">native
-plugins</a>; steps 1 to 3, the template and the reload loop, do not apply to it, and the
-operator installs it the same way.</p>
+<p>The tutorial builds a plugin in .NET. If you would rather write Rust, C or another compiled language, start at <a href="../plugin-authoring/#native-plugins">native
+plugins</a>, which points you to a crate, a C interface and examples. Steps 1 to 3, with
+the template and the reload loop, are for .NET. An operator installs a native plugin the same way.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
 <li>
@@ -212,13 +218,39 @@ beside the one you start from source.</p>
 <pre><code class="language-bash">dotnet new install Reeve.PluginTemplate::&lt;sdk-version&gt;
 </code></pre>
 <p>The template is the <code>Reeve.PluginTemplate</code> package, released from <a href="https://github.com/reeve-iot/reeve-sdk/tree/main/templates/Reeve.PluginTemplate">the SDK repository</a>
-on the SDK's version; use the SDK version you build against, 1.4.0 or later. Use one of
-the variants <code>Input</code>, <code>Output</code>, <code>Block</code> and <code>Notification</code>. <code>Input</code>, <code>Output</code> and <code>Notification</code>
-generate an <code>IPluginFactory</code> with the matching primary interface; <code>Block</code> generates an
-<code>IWorkflowBlockFactory</code> with its registration. Each comes with a manifest stub
-whose <code>capabilities[]</code> is already populated. Do not use the variant <code>Trigger</code> if the template offers it: Reeve takes no
-trigger type from a plugin and refuses a plugin that declares nothing else
-(<a href="../plugin-authoring/#a-plugin-starts-automations-through-its-devices">a plugin starts automations through its devices</a>).</p>
+on the SDK's version; use the SDK version you build against, 1.4.0 or later. Pick the variant that matches your idea:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th><code>--kind</code></th>
+<th>For a plugin that</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Input</code></td>
+<td>Finds devices and reports what they do</td>
+</tr>
+<tr>
+<td><code>Output</code></td>
+<td>Sends commands to devices</td>
+</tr>
+<tr>
+<td><code>Block</code></td>
+<td>Adds a block to the automation editor</td>
+</tr>
+<tr>
+<td><code>Notification</code></td>
+<td>Delivers notifications through a service of your choice</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>Input</code>, <code>Output</code> and <code>Notification</code> generate an <code>IPluginFactory</code> with the matching primary interface; <code>Block</code>
+generates an <code>IWorkflowBlockFactory</code> with its registration. Each comes with a manifest stub whose <code>capabilities[]</code> is
+already populated. To start automations, choose <code>Input</code>:
+<a href="../plugin-authoring/#a-plugin-starts-automations-through-its-devices">a plugin starts automations through its devices</a>.
+Reeve takes no trigger type from a plugin and refuses a plugin that declares nothing else, so leave the variant
+<code>Trigger</code> aside if your version of the template lists it.</p>
 <h2 id="step-2--scaffold-the-plugin">Step 2 — Scaffold the plugin</h2>
 <pre><code class="language-bash">dotnet new reeve-plugin --kind=Input --name=MyWeatherInput --companyName=Acme
 cd MyWeatherInput
@@ -338,17 +370,15 @@ multi-step configuration flow for plugins that need OAuth, a pairing button or
 conditional fields.</li>
 </ul>
 <h2 id="trust-model">Trust model</h2>
-<p>A plugin is trusted code that shares a pool process with the other plugins of the pool. Its declared
-permissions are consent and an audit trail, not containment: an operator installing it is
-deciding to run your program on their server.</p>
-<p>The contribution kit helps you build and test a plugin; it does not sandbox one. <code>PluginHarness</code> simulates host services for offline unit testing, and
-the pre-flight validator catches honest mistakes — a missing required interface,
-a target-framework mismatch, capability declaration drift — without running
-plugin code.</p>
-<p>There are no quality tiers and no certification programme; a manifest declaring
-one is rejected. The only trust signal is a signature the operator's own trusted
-key list verifies, computed server-side and impossible for an author to set. Sign
-your releases and request the narrowest permission set your plugin needs. See
+<p>A plugin is trusted code. An operator who installs yours decides to run your program on their server, where it shares a
+pool process with the other plugins of the pool. The permissions you declare tell the operator what the plugin asks for
+and leave an audit trail; they do not contain the code.</p>
+<p>The kit's checks are there to help you, and they are not a sandbox: <code>PluginHarness</code> simulates host services for offline
+unit tests, and the pre-flight finds a missing required interface, a target-framework mismatch or a capability
+declaration that has drifted from the code, without running plugin code.</p>
+<p>You earn an operator's trust with a signature that their own list of trusted keys verifies. Reeve works that out on the
+server and an author cannot set it; a manifest that declares a quality tier or a certification is rejected. So sign your
+releases, and request the narrowest permission set your plugin needs. See
 <a href="../../architecture/security/plugin-trust/">plugin trust and publishers</a>.</p>
 </article>
 </main>

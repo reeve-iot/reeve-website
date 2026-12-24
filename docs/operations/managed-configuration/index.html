@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Managed configuration · Reeve technical docs</title>
-<meta name="description" content="An installation can take the settings of some features from its deployment instead of the admin panel. You put the settings in JSON files, point Managed:Directory at the directory that holds them, and">
+<meta name="description" content="If you keep your deployment in Git, you can keep Reeve&#x27;s settings there too. Put the settings of a feature in a JSON file, point Managed:Directory at the directory that holds it, and Reeve takes that ">
 <link rel="canonical" href="https://reeve-iot.dev/docs/operations/managed-configuration/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,9 +166,10 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="managed-configuration">Managed configuration</h1>
-<p>An installation can take the settings of some features from its deployment instead of the admin panel. You put
-the settings in JSON files, point <code>Managed:Directory</code> at the directory that holds them, and the feature becomes
-read-only in the panel. The Helm chart does this with <code>managed.files</code> or <code>managed.existingConfigMap</code>.</p>
+<p>If you keep your deployment in Git, you can keep Reeve's settings there too. Put the settings of a feature in a JSON
+file, point <code>Managed:Directory</code> at the directory that holds it, and Reeve takes that feature from the file and shows it
+read-only in the admin panel. The features you don't declare stay editable in the panel, so you can start with just one.
+The Helm chart does this with <code>managed.files</code> or <code>managed.existingConfigMap</code>.</p>
 <p>This page covers how it works and the settings of every managed feature. Workload settings have their own page,
 <a href="../workloads-configuration/">workloads configuration</a>. The rest of the configuration is in
 <a href="../configuration/">configuration</a>.</p>
@@ -315,8 +316,8 @@ feature read at start only (see below).</p>
 <h3 id="features-read-at-start-only">Features read at start only</h3>
 <p>A change to a section read at start only is not read while the backend runs: the replica raises <code>configuration.pending</code>
 and the change applies at the next restart.</p>
-<p><strong>Plugin pools are not a managed feature.</strong> A pool is a Reeve application deployed in the Pools tab (<a href="../plugin-pools/">plugin
-pools</a>), and the backend refuses to start while a <code>Managed:Pools</code> section is present, with a message
+<p><strong>Plugin pools are deployed in the panel.</strong> A pool is a Reeve application that you deploy in the Pools tab (<a href="../plugin-pools/">plugin
+pools</a>). The backend refuses to start while a <code>Managed:Pools</code> section is present, with a message
 that says to remove it and deploy the pools in Extensions &gt; Plugins &gt; Pools.</p>
 <p>A section that needs the database to be judged, such as the object storage list, is checked once the database is readable.
 Both alerts appear as a Warning or Error in the Cluster box of the system status. See <a href="../../reference/alerts/">alerts</a>.</p>
@@ -960,10 +961,10 @@ providers that were stored before the section was declared. A secret declared in
   &quot;Managed&quot;: {
     &quot;TrustedKeys&quot;: {
       &quot;Trusted&quot;: [
-        { &quot;Key&quot;: &quot;kR5nJ0nXqCPmL8vQ3sT7yW1zA4bE6gH9jK2mN5pR8uY=&quot;, &quot;Signer&quot;: &quot;reeve&quot;, &quot;Note&quot;: &quot;confirmed on the release page&quot; }
+        { &quot;Key&quot;: &quot;&lt;2604 base64 characters&gt;&quot;, &quot;Signer&quot;: &quot;reeve&quot;, &quot;Note&quot;: &quot;confirmed on the release page&quot; }
       ],
       &quot;Revoked&quot;: [
-        { &quot;Key&quot;: &quot;MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI=&quot; }
+        { &quot;Key&quot;: &quot;&lt;2604 base64 characters&gt;&quot; }
       ]
     }
   }

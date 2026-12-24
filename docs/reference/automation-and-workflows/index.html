@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Automation and workflows · Reeve technical docs</title>
-<meta name="description" content="A workflow is a JSON graph of typed nodes executed by topological sort. An automation binds a workflow to one or more triggers. This page covers the graph model, blocks, triggers, execution, waits, we">
+<meta name="description" content="In Reeve you draw what should happen as a workflow, and an automation says when it runs. The workflow is a graph of typed blocks, stored as JSON and executed by topological sort, and the automation bi">
 <link rel="canonical" href="https://reeve-iot.dev/docs/reference/automation-and-workflows/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,8 +166,9 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="automation-and-workflows">Automation and workflows</h1>
-<p>A workflow is a JSON graph of typed nodes executed by topological sort. An automation binds a workflow to one or more
-triggers. This page covers the graph model, blocks, triggers, execution, waits, webhooks and the debugger.</p>
+<p>In Reeve you draw what should happen as a workflow, and an automation says when it runs. The workflow is a graph of typed
+blocks, stored as JSON and executed by topological sort, and the automation binds it to one or more triggers. This page
+covers the graph model, blocks, triggers, execution, waits, webhooks and the debugger.</p>
 <p>Related: <a href="../expressions/">expressions</a> · <a href="../helpers/">helpers</a> · <a href="../blueprints/">blueprints</a>.</p>
 <h2 id="the-editor-is-a-library">The editor is a library</h2>
 <p>The graph editor and the workflow engine are separate libraries. The editor is published on npm as
@@ -904,7 +905,7 @@ device is not woken, as if the device were silent for that owner. It stays parke
 after the owner may view the device again.</p>
 <p>A report between the first read and the park, a snapshot dropped under pressure, a report of a source that is not
 active, and a report without a value for the key wake nothing. The timeout bounds the wait. A predicate that fails at
-run time fails the node. Like the other waits it must sit on the root canvas.</p>
+run time fails the node. Like the other waits it may sit inside a loop, a branch or a try/catch.</p>
 <p><strong>Checks.</strong> Checks for <code>Property&lt;T&gt;</code>, subtype and channel inputs read static facts only. Device existence,
 retirement, whether a source declares the key and whether it is controllable are device-model facts, judged by the
 device-model scan (see <a href="#device-model-disable-and-re-enable">Device model disable and re-enable</a>). A device that does
@@ -1012,7 +1013,7 @@ channel input except another channel of its list.</p>
 </tr>
 <tr>
 <td>Do not reflect case-sensitively over item properties</td>
-<td>The collection filter does this, so dictionary-shaped items (every JSON-derived collection) match nothing and return empty with no error.</td>
+<td>An object in a JSON-derived collection is a dictionary and has no such properties, so the block matches nothing and returns empty with no error. The <code>Filter</code> block reads no properties itself: it evaluates its <code>Predicate</code> expression with each item as <code>${item}</code>, and a predicate that fails fails the node.</td>
 </tr>
 <tr>
 <td>Parse operator-typed numbers with float-only styles</td>
@@ -1158,9 +1159,9 @@ empty unless you mean it.</p>
 <p>The looping blocks take a maximum as configuration (<code>WhileLoop</code> defaults to 100 iterations, <code>ForLoop</code> to 10000,
 <code>IterateOver</code> to 10000 items), and reaching it throws. <code>IfElse</code> and <code>TryCatch</code> do not loop, so what is unbounded there
 is how long their branch takes.</p>
-<p><strong>No budget per run.</strong> Nothing limits a run's total nodes, iterations or CPU. The loop maximums are the only bound,
-the author sets each with no host ceiling, and nested loops multiply: a <code>ForLoop</code> at its default inside another runs
-its body up to a hundred million times.</p>
+<p><strong>The size of a run.</strong> The loop maximums are what bounds a run's nodes, iterations and CPU. The author sets each one, the
+host adds no ceiling of its own, and nested loops multiply: a <code>ForLoop</code> at its default inside another runs its body up to
+a hundred million times. Lower the maximums when you nest loops.</p>
 <p><strong>Retry.</strong> A node's own word is <code>retryEnabled</code> (the editor's Resiliency section writes it as On or Off), and it wins
 over everything below. A <code>retryCount</code> or <code>retryBackoffSeconds</code> stored without it is ignored. With the node silent,
 <code>Workflow:Engine:RetryOnlyIdempotentBlocks</code> decides. It defaults to <strong>true</strong>: a block that declares itself idempotent
@@ -1495,8 +1496,8 @@ the expression reads. That includes an expression over helpers only and a consta
 wait. <code>PollIntervalSecondsOverride</code> is not read. Every parked template is looked at on the one cadence,
 which can only make a wait resolve sooner than the override asked for.</p>
 <p>To control polling cadence system-wide, wrap the raw reference in a helper that carries the condition, give the
-helper a sensible cadence, and write the wait against the helper. A generic &quot;watch any expression&quot; trigger is not
-offered because it would bypass this.</p>
+helper a sensible cadence, and write the wait against the helper. The same helper can start an automation, through an
+ordinary <code>StateChange</code> trigger on it.</p>
 <p>A delivery that a stopping replica did not hand over is logged with a warning and counted there; that run waits to its
 timeout and takes the timeout branch.</p>
 <h3 id="modelling-a-process-that-takes-hours-or-days">Modelling a process that takes hours or days</h3>
@@ -1621,11 +1622,11 @@ shown or replayed; the upgrade deletes the ones that exist when it runs. A repla
 holds the id belongs to another user. When an id that no trigger holds is claimed again (its owner deleted the trigger, the
 automation or the account), the history recorded under it is deleted first, so the next owner never sees the previous
 owner's calls.</p>
-<p>There is no body-signature scheme. The header secret is the whole auth model, and <strong>an unconfigured secret leaves that
-id open to anyone who can reach the endpoint.</strong> An unknown id, an inactive trigger and a wrong secret all return the
-same not-found response so ids cannot be enumerated. A missing or wrong secret is written to the backend log with the
-id and source address, and nothing of the call is stored. Replay sends a stored invocation down the same path, answers
-once its start is decided and does not re-check the secret.</p>
+<p>Give every webhook a secret. The header secret is the only credential the endpoint checks, the body carries no
+signature, and <strong>an unconfigured secret leaves that id open to anyone who can reach the endpoint.</strong> An unknown id, an
+inactive trigger and a wrong secret all return the same not-found response so ids cannot be enumerated. A missing or
+wrong secret is written to the backend log with the id and source address, and nothing of the call is stored. Replay
+sends a stored invocation down the same path, answers once its start is decided and does not re-check the secret.</p>
 <h2 id="debugger">Debugger</h2>
 <p>A step-through debugger pauses a run before each node carrying a breakpoint, captures a snapshot of the variables in
 scope, and waits for a command. The commands are <strong>step, step-into, step-over, resume and kill</strong>. Variable
@@ -1705,7 +1706,7 @@ an installation with the database backup (see <a href="../../operations/backup-a
 <p>Scene access is checked per user and per scene, with optional hidden overrides and allowed time windows evaluated in
 the household time zone. A scene the user cannot see returns <strong>not found</strong>, so its existence is not disclosed. A
 visible scene outside its window is forbidden.</p>
-<p><strong>Scene activation is partial by design.</strong> An undispatchable action (device removed, access denied, typed commands
+<p><strong>A scene does as much as it can.</strong> An undispatchable action (device removed, access denied, typed commands
 unsupported, value unparseable, descriptor rejected) is reported in a <strong>skipped list</strong> and does not abort the rest.
 Dispatched plus skipped always equals the stored action count. Devices are dispatched in parallel, at most 8 at a
 time. A fault outside the per-device skips, or a caller cancellation, aborts the whole activation.</p>
@@ -1758,7 +1759,7 @@ helper) is logged as one warning with the workflow, trigger, node and message an
 <p>The one-minute maintenance pass reconciles one Condition alert per automation, scene and shared dashboard with a
 missing reference (see <a href="../alerts/#device-and-automation-alerts">alerts</a>). The demo seeder rebuilds demo scenes,
 dashboards and automations that have a missing reference, replacing the user's edits to them.</p>
-<h2 id="traps">Traps</h2>
+<h2 id="troubleshooting">Troubleshooting</h2>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -1780,15 +1781,15 @@ dashboards and automations that have a missing reference, replacing the user's e
 <td>An edge maps a source output that no longer exists. The dangling wire is skipped. Fix or delete the mapping.</td>
 </tr>
 <tr>
-<td>An expression referencing device state previews correctly but is <strong>always null at run time</strong></td>
-<td>The device namespace is <strong>not populated during execution</strong>. Read state with a device-property block and reference that node's output (see <a href="../expressions/#device-state-in-a-workflow">expressions</a>).</td>
+<td>A workflow does not compile and reports <code>expression-unknown-namespace</code> on <code>${device.…}</code> or <code>${deviceRaw.…}</code></td>
+<td>Only a helper expression reads a device directly. Read state with a device-property block and reference that node's output (see <a href="../expressions/#device-state-in-a-workflow">expressions</a>).</td>
 </tr>
 <tr>
 <td>Inside a branch, a reference to an earlier top-level node resolves to nothing</td>
 <td>The sub-canvas is seeded only with the branching node's inputs. Carry the value in on the parent node: ticking its name in that node's <strong>passthrough</strong> list gives the parent the input port to wire it into. See <a href="#crossing-the-sub-canvas-boundary">crossing the sub-canvas boundary</a>.</td>
 </tr>
 <tr>
-<td>A suspended run never resumes and never times out</td>
+<td>A waiting run ends only with its timeout</td>
 <td>For a trigger wait, the referenced trigger belongs to a disabled automation or has a type that does not exist. For a helper-only expression wait, the named helper does not exist, so the expression stays null.</td>
 </tr>
 <tr>
@@ -1817,24 +1818,53 @@ dashboards and automations that have a missing reference, replacing the user's e
 </tr>
 </tbody>
 </table></div>
-<h2 id="not-supported">Not supported</h2>
-<ul>
-<li>Connection-level transforms or conditionals. Use typed ports and explicit conversion blocks.</li>
-<li>A generic &quot;watch any expression&quot; trigger or a dedicated helper trigger type. Helpers carry the cadence lever, and
-helper writes ride the device event sink.</li>
-<li>Trigger types from plugins, and a configurable limit for a late schedule.</li>
-<li>Falling back to the current version when a pinned version is missing, auto-connecting orphan roots, and
-warn-and-continue for loop caps.</li>
-<li>A per-run execution budget, sandboxing the scripting block, and a separate execution status for skipped runs.</li>
-<li>Per-trigger concurrency budgets, adaptive concurrency, and a cooldown parameter on the workflow. A trigger type may
-expose its own minimum interval (the camera triggers do), which is not a budget over runs.</li>
-<li>Debugger rewind, conditional breakpoints, editing variables at a breakpoint, multi-user debugging, and breakpoints
-persisted across sessions.</li>
-<li>Pluggable execution-state backends, sub-second delays, cron-style waits and a
-&quot;wait until workflow X finishes&quot; block.</li>
-<li>An in-app backup button (see <a href="../../operations/backup-and-restore/">backup and restore</a>) and a built-in workflow
-marketplace (use file exchange and <a href="../blueprints/">checksummed blueprint repositories</a>).</li>
-</ul>
+<h2 id="what-to-use-for-common-needs">What to use for common needs</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>You want to</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Convert or test a value between two blocks</td>
+<td>An explicit conversion or condition block. Ports are typed, and a connection only carries the value.</td>
+</tr>
+<tr>
+<td>Start an automation when a condition over several values changes</td>
+<td>An expression-derived <a href="../helpers/">helper</a> that holds the condition, and a <code>StateChange</code> trigger on it</td>
+</tr>
+<tr>
+<td>Start an automation from something a plugin reports</td>
+<td>A <code>StateChange</code> or <code>DeviceEvent</code> trigger on the plugin's device</td>
+</tr>
+<tr>
+<td>Hold back a trigger that fires often</td>
+<td>The minimum interval of the camera triggers, or the workflow's <a href="#concurrency">run mode</a>, which skips or queues a fire that comes while a run is in progress</td>
+</tr>
+<tr>
+<td>Continue when another workflow has finished</td>
+<td>A <code>SubWorkflow</code> block, which runs the other workflow inside the caller's run</td>
+</tr>
+<tr>
+<td>Continue at a certain time, or hours later</td>
+<td>A helper that holds the moment, and a second workflow on a <code>Cron</code> trigger (<a href="#modelling-a-process-that-takes-hours-or-days">example</a>)</td>
+</tr>
+<tr>
+<td>Look at what a run holds halfway through</td>
+<td>A breakpoint in the <a href="#debugger">debugger</a>, which shows the variables in scope</td>
+</tr>
+<tr>
+<td>Share a workflow</td>
+<td>An exported file, or a <a href="../blueprints/">blueprint repository</a> with checksums</td>
+</tr>
+<tr>
+<td>Back up the whole installation</td>
+<td>A backup of the database, with your own PostgreSQL tools or the scripts that come with Reeve (<a href="../../operations/backup-and-restore/">backup and restore</a>)</td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="device-model-disable-and-re-enable">Device model disable and re-enable</h2>
 <p>An open error finding from the device model on an automation's trigger, on its workflow, or on any workflow it
 reaches through statically configured sub-workflow nodes disables the automation. The disable records the message of

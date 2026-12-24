@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Authentication · Reeve technical docs</title>
-<meta name="description" content="How a person or a machine proves who they are. For what they may then do, see authorization. The hard rules this page relies on are catalogued in constraints; the residual risks are collected in known">
+<meta name="description" content="How a person or a machine proves who they are. For what they may then do, see authorization. The hard rules this page relies on are catalogued in constraints; what to set up around them is in security">
 <link rel="canonical" href="https://reeve-iot.dev/docs/architecture/security/authentication/">
 <link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,10 +166,9 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../../">guide</a>.</p>
 <article class="doc">
 <h1 id="authentication">Authentication</h1>
-<p>How a person or a machine proves who they are. For what they may then do, see
-<a href="../authorization/">authorization</a>. The hard rules this page relies on are catalogued in
-<a href="../../constraints/#security">constraints</a>; the residual risks are collected in
-<a href="../known-limitations/">known limitations</a>.</p>
+<p>How a person or a machine proves who they are. For what they may then do, see <a href="../authorization/">authorization</a>. The
+hard rules this page relies on are catalogued in <a href="../../constraints/#security">constraints</a>; what to set up around them
+is in <a href="../known-limitations/">security boundaries</a>.</p>
 <h2 id="principals">Principals</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -217,9 +216,9 @@ endpoint and no client-held bearer token; a cold start revalidates the cookie ag
 current-user endpoint. Signed tokens survive only as an internal access-token envelope and as the
 one-shot bootstrap password-change token. The phone uses the same session, mirrored into platform
 secure storage. See <a href="../../constraints/#sessions-are-server-side-records-behind-an-opaque-cookie">the constraint</a>.</p>
-<p>Keeping no token in browser storage removes the exfiltration target and makes revocation immediate:
-sign-out and password change delete the session record, which a self-contained token cannot express.
-The price is a re-authentication round trip on every page load. Clients never store a token.</p>
+<p>Keeping no token in browser storage removes the exfiltration target and makes revocation immediate: sign-out and
+password change delete the session record, which a self-contained token cannot express. In exchange, every page load
+makes one re-authentication round trip. Clients never store a token.</p>
 <p>A session is one row in <code>auth.user_sessions</code>: the SHA-256 of the cookie value as its key, the user's id and
 name, when it was created and when it expires. A session opened through an identity provider also holds the
 provider's id, its refresh token encrypted with Data Protection, the access token's expiry and the time of the
@@ -240,11 +239,11 @@ browser says <code>Sec-Fetch-Site: same-site</code> or <code>cross-site</code>, 
 <code>Cors:AllowedOrigins</code>. The answer is 403 with <code>errorCode: cross_site_request_refused</code>, and the backend logs a
 warning naming the method, path, fetch site and origin; nothing is audited, because the request has no
 authenticated user yet and a hostile page could otherwise grow the audit log at request rate.</p>
-<p><code>same-origin</code> (the application itself, also behind the development proxy) and <code>none</code> (an address typed or
-bookmarked by the user) pass. A request <strong>without</strong> <code>Sec-Fetch-Site</code> passes too: browsers send Fetch Metadata
-only to secure origins (HTTPS or <code>localhost</code>), so on a plain-HTTP LAN address the check never fires, and the
-phone app and scripts send none. Personal access tokens and workload tokens are not session-authenticated and
-are not affected. See <a href="../known-limitations/#a-plain-http-address-has-no-cross-site-request-check">known limitations</a>.</p>
+<p><code>same-origin</code> (the application itself, also behind the development proxy) and <code>none</code> (an address typed or bookmarked by
+the user) pass. A request <strong>without</strong> <code>Sec-Fetch-Site</code> passes too: browsers send Fetch Metadata only to secure origins
+(HTTPS or <code>localhost</code>), so on a plain-HTTP LAN address the check never fires, and the phone app and scripts send none.
+Personal access tokens and workload tokens are not session-authenticated and are not affected. HTTPS is what gives you
+this check; see <a href="../known-limitations/#serve-reeve-over-https">security boundaries</a>.</p>
 <h3 id="a-session-is-answered-from-memory-for-thirty-seconds">A session is answered from memory for thirty seconds</h3>
 <p>Every request asks the session store. Each replica keeps a copy of the rows it has read, keyed by the hash of the
 cookie value, and answers from a copy that is at most 30 seconds old. An older copy is read again from
@@ -491,10 +490,9 @@ lands; if the window turned over after the permit was taken, the return frees a 
 Timed that way, a caller with a valid account can move unused budget forward, so one window can verify up
 to twice <code>MaxAttempts</code> passwords, while the average stays at most <code>MaxAttempts</code> per window length.
 <code>Auth:Lockout:Enabled=false</code> turns the lock off; the <code>auth</code> rate limit stays.</p>
-<p><strong>Accepted:</strong> because a correct password holds its permit until its verdict, more than <code>MaxAttempts</code>
-correct sign-ins racing from one address can briefly see 429 until the earlier ones hand their permits
-back. That is the price of
-never holding more than <code>MaxAttempts</code> permits per address at once.</p>
+<p>Because a correct password holds its permit until its verdict, more than <code>MaxAttempts</code> correct sign-ins racing from one
+address can briefly see 429 until the earlier ones hand their permits back. That is the other side of never holding
+more than <code>MaxAttempts</code> permits per address at once.</p>
 <p>A blocked address gets 429 with <code>Retry-After</code> set to the seconds left in its window, the problem detail
 &quot;Too many failed sign-in attempts from this address. Try again later.&quot;, the audit event
 <code>auth.login.blocked</code> (no user id; the address in the description) and the metric outcome <code>locked</code>. The
@@ -522,10 +520,10 @@ the budget a TOTP code is refused before it is checked, with 429, <code>Retry-Af
 <code>totp_locked</code> and the audit reason <code>account_locked</code>. Backup codes and passkeys are neither counted nor
 refused: they cannot be guessed, and they are the way back in. <code>Auth:Lockout:Enabled=false</code> turns this
 count off with the address lock.</p>
-<p><strong>Accepted:</strong> someone who has the password can keep the account's authenticator-code sign-in locked by
-spending its budget every window. The account still signs in with a backup code or a passkey, and an
-administrator who sets a new password ends the attacker's supply of challenges. That is the price of
-bounding guesses at one account to <code>MaxAttempts</code> per window and replica, about 480 a day on one replica, from any number of addresses.</p>
+<p>The count bounds guesses at one account to <code>MaxAttempts</code> per window and replica, about 480 a day on one replica, from
+any number of addresses. Someone who has the password can keep the account's authenticator-code sign-in locked by
+spending its budget every window. The account still signs in with a backup code or a passkey, and an administrator who
+sets a new password ends the attacker's supply of challenges.</p>
 <h3 id="every-challenge-and-one-time-token-holds-across-replicas">Every challenge and one-time token holds across replicas</h3>
 <p>Behind a balancer with no session affinity, concurrent requests for one account land on different
 replicas. Every challenge and one-time token is therefore counted or consumed in one atomic step in shared
@@ -636,10 +634,10 @@ origin too.</p>
 is all-Android, and an empty list derives nothing. Availability is gated on the relying-party id alone. An
 Android origin outside the effective set is refused naming the value that arrived, since debug and
 release builds are signed differently. With no relying-party configuration the server answers &quot;not
-configured&quot; for that method rather than pretending it is available. The validators are deliberately
-narrow so a half-configured host still boots.</p>
-<p>The relying-party id is part of every credential, so changing the deployment domain forces
-re-enrolment. That is protocol behaviour, not a defect.</p>
+configured&quot; for that method. The validators are
+narrow, so a host that is only partly configured still boots.</p>
+<p>The relying-party id is part of every credential, so changing the deployment domain forces re-enrolment. The WebAuthn
+protocol works that way, so settle on the domain before people enrol their passkeys.</p>
 <p>Ceremony rules:</p>
 <ul>
 <li><code>requireUserVerification</code> is false at the login door, because demanding it would lock out roaming
@@ -662,7 +660,7 @@ is treated as the generic one, so the client's retry loop always ends.</li>
 </ul>
 <h2 id="federated-identity">Federated identity</h2>
 <h3 id="linking">Linking</h3>
-<p>Linking is deliberately conservative. An incoming identity is matched to an existing account by nothing
+<p>Linking is conservative. An incoming identity is matched to an existing account by nothing
 but these two rules:</p>
 <ol>
 <li>by issuer and subject, where the issuer is the configured provider's, never the token's <code>iss</code>;</li>
@@ -768,16 +766,16 @@ ordinary login, so a forgotten check fails closed.</p>
 the victim's session. The app mints a challenge-binding verifier that never leaves its process; only the
 SHA-256 commitment travels, sealed in the signed state, because the raw verifier must never reach the
 backend through a URL the system browser can log. A native state without a commitment fails closed.</p>
-<p>The backend returns to the app through a custom URI scheme with no path (the platform authenticator
-rebuilds the result as <code>{scheme}://{host}?{query}</code> and drops a path). Only a top-level navigation can
-follow a redirect to a custom scheme, so only a navigation gets the 302. Any installed app can register
-that scheme, so the value it carries is an opaque one-time hand-off, never a challenge token, useless
-without the verifier. The hand-off is a verifier-hash-bound PostgreSQL row, because the browser leg and the
-app's redemption may reach different replicas, and the app redeems it on its own HTTP client, since the
-system browser has a separate cookie jar. This is the only native call that sets a keepable cookie; the
-phone has no equivalent of the web application's OIDC challenge entry point. The app does not use an Android App Link for this
-hand-off, because Android fixes <code>android:host</code> in the manifest at build time and a self-hosted deployment's host
-is unknown then. The residual risk is in <a href="../known-limitations/">known limitations</a>.</p>
+<p>The backend returns to the app through a custom URI scheme with no path (the platform authenticator rebuilds the result
+as <code>{scheme}://{host}?{query}</code> and drops a path). Only a top-level navigation can follow a redirect to a custom scheme,
+so only a navigation gets the 302. Any installed app can register that scheme, so the value it carries is an opaque
+one-time hand-off, never a challenge token, useless without the verifier. The hand-off is a verifier-hash-bound
+PostgreSQL row, because the browser leg and the app's redemption may reach different replicas, and the app redeems it
+on its own HTTP client, since the system browser has a separate cookie jar. This is the only native call that sets a
+keepable cookie; the phone has no equivalent of the web application's OIDC challenge entry point. The app does not use
+an Android App Link for this hand-off, because Android fixes <code>android:host</code> in the manifest at build time and a
+self-hosted deployment's host is unknown then. What protects the hand-off is summed up in <a href="../known-limitations/#how-the-phones-sign-in-hand-off-is-protected">security
+boundaries</a>.</p>
 <h2 id="local-sign-in-and-the-administrator-password">Local sign-in and the administrator password</h2>
 <p><code>DisableLocalLogin</code> refuses every password sign-in with 403, before any account is looked up and before anything is
 counted. When the identity provider is down, that locks everybody out, so the deployment can admit administrators by
@@ -804,15 +802,15 @@ a blocked address, and a wrong password counts against the address only. A refus
 <code>auth.login.administrator_password_refused</code>. When an administrator's password passes, the audit log records
 <code>auth.login.administrator_password_used</code>. That entry says only that the password was accepted. The entry saved with
 it says what followed: a password change, a second-factor challenge or a session.</p>
-<p><strong>The refusal discloses which names are administrators. This is accepted.</strong> While both settings are on, members and
-unknown names answer 403, while an administrator answers 401 for a wrong password and 401 when disabled, and only an
-administrator's attempt spends the time of a password hash. Anyone who can reach the login page can therefore list
-the administrator names until the setting is removed.</p>
-<p><strong>What the rule costs.</strong> An administrator already holds <code>integrations.manage</code>, which turns <code>DisableLocalLogin</code> off,
-so the setting gives the role nothing it lacks, but it gives someone holding an administrator's password, and not
-their identity-provider session, a way past the provider. That is why it is off by default and set in the deployment,
-not in the application. Do not widen it to members or to any permission-based test: the rule names the Administrator
-role, not its permissions, and a custom role carrying every one of them is still refused.</p>
+<p><strong>While both settings are on, the answers show which names are administrators.</strong> Members and unknown names answer 403,
+while an administrator answers 401 for a wrong password and 401 when disabled, and only an administrator's attempt
+spends the time of a password hash. Anyone who can reach the login page can therefore list the administrator names
+until the setting is removed.</p>
+<p><strong>Why it is off by default.</strong> An administrator already holds <code>integrations.manage</code>, which turns <code>DisableLocalLogin</code>
+off, so the setting gives the role nothing it lacks, but it gives someone holding an administrator's password, and not
+their identity-provider session, a way past the provider. It is therefore set in the deployment, not in the
+application. Do not widen it to members or to any permission-based test: the rule names the Administrator role, not its
+permissions, and a custom role carrying every one of them is still refused.</p>
 <p><strong>The built-in administrator is kept usable.</strong> It is the one administrator the rule is guaranteed to find
 with a password, since every other administrator can be a federated account with none. The <code>User</code> entity
 refuses to disable it or give it a role set without Administrator, and every writer of status or roles goes
@@ -867,11 +865,11 @@ could still establish a session defers to it.</li>
 <li><strong>Backup codes are shown once and parked first.</strong> The client writes them to a process-lived holder before
 showing them and sweeps it whole on discard or completion; copied codes are marked sensitive to the
 clipboard preview, and the screen is protected from screenshots while it shows them.</li>
-<li><strong>Sign-out scrubs every surface outside the app UI</strong>: launcher widgets, dynamic and pinned shortcuts,
-offline cache files, clipboard clips the app made, pending pre-selections and the WebView cookie jar. One
-surface's failure must not wedge another, and the coordinator is resolved eagerly so the scrub runs at
-all (<a href="../../constraints/#web-and-mobile-client-rules">constraint</a>).
-What Android does not let the app clear at once is listed in <a href="../known-limitations/">known limitations</a>.</li>
+<li><strong>Sign-out scrubs every surface outside the app UI</strong>: launcher widgets, dynamic and pinned shortcuts, offline cache
+files, clipboard clips the app made, pending pre-selections and the WebView cookie jar. One surface's failure must
+not wedge another, and the coordinator is resolved eagerly so the scrub runs at all
+(<a href="../../constraints/#web-and-mobile-client-rules">constraint</a>). Android delays some of these; which ones is in
+<a href="../known-limitations/#device-names-on-the-phone-after-sign-out">security boundaries</a>.</li>
 <li><strong>Commissioning secrets stay in memory.</strong> The Matter setup passcode and the Thread operational dataset,
 which contains the network key, are mapped and never logged.</li>
 </ul>
@@ -938,7 +936,7 @@ which contains the network key, are mapped and never logged.</li>
 </tr>
 <tr>
 <td>Passkeys refuse with &quot;not configured&quot;</td>
-<td>No relying-party configuration; the server declines the method rather than faking it.</td>
+<td>The host has no relying-party configuration, so the server declines the method.</td>
 </tr>
 <tr>
 <td>Passkey sign-in fails on every attempt with no configuration error</td>

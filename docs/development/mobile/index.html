@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mobile development · Reeve technical docs</title>
-<meta name="description" content="The Android companion lives in mobile/. This page covers its projects, how to build and test it, the platform pitfalls that pass the build silently, and the behaviour a change to the app has to keep. ">
+<meta name="description" content="The Android companion lives in mobile/. This page covers its projects, how to build and test it, the platform details that a build cannot check for you, and the behaviour a change to the app has to ke">
 <link rel="canonical" href="https://reeve-iot.dev/docs/development/mobile/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,7 +166,7 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="mobile-development">Mobile development</h1>
-<p>The Android companion lives in <code>mobile/</code>. This page covers its projects, how to build and test it, the platform pitfalls that pass the build silently, and the behaviour a change to the app has to keep. What the app does is described in the <a href="../../reference/mobile/">mobile reference</a>.</p>
+<p>The Android companion lives in <code>mobile/</code>. This page covers its projects, how to build and test it, the platform details that a build cannot check for you, and the behaviour a change to the app has to keep. What the app does is described in the <a href="../../reference/mobile/">mobile reference</a>.</p>
 <h2 id="projects">Projects</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -209,9 +209,9 @@ GitHub
 <pre><code class="language-bash">dotnet build mobile/Reeve.Mobile/Reeve.Mobile.csproj -f net11.0-android
 dotnet test mobile/Reeve.Mobile.Tests
 </code></pre>
-<p><code>Reeve.slnx</code> references the Core and test projects. The Android head is not in the solution, so build it explicitly as above. Mobile builds need JDK 21 in <code>JAVA_HOME</code>.</p>
+<p><code>Reeve.slnx</code> references the Core and test projects. The Android head is built on its own, with the first command above. Mobile builds need JDK 21 in <code>JAVA_HOME</code>.</p>
 <p>Tests use xUnit v3, AwesomeAssertions and hand-written fakes (the shared ones are in <code>mobile/Reeve.Mobile.Tests/TestDoubles.cs</code>, plus <code>FakeTimeProvider</code> for time). There is no mocking library.</p>
-<p>CI does not build the Android head. The release workflow builds the signed Release APK on a version tag (<code>vX.Y.Z</code> or <code>vX.Y.Z-rc.N</code>) and attaches it to the GitHub Release. The tag sets the app version and the workflow run number is the Android <code>versionCode</code>. A local build has no release signature, because the release keystore is a secret of the <code>release</code> GitHub environment, which only a version tag can use. A green CI run says nothing about the head. Build it locally in Release configuration and run it on a device or emulator, uninstalling the previous build first.</p>
+<p>CI runs the Core tests and does not build the Android head. The release workflow builds the signed Release APK on a version tag (<code>vX.Y.Z</code> or <code>vX.Y.Z-rc.N</code>) and attaches it to the GitHub Release. The tag sets the app version and the workflow run number is the Android <code>versionCode</code>. A local build has no release signature, because the release keystore is a secret of the <code>release</code> GitHub environment, which only a version tag can use. A green CI run therefore says nothing about the head: when you change it, build it locally in Release configuration and run it on a device or emulator, uninstalling the previous build first.</p>
 <h3 id="on-device-ui-tests">On-device UI tests</h3>
 <p><code>mobile/Reeve.Mobile.UiTests</code> drives the app through Appium and UiAutomator2. Without a device, an Appium server and an APK, every test skips with a reason naming what is missing, so <code>dotnet test</code> on a machine with nothing attached passes. The project's README has the full runbook. The rules that matter:</p>
 <ul>
@@ -223,8 +223,8 @@ dotnet test mobile/Reeve.Mobile.Tests
 <li>A tap test asserts the resulting selection, not only that the click landed. Measure touch targets from rendered bounds. A screenshot is authoritative for anything visual.</li>
 <li>Let the screen settle before reading the hierarchy. A stale dump looks like a broken feature.</li>
 </ul>
-<h2 id="platform-pitfalls">Platform pitfalls</h2>
-<p>Each of these builds cleanly and logs nothing, so check them by hand.</p>
+<h2 id="platform-details-to-check-by-hand">Platform details to check by hand</h2>
+<p>A slip in any of these still builds cleanly and logs nothing, so look at them yourself.</p>
 <h3 id="build-and-trimming">Build and trimming</h3>
 <ul>
 <li>Check markup in a Release build. A Debug build does not compile XAML, so invalid markup ships.</li>

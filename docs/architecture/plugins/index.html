@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plugin host · Reeve technical docs</title>
-<meta name="description" content="A plugin is a driver: it owns the translation between one vendor protocol and Reeve&#x27;s canonical device vocabulary. This page describes the host that loads, grants, distributes and runs plugins, and th">
+<meta name="description" content="A plugin is a driver: it translates between one vendor protocol and the device vocabulary that the rest of Reeve speaks. This page describes the host that loads, grants, distributes and runs plugins, ">
 <link rel="canonical" href="https://reeve-iot.dev/docs/architecture/plugins/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,10 +166,11 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="plugin-host">Plugin host</h1>
-<p>A plugin is a driver: it owns the translation between one vendor protocol and Reeve's canonical device vocabulary. This
-page describes the host that loads, grants, distributes and runs plugins, and the rules that hold that host together
-across replicas. Plugins are built and released in their own repositories against the published SDK packages. The
-cross-cutting plugin rules live in <a href="../constraints/#plugins">constraints</a> and are linked here, not repeated.</p>
+<p>A plugin is a driver: it translates between one vendor protocol and the device vocabulary that the rest of Reeve speaks.
+This page describes the host that loads, grants, distributes and runs plugins, and the rules that keep that host
+consistent across replicas. Plugins are built and released in their own repositories against the published SDK packages,
+so a new version of a driver does not wait for a release of Reeve. The rules that reach beyond the plugin host live in
+<a href="../constraints/#plugins">constraints</a> and are linked where they apply.</p>
 <ul>
 <li>What an operator is trusting when they install one: <a href="../security/plugin-trust/">plugin trust</a>.</li>
 <li>Endpoints, manifest fields, refusal codes and settings: <a href="../../reference/plugins/">plugin reference</a> and
@@ -185,19 +186,19 @@ cross-cutting plugin rules live in <a href="../constraints/#plugins">constraints
 the pool process, and its manifest names an <code>executable</code> (<a href="#a-native-plugin-runs-in-a-process-of-its-own">a native plugin runs in a process of its
 own</a>).</li>
 </ul>
-<p>Install, consent, grants, placement in a pool, instances, health and updates are the same for both. Neither is a
-boundary against a hostile plugin: a .NET plugin has full trust as the pool process's operating-system user, its
-operator's, and a native plugin runs as the same user and reaches the same network. That suits arbitrary libraries,
-native SDKs and raw sockets.</p>
+<p>Install, consent, grants, placement in a pool, instances, health and updates are the same for both. A plugin is free to
+use any library, a native SDK or a raw socket, so install only plugins whose author you trust: neither kind is a
+boundary against a hostile plugin. A .NET plugin has full trust as the pool process's operating-system user, its
+operator's, and a native plugin runs as the same user and reaches the same network.</p>
 <p>The backend runs no plugin code: it builds a plugin's types, blocks and alert subscribers from
 the <code>declared</code> section of the plugin's manifest, and the pool runs the code
 (<a href="../constraints/#the-backend-loads-no-plugin-assembly-and-the-manifests-section-is-the-only-source">constraints</a>). The
 load context of a .NET plugin keeps plugin and host from coupling by accident and lets a plugin
 unload; it is not a security boundary, and the grant facades only prevent accidents
-(<a href="../constraints/#a-plugin-is-trusted-code-not-a-sandbox">constraints</a>). Network-level controls are the
-only real containment for a plugin.</p>
+(<a href="../constraints/#a-plugin-is-trusted-code-not-a-sandbox">constraints</a>). To contain a plugin, use network-level controls:
+they are the only real containment.</p>
 <h2 id="type-installation-and-instance">Type, installation and instance</h2>
-<p>A plugin type is three things that can disagree:</p>
+<p>Reeve knows a plugin type in three ways, and each has a lifetime of its own:</p>
 <ul>
 <li>Registered: loaded in this replica's plugin registry. Per replica.</li>
 <li>Installed: the installation record in PostgreSQL, cluster-wide and durable. It survives having zero
@@ -301,8 +302,8 @@ capabilities, or a first install with no verified signature. Any of these makes 
 listing them; the operator re-calls with acknowledgements bound to that exact release, and the server
 re-verifies from scratch. The invariant compared is the signer's identity, never the signature bytes, which
 differ in every version. A routine update costs no extra step, or the mechanism would be ignored. An
-auto-update subscription that resolves an anomalous candidate parks awaiting approval and installs nothing; an
-unnoticed park freezes the plugin at its old version.</p>
+auto-update subscription that resolves an anomalous candidate parks awaiting approval and installs nothing, and the
+plugin stays at its version until somebody decides.</p>
 <h2 id="distribution">Distribution</h2>
 <p>A plugin ships as an OCI artifact or as a release asset; OCI is the primary channel. The pull verifies the fetched blob
 against the digest declared in the manifest, and that digest is the integrity anchor: an OCI plugin is never refused on
@@ -855,8 +856,8 @@ reading of the membership. The pool side needs no such rule: an instance grain d
 the host code that silo runs, and the files come from the backend, so no judging code of another silo's build reaches it;
 what crosses builds is the description it reports, which the backend judges under the rule above. The rule rests on the
 client's view of the membership, which is refreshed every 2 seconds, so a describe answered by a silo of another build
-can still be judged as from a uniform pool, at the start of a rollout and at its end; the kept verdict is an accepted gap
-(<a href="../security/known-limitations/#pool-replicas">pool replicas</a>).</p>
+can still be judged as from a uniform pool, at the start of a rollout and at its end; what to do about a verdict kept
+that way is in <a href="../security/known-limitations/#pool-replicas">pool replicas</a>.</p>
 <p>The build is the informational version, a <code>+</code>, and the source identity of the protocol assembly, stamped into it as a
 constant at compile time. The identity is a 16-character hash over the source files of the protocol project, then <code>.sdk</code>
 and the version of the plugin SDK packages the host takes (for example <code>.sdk1.5.0</code>). The protocol project references
@@ -1000,7 +1001,7 @@ deactivation of a grain that moves is bounded by Orleans' deactivation timeout. 
 (<a href="#a-graceful-stop-moves-the-instances">a graceful stop moves the instances</a>); the other 5 s are for announcing the stop
 and deactivating the grains that did not move. When the 18 s run out, Orleans stops waiting for the silo: a hand-over
 still in flight is lost, the instance ends as after the death of its replica, and the supervisor starts it again in the
-sweep that the departure of the silo starts. That case is refused as rare and has no mechanism of its own. When the
+sweep that the departure of the silo starts. That case is rare. When the
 bound fires before the process has ended, it writes one line to the standard error stream and ends the process with that
 code. A <code>ProcessExit</code> handler of a plugin runs inside <code>Environment.Exit</code> and is not covered. What starts the process
 again is the container's own restart.</p>
@@ -1008,20 +1009,23 @@ again is the container's own restart.</p>
 registered on it run on the thread pool, whether the cancel comes from the caller, from the handler's deadline or from
 the stop of the pool. A callback that blocks delays only itself. A callback that throws is logged at Error. The token
 sources of handlers are never disposed, so a cancel that is still running cannot meet a disposed source.</p>
-<h3 id="what-a-pool-does-not-recover-from">What a pool does not recover from</h3>
+<h3 id="when-a-plugin-crashes-or-hangs">When a plugin crashes or hangs</h3>
 <ul>
-<li>A process a plugin starts is not ended by the backend, which holds no handle on the pool's processes. It keeps running
-until it ends on its own or the pool's container is replaced.</li>
-<li>One plugin that crashes its pool process ends every instance on that replica. They start again on the surviving
+<li><strong>A .NET plugin that crashes its pool process</strong> ends every instance on that replica. They start again on the surviving
 replicas, the one that caused the crash included, so it can end those one after another. The start's back-off holds a
 crash during the start back, also when the supervisor dies with the process, because a start in flight is stored with
-its attempts and counts as a failed one when the supervisor resumes. A crash after a successful start has no brake but
-the workload provider's restart of the process (<a href="../security/known-limitations/#pool-replicas">pool replicas</a>). The
+its attempts and counts as a failed one when the supervisor resumes. A crash after a successful start is held back only by the
+delay with which the workload provider restarts the process (<a href="../security/known-limitations/#pool-replicas">pool replicas</a>). The
 pool's log and the pool alerts name the instances that were starting when the process ended (<a href="#the-pool-supervisor-and-the-instance-lifecycle">the start that ended the
-process</a>), so an operator knows which one to disable.</li>
-<li>A plugin whose <code>StartAsync</code>, <code>StopAsync</code> or constructor never returns keeps its instance id refused
+process</a>), so an operator knows which one to disable. A native plugin
+that crashes ends <a href="#a-native-plugin-runs-in-a-process-of-its-own">its own process only</a>.</li>
+<li><strong>A plugin whose <code>StartAsync</code>, <code>StopAsync</code> or constructor never returns</strong> keeps its instance id refused
 (<code>previous_copy_running</code>, <code>instance_exists</code>) until the pool process is replaced. The backend treats those refusals
-like any failed start and tries again with its backoff, so the instance stays faulted until the pool restarts.</li>
+like any failed start and tries again with its backoff. The instance stays faulted until the pool restarts, so restart
+the pool to free it.</li>
+<li><strong>A process that a .NET plugin started</strong> runs until it ends on its own or the pool's container is replaced, because
+the backend holds no handle on the pool's processes. What a native plugin started ends with the
+plugin's process.</li>
 </ul>
 <h3 id="the-pool-runs-plugin-instances">The pool runs plugin instances</h3>
 <p>A handler never runs plugin code itself. <code>plugin.create</code> runs the factory and reads the contract names and the facts,
@@ -1035,8 +1039,8 @@ redescribe, notification, test notification and the health getter, starts on the
 with its own cancellation token. A handler therefore returns when its call is cancelled, whatever the plugin does: the
 plugin's task goes on and its later failure is observed, never left unobserved. A plugin that blocks a thread in a call
 holds that thread and nothing else, so it cannot take one of the 64 inbound slots for good. A <code>plugin.create</code>
-that never returns keeps its instance id reserved, as <a href="#what-a-pool-does-not-recover-from">what a pool does not recover
-from</a> describes, and frees its inbound slot when it is cancelled. The same entry
+that never returns keeps its instance id reserved, as <a href="#when-a-plugin-crashes-or-hangs">when a plugin crashes or
+hangs</a> describes, and frees its inbound slot when it is cancelled. The same entry
 point is available to the endpoint sets, which call it through <code>PoolInstanceHost.InvokePluginAsync</code> with an instance id;
 it refuses an unknown id as <code>instance_unknown</code> and answers a failure of the plugin as <code>plugin_failed</code>, with
 <code>plugin_not_supported</code> for a <code>NotSupportedException</code>, <code>plugin_forwarded_again</code> for a <code>PluginHolderUnavailableException</code>
@@ -1558,7 +1562,7 @@ instruments the backend replica it goes to has not been told about, each with it
 instruments whose meter was disposed. The pool does not track which meters the backend holds: every report that
 declares an instrument declares its meter too, and the backend takes a declaration it already holds with the same
 content as no change, so a meter the backend disposed with its last instrument is created again by the next report that
-declares one of its instruments. The pool chooses the replica once and keeps it while that replica and its incarnation stay among the live registrations of the pool's registry: it takes the first of the live replica ids in ordinal order, and a replica that registers later does not take the metrics away. A report carries no binding, because the meter stream belongs to the process and not to an instance, so the choice is the pool's. When the choice changes, because the replica left the registry or restarted, the pool declares every instrument it holds again in the next report, so the new replica's mirror is complete before any measurement reaches it. The registry's list is not complete for 35 s after it is activated, which is at every start of a pool, and the pool sends no round, polls no observable instrument and keeps folding measurements meanwhile (a histogram drops the values beyond its cap); a round with no live replica behaves the same. A home that crashes stays live in the registry until its registration expires, about 90 s, and the reports sent to it meanwhile fail and their measurements are dropped and counted. A report that cannot reach its replica counts as a report that failed, and the pool logs it once until a report is delivered again. A replica that the pool left keeps its mirror: see the <a href="../security/known-limitations/#the-mirrored-meters-of-a-pool-grow-until-the-pool-leaves-the-roster">known limitation</a>. Every report names the incarnation of the pool process, a GUID the process draws at start, and the host call that carries it names the calling silo. The replica keeps one mirror for each silo and replaces that silo's mirror when its incarnation differs from the one it holds, because a new process numbers its meters and instruments from 1 again; a report that names no calling silo is refused. A mirror that the backend rebuilds inside the same process, because the pool left the replica's roster and came back, is not declared again by the same pool process, and its reports are refused until the pool process restarts. A round that is split reports the completions first, so that the backend's mirror never
+declares one of its instruments. The pool chooses the replica once and keeps it while that replica and its incarnation stay among the live registrations of the pool's registry: it takes the first of the live replica ids in ordinal order, and a replica that registers later does not take the metrics away. A report carries no binding, because the meter stream belongs to the process and not to an instance, so the choice is the pool's. When the choice changes, because the replica left the registry or restarted, the pool declares every instrument it holds again in the next report, so the new replica's mirror is complete before any measurement reaches it. The registry's list is not complete for 35 s after it is activated, which is at every start of a pool, and the pool sends no round, polls no observable instrument and keeps folding measurements meanwhile (a histogram drops the values beyond its cap); a round with no live replica behaves the same. A home that crashes stays live in the registry until its registration expires, about 90 s, and the reports sent to it meanwhile fail and their measurements are dropped and counted. A report that cannot reach its replica counts as a report that failed, and the pool logs it once until a report is delivered again. A replica that the pool left keeps its mirror: see <a href="../security/known-limitations/#mirrored-metrics-after-a-replica-leaves-a-pools-registry">mirrored metrics after a replica leaves</a>. Every report names the incarnation of the pool process, a GUID the process draws at start, and the host call that carries it names the calling silo. The replica keeps one mirror for each silo and replaces that silo's mirror when its incarnation differs from the one it holds, because a new process numbers its meters and instruments from 1 again; a report that names no calling silo is refused. A mirror that the backend rebuilds inside the same process, because the pool left the replica's roster and came back, is not declared again by the same pool process, and its reports are refused until the pool process restarts. A round that is split reports the completions first, so that the backend's mirror never
 holds the disposed and the new instruments together beyond its limits. The stream belongs to the process, not to an
 instance: an instance's disposal ends nothing of it, and a meter is completed when the plugin disposes it or when the
 process ends. The backend keeps a mirror per pool replica, a set of <code>Meter</code> objects of the same names, versions, tags,
@@ -1822,10 +1826,9 @@ instance faults with and a block's failure and the assignment's answer read, is 
 follows it, added where the kept refusal's failure is built: &quot;This verdict is kept
 until the type is installed again or the backend restarts; a restart of the pool does not clear it.&quot; The first answer of
 a describe whose refusal was not kept, because its replica was lost meanwhile, does not carry it. A restart of a pool's
-process clears no refusal, and a move of the type to another pool is no
-way out: it brings the instances back without the type's blocks and alert subscribers, which only a
-registration or the backend's boot adds again. The way out is to install the type again, the same version included, or
-to restart the backend. A block failure keeps the failure's text instead of the texts of an execution that ran out of
+process clears no refusal. To clear it, install the type again, the same version included, or restart the backend: a
+registration and the backend's boot also add the type's blocks and alert subscribers again, while a move of the type to
+another pool brings back the instances only. A block failure keeps the failure's text instead of the texts of an execution that ran out of
 room or lost its pool. When it is first kept, it is recorded as the type's registration occurrence as <code>code: problem</code>,
 logged as an error that names the pool, audited as <code>plugin.load.rejected</code> with the type, the pool and the code, and,
 when the refusing pool is the pool the type is assigned to, the pooled parts registrar withdraws the type's workflow
@@ -1918,27 +1921,26 @@ scope in time is killed, with every instance in it.</p>
 <p><strong>A stop</strong> asks the program to end, sends SIGTERM when 5 s have passed and SIGKILL when it stays.</p>
 <p>What the program prints goes to the pool's log at Information, at most 20 lines in 10 s. At most 4096 calls or 64 MiB
 wait in the connection to one process at a time.</p>
-<p>A native plugin <strong>cannot deploy workloads</strong>: a manifest with both an <code>executable</code> and a <code>deployment</code> is refused. A plugin
-that needs a sidecar is a .NET plugin.</p>
+<p>Workloads are deployed by .NET plugins, so a plugin that needs a sidecar is a .NET plugin: a manifest with both an
+<code>executable</code> and a <code>deployment</code> is refused.</p>
 <h3 id="the-pool-process-is-the-unit-of-isolation">The pool process is the unit of isolation</h3>
 <p>This section is about .NET plugins; what holds for a native one is <a href="#a-native-plugin-runs-in-a-process-of-its-own">above</a>.</p>
 <p>The backend authenticates the pool process, not the instance or the scope. A host call carries a subject id (an instance
 id or the subject id of a scope) and its binding id, and the backend checks both against the bindings of the replica the
 call arrived from; it cannot tell which instance or scope in the process made the call. Plugin code can therefore name
 any binding its pool holds on every <code>host.*</code> call, because the pool holds the subject ids and the binding ids of all of
-them in one process. Within the grant of the binding it names, that includes reading its tokens and its configuration,
-using its egress grant. The checks the
-pool makes before such a call protect against
-mistakes and are not a boundary.</p>
+them in one process. Within the grant of the binding it names, that includes reading its tokens and its configuration
+and using its egress grant. The checks the pool makes before such a call protect against mistakes and are not a
+boundary.</p>
 <p>The pool holds the proxy credentials of each binding in memory, so other .NET plugin code in the same pool can read them.
 A native plugin's process holds the credentials of its own bindings only.
-They cross the network between the pool and the proxy in clear (on the pod network for a pool on Kubernetes, which dials
+The credentials cross the network between the pool and the proxy in clear (on the pod network for a pool on Kubernetes, which dials
 the backend pod's address) and protect one binding and its allowlist, not the backend. That hop carries in clear,
 besides the credentials, every destination host name and port and the whole request and answer of a plain-HTTP target,
 and TLS on the pool's gateway URL (<code>REEVE_POOL_URL</code>) does not cover its port. A type runs in the pool it is assigned to (<a href="#pools-and-the-assignment-of-a-type">pools and the
-assignment of a type</a>), and every .NET type of one pool shares that process and its boundary; no
-configuration separates two .NET types of one pool from each other. See <a href="../security/known-limitations/#a-plugin-reaches-the-network-through-the-proxy-only-by-its-vended-client">known limitations</a> for
-the consequences for egress.</p>
+assignment of a type</a>), and every .NET type of one pool shares that process and its boundary. To keep
+two .NET types apart, place them in different pools: no configuration separates them inside one. What this means for
+egress is in <a href="../security/known-limitations/#the-egress-proxy-and-a-plugins-own-sockets">the egress proxy and a plugin's own sockets</a>.</p>
 <h3 id="pools-and-the-assignment-of-a-type">Pools and the assignment of a type</h3>
 <p>A pool is a pool process the backend talks to, and every pool has a row in <code>integration.plugin_pools</code>: its id (a DNS
 label: 1 to 63 characters of lowercase letters, digits and hyphens, beginning and ending with a letter or digit;
@@ -1993,8 +1995,7 @@ list, or whose list is larger than 768 KiB, fails the request with <code>plugin_
 file list of a build</a>). After the move the first scope the
 pool opens for the type checks the whole fetched build under the type host's lock, which delays the opens of other types
 for the time of one hash. The check covers every listed file and every file present in the build's directory (<a href="#plugin-files-in-a-pool">plugin
-files in a pool</a>; <a href="../security/known-limitations/#a-plugin-is-not-contained">known
-limitations</a>).</p>
+files in a pool</a>; <a href="../security/known-limitations/#a-plugin-is-trusted-code">what a plugin may write</a>).</p>
 <p>Two requests that meet are arbitrated by the database, with no lock and no retry. The row's primary key catches two
 first assignments of one type, and the row's pool id is its concurrency token, so a request that updates or removes a
 row another request moved or removed is detected at the save. The request that lost answers <code>assignment_changed</code>, and
@@ -2004,7 +2005,7 @@ to an assignment answers <code>pool_has_types</code> with every type the pool is
 install or an update carries, by the uninstall of the type, and by the deletion of the pool. The deletion refuses a pool that holds an installed type, a type with a registered factory and a type that
 declares parts and no factory; it removes the rows of the other types in the save
 that deletes the pool. The uninstall removes the row in the save that removes the type's grants and consent. A move that overtook the uninstall wins: the uninstall answers the 409 of a lost
-race and removes nothing, which needs an uninstall inside the verification of a move and is rare. An assignment whose
+race and removes nothing, which takes an uninstall inside the verification of a move. An assignment whose
 type is uninstalled between the request's check and its save leaves a row for a type that is not installed; it holds no
 pool, because the deletion of the pool removes it. The assignment of a type that is not installed, and the uninstall,
 answer not found.</p>
@@ -2467,8 +2468,8 @@ describes. A scope that has ended, or whose
 replica is no longer published, is closed in the background and replaced at the next execution.</li>
 <li>The open is made from the assembly the backend chose for the plugin type. The proxy does not choose a path. A block
 carries the path it was registered with, so a run compiled before an update runs its blocks on the old assembly. If
-that run loses its pool after the update and reopens its scope, the open uses the old path, which is left as built:
-only a run that spans an update and a pool loss reaches it. The reopen finds the context of the old build if one is
+that run loses its pool after the update and reopens its scope, the open uses the old path; only a run that spans an
+update and a pool loss reaches this case. The reopen finds the context of the old build if one is
 still loaded, and otherwise loads one from the old build's
 digest, so the scope runs on the build its run was compiled for, and the context of the new build stays until its last
 scope closes.</li>
@@ -2694,7 +2695,7 @@ the scope instead of letting it run on. A replica that keeps a scope for long, a
 alert subscriber does, asks the grain whether it holds the binding (<code>ITypeScopeGrain.IsOpen</code>, a typed call and not an
 envelope call) and counts a grain that does not hold it, or does not answer, as a scope that is not running; the asking
 activates an empty grain, which the pool collects when it is idle.</p>
-<p>A block call has no deadline of its own, as a local execute never had, but the grain call has a response timeout of 30 minutes:
+<p>A block call has no deadline of its own, but the grain call has a response timeout of 30 minutes:
 a block that runs longer ends as unconfirmed, and the block may have run. The call and the response travel as one envelope
 message of at most 1 MiB; an input that does not fit fails the node with <code>plugin-block-input-too-large</code> and an output
 that does not fit with <code>block-output-too-large</code>.</p>
@@ -2865,7 +2866,7 @@ real Orleans silo of the pool and two backend replicas, in <code>PoolHostAlertsA
 </tr>
 <tr>
 <td>A scope grain answers open for its binding only while it holds it, an empty activation answers not open, a pool that cannot be asked is not open, and a scope whose home refused its binding is closed by its grain</td>
-<td><code>GrainTypeScopesTests</code> (the grain half: a refused binding closes its scope and later probes answer not held), <code>ObserverHostCallerTests</code> (the marking half: only an <code>instance_unknown</code> answer of the home marks the binding). No test drives the two together through a real home</td>
+<td><code>GrainTypeScopesTests</code> (the grain half: a refused binding closes its scope and later probes answer not held), <code>ObserverHostCallerTests</code> (the marking half: only an <code>instance_unknown</code> answer of the home marks the binding)</td>
 </tr>
 <tr>
 <td>A home that registers again under the same replica id with another incarnation is lost at once, and a binding that was refused by its home or forgotten leaves no state</td>
@@ -3216,7 +3217,7 @@ exceptions of the facades, <code>HostCalls</code> consumes them.</p>
 <tr>
 <td><code>host_failed</code> (any other exception of a facade, with its type name and message), <code>busy</code>, <code>facade_not_granted</code>, <code>session_ended</code>, <code>instance_unknown</code>, <code>handler_failed</code>, <code>target_unknown</code>, <code>malformed_request</code>, <code>malformed_response</code>, <code>response_too_large</code></td>
 <td>the session or the host, not the facade's own exception; <code>malformed_response</code> also stands for an answer of the backend that the pool could not read</td>
-<td><code>HostCallFailedException</code>, on purpose: the list is one member beside the mapper, and a test fails for a code that is neither mapped to a public type nor on it</td>
+<td><code>HostCallFailedException</code>: the list of these codes is one member beside the mapper, and a test fails for a code that is neither mapped to a public type nor on it</td>
 </tr>
 <tr>
 <td>any code of <code>host.block.secret.reveal</code> whose data holds <code>workflowCode</code></td>
@@ -3403,7 +3404,7 @@ up to one chunk is answered by the one <code>read.open</code> call, with no hand
 call that is cancelled or fails closes its handle, except a call that was refused <code>handle_busy</code>, which leaves the handle
 to the call using it, and one refused <code>handle_unknown</code>, for which there is none.</p>
 <p>A read loads the whole object into the backend's memory before it answers the first chunk
-(<a href="../security/known-limitations/#operational-limitations">known limitations</a>). Opening a read has a budget of
+(<a href="../security/known-limitations/#operational-notes">operational notes</a>). Opening a read has a budget of
 2 minutes, after which the plugin gets a <code>TimeoutException</code>. An object too large for one in-memory buffer, about 2 GiB,
 cannot be read.</p>
 <p>An upload that ends before its last bytes were handed to the storage stores nothing. <code>write.open</code> opens the handle and
@@ -3464,9 +3465,8 @@ refused) is dropped with a debug log; the instance gets the next state. The pool
 live there (the grain answers nothing for an instance that is stopped or being created, so a handler subscribed in the
 constructor misses the states published until the instance is live), when nothing subscribed to the channel, or when the
 snapshot cannot be read. A call that reaches the grain of a stopped instance activates the grain and loads its stored
-drain state before the grain drops the delivery; that cannot be avoided without moving the drain state out of the
-grain's activation, so the replica sends only to instances the last observation lists as running, and an activation
-that holds nothing is collected as an idle grain. A state sent between the restart of an instance and the backend's next
+drain state before the grain drops the delivery. The replica therefore sends only to instances the last observation
+lists as running, and an activation that holds nothing is collected as an idle grain. A state sent between the restart of an instance and the backend's next
 observation of it is dropped or delivered according to whether the new run has subscribed yet. A snapshot whose JSON is
 over 1 MiB, one call, is not sent, and the replica logs a warning at most once a minute. The cost is one call per
 ingested state change and running pooled instance whose grant admits the device, whether or not the instance
@@ -3503,8 +3503,8 @@ instance, which its stop, its reload and the loss of its pool all do, drops ever
 <h3 id="what-proves-the-device-state-feeds-of-a-pooled-instance">What proves the device state feeds of a pooled instance</h3>
 <p>The pool side is proven with a real pool instance host that loads the fixture plugin, but no silo; the route from a
 backend replica through the grain is proven with a real silo and real clients, over a stand-in for the pool's instance
-runtime that keeps the real <code>PoolStateFeeds</code>. Neither test loads a plugin behind a silo, so what a plugin does with a
-delivery is proven in the first and how a delivery gets to the pool in the second.</p>
+runtime that keeps the real <code>PoolStateFeeds</code>. The first proves what a plugin does with a delivery, the second how a
+delivery gets to the pool.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -3641,7 +3641,7 @@ instance as not ready, which leaves it as it is, and logs the pools that do not 
 holds for a new instance too, so while such a pool does not answer, a first start in another pool waits until the pool
 answers, has no such silo, or is lost everywhere. A pool with a required process count of 0 raises no alert, so it is
 never lost everywhere. An instance the new pool already runs is not held back and keeps following its configuration. An
-instance whose old copy never stops stays out of the new pool; the way out is to stop or restart the old pool.</p>
+instance whose old copy never stops starts in the new pool once the old pool is stopped or restarted.</p>
 <p>Lost everywhere means that no replica has reached the pool for the wait of its <code>plugin.pool_not_connected</code> alert, not
 that its processes are gone. A pool that still runs but that no replica can reach, for example because its certificate
 is refused, no longer holds a move back after that wait, and its copy runs beside the new one until the pool is reached
@@ -3842,8 +3842,8 @@ The teardown after a stop is bounded by <code>PoolDeadlines.ExitBound</code> (25
 is asked to stop and disposed as the last statement of <code>Program</code>, so a plugin member that never returns does not keep the
 container from restarting; the <code>ProcessExit</code> handler of a plugin is not covered (<a href="#a-pool-process-ends-when-it-is-stopped">a pool process ends when it is
 stopped</a>;
-<a href="../security/known-limitations/#a-plugins-own-processexit-handler-is-not-covered-by-the-exit-bound">the known limitation</a>
-says what an operator does about a process that stays).</p>
+<a href="../security/known-limitations/#stopping-a-pool-that-does-not-exit">stopping a pool that does not exit</a> says what an
+operator does about a process that stays).</p>
 <h3 id="the-pool-clusters-store-and-certificates">The pool cluster's store and certificates</h3>
 <p>A pool's Orleans silos keep their membership table and their grain state through the backend, never in a database of
 their own: a pool holds no database credentials. Plugin calls travel over the envelope grains, not over this store. The
@@ -3915,7 +3915,8 @@ subject <code>pool:{pool id}</code> and a SAN URI <code>reeve:pool-token:{finger
 validator accepts. The fingerprint is the first 16 hex characters of the SHA-256 of the pool's token (<code>PoolTokenFingerprint</code>),
 which the backend derives from the hash it stores and a pool from its own token. A leaf is valid for a year and never
 past the authority's end; an expired authority refuses to issue and says to delete the <code>poolCluster</code> / <code>ca</code> setting and
-restart. There is no renewal: a pool process that runs longer than a year has to be restarted.</p>
+restart. A pool fetches a new leaf when its silo starts and does not renew it while the silo runs, so restart a pool process at
+least once a year.</p>
 <p><code>certificate</code> returns the pool's own leaf, as PKCS#12 without a password with its private key, and the authority's public
 certificate; every fetch issues a new leaf, and the leaves of one token are interchangeable. <code>PoolCertificateValidator</code>
 decides what a TLS peer may be. On a silo it accepts <code>pool:{its own pool id}</code> carrying its own token's fingerprint, or
@@ -3938,8 +3939,8 @@ it <code>REEVE_POOL_ADVERTISED_SILO_PORT</code> and <code>REEVE_POOL_ADVERTISED_
 listen port; the two port variables without the address are refused. The choice is <code>PoolAdvertisement.Choose</code>, a pure
 function of the settings and the host's addresses. A host with no usable address and no override is a configuration
 fact: the process says so once on its standard error, with the variable to set, and ends with exit code 2 instead of
-retrying. Whether the replicas of a pool and the backend can reach what the silo advertises is the operator's job: Reeve
-checks nothing in advance, and a silo that cannot be reached shows as a failed connect of the backend's client.</p>
+retrying. The replicas of the pool and the backend must be able to reach the address that the silo advertises: a silo
+that cannot be reached shows as a failed connect of the backend's client.</p>
 <p><strong>Certificates.</strong> At every start of the silo the pool fetches its certificate (<code>PoolCertificateFetch</code>) and both ports
 require TLS with a client certificate. The silo disposes the certificate when it stops. The gateway port accepts
 <code>PoolCertificateValidator.ForSilo</code>: <code>pool:{its own id}</code> with the current token fingerprint, or <code>backend</code>. The silo port,
@@ -4064,7 +4065,8 @@ began, the gateways, the reason or the two builds. <code>ReplicaStatusAlertRecon
 for a pool whose required process count is 1 once a fault is two minutes old. The fingerprint stays <code>poolId</code>, and the
 text has one sentence per gateway and replica (<code>PoolClientFaultText</code>): a gateway reachable from one replica and not
 from another names the second replica only. The alert clears when every replica reports the member and none lists the
-pool. Reachability is the operator's job: the replica connects, reports on failure and checks nothing in advance.</p>
+pool. A replica finds out whether a gateway is reachable by connecting to it, and reports the failure here; nothing is
+checked in advance.</p>
 <h3 id="the-envelope-transport">The envelope transport</h3>
 <p>A capability call and a host call travel as the <strong>envelope</strong>, a call on an Orleans
 grain whose payload is JSON.</p>
@@ -4328,7 +4330,7 @@ fails. The grain runs one lifecycle step at a time, in the order of the calls; i
 (<code>[Reentrant]</code>). While the instance runs the grain is not collected for idleness, and a deactivation stops the instance.</p>
 <p><strong>The drain.</strong> <code>InstanceDrainState</code> holds the plugin's drain bytes in grain storage from a stop (or a failed reload) to the
 next start, which restores and removes them. At most <code>DrainLimits.MaxBytes</code> (1 MiB) are kept; a larger drain is refused with a
-warning that names its size, is not kept, and the next start has none. A drain crosses one envelope today, so one of 1 MiB always fits. The pool stores grain state through the backend's HTTP storage endpoints and not through an Orleans message: the state is written as JSON with its bytes in base64 and sent again in base64 in the storage request, about 1.8 times the drain, well under the request body limit of the backend (30 MiB by default).</p>
+warning that names its size, is not kept, and the next start has none. A drain crosses one envelope, so one of 1 MiB always fits. The pool stores grain state through the backend's HTTP storage endpoints and not through an Orleans message: the state is written as JSON with its bytes in base64 and sent again in base64 in the storage request, about 1.8 times the drain, well under the request body limit of the backend (30 MiB by default).</p>
 <p><strong>The backend side of the spec.</strong> <code>host.instance.spec</code> is a host call that any replica answers:
 <code>InstanceSpecHostEndpoints</code> over <code>PooledInstanceSpecs</code> checks the request and <code>PooledInstanceHosts.StartAsync</code> assembles
 the spec. It answers in this order, and the first step that fails ends it:</p>
@@ -4433,24 +4435,24 @@ pool's fault, <code>Unconfirmed</code>): a start is unconfirmed only when neithe
 <p><strong>The supervisor state.</strong> The applier derives one closed state per observed instance from the phase and, for a failed one, the fault code: <code>Starting</code>, <code>Running</code> (the supervisor's confirmation of a restart reads as running), <code>Stopping</code>, <code>BackingOff</code> (a failed start or stop that the supervisor retries with back-off), <code>Refused</code> (<code>InstanceFaults.IsRefusal</code>: the replica's own refusal of the type, listed by <code>Refuse</code>), <code>Unknown</code> (<code>InstanceFaults.IsUnknownOutcome</code>), and <code>PoolUnreachable</code> for an instance of a pool that is lost everywhere. A stopped instance has none. The instance manager keeps it beside the standing fault and adds it as the optional <code>SupervisorState</code> of that instance's entry in the replica's published plugin health; the entry of an instance that no supervisor drives leaves it out. The system status API carries the state of the picked report as the optional <code>supervisorState</code> of a faulted instance and of an unhealthy one, and the status page shows it beside the health.</p>
 <p><strong>Back-off after a grant change.</strong> After the grants converge, the reconciler asks for an apply at once. The changed
 fingerprint of the grants is another build, which ends the back-off or the refusal of the type's instances.</p>
-<h3 id="what-a-pool-does-not-get-from-the-backend">What a pool does not get from the backend</h3>
-<p>A pool is a process in a container of its own, and the backend neither starts nor supervises it, so a pool has this from
-its container and its fetch, not from the backend:</p>
+<h3 id="what-a-pool-gets-from-its-container">What a pool gets from its container</h3>
+<p>A pool is a process in a container of its own. The backend neither starts nor supervises it, so these come from the
+container and from the pool's own fetch:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
-<th>Row</th>
-<th>A pool</th>
+<th>What</th>
+<th>Where it comes from</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>The kill of the process tree</td>
-<td>Never killed by the backend. That the copies are gone comes from the pool's own stop; a child a plugin started ends with the container</td>
+<td>The end of its processes</td>
+<td>The pool's own stop, which ends the copies it runs; the backend never kills the process tree. A child a .NET plugin started ends with the container</td>
 </tr>
 <tr>
-<td>Exit codes</td>
-<td>Read only by the container's runtime</td>
+<td>The reaction to its exit code</td>
+<td>The container's runtime, the only reader of the code</td>
 </tr>
 <tr>
 <td>The working directory</td>
@@ -4475,15 +4477,15 @@ its container and its fetch, not from the backend:</p>
 </tbody>
 </table></div>
 <p>In its container the pool process is the first process and reaps no orphaned child, and the image starts no init
-process (see <a href="#what-a-pool-does-not-do">what a pool does not do</a>).</p>
+process (see <a href="#how-a-pool-is-run-and-watched">how a pool is run and watched</a>).</p>
 <h3 id="the-build-identity">The build identity</h3>
 <p>The pool says its build in its silo's name and the backend compares it ordinally (<a href="#builds-that-meet-in-a-pool">builds that meet in a
-pool</a>, which says what the identity covers). The sources of <code>Reeve.PluginHost</code> are not
-in it, so two pool processes of one version that differ only there are admitted as one build, and a hand-built pool process
-with stale host code runs against a backend of the same version string. A released image has its own version, which is
-what tells its builds apart.</p>
+pool</a>, which says what the identity covers). A released image has its own version, which is
+what tells its builds apart. The sources of <code>Reeve.PluginHost</code> are not in the identity: two pool processes of one version
+that differ only there are admitted as one build, and a hand-built pool process with older host code runs against a
+backend of the same version string.</p>
 <h3 id="what-a-pool-request-answers">What a pool request answers</h3>
-<p><code>IPluginPoolService</code> answers four requests besides the assignment, and <code>PluginPoolsController</code> reaches them at
+<p><code>IPluginPoolService</code> answers these requests besides the assignment, and <code>PluginPoolsController</code> reaches them at
 <code>api/plugins/pools</code> behind the policy <code>integrations.manage</code>. A pool is a Reeve application of the built-in type
 <code>plugin-pool</code> (<a href="../applications/">applications</a>): the pool row names its application (<code>ApplicationId</code>), and the
 application's workload runs the pool process. Deploying a pool checks the capability <code>PluginInstall</code> and then the
@@ -4539,6 +4541,8 @@ request live in <code>PoolRequestRefusals</code>; the exception is <code>PluginP
 </tr>
 </tbody>
 </table></div>
+<p><code>GET api/plugins/pools/{id}/details</code> answers one pool with its replicas and its instances, and an unknown one with
+<code>pool_unknown</code> (<a href="../../operations/plugin-pools/#the-page-of-one-pool">the page of a pool</a>). It needs the permission only.</p>
 <p>Three more routes complete the pool API. <code>POST api/plugins/pools/{id}/default</code> makes the pool the default: in one
 transaction it clears the flag of the current default and sets the pool's, writes <code>plugin.pool.default-set</code> (the pool and
 the one it replaced), answers 204 and answers a repeat 204 without writing; a second change that loses on the unique index
@@ -4556,7 +4560,7 @@ with the refusal's code as <code>errorCode</code> and its text as the detail: <c
 <code>pool_exists</code>, <code>pool_not_deployed</code>, <code>pool_replicas_unsupported</code>, <code>pool_has_types</code>, <code>pool_default_changed</code>, <code>pool_cluster_busy</code> and <code>pool_delete_timed_out</code> are 409. A blank or missing <code>id</code> or <code>name</code> reaches the service
 and is refused as <code>pool_id_invalid</code> or <code>pool_name_invalid</code>; a code the controller does not map is answered as a 500.
 The request bounds its strings at the transport, an <code>id</code> at 256 and a <code>name</code> at 200 characters, to guard against
-absurd input; a value over them is answered 400 by the framework, without an <code>errorCode</code>, before the capability check. The domain's rules stay in the service, which also answers an id of 64 to 256 characters
+oversized input; a value over them is answered 400 by the framework, without an <code>errorCode</code>, before the capability check. The domain's rules stay in the service, which also answers an id of 64 to 256 characters
 with <code>pool_id_invalid</code>, and a name holding a control or invisible formatting character with <code>pool_name_invalid</code> and a
 text that names the rule, so that a caller that does not go through HTTP meets the same check.</p>
 <p>Deploying, rotating and deleting a pool are configuration writes, because a pool row is announced
@@ -4647,16 +4651,16 @@ with <code>egress_proxy_not_configured</code>.</li>
 <li><strong>Outages.</strong> The outage recorder records an outage on a disable, and for a failed start only of an instance of a type that runs in a pool;
 a start that succeeds lifts it (<a href="../device-model/#a-down-plugin-instance-holds-its-sources-offline">devices</a>).</li>
 </ul>
-<h3 id="pools-are-not-managed">Pools are not managed</h3>
-<p>A pool is deployed only through its request, as a Reeve application. The backend refuses to start while a
+<h3 id="pools-are-deployed-through-their-own-request">Pools are deployed through their own request</h3>
+<p>A pool is deployed as a Reeve application, from Extensions &gt; Plugins &gt; Pools or with <code>POST api/plugins/pools</code>, and in no
+other way. The backend refuses to start while a
 <code>Managed:Pools</code> section or a <code>Managed__Pools__</code> variable is present (<code>PluginPoolsOptions.LeftoverManagedPoolsText</code>), and
 while <code>Plugins:Pools:Default:Token</code> or <code>Plugins:Pools:Default:RequiredProcesses</code> is set, in any of its forms, with a
 text that says to remove them and deploy the pools in Extensions &gt; Plugins &gt; Pools.</p>
 <h3 id="plugin-files-in-a-pool">Plugin files in a pool</h3>
-<p>A pool in a container of its own cannot read the backend's file system, so the backend does not send it the path of a
-plugin's files and expects it to open them. It names a build to the pool, serves the build's files on
-request through <code>plugin.files.list</code> and <code>plugin.files.read</code>, and the pool keeps its own copy and loads from it. What follows describes the list of a build,
-what a pool is told, the pool's directory and its fetch, what the first fetch of a large build does to the first use of
+<p>A pool runs in a container of its own, apart from the backend's file system, and loads a plugin from its own copy of the
+build. The backend names a build to the pool and serves the build's files on request through <code>plugin.files.list</code> and
+<code>plugin.files.read</code>. What follows describes the list of a build, what a pool is told, the pool's directory and its fetch, what the first fetch of a large build does to the first use of
 it, and the failure that neither side counts as a verdict on the build.</p>
 <h4 id="the-file-list-of-a-build">The file list of a build</h4>
 <p><code>IPluginFileLists</code> lists the build of a pooled type: the build directory is the directory of the entry assembly, so an
@@ -4772,7 +4776,7 @@ failed fetch leaves no scope and no context, and an open that waits for a fetch 
 lock, an open whose build has no context, because its grant names another build, loads that build and checks the copy
 under the lock, as the load itself runs under it, so the check of a large build delays the opens of other types for
 the time of one hash. The check covers every listed file and every file present in the build's directory when the pool
-loads the build (<a href="../security/known-limitations/#a-plugin-is-not-contained">known limitations</a>).</li>
+loads the build (<a href="../security/known-limitations/#a-plugin-is-trusted-code">what a plugin may write</a>).</li>
 </ul>
 <p>A failed fetch, a path that is not listed and a failed check each fail the call with <code>plugin_files_unavailable</code>. The
 type host's lock is never held while a fetch is awaited.</p>
@@ -4806,14 +4810,20 @@ text, a start that meets it is a failed start like any other, a scope open fails
 with a failure whose text starts with the code (<a href="#the-pool-verifies-a-type-before-its-first-use">the pool verifies a type before its first
 use</a>). A build that the backend cannot list is not this code: it is the
 <code>PluginFilesUnreadableException</code>, which no call carries.</p>
-<h3 id="what-a-pool-does-not-do">What a pool does not do</h3>
+<h3 id="how-a-pool-is-run-and-watched">How a pool is run and watched</h3>
 <ul>
-<li>The backend does not run the pool process itself: the workload provider runs the pool's workload and starts it again
-after every exit. The image starts no init process and the pool's workload adds none
+<li>The workload provider runs the pool's workload and starts it again after every exit; the backend does not run the pool
+process itself. The image starts no init process and the pool's workload adds none
 (<a href="../../operations/plugin-pools/">plugin pools</a>).</li>
-<li>No readiness or liveness check of the backend reads a pool, and there is no pool metric of its own, no dashboard
-and no route for one pool. The pool's name has no request that changes it, the list is not paged, and an issue with the
-cause <code>Pool</code> carries no pool id (the Pools tab shows every pool with its state).</li>
+<li>The Pools tab shows every pool with its state, and two alerts report a pool that is
+<a href="#a-pool-that-is-not-connected-raises-one-alert">not connected</a> or
+<a href="#a-pool-with-fewer-active-silos-than-replicas-raises-one-alert">short of replicas</a>. The backend's readiness and
+liveness checks do not read a pool, so a pool that is away leaves the backend ready. These alerts, the health
+cause <code>Pool</code> and the provider's view of the workload are a pool's signals.</li>
+<li><code>GET api/plugins/pools</code> answers all pools in one list, which is not paged, and <code>GET api/plugins/pools/{id}/details</code>
+reads one pool with its replicas and instances (<a href="../../operations/plugin-pools/#the-page-of-one-pool">the page of a
+pool</a>). A pool keeps the name it was deployed with. The Pools
+tab shows which pool an issue with the cause <code>Pool</code> is about; the issue itself carries no pool id.</li>
 </ul>
 <h2 id="flows">Flows</h2>
 <p>Configuration, options, action and repair flows are multi-step interactions between an operator, the host and
@@ -4822,9 +4832,10 @@ a plugin. Their state lives in the memory of one replica, in the <a href="../clu
 <p>Any replica starts a flow and takes any step of it, one step at a time. A second submit while a step runs answers 409,
 and a submit for a flow that is over answers 410. A cancelled submit keeps its flow. A flow lives for <code>ConfigFlow:TtlSeconds</code>
 from its last step and ends when the replica that holds it stops.</p>
-<p>A plugin of a pool keeps a flow's work in the pool, where every replica reaches it. A plugin that runs in the backend
-process and keeps the work in memory can get the next step on another replica, so it treats a submit for a flow it holds
-nothing for as a fresh start.</p>
+<p>A plugin keeps a flow's work in its pool, which every backend replica reaches. Work it keeps in memory belongs to one
+pool process: it is gone after a restart of the pool or an update of the type, and in a pool with several replicas the
+next step of a configuration flow can open its scope on another one. A plugin therefore treats a submit for a flow it
+holds nothing for as a fresh start.</p>
 <h3 id="a-flow-ends-once">A flow ends once</h3>
 <p>Every end of a flow, the plugin's own Finish and Error included, ends the grain at the moment it is decided and before any
 other host work. The end that got the flow's state is the flow's end, and one that loses does nothing. A winning end
@@ -4841,8 +4852,7 @@ logs it. The host knows no kind and no capability, and it refuses a submit that 
 before calling the plugin. A kind is a string the plugin and the client agree on, declared in no SDK, and a client lists
 a flow only when it supports its capability; the web client supports none. Repair flows keep their answers in plain
 text, so they refuse the step. A plugin that uses the step declares the SDK version that introduced it as its floor.
-The plugin SDK has no protocol-specific interface, because it would put one protocol with one implementer into the SDK
-and open a second route for secret input. Authoring detail: <a href="../../development/client-value-flows/">client value flows</a>.</p>
+The step is generic, so the plugin SDK stays independent of any single protocol and secret input has one route. Authoring detail: <a href="../../development/client-value-flows/">client value flows</a>.</p>
 <h3 id="repair-flows-reuse-the-flow-step-contract-with-their-own-state">Repair flows reuse the flow step contract with their own state</h3>
 <p>A repair flow is started from an issue, not from an instance, and creates no plugin instance at its finish, so
 it reuses the configuration-flow step contract but keeps its own state, in a dialog grain of its own
@@ -4862,13 +4872,14 @@ and the declaration of the scope come from that factory. A member keyed by an in
 start, submit and ended calls of an action flow) goes to the pool when the instance's plugin is a pooled plugin. An
 action submit for an instance that is not running answers <code>NotRunning</code> without opening a scope, and one whose type has
 no pooled factory in the registry fails with an <code>InvalidOperationException</code> that names the type.</p>
-<p><strong>Any replica runs the flow.</strong> A flow of a pooled type keeps its work in the pool, in the type's factory.
-The replica opens the scope of the call through <code>ITypeScopeGrain</code>, whose key is the type id and the
-binding's id, so no two calls share a scope. <code>Open</code> carries the binding, the subject (the pending instance of a
-configuration or options flow, the instance of an action or repair flow), the grant of the restricted host services and the
-replica's id, so the pool's host calls of the step return to the replica that issued it. <code>Close</code> names the binding and
-ignores another one, and the grain deactivates after it. The call goes to the grain by the binding, and a scope that was
-never opened, or that came back empty after its silo restarted, answers <code>NotRunning</code>. An open the backend could not
+<p><strong>Any replica runs the flow.</strong> A flow of a pooled type keeps its work in the pool, in the type's factory of one pool
+process. In a pool with several replicas the next configuration step can open its scope on another process, whose
+factory holds none of it. The replica opens the scope of the call through <code>ITypeScopeGrain</code>, whose key is the type id
+and the binding's id, so no two calls share a scope. <code>Open</code> carries the binding, the subject (the pending instance of a
+configuration or options flow, the instance of an action or repair flow), the grant of the restricted host services and
+the replica's id, so the pool's host calls of the step return to the replica that issued it. <code>Close</code> names the binding
+and ignores another one, and the grain deactivates after it. The call goes to the grain by the binding, and a scope that
+was never opened, or that came back empty after its silo restarted, answers <code>NotRunning</code>. An open the backend could not
 confirm (a deadline, a lost connection, a caller that gave up) is closed in the pool by its binding.</p>
 <p>The first scope this replica opens for a build in a pool asks the pool to describe the type, and the backend judges the
 description against the manifest's declaration as it judges the description an instance start carries
