@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Image builds · Reeve technical docs</title>
-<meta name="description" content="Reeve ships three container images: the backend, the frontend and the Matter bridge sidecar. Each has one Dockerfile that builds everything from source in stages, so a checkout and Docker are all a bu">
+<meta name="description" content="Reeve ships five container images: the backend, the plugin pool, the frontend, the Matter bridge sidecar and the media plane. The backend and the plugin pool are two targets of one Dockerfile, and eac">
 <link rel="canonical" href="https://reeve-iot.dev/docs/development/image-builds/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -167,8 +166,8 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="image-builds">Image builds</h1>
-<p>Reeve ships three container images: the backend, the frontend and the Matter bridge sidecar. Each has one
-Dockerfile that builds everything from source in stages, so a checkout and Docker are all a build needs.</p>
+<p>Reeve ships five container images: the backend, the plugin pool, the frontend, the Matter bridge sidecar and the media
+plane. The backend and the plugin pool are two targets of one Dockerfile, and each other image has its own. They build everything from source in stages, so a checkout and Docker are all a build needs.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -181,6 +180,11 @@ Dockerfile that builds everything from source in stages, so a checkout and Docke
 <tr>
 <td><code>ghcr.io/reeve-iot/reeve-backend</code></td>
 <td><code>backend/Dockerfile</code></td>
+<td>the repository root</td>
+</tr>
+<tr>
+<td><code>ghcr.io/reeve-iot/reeve-plugin-pool</code></td>
+<td><code>backend/Dockerfile</code>, target <code>plugin-pool</code></td>
 <td>the repository root</td>
 </tr>
 <tr>
@@ -204,6 +208,7 @@ Dockerfile that builds everything from source in stages, so a checkout and Docke
 <h2 id="building-locally">Building locally</h2>
 <p>From the repository root:</p>
 <pre><code class="language-bash">docker build -f backend/Dockerfile -t reeve-backend:local .
+docker build -f backend/Dockerfile --target plugin-pool -t reeve-plugin-pool:local .
 docker build -f frontend/Dockerfile --build-context repo=. -t reeve-frontend:local frontend
 docker build -f services/matter-bridge/Dockerfile -t reeve-matter-bridge:local .
 docker build -f services/media-plane/Dockerfile -t reeve-media-plane:local .
@@ -212,7 +217,7 @@ docker build -f services/media-plane/Dockerfile -t reeve-media-plane:local .
 is why it needs the <code>repo</code> named context. <code>deploy/docker-compose.build.yml</code> builds the same images for
 <a href="../getting-started/#running-the-stack">the stack</a>.</p>
 <h2 id="releases">Releases</h2>
-<p>A version tag (<code>vX.Y.Z</code> or <code>vX.Y.Z-rc.N</code>) starts the release workflow (<code>.github/workflows/release.yml</code>). It builds the three images and pushes them
+<p>A version tag (<code>vX.Y.Z</code> or <code>vX.Y.Z-rc.N</code>) starts the release workflow (<code>.github/workflows/release.yml</code>). It builds the images and pushes them
 to <code>ghcr.io/reeve-iot/</code> with the tags <code>1.0.0</code>, <code>1.0</code>, <code>1</code> and <code>latest</code>, packages the Helm chart and pushes it to
 <code>oci://ghcr.io/reeve-iot/charts/reeve</code>, publishes the NuGet packages and the npm client, and attaches the Android APK
 to the GitHub Release. The tag sets the version of the images, packages, chart and APK. The chart's <code>version</code> and <code>appVersion</code> are set to
@@ -233,12 +238,28 @@ multi-architecture manifest list carries the tags, so the registry holds no per-
 </thead>
 <tbody>
 <tr>
+<td><code>sources</code></td>
+<td>The .NET SDK image with the NativeAOT toolchain. Restores and holds the sources of both builds</td>
+</tr>
+<tr>
 <td><code>build</code></td>
-<td>The .NET SDK image. Restores, then publishes <code>Reeve.Api</code></td>
+<td><code>sources</code>, with <code>Reeve.Api</code> published</td>
+</tr>
+<tr>
+<td><code>native-build</code></td>
+<td><code>sources</code>, with the library of native plugins (<code>libreeve.so.1</code>) and their launcher (<code>reeve-launch</code>) built</td>
+</tr>
+<tr>
+<td><code>native-symbols</code></td>
+<td>The debug symbols of the library only. A release uploads them as the artifact <code>libreeve-symbols-&lt;arch&gt;</code>, kept for 90 days</td>
 </tr>
 <tr>
 <td><code>final</code></td>
 <td>The <code>aspnet</code> runtime image, <code>libgssapi-krb5-2</code>, the published output and the empty plugin directory</td>
+</tr>
+<tr>
+<td><code>plugin-pool</code></td>
+<td><code>final</code> plus the library and the launcher in <code>/app/native</code>, with the pool process as entry point. The build starts a program through the launcher with the library loaded and fails when that prints an error</td>
 </tr>
 <tr>
 <td><code>production</code></td>
@@ -273,7 +294,7 @@ multi-architecture manifest list carries the tags, so the registry holds no per-
 <tr>
 <td><code>DOTNET_ASPNET_IMAGE</code>, <code>DOTNET_SDK_IMAGE</code></td>
 <td>pinned in the Dockerfile</td>
-<td>The runtime and SDK base images</td>
+<td>The runtime and SDK base images. Both are Ubuntu 26.04, because the library runs with the glibc it was built with or a newer one</td>
 </tr>
 </tbody>
 </table></div>
@@ -284,7 +305,7 @@ multi-architecture manifest list carries the tags, so the registry holds no per-
 user, and the build fails if the library is missing from the finished image.</p>
 <h3 id="one-net-release-per-image">One .NET release per image</h3>
 <p><code>DOTNET_ASPNET_IMAGE</code> and <code>DOTNET_SDK_IMAGE</code> pin one .NET release each, as an exact version and a multi-architecture
-digest, for example <code>aspnet:11.0.0@sha256:…</code> beside <code>sdk:11.0.100@sha256:…</code>. Renovate moves the two in one pull
+digest, for example <code>aspnet:11.0.0@sha256:…</code> beside <code>sdk:11.0.100-resolute-aot@sha256:…</code>. Renovate moves the two in one pull
 request. A floating tag such as <code>aspnet:11.0</code> is not used, because it resolves to whatever the registry holds when
 the build runs, so the runtime and the compiler could come from different releases.</p>
 <p>The app's <code>runtimeconfig.json</code> asks for <code>Microsoft.NETCore.App</code> and <code>Microsoft.AspNetCore.App</code> at the SDK's <code>X.Y.0</code>.

@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -168,6 +167,8 @@ GitHub
 <article class="doc">
 <h1 id="plugin-authoring-guide">Plugin authoring guide</h1>
 <p>How to write a Reeve plugin. Read <a href="../../reference/plugins/">plugins</a> first for the model: the trust position, isolation and the multi-replica rules this guide assumes.</p>
+<p>This guide is written for a plugin in .NET. A plugin can also be a <strong>native plugin</strong>, a Linux program in Rust, C or
+another compiled language: see <a href="#native-plugins">native plugins</a> for where to start and what differs.</p>
 <p>What a plugin compiles against and the tools around it are in <a href="https://github.com/reeve-iot/reeve-sdk">the SDK repository</a>: the packages and their contract rules, the <code>reeve-plugindev</code> tool (<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md">reference</a>), the <code>dotnet new reeve-plugin</code> template and the test kit (<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md">reference</a>). This guide is what the platform adds: the manifest the host reads, what the host enforces at install and at load, and how a plugin behaves across replicas.</p>
 <h2 id="common-mistakes">Common mistakes</h2>
 <p>These mistakes compile and fail silently or break the protocol.</p>
@@ -207,7 +208,7 @@ GitHub
 </tr>
 <tr>
 <td>Opening a long-lived connection without a lease</td>
-<td>A native plugin has one copy, but an instance of a plugin that also runs outside a pool has a copy on every replica, and a pooled copy can overlap a zombie one (a frozen or partitioned pool process that was replaced) until that process notices it was declared dead; each opens its own socket to the same device.</td>
+<td>A plugin has one copy, but an instance of a plugin that also runs outside a pool has a copy on every replica, and a pooled copy can overlap a zombie one (a frozen or partitioned pool process that was replaced) until that process notices it was declared dead; each opens its own socket to the same device.</td>
 <td>Take a connection-ownership lease, observe its <code>Lost</code> token or poll <code>IsStillOwnedAsync</code>, and close the connection on loss.</td>
 </tr>
 <tr>
@@ -252,6 +253,57 @@ GitHub
 </tr>
 </tbody>
 </table></div>
+<h2 id="native-plugins">Native plugins</h2>
+<p>A native plugin is a program that links <code>libreeve.so.1</code> and talks to the host in operations with JSON requests and
+answers. The pool starts it as <a href="../../architecture/plugins/#a-native-plugin-runs-in-a-process-of-its-own">a process of its
+own</a>. The SDK repository has what you write it
+with:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>You want</th>
+<th>Read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rust</td>
+<td>the crate <a href="https://crates.io/crates/reeve-plugin"><code>reeve-plugin</code></a> and its <a href="https://github.com/reeve-iot/reeve-sdk/tree/main/languages/rust/example">example</a></td>
+</tr>
+<tr>
+<td>C, C++ or another language that calls C functions</td>
+<td><a href="https://github.com/reeve-iot/reeve-sdk/blob/main/native/README.md">the interface <code>reeve.h</code></a>, with every operation and a complete example</td>
+</tr>
+<tr>
+<td>The manifest, packing and signing</td>
+<td><a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md#pack-for-a-native-plugin"><code>pack</code> for a native plugin</a></td>
+</tr>
+<tr>
+<td>A check before a release</td>
+<td><a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md#validate-for-a-native-plugin"><code>validate</code> for a native plugin</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>What this guide says about permissions, hosts, grants, devices, entities, flows, health, issues, leases and several
+replicas holds for a native plugin too, with the operations in the place of the .NET interfaces. These things differ:</p>
+<ul>
+<li><strong>The manifest</strong> names an <code>executable</code> in the place of <code>dllAssetName</code>, its <code>builds</code> name a <code>runtimeIdentifier</code>, and you
+write the <code>declared</code> section by hand, because no tool can read it from a program.</li>
+<li><strong>No workloads.</strong> <code>deployment</code> beside <code>executable</code> is refused.</li>
+<li><strong>OCI only.</strong> A GitHub or GitLab release cannot carry the builds.</li>
+<li><strong>glibc 2.43 or older</strong> on the system you build on, and <code>linux-x64</code>, <code>linux-arm64</code> or both.</li>
+<li><strong>One process for all instances</strong> of the plugin on a pool replica. A crash ends all of them, and they start again with
+a growing delay. Nothing else in the pool is affected.</li>
+<li><strong>Files.</strong> The program reads its own build and the system's files, and writes only below <code>HOME</code> and <code>TMPDIR</code>, one
+directory that is deleted when the process ends. Keep what must last in the host's settings or storage.</li>
+<li><strong>Programs you start</strong> end with the plugin. They stay in its process group: <code>setsid</code> and <code>setpgid</code> fail with <code>EPERM</code>, so
+start a helper without a session of its own.</li>
+<li><strong>512 MiB of memory</strong> unless the operator changed it. An allocation beyond that fails.</li>
+<li><strong>Requests to the outside.</strong> You bring your own HTTP client and send its requests through the egress proxy, whose
+address and credentials the host gives you, where the granted hosts apply (<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/native/README.md#requests-to-the-outside">requests to the
+outside</a>). A socket you
+open directly reaches what the pool's container reaches, on any port.</li>
+</ul>
 <h2 id="project-setup">Project setup</h2>
 <p>A plugin lives in its own repository. The product tree carries no plugin source. The versioned SDK package, the compatibility check and the publisher index keep plugins consistent with the host, so a breaking SDK change surfaces at your build, not at someone's runtime. A repository that holds several plugins still builds and tests every plugin on each change, and publishes each one on its own version bump.</p>
 <p>Reference only the published packages: the plugin abstractions, the contracts, the authoring helpers, the sidecar wire-protocol contracts if you write a sidecar client, and NuGet packages. Never reference the product source tree. See <a href="../../reference/plugins/#what-a-plugin-may-reference">what a plugin may reference</a>.</p>
@@ -283,8 +335,13 @@ GitHub
 </tr>
 <tr>
 <td><code>dllAssetName</code></td>
-<td>yes</td>
-<td>The entry assembly filename: a plain filename matching a strict pattern, with no path separators.</td>
+<td>yes, unless <code>executable</code></td>
+<td>The entry assembly filename of a .NET plugin: a plain filename matching a strict pattern, with no path separators.</td>
+</tr>
+<tr>
+<td><code>executable</code></td>
+<td>yes, unless <code>dllAssetName</code></td>
+<td>The name of a <a href="#native-plugins">native plugin</a>'s program: letters, digits, <code>.</code>, <code>_</code> and <code>-</code>, not starting with <code>.</code>. It needs <code>builds</code>.</td>
 </tr>
 <tr>
 <td><code>capabilities</code></td>
@@ -298,8 +355,8 @@ GitHub
 </tr>
 <tr>
 <td><code>builds</code></td>
-<td>no</td>
-<td>One entry per target framework, written by <code>reeve-plugindev pack</code>. See <a href="#publishing-builds-for-several-runtimes-reeve-plugindev-pack">publishing builds</a>.</td>
+<td>no; yes with <code>executable</code></td>
+<td>One entry per target framework, or per platform for a native plugin, written by <code>reeve-plugindev pack</code>. See <a href="#publishing-builds-for-several-runtimes-reeve-plugindev-pack">publishing builds</a>.</td>
 </tr>
 <tr>
 <td><code>signature</code></td>
@@ -324,7 +381,7 @@ GitHub
 <tr>
 <td><code>deployment</code></td>
 <td>no</td>
-<td>Sidecar workloads. See <a href="../../reference/adapter-microservice-pattern/">sidecar workloads</a>.</td>
+<td>Sidecar workloads, of a .NET plugin only. See <a href="../../reference/adapter-microservice-pattern/">sidecar workloads</a>.</td>
 </tr>
 <tr>
 <td><code>discoveryMatchers</code></td>
@@ -334,7 +391,7 @@ GitHub
 <tr>
 <td><code>declared</code></td>
 <td>yes</td>
-<td>What the backend reads from a plugin's code, generated by <code>reeve-plugindev</code>. Never written by hand: see <a href="#the-declaration">the declaration</a>.</td>
+<td>What the backend reads from a plugin's code, generated by <code>reeve-plugindev</code>. Never written by hand for a .NET plugin: see <a href="#the-declaration">the declaration</a>.</td>
 </tr>
 </tbody>
 </table></div>
@@ -387,7 +444,7 @@ GitHub
 <p>A granted host may resolve to a private LAN address (RFC 1918 or <code>fc00::/7</code>) without an opt-in. Loopback, link-local, cloud metadata, carrier-grade NAT and multicast addresses are always refused at connect, whatever the grant. An installation can turn on <code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code>, which refuses a LAN address reached through a fixed manifest name. Design a plugin that targets a local device to take its address from configuration through a <a href="#hosts-the-owner-types-config-tokens"><code>config:</code> token</a>.</p>
 <p>The vended client buffers at most 4 MiB of a response body by default (<code>Plugins:Egress:MaxResponseContentBufferBytes</code>). The cap applies only when the client itself buffers the body: <code>GetStringAsync</code>, <code>GetByteArrayAsync</code>, and <code>GetAsync</code> or <code>SendAsync</code> with the default <code>HttpCompletionOption.ResponseContentRead</code> fail with an <code>HttpRequestException</code> past it. After <code>HttpCompletionOption.ResponseHeadersRead</code>, or with <code>GetStreamAsync</code>, no read of the content is capped (including <code>ReadAsStringAsync</code>, <code>ReadAsByteArrayAsync</code>, <code>LoadIntoBufferAsync</code> and <code>ReadFromJsonAsync</code>), so a plugin that reads a body that way must bound how much it reads.</p>
 <p>The host logs every call through the vended client by method, host, status and duration, never by path, because the
-path may hold a credential. A native plugin's call is a line of its binding's log, and no trace span is exported for it.
+path may hold a credential. A plugin's call is a line of its binding's log, and no trace span is exported for it.
 The path is recorded as a fingerprint. To get a readable record, name a route template on the request. The host keeps no
 text from the real path.</p>
 <pre><code class="language-csharp">using var request = new HttpRequestMessage(HttpMethod.Post, webhookUrl);
@@ -458,7 +515,7 @@ library, such as MQTTnet, and connects to the broker the owner types into its co
 that connection: like any raw socket it passes neither the host list nor the address check. A manifest that requests
 <code>mqtt.outbound</code> is refused as an unknown code.</p>
 <p>The client carries what the host does not: a client id unique per replica (build it from
-<code>IPluginHostServices.ReplicaId</code>, the instance id and the connection's role; for a native plugin, which has one copy,
+<code>IPluginHostServices.ReplicaId</code>, the instance id and the connection's role; for a plugin, which has one copy,
 <code>ReplicaId</code> is the id of the replica that answered the instance's spec at its start, which can change when the instance
 starts again, and an id derived from it stays unique because there is one copy), reconnects and resubscription, and TLS
 checked with <code>IHostTlsTrust</code>. A connection that publishes a retained status topic with a will is opened only by the
@@ -472,7 +529,7 @@ before the build is installed.</p>
 <p>A plugin depends on the Reeve SDK, never on an application version. <code>minSdkVersion</code> is the lowest SDK the build runs on, and the host provides one SDK version. The build runs when that SDK is in the same major version and at least the floor; otherwise the host refuses it with <code>sdk_too_old</code>, <code>sdk_major_mismatch</code> or <code>sdk_floor_missing</code> (<a href="../../architecture/plugins/#a-plugins-floor-names-the-sdk-and-one-rule-judges-it">the rule</a>). The operator can switch enforcement to warn, which loads a build refused as <code>sdk_too_old</code> and audits a warning instead; a major mismatch and a missing floor are refused in both modes. The check runs at install, at reload and at cold start. Anything a plugin can depend on is in the SDK contract, the manifest vocabulary included, so a manifest field the host starts to accept is an SDK release, and a plugin that uses it names that SDK as its floor.</p>
 <p>Your release pipeline reads the resolved plugin-abstractions package version out of the build's dependency file and stamps it as <code>minSdkVersion</code> (the higher of that and the floor committed in your manifest). The contract is therefore mechanical, and bumping the SDK raises your floor. A plugin built before the SDK split, with <code>minBackendVersion</code> or no floor, is refused until it is rebuilt against SDK 1.4.0 or later and released again; its signature must be ML-DSA-65 as well (<a href="../../reference/plugin-distribution/#signing">signing</a>).</p>
 <h3 id="the-declaration">The declaration</h3>
-<p>A native plugin's manifest needs a <code>declared</code> section: what the plugin's code says about itself, in the form the
+<p>A plugin's manifest needs a <code>declared</code> section: what the plugin's code says about itself, in the form the
 backend reads without loading the code. It holds the factory section (display name, description, category,
 configuration schema, discovery matchers, requested permissions, device types and hosts, and whether the factory
 supports the config flow) and the parts section (the workflow blocks and alert subscribers, ordered by type
@@ -499,7 +556,7 @@ characters in any text, and 1 MiB for the whole manifest. A refusal names the me
 <li><strong>What stays hand-written.</strong> Everything else in the manifest: the identity and version fields, <code>capabilities</code>,
 <code>permissions</code>, <code>deviceTypes</code>, <code>hosts</code>, <code>deployment</code>, <code>discoveryMatchers</code> and the committed <code>minSdkVersion</code>.</li>
 </ul>
-<p>A native plugin directory needs a <code>reeve-plugin.json</code> that carries the section. The backend finds a native plugin only
+<p>A plugin directory needs a <code>reeve-plugin.json</code> that carries the section. The backend finds a plugin only
 through its manifest and loads no assembly itself, so a <code>Reeve.Plugins.*.dll</code> with no manifest beside it is not found, and a
 manifest without the section makes its type unavailable (<code>declaration_missing</code>). The plugin template's build writes the
 section into the manifest copy of the build output, so a directory a generated project builds is a plugin directory as
@@ -515,7 +572,7 @@ refusal comes when a replica activates the committed version, after the workload
 and the operator installs the previous version. <code>reeve-plugindev pack</code> refuses builds that declare different things, and
 <code>reeve-plugindev validate</code> compares the declaration with the code and runs the host-type check; run both before a
 release is published.</p>
-<p>An install, an update and a sync refuse a native release without the section (<code>declaration_missing</code>) and one whose
+<p>An install, an update and a sync refuse a plugin release without the section (<code>declaration_missing</code>) and one whose
 section cannot be read or fails the checks the backend runs on a factory (<code>invalid_declaration</code>); an install also
 refuses a section that declares no factory and no part (<code>nothing_declared</code>) and one with a block the host refuses
 (<code>block_declaration_refused</code>).</p>
@@ -598,7 +655,7 @@ load context. That covers <code>JsonSerializer.Serialize(value)</code> and <code
 (<code>GetFromJsonAsync</code>, <code>PostAsJsonAsync</code>, <code>ReadFromJsonAsync</code>), options you create yourself, and the pool serializing an
 object of your type that you handed a host service as audit or issue metadata. A cached type keeps your load context,
 and every assembly in it, loaded. The pool clears these caches when it retires your load context, so a stop, a reload
-and an update can unload your code (<a href="../../architecture/plugins/#the-pool-releases-the-json-serializers-type-caches-when-native-plugin-code-ends">the plugin
+and an update can unload your code (<a href="../../architecture/plugins/#the-pool-releases-the-json-serializers-type-caches-when-plugin-code-ends">the plugin
 host</a>). Two
 habits keep that working:</p>
 <ul>
@@ -628,8 +685,7 @@ subscriber, but in another load context, and an object that forwards only the ca
 it runs on another silo of the pool (an instance that has stopped since the pool last saw it fails at the call): use them inside the delivery that located them and do not keep them, and
 cross to them only through SDK interfaces such as <code>INotificationSink</code>, never by casting to a type of your own assembly.
 An instance pinned to another version of the type is returned too; to pick instances by class, compare
-<code>GetType().FullName</code>. The locator does not check whether the replica is eligible, so on
-a fenced replica it still returns the instances that run in its pool. An operator can move a plugin type to another pool
+<code>GetType().FullName</code>. An operator can move a plugin type to another pool
 while it runs, and each instance moves on its own lane, so until every instance has moved the locator of an instance in
 one pool does not return the instances of the type that are still in the other; a plugin that needs every output of its
 type reads the locator again at its next delivery.</p>
@@ -753,7 +809,7 @@ instance after a grant change rebuilds it.</p>
 <p><strong>State feed.</strong></p>
 <ul>
 <li>Each handler you subscribe to the device-state or typed-state feed of <code>IDeviceReadAccess</code> gets its own queue of 256 snapshots and runs off the host's ingest path, one snapshot at a time, each device source's in order (for the states one backend replica ingests; see below for several). When a handler falls behind and its queue is full, a newer snapshot of a device source replaces the one of that source still queued, so the handler loses only intermediate states, never a source's latest. The host logs a warning about it at most once a minute. The queue is bounded by count, not by size, and past 256 it holds at most one snapshot per device source. The token a handler receives is cancelled when its subscription is released. A plugin subscribed to both feeds gets no ordering between them.</li>
-<li>On a cluster, the feeds of a native plugin carry the states every backend ingests: each backend sends the states it
+<li>On a cluster, the feeds of a plugin carry the states every backend ingests: each backend sends the states it
 ingests to your instance in its pool. The queue and your handler run in the pool, so a backend never waits for a slow
 handler. The states one backend sends for a device source reach your handler in the order it sent them, and one that
 another state overtook on the way is dropped. The states two backends send for one device have no order between them,
@@ -780,7 +836,7 @@ is not running, or before it subscribed, is dropped and the next one arrives, wh
 <li>Only a device of type <code>Camera</code> accepts it. It is never published or stored, so it starts no automation and fills no history. Send <code>camera.soundDetected</code> as well, once when a sound begins.</li>
 </ul>
 <h2 id="write-as-if-the-plugin-ran-in-its-own-process">Write as if the plugin ran in its own process</h2>
-<p>A native plugin runs in a pool process apart from the backend, the workload of a <code>plugin-pool</code> application that Reeve
+<p>A plugin runs in a pool process apart from the backend, the workload of a <code>plugin-pool</code> application that Reeve
 deploys through its workload provider (<a href="../../operations/plugin-pools/">plugin pools</a>). The code does not share a process with the host, and it has one copy: the instance runs in the pool, and nowhere else.
 The unit is one package. Every instance of the package and its type-level parts (workflow-block
 registrations, alert subscribers, config, repair and action flows) share it, and nothing else is guaranteed to share
@@ -803,7 +859,7 @@ database crash or a failover empties the cache. Keep there only what the plugin 
 set with <code>TrySetAsync</code>, for example &quot;already sent&quot;, can be lost as well, so the action behind it may then happen
 twice. A native library belongs in the build's own files, where it is listed. The
 rule is the platform's and binds every plugin in every pool; what a pool does about a file written there, and what it
-does not detect, is in <a href="../../architecture/security/known-limitations/#a-native-plugin-is-not-contained">known
+does not detect, is in <a href="../../architecture/security/known-limitations/#a-plugin-is-not-contained">known
 limitations</a>.</li>
 <li><strong>Environment.</strong> A plugin in a pool sees the environment of the pool's container, including the variable that may
 hold the pool's credential, <code>LD_LIBRARY_PATH</code> and every <code>DOTNET_</code> variable. Take configuration from the plugin's own
@@ -818,7 +874,7 @@ starts is not exported.</li>
 <li><strong>Isolation.</strong> The pool process is the unit of isolation, not the instance. The backend authenticates the pool, so any
 instance in it can name any other instance of the same pool on a <code>host.*</code> call, which includes reading its tokens and
 configuration, using its egress grant and setting its OAuth refresh context, within that instance's
-grant. Do not rely on another type in the pool being unable to reach your instance: the native types assigned to one
+grant. Do not rely on another type in the pool being unable to reach your instance: the plugin types assigned to one
 pool share it, and no configuration separates two pooled types of one pool from each other.</li>
 <li>The client <code>IHttpEgress.CreateHttpClient</code> vends in the pool process reaches the network through the backend's SOCKS5
 proxy and applies the same grant and address rules. A host outside the grant is a <code>PluginEgressNotAllowedException</code>,
@@ -917,7 +973,7 @@ its id, display name, description, category, input and output ports and configur
 privileged blocks). A port takes any registered type, a <code>Map&lt;String,String&gt;</code> port may carry <code>SecretValues</code>, and a
 collection or map port is still one value.</p>
 <p>A <code>Device</code> or <code>Room</code> input, a device subtype's included, arrives as the SDK's <code>DeviceRef</code> or <code>RoomRef</code>
-(<code>Reeve.Contracts.Devices</code>, <code>Reeve.Contracts.Household</code>), and a <code>Scene</code> input as a <code>Guid</code>. A native plugin's block may
+(<code>Reeve.Contracts.Devices</code>, <code>Reeve.Contracts.Household</code>), and a <code>Scene</code> input as a <code>Guid</code>. A plugin's block may
 declare <code>HasDynamicPorts</code>: each node then lists its own ports with their types in the <code>InputPorts</code> and <code>OutputPorts</code>
 configuration, and its inputs arrive in the shape of those types.</p>
 <p>The host refuses a plugin block that declares any of these:</p>
@@ -969,7 +1025,7 @@ A block cannot park the run.</p>
 names the type is refused <code>preflight_host_type_missing</code> before it loads, and the message names it. Delete the calls and
 build the plugin again.</p>
 <h3 id="blocks-of-a-pooled-type">Blocks of a pooled type</h3>
-<p>The blocks of a native plugin run in the pool, and the backend registers them from the <code>declared</code> section of its
+<p>The blocks of a plugin run in the pool, and the backend registers them from the <code>declared</code> section of its
 <code>reeve-plugin.json</code>. What you meet:</p>
 <ul>
 <li>The backend registers your blocks from the declaration packed with the release, so the blocks follow the installed
@@ -1009,7 +1065,7 @@ when they are registered, and the replica log and the plugin's state name the bl
 blocks of the plugin out, while a block the block registry refuses, such as one that
 controls flow, or one whose input and output ports share a name, is refused alone.</li>
 </ul>
-<p>A block of any native plugin whose grant holds <code>workflows.script-host</code> gets the script host from
+<p>A block of any plugin whose grant holds <code>workflows.script-host</code> gets the script host from
 <code>context.HostServices.TryGet&lt;IScriptHostServices&gt;()</code>. The plugin type <code>csharp-script</code> with the block <code>CSharpScript</code>
 runs C# scripts through it. A plugin that shares a pool with such a plugin shares its process; the operator decides
 which plugins share a pool:</p>
@@ -1036,7 +1092,7 @@ installation's <code>StateChange</code> and <code>DeviceEvent</code> triggers an
 (<a href="../../reference/automation-and-workflows/#triggers">triggers</a>). A trigger type that the <code>declared</code> section lists beside
 other parts is ignored with one warning, and a plugin that declares nothing else is refused as <code>nothing_declared</code>.</p>
 <h3 id="alert-subscribers-of-a-pooled-type">Alert subscribers of a pooled type</h3>
-<p>The alert subscribers of a native plugin run in the pool, each in a scope of its own
+<p>The alert subscribers of a plugin run in the pool, each in a scope of its own
 that the pool activates when the first alert reaches it. What you meet:</p>
 <ul>
 <li>Delivery is queued: <code>PublishAsync</code> returns before your subscriber ran, and the alerts of one subscriber reach it in
@@ -1063,7 +1119,7 @@ not block.</p>
 of one adapter session reach your plugin one after the other, in the order the adapter sent
 them, while each call honours its token. A call ends after 30 s (see <a href="#limits-of-a-pooled-instance">limits of a pooled
 instance</a>).</p>
-<p>A native plugin has one running copy, whatever the number of backend replicas. The ingestors of that copy receive the
+<p>A plugin has one running copy, whatever the number of backend replicas. The ingestors of that copy receive the
 telemetry, discovery and data frames of every session of its workloads, whichever backend holds the session: the backend
 that holds it sends each frame to your instance as one call, the frames of one session arrive in the order the session
 sent them, and a frame that cannot be delivered is dropped and never retried. The frames of two sessions of one workload

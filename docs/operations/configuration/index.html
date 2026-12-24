@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -520,7 +519,7 @@ whose clock is far off reads a fresh key as expired.</p>
 <tr>
 <td><code>Hosting:StartupTimeoutSeconds</code></td>
 <td><code>300</code></td>
-<td>How long the host's start may take before the process exits with code 75 and the restart policy (Compose <code>unless-stopped</code>, the Kubernetes startup probe) starts it again. It bounds the cluster library's join, which retries without limit while nothing listens. Migrations run before the host starts and are not counted. Raise it with the chart's <code>startupProbe</code> when a large installation takes longer to start. Overrides the host's own <code>startupTimeoutSeconds</code> key. 30-3600</td>
+<td>How long the host's start may take before the process exits with code 75 and the restart policy (Compose <code>unless-stopped</code>, the Kubernetes startup probe) starts it again. Migrations run before the host starts and are not counted. Raise it with the chart's <code>startupProbe</code> when a large installation takes longer to start. Overrides the host's own <code>startupTimeoutSeconds</code> key. 30-3600</td>
 </tr>
 <tr>
 <td><code>Hosting:ShutdownTimeoutSeconds</code></td>
@@ -576,10 +575,6 @@ stop. A fault after the start exits with 75 as well.</p>
 <td>The startup probe only</td>
 </tr>
 <tr>
-<td>The cluster library's join</td>
-<td><code>Hosting:StartupTimeoutSeconds</code> only; it retries without limit</td>
-</tr>
-<tr>
 <td>This replica joining the other replicas</td>
 <td><code>Hosting:StartupTimeoutSeconds</code></td>
 </tr>
@@ -627,7 +622,7 @@ value passed through <code>backend.extraEnv</code> goes around that check.</p>
 <tr>
 <td><code>BackendCluster:AdvertisedAddress</code></td>
 <td>unset</td>
-<td>The IP address at which the other replicas reach this one on <code>BackendCluster:SiloPort</code>, written in full, never a host name or a wildcard. Unset, the replica advertises the first IPv4 address of the host that is not loopback or link-local, and a host with none does not start and exits with a message naming this setting. The chart sets it to the pod address</td>
+<td>The IP address at which the other replicas reach this one on <code>BackendCluster:SiloPort</code>, written in full, never a host name or a wildcard. Unset, the replica advertises the lowest IPv4 address of the host that is not loopback or link-local, and a host with none does not start and exits with a message naming this setting. The chart sets it to the pod address</td>
 </tr>
 <tr>
 <td><code>ConnectionStrings:ReplicaDatabase</code></td>
@@ -678,11 +673,9 @@ value passed through <code>backend.extraEnv</code> goes around that check.</p>
 </table></div>
 <p><strong>Budget the connections.</strong> Every pool counts against the server's <code>max_connections</code> on every replica: the
 primary pool, the optional replica pool, a pool of 4 that only loads the configuration,
-the cluster library's own pools (four
-bounded by <code>Database:Pool:MaxSize</code> for the list of running replicas, the writes to it and the owned work, a
-renewal pool of 8, a read-index pool of 16, and a few unpooled connections) and the two pools of the
-<a href="../deployment/#the-cluster-store">cluster store</a>, one for the backend replicas and one for the plugin pools. Each of
-those two is capped at 10 when the store is in the application's database; a
+a few unpooled connections and the two pools of the
+<a href="../deployment/#the-cluster-store">cluster store</a>, one for the backend replicas and one for the plugin
+pools. Each of those two is capped at 10 when the store is in the application's database; a
 <code>ConnectionStrings:ClusterStore</code> you write is taken as written, with Npgsql's <code>Maximum Pool Size</code> of 100 unless it
 names one. Real use is a handful, but budget for the caps. Keep each pool's maximum at most 80 percent of <code>max_connections</code>, less superuser slots,
 health probes and backup tooling. The Compose stack runs Postgres with <code>max_connections=100</code>; raise it
@@ -691,64 +684,6 @@ together with the pools.</p>
 the others wait. A build that has to migrate starts only when no other replica runs, and a database that is newer than
 the build is refused (see <a href="../upgrading/#the-full-stop">upgrading</a>). The initialiser also refuses model drift no
 migration describes.</p>
-<h2 id="the-cluster-library">The cluster library</h2>
-<p>The <code>Cluster</code> section configures the cluster library, which tracks the replicas and places exclusive work at every
-replica count (<a href="../running-multiple-replicas/#how-coordination-works">how coordination works</a>). How a saved setting reaches the
-other replicas has no settings (<a href="../running-multiple-replicas/#how-configuration-reaches-every-replica">how configuration reaches every replica</a>).
-The values are fleet-wide: give every replica the same ones, sized for the slowest node. The chart renders
-them from its <code>cluster</code> block as <code>Cluster__*</code> variables; the host sets the defaults of the first three in code,
-because a host started with another content root has no <code>appsettings.json</code>.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Setting</th>
-<th>Default</th>
-<th>Effect</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>Cluster:ReconcileTimeout</code></td>
-<td><code>00:00:15</code></td>
-<td>Leave at the default. It bounds a part of the cluster library Reeve does not use, and only enters the start check described at <code>Cluster:ActionTimeBudget</code></td>
-</tr>
-<tr>
-<td><code>Cluster:ProxyReadTimeout</code></td>
-<td><code>00:02:00</code></td>
-<td>The shortest read timeout of any proxy in front of a replica. A proxy that reads for less cuts long requests, such as a plugin install, although they complete</td>
-</tr>
-<tr>
-<td><code>Cluster:ActionTimeBudget</code></td>
-<td><code>00:00:55</code></td>
-<td>The time a request may take to act. Together with waits the cluster library derives from <code>Cluster:ReconcileTimeout</code> it must stay below <code>ProxyReadTimeout</code>, or the host refuses to start. A plugin uninstall waits at most this, or 30 s when that is shorter, for the live runs that use the plugin's blocks</td>
-</tr>
-<tr>
-<td><code>Cluster:LeaseTtl</code>, <code>SafetyMargin</code>, <code>StopBudget</code>, <code>RenewTimeout</code>, <code>RenewInterval</code></td>
-<td>the library's</td>
-<td>Leave at the library's defaults</td>
-</tr>
-<tr>
-<td><code>Cluster:StatusReportInterval</code></td>
-<td><code>RenewInterval</code></td>
-<td>How often a replica writes the status sections of the cluster library</td>
-</tr>
-<tr>
-<td><code>Cluster:CheckSynchronousReplication</code></td>
-<td><code>true</code></td>
-<td>When the database has a standby and <code>synchronous_standby_names</code> is empty or <code>synchronous_commit</code> is <code>local</code> or <code>off</code>, every replica warns in its log and its <code>replication</code> status section that a committed write may be lost on a failover. Readiness is never affected; <code>false</code> silences the warning</td>
-</tr>
-<tr>
-<td><code>ClusterMutex:TimeToLive</code></td>
-<td><code>00:00:30</code></td>
-<td>Lease of a cluster mutex, and so the bound on how long a crashed holder's key stays taken.</td>
-</tr>
-<tr>
-<td><code>ClusterMutex:RenewInterval</code></td>
-<td><code>00:00:10</code></td>
-<td>Its renewal cadence. <code>TimeToLive</code> minus the cluster <code>SafetyMargin</code> must allow two renewals, or the host refuses to start</td>
-</tr>
-</tbody>
-</table></div>
 <h3 id="replica-identity">Replica identity</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -762,7 +697,7 @@ because a host started with another content root has no <code>appsettings.json</
 <tr>
 <td><code>REPLICA_ID</code> (environment variable), then <code>Workflow:Engine:ReplicaId</code></td>
 <td>none, required</td>
-<td>The replica id. Every host requires one; the same precedence selects it for the backend cluster, the cluster library and the plugins' <code>ReplicaId</code>. Every live replica needs a unique id: replicas with the same id overwrite each other's entry in the list of running replicas, and work meant for one replica can run on two. Nothing detects them; the Cluster tab shows the id twice. On Kubernetes set it from the pod name. <code>backend/&lt;build&gt;/&lt;replica id&gt;</code> may have at most 150 characters</td>
+<td>The replica id. Every host requires one; the same precedence selects it for the backend cluster and the plugins' <code>ReplicaId</code>. Every live replica needs a unique id: work meant for one replica can reach another one with the same id. Nothing detects them; the Cluster tab shows the id twice. On Kubernetes set it from the pod name. <code>backend/&lt;build&gt;/&lt;replica id&gt;</code> may have at most 150 characters</td>
 </tr>
 </tbody>
 </table></div>
@@ -1221,7 +1156,7 @@ and a refusal attributed to its host allowlist is fixed by granting the host to 
 allowlist counts only at connect time: an <code>IpAddress</code> entry opens that exact address, and with
 <code>Plugins:Egress:LanOnlyThroughOwnerAddresses</code> on, a <code>PrivateHost</code> entry lets a granted name land on a LAN address
 (<a href="../../architecture/security/network-egress/#plugin-egress-to-the-lan">network egress</a>). The guard covers the vended
-HTTP client; a native plugin constructing its own client or a raw socket is ungated whatever its manifest
+HTTP client; a plugin constructing its own client or a raw socket is ungated whatever its manifest
 declares, and containing that is network policy's job.</p>
 <h3 id="repository-hosts-and-registries">Repository hosts and registries</h3>
 <div class="table-wrap"><table>
@@ -1389,7 +1324,7 @@ it runs. <code>Managed:Pools</code> is refused at start: a pool is deployed only
 with the backend is in
 <a href="../../architecture/security/plugin-trust/#what-a-plugin-of-the-default-pool-shares-with-the-backend">plugin trust</a>.</p>
 <p>The pool process runs in a container of its own, so its memory is bounded by that container, and a pooled plugin that
-leaks memory ends the pool and not the replica (<a href="../requirements/#sizing">sizing</a>). Every native plugin type placed in a
+leaks memory ends the pool and not the replica (<a href="../requirements/#sizing">sizing</a>). Every plugin type placed in a
 pool shares its process, and the process is the unit of isolation: the backend authenticates the pool, not the instance
 or the scope, so one pooled plugin can reach another's tokens, configuration, egress grant and handles, and set its OAuth
 refresh context (<a href="../../architecture/plugins/#the-pool-process-is-the-unit-of-isolation">why</a>).</p>
@@ -1446,7 +1381,7 @@ and the whole request and answer of a plain-HTTP target cross it in clear, and T
 cover this port. See the limitation on reaching the network through the proxy in <a href="../../architecture/security/known-limitations/">known
 limitations</a>, and <a href="../plugin-pools/#network-egress-of-a-pool">plugin
 pools</a>.</p>
-<p><strong>What a pooled plugin carries.</strong> Every native plugin type runs in the pool. A pooled plugin has the baseline host
+<p><strong>What a pooled plugin carries.</strong> Every plugin type runs in the pool. A pooled plugin has the baseline host
 services and the gated facades its grant holds, including object storage, the device state feeds, <code>IHostTlsTrust</code>
 whatever the grant and, when the grant holds <code>http.outbound</code>, the vended HTTP client, whose requests go through the
 backend's proxy (<a href="../../architecture/security/network-egress/#egress-of-a-pooled-plugin">egress of a pooled plugin</a>). It
@@ -1455,10 +1390,10 @@ needs no grant and which the pool answers itself. The driver, output, notificati
 diagnostics, source removal, discovery, onboarding, HTTP endpoint, camera media origin, camera plane ingest, WebRTC
 source, adapter telemetry ingest, adapter data frame ingest and drain
 capabilities, its flows, and the workflow blocks and alert subscribers of its manifest are carried. A
-native plugin needs a <code>reeve-plugin.json</code> with a <code>declared</code> section; the backend registers the type, its blocks and
+plugin needs a <code>reeve-plugin.json</code> with a <code>declared</code> section; the backend registers the type, its blocks and
 alert subscribers from that section when it starts, whether or not the pool process is up.</p>
 <p><strong>Connection leases of pooled plugins.</strong> A pooled plugin's connection lease is granted by the pool for as long as the
-instance's run lasts and takes no cluster mutex, so no setting governs it (<a href="../../architecture/plugins/#a-pooled-plugins-connection-lease-is-answered-in-the-pool">a pooled plugin's connection
+instance's run lasts, so no setting governs it (<a href="../../architecture/plugins/#a-pooled-plugins-connection-lease-is-answered-in-the-pool">a pooled plugin's connection
 lease</a>).</p>
 <h3 id="plugin-configuration-flows">Plugin configuration flows</h3>
 <div class="table-wrap"><table>
@@ -1892,7 +1827,7 @@ replica.</p>
 <code>execution_node_log</code> node steps and the stored run. One retention setting governs them.</p>
 <p>Only <em>finished</em> runs are eligible. A run that is running, waiting for a place or parked is live engine state, not
 history, so age alone never makes it a candidate; a run parked on a wait survives however long it waits. The sweep runs
-under a cluster mutex, so one replica performs it at a time, and stops if that replica loses the mutex.</p>
+under a session lock in PostgreSQL, so one replica performs it at a time.</p>
 <h2 id="automations">Automations</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -2660,6 +2595,8 @@ missing hashed asset answers 404 rather than the application.</li>
 <li>Proxies <code>/api/</code> with gzip off (against BREACH), a 120 s read and 60 s send timeout; <code>/hubs/</code> and the camera socket
 locations with the WebSocket upgrade and 3600 s timeouts (without the upgrade headers a socket answers 400). The
 upstream is never marked down (<code>max_fails=0</code>).</li>
+<li>Passes on the <code>X-Forwarded-Proto</code> of a proxy in front of it, with <code>wss</code> sent as <code>https</code>, and sends <code>http</code> when there is
+none. The backend marks its cookies <code>Secure</code> from it.</li>
 <li>Serves <code>/manifest.webmanifest</code> as <code>application/manifest+json</code>, and <code>/.well-known/assetlinks.json</code> as exactly
 <code>application/json</code>, with 404 when the file is missing rather than the application's fallback page.</li>
 <li>Falls back to <code>index.html</code> for every other path.</li>
@@ -2821,13 +2758,8 @@ list item.</p>
 </tr>
 <tr>
 <td><code>clusterDomain</code></td>
-<td><code>cluster.local</code></td>
-<td>The cluster DNS domain. The frontend's nginx re-resolves the backend Service every 5 seconds by its fully qualified name, <code>&lt;fullname&gt;-backend.&lt;namespace&gt;.svc.&lt;clusterDomain&gt;</code>, because its resolver applies no search domains.</td>
-</tr>
-<tr>
 <td><code>frontend.replicaCount</code></td>
 <td><code>null</code></td>
-<td><code>null</code> follows <code>replicaCount</code>; a number scales the stateless frontend on its own.</td>
 </tr>
 <tr>
 <td><code>frontend.affinity</code></td>
@@ -3075,7 +3007,7 @@ own, the backend pods need egress to its port; see <a href="../deployment/#netwo
 <tr>
 <td><code>ingress.annotations</code></td>
 <td><code>{}</code></td>
-<td>Annotations on both Ingress objects; a key set here wins. A <code>proxy-read-timeout</code> below <code>cluster.proxyReadTimeoutSeconds</code> fails the render, and so does a rewrite or redirect annotation (it breaks <code>/api/*</code> and makes <code>/.well-known/assetlinks.json</code> answer as SPA HTML). No session-affinity annotation is needed: every client opens its hub socket without negotiating, so any pod can answer any request.</td>
+<td>Annotations on both Ingress objects; a key set here wins. A rewrite or redirect annotation fails the render (it breaks <code>/api/*</code> and makes <code>/.well-known/assetlinks.json</code> answer as SPA HTML). No session-affinity annotation is needed: every client opens its hub socket without negotiating, so any pod can answer any request.</td>
 </tr>
 <tr>
 <td><code>ingress.hosts[].host</code></td>
@@ -3149,8 +3081,7 @@ own, the backend pods need egress to its port; see <a href="../deployment/#netwo
 </tr>
 </tbody>
 </table></div>
-<p>The first Ingress carries <code>/</code> and <code>/api</code> with <code>proxy-connect-timeout: &quot;2&quot;</code>, <code>proxy-next-upstream: error timeout http_503</code>, <code>proxy-next-upstream-tries: &quot;3&quot;</code>, <code>proxy-next-upstream-timeout: &quot;5&quot;</code> and <code>proxy-read-timeout</code> from
-<code>cluster.proxyReadTimeoutSeconds</code>: a pod has 2 s to accept a connection, then the next one is tried, and after 5 s
+<p>The first Ingress carries <code>/</code> and <code>/api</code> with <code>proxy-connect-timeout: &quot;2&quot;</code>, <code>proxy-next-upstream: error timeout http_503</code>, <code>proxy-next-upstream-tries: &quot;3&quot;</code>, <code>proxy-next-upstream-timeout: &quot;5&quot;</code> and <code>proxy-read-timeout: &quot;120&quot;</code>: a pod has 2 s to accept a connection, then the next one is tried, and after 5 s
 nothing is sent again (a <code>POST</code> or <code>PATCH</code> only when the connection failed). The second, <code>&lt;fullname&gt;-long</code>, carries <code>/hubs</code>
 and <code>/ws/workloads</code> with the same retry settings and a 3600 s read and send timeout; the workload gateway pings about
 every 25 s.</p>
@@ -3177,7 +3108,7 @@ unless it speaks PROXY protocol to the controller, and so does a cloud load bala
 <tr>
 <td><code>readinessProbe.{enabled,initialDelaySeconds,periodSeconds,timeoutSeconds,failureThreshold,path}</code></td>
 <td><code>true</code>, <code>15</code>, <code>5</code>, <code>3</code>, <code>3</code>, <code>/health/ready</code></td>
-<td>Readiness: the replica has started and is not stopping. A fenced replica (one that has lost contact with the others or the database and stops taking work until it is back) stays ready, and PostgreSQL and the read replica never take a pod out. Alert on <code>/health/details</code>, not on readiness.</td>
+<td>Readiness: the replica has started and is not stopping. PostgreSQL and the read replica never take a pod out. Alert on <code>/health/details</code>, not on readiness.</td>
 </tr>
 <tr>
 <td><code>startupProbe.{enabled,initialDelaySeconds,periodSeconds,timeoutSeconds,failureThreshold,path}</code></td>
@@ -3256,10 +3187,7 @@ stopping exits at once, so a longer grace period costs a rollout nothing. A <cod
 <code>backend.extraEnv</code> is not checked against the grace period.</p>
 <h3 id="cluster-scaling-and-upgrades">Cluster, scaling and upgrades</h3>
 <p>The chart sets <code>REPLICA_ID</code> from each pod name at every replica count; every live replica needs a unique id,
-so <code>backend.extraEnv</code> must not assign one. Cluster timings are seconds in the values and reach the backend as
-<code>Cluster__*</code> TimeSpans (<code>hh:mm:ss</code>); each is a whole number from 1 to 3600. They are sized for a Raspberry Pi 4
-and serve faster nodes unchanged; read <a href="../running-multiple-replicas/">running multiple replicas</a> before changing
-one.</p>
+so <code>backend.extraEnv</code> must not assign one.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -3269,51 +3197,6 @@ one.</p>
 </tr>
 </thead>
 <tbody>
-<tr>
-<td><code>cluster.leaseTtlSeconds</code></td>
-<td><code>30</code></td>
-<td><code>Cluster__LeaseTtl</code>: lifetime of an ownership lease.</td>
-</tr>
-<tr>
-<td><code>cluster.safetyMarginSeconds</code></td>
-<td><code>3</code></td>
-<td><code>Cluster__SafetyMargin</code>.</td>
-</tr>
-<tr>
-<td><code>cluster.stopBudgetSeconds</code></td>
-<td><code>5</code></td>
-<td><code>Cluster__StopBudget</code>.</td>
-</tr>
-<tr>
-<td><code>cluster.renewTimeoutSeconds</code></td>
-<td><code>3</code></td>
-<td><code>Cluster__RenewTimeout</code>.</td>
-</tr>
-<tr>
-<td><code>cluster.renewIntervalSeconds</code></td>
-<td><code>3</code></td>
-<td><code>Cluster__RenewInterval</code>.</td>
-</tr>
-<tr>
-<td><code>cluster.reconcileTimeoutSeconds</code></td>
-<td><code>15</code></td>
-<td><code>Cluster__ReconcileTimeout</code>. Leave at the default.</td>
-</tr>
-<tr>
-<td><code>cluster.proxyReadTimeoutSeconds</code></td>
-<td><code>120</code></td>
-<td><code>Cluster__ProxyReadTimeout</code>: the shortest read timeout of any proxy in front of a replica. The <code>/api</code> Ingress <code>proxy-read-timeout</code> follows it. At most 120, the read timeout of the frontend nginx and the Compose balancer.</td>
-</tr>
-<tr>
-<td><code>cluster.actionTimeBudgetSeconds</code></td>
-<td><code>55</code></td>
-<td><code>Cluster__ActionTimeBudget</code>.</td>
-</tr>
-<tr>
-<td><code>cluster.checkSynchronousReplication</code></td>
-<td><code>true</code></td>
-<td><code>Cluster__CheckSynchronousReplication</code>: with a standby whose settings do not make a commit wait for it, the library warns in its log and in the <code>replication</code> status section that an acknowledged write may be lost on failover. Never affects readiness and needs no extra database role. <code>false</code> silences it.</td>
-</tr>
 <tr>
 <td><code>podDisruptionBudget.enabled</code></td>
 <td><code>null</code></td>
@@ -3697,11 +3580,9 @@ network policies (see <a href="../deployment/#network-policy">Network policy</a>
 <li>the startup budgets do not fit (see <a href="#probes-start-up-and-shutdown">Probes, start-up and shutdown</a>), or
 <code>startupProbe</code> is off while startup secret references exist;</li>
 <li><code>backend.shutdown.gracePeriodSeconds</code> is not longer than the timeout and the preStop sleep together;</li>
-<li><code>cluster.proxyReadTimeoutSeconds</code> exceeds 120, a cluster timing is outside 1-3600, or an ingress
-<code>proxy-read-timeout</code> annotation is below <code>cluster.proxyReadTimeoutSeconds</code>;</li>
 <li><code>backend.strategy</code> is neither <code>Recreate</code> nor <code>RollingUpdate</code>;</li>
 <li>a value that the chart no longer has is set, whatever it holds: <code>persistence.plugins</code>, <code>databaseMigration</code>,
-<code>cluster.fullStopUpgrade</code>, <code>cluster.rollingUpdate</code>, <code>cluster.ask</code> or <code>redis</code>. The error names the value and what to do instead;</li>
+<code>cluster</code> or <code>redis</code>. The error names the value and what to do instead;</li>
 <li>an image digest is not <code>sha256:&lt;64 hex&gt;</code>;</li>
 <li><code>errorReporting.&lt;side&gt;.enabled</code> has no <code>dsn</code>;</li>
 <li><code>forwardedHeaders.forwardedForHeader</code> is not a header name, or is <code>X-Original-For</code>;</li>

@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -524,7 +523,7 @@ recorded with <code>DnsUnresolvable</code>.</p>
 <p>The blocked-egress rows and the <code>egress.denied</code> alerts of a pooled plugin come from the backend's own checks: the
 <code>host.egress.admit</code> answer, the proxy's grant check and the guard. An alert is cleared by the next successful connect
 to that host and port through the proxy, once the success reply has been written.</p>
-<p>The plugin process reports the rest. The binding's log, written in the pool's own log, holds a line per request that completed or failed, none for one
+<p>The plugin process reports the rest for a .NET plugin. The binding's log, written in the pool's own log, holds a line per request that completed or failed, none for one
 that the plugin's own timeout or cancellation ended, and every such line ends with &quot;(reported by the plugin process)&quot;:
 the backend does not check them, and a plugin process that lies can write any of them. Nothing of the proxy's accounting
 depends on them. A request that completed is written as <code>Plugin HTTP {Method} {Host}{Path} -&gt; {Status} in {DurationMs}ms (reported by the plugin process)</code> at Information, with the redacted path, and one that failed as <code>Plugin HTTP {Method} {Host}{Path} failed ({Error}) after {DurationMs}ms (reported by the plugin process)</code> at Warning, where the error is the
@@ -538,6 +537,14 @@ timeout, and the line cannot say which side did not answer. The line is written 
 (<code>SsrfGuard:ConnectTimeout</code>, 10 s by default) ends the request: a plugin whose own request timeout, such as
 <code>HttpClient.Timeout</code>, is not longer than the connect timeout leaves no line in the binding's log at all, only its own
 timeout, and a request the plugin cancels itself leaves none either.</p>
+<h3 id="a-native-plugin-brings-its-own-client">A native plugin brings its own client</h3>
+<p>The host vends no HTTP client to a <a href="../../plugins/#a-native-plugin-runs-in-a-process-of-its-own">native plugin</a>. It gives
+the plugin what its own client needs: the address of the proxy with the user name and password of the binding
+(<code>egress.proxy</code>) and the operator's listed roots (<code>tls.trust</code>). The proxy enforces the grant and the address rule on
+these requests as on any other, and it records what it refuses. The request lines above, the question before a dial and
+the verdicts on certificates come from the vended client, so for a native plugin they exist only as far as the plugin
+logs and reports them. As with a .NET plugin, nothing makes it use the proxy: a socket it opens directly reaches any
+address and any port the pool's container reaches.</p>
 <h3 id="admission-before-a-dial">Admission before a dial</h3>
 <p>Before a request leaves the pool, the pool asks <code>host.egress.admit</code> whether the binding's grant admits the host and
 port. A yes is remembered for that host and port, up to 1024 of them per binding; a no is asked again every time and
@@ -690,7 +697,7 @@ and the clients the host builds also turn resumption off in their own options
 validated against the leaf cached in the session, not the one the server currently serves, and the
 process-wide ticket cache passes it on, so a server that reloads a short-lived leaf at each renewal (such as
 OpenBao) would be refused with <code>NotTimeValid</code> once the cached leaf expired. The runtime switch also covers
-plugins that open their own TLS, an MQTT client among them, and library clients. Each new connection costs a full handshake,
+.NET plugins that open their own TLS, an MQTT client among them, and library clients. Each new connection costs a full handshake,
 and inbound resumption in Kestrel is lost too, which matters little behind an ingress. A plugin workload
 container or a test host is a different process and is not covered.</p>
 <h3 id="key-exchange">Key exchange</h3>
@@ -712,9 +719,10 @@ leaf, a new intermediate), after which the old rejection describes nothing that 
 another's rejection. A pooled plugin's reports have a subsystem of their own, described under
 <a href="#tls-in-the-pool">TLS in the pool</a>.</p>
 <h2 id="limits-stated-plainly">Limits, stated plainly</h2>
-<p><strong>A native plugin that constructs its own HTTP client bypasses the guard and the block log entirely.</strong> Such a call is
+<p><strong>A plugin that constructs its own HTTP client bypasses the guard and the block log entirely.</strong> Such a call is
 neither blocked nor recorded. Containing it is an infrastructure concern (a Kubernetes network policy or an egress
-firewall; a plugin in a pool is no exception, because its own sockets do not pass the proxy), and
+firewall; a plugin in a pool is no exception, .NET or native, because its own sockets do not pass the proxy and no
+address or port is closed to them), and
 interception in the application layer is deliberately not attempted, because a half-scoped version would create false
 confidence. See <a href="../plugin-trust/">plugin trust</a> and
 <a href="../../constraints/#only-the-vended-http-client-is-gated">the constraint</a>.</p>

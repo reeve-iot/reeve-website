@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -180,11 +179,11 @@ what it does not. How plugins are built, distributed and loaded is in <a href=".
 <tbody>
 <tr>
 <td>What runs</td>
-<td>A .NET assembly in a pool process: a process in a container of its own, a workload the provider creates from the <code>plugin-pool</code> manifest (<a href="../../../operations/plugin-pools/">plugin pools</a>)</td>
+<td>A .NET assembly in a pool process, or a Linux program (a native plugin) in a process of its own beside it. The pool is a container of its own, a workload the provider creates from the <code>plugin-pool</code> manifest (<a href="../../../operations/plugin-pools/">plugin pools</a>)</td>
 </tr>
 <tr>
 <td>Isolation</td>
-<td><strong>None.</strong> A <a href="../../plugins/#the-connection-of-a-pool">pool</a> has the user, files and network its operator gives its container, none of which the backend decides (the image's default user is <code>app</code>); load contexts are for reload, not containment. What a pool shares with the backend is <a href="#what-a-plugin-of-the-default-pool-shares-with-the-backend">stated below</a></td>
+<td><strong>None.</strong> A <a href="../../plugins/#the-connection-of-a-pool">pool</a> has the user, files and network its operator gives its container, none of which the backend decides (the image's default user is <code>app</code>); load contexts are for reload, not containment. A native plugin has a process of its own, which <a href="#what-separates-a-native-plugin">separates it from its neighbours</a> and does not contain it. What a pool shares with the backend is <a href="#what-a-plugin-of-the-default-pool-shares-with-the-backend">stated below</a></td>
 </tr>
 <tr>
 <td>Capabilities</td>
@@ -192,7 +191,7 @@ what it does not. How plugins are built, distributed and loaded is in <a href=".
 </tr>
 <tr>
 <td>Reach</td>
-<td>What the pool process's operating-system user can read or connect to (what its operator gave its container, which in the backend's pod or network namespace includes the backend's loopback, and its vended client reaches the proxy only through the listener configured for pools), and every binding of the pool by name</td>
+<td>What the pool process's operating-system user can read or connect to (what its operator gave its container, which in the backend's pod or network namespace includes the backend's loopback, and its vended client reaches the proxy only through the listener configured for pools), and, for a .NET plugin, every binding of the pool by name</td>
 </tr>
 <tr>
 <td>Use for</td>
@@ -208,11 +207,33 @@ is not a security boundary</strong>: the pool process holds none of the backend'
 network its operator gives its container (on Kubernetes, the pod's), and code that wants more than its facades
 give it can reach it by files, sockets and the host calls of every binding in its pool. Neither is the SDK's <code>internal</code> surface: the published <code>Reeve.PluginAbstractions</code> grants
 internal access to the host's assembly names, which any plugin assembly can take.</p>
-<p>Plugins are not isolated from each other either.</p>
+<p>.NET plugins are not isolated from each other either.</p>
 <p><strong>The permission model is consent and audit, not
-containment</strong> (<a href="../../constraints/#a-native-plugin-is-trusted-code-not-a-sandbox">constraint</a>).</p>
+containment</strong> (<a href="../../constraints/#a-plugin-is-trusted-code-not-a-sandbox">constraint</a>).</p>
+<h2 id="what-separates-a-native-plugin">What separates a native plugin</h2>
+<p>A native plugin runs as the pool's user in the pool's container, in a process of its own. That separates it from the
+pool and from the other plugins (<a href="../../plugins/#a-native-plugin-runs-in-a-process-of-its-own">how it runs</a>):</p>
+<ul>
+<li>A crash ends its own process only.</li>
+<li>It shares no memory with the pool or another plugin, it does not get the pool's token, and it can ask the host only in
+the name of its own instances and scopes.</li>
+<li>On a kernel with Landlock it reads its own build and the system's files and writes one private directory. It reaches
+neither the pool's files nor those of another plugin. On a kernel without Landlock it can read both, the pool's token
+included, and the pool logs a Warning.</li>
+<li>It has a memory limit of its own.</li>
+</ul>
+<p>What it does not have:</p>
+<ul>
+<li><strong>A limit on the network.</strong> Nothing enforces which hosts and ports it reaches with its own sockets, the same as for a
+.NET plugin. The granted hosts bind only requests through the egress proxy.</li>
+<li><strong>A user of its own.</strong> It has the pool's user id.</li>
+<li><strong>Protection from a .NET plugin of the same pool.</strong> A .NET plugin runs in the pool process, which starts and serves
+the native ones, and can do to them whatever the pool can.</li>
+</ul>
+<p>This limits accidents and makes a hostile plugin's work harder. It does not make an untrusted publisher safe: install a
+native plugin under the same rule as any other.</p>
 <h2 id="what-a-plugin-of-the-default-pool-shares-with-the-backend">What a plugin of the default pool shares with the backend</h2>
-<p>A pool runs in a container of its own, and every native plugin type runs in the pool it is assigned to. The two ways a
+<p>A pool runs in a container of its own, and every plugin type runs in the pool it is assigned to. The two ways a
 provider runs it differ in what a plugin of the pool reaches of the backend:</p>
 <div class="table-wrap"><table>
 <thead>
@@ -259,7 +280,8 @@ provider runs it differ in what a plugin of the pool reaches of the backend:</p>
 allows</a>. A multi-replica install runs the same pools (<a href="../../../operations/plugin-pools/">plugin
 pools</a>).
 Neither is
-a boundary between the plugin types of the pool: they share its process.</p>
+a boundary between the plugin types of the pool: the .NET ones share its process, and <a href="#what-separates-a-native-plugin">what separates a native
+one</a> is stated above.</p>
 <h2 id="who-holds-a-pool-token-and-what-it-allows">Who holds a pool token and what it allows</h2>
 <p>A pool presents a token to the pool cluster endpoints (<code>/api/pool-cluster/</code>): <code>rpt_</code> and 32 random bytes in the URL-safe
 base64 alphabet. Reeve generates it when the pool is deployed or given a new token, and stores its hash and a copy
@@ -273,14 +295,15 @@ to the pool, hands it the configuration and the host calls of every binding the 
 within the bounds below. The token opens no other pool, no API route and no session of a user.</p>
 <p>The holders are the backend, whoever can read the pool's container environment or the provider's copy of its secret
 (the Docker daemon, a Kubernetes Secret, the files the Manual provider renders), whoever can read the network between a
-pool and a backend dialled over <code>http</code>, and every plugin in the pool, because a plugin runs as the pool's user and reads
-the same variable. A plugin that takes the token can dial as its own pool and as no other. Give the pool a new token
+pool and a backend dialled over <code>http</code>, and every .NET plugin in the pool, because it runs in the pool's process and reads
+the same variable. A native plugin gets an environment without the token, and Landlock keeps the pool's environment and
+files from it; without Landlock it can read the token as well. A plugin that takes the token can dial as its own pool and as no other. Give the pool a new token
 when it may have left the pool: the new token restarts the pool's workload with it, so the
 old holder is refused at the cluster endpoints. See <a href="../../../operations/plugin-pools/#the-token-and-its-rotation">plugin
 pools</a>.</p>
 <h2 id="what-the-backend-takes-on-trust-from-a-pool">What the backend takes on trust from a pool</h2>
 <p>A pool speaks a private envelope protocol to the backend over grain calls, as a peer on the network. Its token admits a process the operator
-started from the backend's image, and a plugin in a pool can do everything a pool process can do over the same grains,
+started from the backend's image, and a .NET plugin in a pool can do everything a pool process can do over the same grains,
 so the backend bounds what it can and names what it cannot. What the backend takes on trust from a pool that was
 admitted:</p>
 <div class="table-wrap"><table>
@@ -299,7 +322,7 @@ admitted:</p>
 </tr>
 <tr>
 <td>The subject and the binding of a <code>host.*</code> call</td>
-<td>A call without a binding names a plugin instance, which must exist, be enabled and be of an installed type assigned to the pool whose observer took the call, else <code>instance_unknown</code>. A call with a binding, a <code>Guid</code> in <code>N</code> format, must name one of the replica that took it, with its subject, else <code>instance_unknown</code>; a binding of the wrong kind is <code>facade_not_granted</code>. A plugin can name any instance of its pool and any binding its process holds</td>
+<td>A call without a binding names a plugin instance, which must exist, be enabled and be of an installed type assigned to the pool whose observer took the call, else <code>instance_unknown</code>. A call with a binding, a <code>Guid</code> in <code>N</code> format, must name one of the replica that took it, with its subject, else <code>instance_unknown</code>; a binding of the wrong kind is <code>facade_not_granted</code>. A .NET plugin can name any instance of its pool and any binding its process holds; the pool passes on the calls of a native plugin only for its own instances and scopes</td>
 <td><code>HostEndpoints</code>, <code>PooledInstanceHosts</code></td>
 </tr>
 <tr>
@@ -373,9 +396,9 @@ fetched copy. The pool checks each fetched file against the size and the SHA-256
 checks the copy again before a load, which detects a damaged transfer or a copy that changed on the pool's disk, not a
 backend that names another build. The architecture of a pool is in
 <a href="../../plugins/#the-connection-of-a-pool">plugins</a>, and the copies a pool keeps are in
-<a href="../known-limitations/#a-native-plugin-is-not-contained">known limitations</a>.</p>
+<a href="../known-limitations/#a-plugin-is-not-contained">known limitations</a>.</p>
 <h2 id="signing">Signing</h2>
-<p>Releases are signed with ML-DSA-65 (FIPS 204, verified through the platform's <code>MLDsa</code>): a native build over the digest of its file listing, a single file over its SHA-256,
+<p>Releases are signed with ML-DSA-65 (FIPS 204, verified through the platform's <code>MLDsa</code>): a build over the digest of its file listing, a single file over its SHA-256,
 each together with the digest of the manifest (<a href="../../../reference/plugin-distribution/#signing">the exact payloads</a>). Verification runs <strong>before</strong> the
 anomaly acknowledgement, so consent, acknowledged anomalies and auto-update approval can never bypass
 a signature requirement.</p>
@@ -419,7 +442,7 @@ and badged. With <code>Plugins:RequireSignature</code> on, an unverified install
 it comes from (a GitHub release, a GitLab release or an OCI registry), before the host judges the
 declaration; the partial artefact is removed and no instance row is created.
 A signature covers every file of
-its build, not only the entry assembly, so a dependency or native library swapped by whoever can publish to the
+its build, not only the entry file, so a dependency or native library swapped by whoever can publish to the
 repository fails verification. The digest an index names for an OCI artefact proves only that
 the bytes are the ones the index meant; it says nothing about who built them, so it never stands in for a
 signature.</p>

@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -210,11 +209,6 @@ version every plugin manifest declares, and the plugin index.</p>
 <td>the plugin SDK: the ABI packages a plugin compiles against, the adapter and discovery protocols, the packaging contract, the <code>reeve-plugindev</code> tool, the plugin template, the test kit; one version line, which a manifest's <code>minSdkVersion</code> names</td>
 </tr>
 <tr>
-<td><a href="https://github.com/reeve-iot/reeve-cluster">reeve-cluster</a></td>
-<td>library (NuGet)</td>
-<td>single-replica semantics over 1..N replicas on one PostgreSQL: membership, placed units, held slots (<a href="cluster/">cluster</a>)</td>
-</tr>
-<tr>
 <td><a href="https://github.com/reeve-iot/reeve-workloads">reeve-workloads</a></td>
 <td>library (NuGet)</td>
 <td>the workload engine: manifest grammar, providers, reconciler (<a href="workloads/">workloads</a>)</td>
@@ -306,7 +300,7 @@ plugins in pool processes, sidecar workloads it deploys and supervises, and the 
 </tr>
 <tr>
 <td>Estate</td>
-<td>plugins in pool processes (every pool is a cluster of processes of its own, the workload of a Reeve application the workload provider runs, that every backend replica connects to; a native plugin has one copy, in its pool); sidecar workloads on Kubernetes, Docker or run by hand; PostgreSQL with TimescaleDB, an MQTT broker</td>
+<td>plugins in pool processes (every pool is a cluster of processes of its own, the workload of a Reeve application the workload provider runs, that every backend replica connects to; a plugin has one copy, in its pool); sidecar workloads on Kubernetes, Docker or run by hand; PostgreSQL with TimescaleDB, an MQTT broker</td>
 <td>vendor protocols, hardware-bound radios and heavy native runtimes, all durable and ephemeral storage</td>
 </tr>
 </tbody>
@@ -383,11 +377,11 @@ priority (the lowest priority number, ties broken by source id), whichever sourc
 <h3 id="where-plugins-attach">Where plugins attach</h3>
 <p>A plugin is a driver plus whatever it chooses to contribute: devices, workflow blocks, discovery
 matchers, configuration flows and server-driven views. It is installed from an OCI registry behind the publisher index,
-verified by content, and run as a .NET assembly in a collectible load context of a pool process. What it declares
+verified by content, and run in a pool: a .NET assembly in a collectible load context of the pool process, or a native program in a process of its own. What it declares
 it needs is a set of permission codes the operator grants. A plugin contributes no code to either client. Detail: <a href="plugins/">plugins</a>, <a href="security/plugin-trust/">plugin
 trust</a>.</p>
 <h3 id="where-workloads-attach">Where workloads attach</h3>
-<p>A plugin that needs code outside the backend process declares a <code>deployment</code> section in its manifest: a
+<p>A .NET plugin that needs code outside the backend and its pool declares a <code>deployment</code> section in its manifest: a
 closed, versioned schema of managed workloads, each pinned by image digest. A reconciler renders it for the
 installation's provider (Kubernetes, a local Docker daemon, or manual, where the operator applies rendered
 artefacts) and checks on every pass that the desired spec stays inside the profile the operator consented
@@ -404,8 +398,8 @@ security-sensitive ones. Detail: <a href="data/">data</a>.</p>
 <h3 id="real-time-and-replicas">Real time and replicas</h3>
 <p>Each client holds one hub connection, opened without negotiation, so any replica can take it and no session
 affinity is needed. Replicas are
-interchangeable: nothing correctness-critical lives in one replica's memory, PostgreSQL arbitrates ownership
-and liveness, the cluster library places work that must run once, and the hints between replicas may be lost. Configuration-derived state is
+interchangeable: nothing correctness-critical lives in one replica's memory, PostgreSQL decides what
+must happen once, a grain of the backend cluster runs work that must run on one replica, and the hints between replicas may be lost. Configuration-derived state is
 reloaded from the database on every replica after a write has committed. A release with a migration needs every replica
 stopped; builds overlap only while a release without one replaces the replicas. Detail: <a href="cluster/">cluster</a>.</p>
 <h2 id="principles">Principles</h2>
@@ -503,7 +497,7 @@ follows no redirects, and media routes take only the session cookie
 </tr>
 <tr>
 <td><a href="cluster/">cluster.md</a></td>
-<td>active-active replicas: ownership, background work, the hint bus, fencing, start and stop</td>
+<td>active-active replicas: exclusive work, background work, the hint bus, start and stop</td>
 </tr>
 <tr>
 <td><a href="clients/">clients.md</a></td>

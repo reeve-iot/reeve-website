@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -364,15 +363,6 @@ counts the sleep inside the grace period.</p>
 <p>A pod that finishes stopping exits at once, so a longer grace period costs a rollout nothing. <code>backend.extraEnv</code>
 renders after these values and wins: a <code>Hosting__ShutdownTimeoutSeconds</code> set there is not checked against the grace
 period.</p>
-<h2 id="cluster-timings">Cluster timings</h2>
-<p>The <code>cluster</code> block carries the cluster library's timings as <code>Cluster__*</code> variables on every replica (seconds in the
-values, <code>hh:mm:ss</code> on the wire). The defaults are sized for a Raspberry Pi 4 and work unchanged on faster nodes.</p>
-<p><code>cluster.checkSynchronousReplication</code> (default <code>true</code>) warns in the log and in the <code>replication</code> status section when a
-standby's settings do not make a commit wait for it, because an acknowledged write could then be lost on a failover.
-The check never changes readiness and needs no extra database role.</p>
-<p><code>cluster.proxyReadTimeoutSeconds</code> (default 120) is the single source of the read timeout. It is sent to the cluster
-library and rendered as the <code>/api</code> Ingress <code>proxy-read-timeout</code>. The render fails above 120, the fixed read timeout of
-the frontend nginx and the Compose balancer, and when <code>ingress.annotations</code> sets a <code>proxy-read-timeout</code> below it.</p>
 <h2 id="updates-of-the-backend">Updates of the backend</h2>
 <p>The backend is one Deployment, and <code>backend.strategy</code> says how a new chart, image or setting replaces its pods:</p>
 <div class="table-wrap"><table>
@@ -457,7 +447,7 @@ need egress to the broker's port.</p>
 </tr>
 <tr>
 <td><code>proxy-read-timeout</code></td>
-<td><code>cluster.proxyReadTimeoutSeconds</code></td>
+<td><code>120</code></td>
 <td>How long an answer may take</td>
 </tr>
 </tbody>
@@ -783,9 +773,8 @@ in the log of that pod, and Kubernetes starts it again:</p>
 <h2 id="health-checks">Health checks</h2>
 <ul>
 <li>The liveness probe (<code>/health/live</code>) checks that the pod is alive.</li>
-<li>The readiness probe (<code>/health/ready</code>) covers the start and the stop of the host. The synchronous-replication check
-only warns. A fenced replica (one that has lost contact with the others or the database and stops taking work until it
-is back) stays ready, and PostgreSQL and the read replica never take a pod out.</li>
+<li>The readiness probe (<code>/health/ready</code>) covers the start and the stop of the host. PostgreSQL and the
+read replica never take a pod out.</li>
 </ul>
 </article>
 </main>

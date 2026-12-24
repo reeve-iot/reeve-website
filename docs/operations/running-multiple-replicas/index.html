@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Running multiple replicas · Reeve technical docs</title>
-<meta name="description" content="Read this page before scaling the backend out. It covers what you configure, what you see and what it costs. The design behind it (PostgreSQL as the arbiter, the cluster library, configuration in memo">
+<meta name="description" content="Read this page before scaling the backend out. It covers what you configure, what you see and what it costs. The design behind it (PostgreSQL as the arbiter, grains for work that runs once, configurat">
 <link rel="canonical" href="https://reeve-iot.dev/docs/operations/running-multiple-replicas/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -167,12 +166,12 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="running-multiple-replicas">Running multiple replicas</h1>
-<p>Read this page before scaling the backend out. It covers what you configure, what you see and what it costs. The design behind it (PostgreSQL as the arbiter, the cluster library, configuration in memory) is in <a href="../../architecture/cluster/">the cluster architecture</a>.</p>
+<p>Read this page before scaling the backend out. It covers what you configure, what you see and what it costs. The design behind it (PostgreSQL as the arbiter, grains for work that runs once, configuration in memory) is in <a href="../../architecture/cluster/">the cluster architecture</a>.</p>
 <p>The backend always runs as a cluster, whether it has one replica or many. No setting declares it, and nothing is switched off for a single replica. What the cluster needs runs at every replica count:</p>
 <ul>
 <li>the Matter bridge's state and button-press messages between replicas</li>
 <li>the list of running replicas behind the status page</li>
-<li>owned work, held mutexes, <a href="#requests-between-replicas">requests between replicas</a> and <a href="#how-configuration-reaches-every-replica">how configuration reaches every replica</a></li>
+<li><a href="#requests-between-replicas">requests between replicas</a> and <a href="#how-configuration-reaches-every-replica">how configuration reaches every replica</a></li>
 </ul>
 <p>The replicas talk to each other over mutual TLS on the TCP port <code>BackendCluster:SiloPort</code> (11111), and together they form the backend cluster (<a href="../../architecture/cluster/#the-backend-cluster">how it works</a>). The list of running replicas is kept in the <a href="../deployment/#the-cluster-store">cluster store</a>. A replica that cannot join the others, or that they declare dead, ends its process, and the container runtime starts it again. Scaling out needs no change for it; the chart sets the address and port (<a href="../deployment/#network-policy">Network policy</a>).</p>
 <h2 id="scaling-out">Scaling out</h2>
@@ -191,7 +190,7 @@ GitHub
 <tbody>
 <tr>
 <td>A non-blank <code>REPLICA_ID</code> or <code>Workflow:Engine:ReplicaId</code>, unique to each replica</td>
-<td>The list of running replicas and the replica id plugins read (<code>IPluginHostServices.ReplicaId</code>) use this one identity. Start-up refuses a host without either setting and names both in its error. Duplicate ids make replicas overwrite the same entry in that list and can make both believe they own exclusive work (<a href="#replica-identity-and-status">replica identity</a>).</td>
+<td>Cluster membership and the replica id plugins read (<code>IPluginHostServices.ReplicaId</code>) use this one identity. Start-up refuses a host without either setting and names both in its error. With duplicate ids a request to one replica can reach the other (<a href="#replica-identity-and-status">replica identity</a>).</td>
 </tr>
 <tr>
 <td><code>ForwardedHeaders:Enabled=true</code> (the chart's default), the ingress inside the trusted networks (the private ranges unless <code>forwardedHeaders.trustedNetworks</code> is set), and every proxy in front of the ingress counted in <code>forwardedHeaders.forwardLimit</code>, trusted and passing the client address on</td>
@@ -207,7 +206,7 @@ GitHub
 </tr>
 <tr>
 <td><code>transaction_timeout</code> and <code>statement_timeout</code> at 0</td>
-<td>The cluster library refuses connections where either is non-zero (<a href="#database-session-settings">database session settings</a>).</td>
+<td>A timeout cuts long migrations and storage transfers (<a href="#database-session-settings">database session settings</a>).</td>
 </tr>
 <tr>
 <td>The same shutdown timings on every replica</td>
@@ -222,22 +221,8 @@ GitHub
 <h2 id="requests-between-replicas">Requests between replicas</h2>
 <p>A request one replica sends another goes over the backend cluster, straight to the replica it names, at every replica count: a replica's report, its logs, its restart (<a href="../../architecture/cluster/#logs-and-restart-ask-one-named-replica">logs and
 restart</a>), and the Matter bridge's pairing actions and resync, which go to the replica the bridge is connected to.</p>
-<p>A replica is <strong>running</strong> while its member row reads <code>joining</code> or <code>active</code> with a valid lease, or <code>fenced</code>: it has lost contact with the others or the database and stops taking work until it is back (the process lives and will be readmitted). A stopped replica (a <code>draining</code> row), a crashed one (an expired lease) and an id with no row are not running.</p>
-<p><strong>A stopping replica</strong> hands over its owned work and ends the library's drain by writing <code>draining</code>. The web server lets the HTTP requests that are still running finish before it stops.</p>
-<p>Two cases are refused rather than supported:</p>
-<ul>
-<li>
-<p><strong>A step that runs past the <code>/api</code> proxy timeout.</strong> A polling step's single submit may run for up to <code>ConfigFlow:PollingSubmitTimeoutMs</code> (180 s), but the <code>/api</code> proxies (the frontend image, the Compose balancer and the chart's ingress) cut the request at 120 s. The step then gets a 504 with no error code from the proxy, which the web application does not retry. A plugin keeps each poll short by running a long operation in the background and answering the poll at once.</p>
-</li>
-<li>
-<p><strong>An exit while fenced.</strong> The library writes <code>draining</code> only from <code>joining</code> or <code>active</code>. A replica that stops or crashes while fenced therefore keeps its <code>fenced</code> row, and the row reads as running until the same id joins again. This happens when a pod is replaced while its replica is fenced: the chart sets <code>REPLICA_ID</code> to the pod name, so a new pod is a new id. The Cluster tab and the alerts are not
-affected: they follow the backend cluster, which the process has left.</p>
-<p>Once the pod is gone, delete the row:</p>
-<pre><code class="language-sql">DELETE FROM reeve_cluster.member WHERE replica_id = '&lt;id&gt;' AND state = 'fenced';
-</code></pre>
-<p>Run the DELETE only once the pod is gone. Deleting the row of a fenced replica whose process still runs makes it read as gone. The same statement without the <code>state</code> filter is the housekeeping for rows that are <code>draining</code> or expired and whose pod is gone. The library never deletes member rows, so under a Deployment each pod replacement leaves one.</p>
-</li>
-</ul>
+<p>A replica is <strong>running</strong> while its silo is active. One that stopped, or that Orleans declared dead, is not.</p>
+<p>A request that runs past the <code>/api</code> proxy timeout is refused rather than supported. A polling step's single submit may run for up to <code>ConfigFlow:PollingSubmitTimeoutMs</code> (180 s), but the <code>/api</code> proxies (the frontend image, the Compose balancer and the chart's ingress) cut the request at 120 s. The step then gets a 504 with no error code from the proxy, which the web application does not retry. A plugin keeps each poll short by running a long operation in the background and answering the poll at once.</p>
 <p><strong>Manual device redescribe</strong> runs on the replica that claims the job, and that replica asks the plugin instance in its
 pool. An instance that is not running produces <code>failed/plugin-not-running</code>. While the pool is not connected, the job is
 tried again until its deadline, and then fails with the same reason.</p>
@@ -308,7 +293,7 @@ tried again until its deadline, and then fails with the same reason.</p>
 </tr>
 <tr>
 <td>Readiness</td>
-<td>nginx open source counts only connect errors and timeouts as failures, so a replica that listens but fails <code>/health/ready</code> stays in rotation. A fenced replica answers the requests it is sent.</td>
+<td>nginx open source counts only connect errors and timeouts as failures, so a replica that listens but fails <code>/health/ready</code> stays in rotation.</td>
 </tr>
 <tr>
 <td>Timeouts</td>
@@ -392,25 +377,13 @@ tried again until its deadline, and then fails with the same reason.</p>
 </tr>
 </tbody>
 </table></div>
-<h2 id="single-replica-ownership-costs">Single-replica ownership costs</h2>
-<p>Owned work and held mutexes run through the cluster library at every replica count, a single replica included. A single replica pays for that as follows.</p>
-<p>Unit kinds start after the replica serves. The placer puts every kind on the only replica one placement pass (2 s) after it serves, not at boot. A fence stops them at its first step, and they start again at the first placement pass after readmission, so a PostgreSQL outage long enough to fence the replica stops them for its length.</p>
-<p>No mutex is granted before the replica serves or while it is fenced, and its holder loses it at drain start. A workflow retention sweep is skipped there (see <a href="#the-lock-of-the-workflow-sweeps">the lock of the workflow sweeps</a>).</p>
-<p>The workloads engine, the plugins, the helpers and the device-model jobs do not depend on the fence. The engine runs on <a href="#the-workloads-engine">one replica at a time</a>, which the backend cluster chooses, and a plugin takes its connection lease from its pool, for as long as its instance runs there (<a href="../../architecture/plugins/#a-pooled-plugins-connection-lease-is-answered-in-the-pool">a pooled plugin's connection lease</a>).</p>
-<p>Reeve's Home Assistant discovery plugin uses <code>homeassistant/status</code>, a topic Reeve stands in for. A real Home Assistant on the same broker writes its own <code>offline</code> Will there with the same payload, so the plugin answers it with <code>online</code> and every device that listens to the topic republishes its discovery each time. Do not share that topic between Reeve and a real Home Assistant.</p>
 <h2 id="how-coordination-works">How coordination works</h2>
-<p>PostgreSQL arbitrates ownership, liveness and held slots, so a partition collapses to one question for each replica: can it reach the database? Rate limits count in the memory of each replica.</p>
-<p>The locks of the workflow retention sweeps are held mutexes. A mutex is a slot with a 30 s time to live (<code>ClusterMutex:TimeToLive</code>), renewed every 10 s (<code>ClusterMutex:RenewInterval</code>), that fires <code>Lost</code> at fence step 0 and at drain start. The time to live minus the cluster safety margin must allow two renewals, or start-up refuses the options.</p>
-<p>One session advisory lock remains, the one of the database initializer (<code>BootLock</code>), which runs before the replica serves. It needs a database session that belongs to its client: connect directly or through a pooler in session mode. Under transaction pooling the lock stays on a pooled server session after the client closes, so a second replica can land on it and also acquire. Npgsql has no multiplexing. A <code>ConnectionStrings__PrimaryDatabase</code> that sets <code>Multiplexing=true</code> is refused when it is parsed, so the backend does not start. Remove the keyword.</p>
+<p>What must happen once is decided by a write in PostgreSQL, so a partition collapses to one question for each replica: can it reach the database? Rate limits count in the memory of each replica.</p>
+<p>Work that must run on one replica is a grain of the backend cluster: <a href="#background-steps">the background steps</a>, <a href="#the-workloads-engine">the workloads engine</a>, the clock of the schedules, every workflow run. Orleans runs it on one replica and starts it on another when that one stops or dies. Reeve elects no coordinator and keeps no assignment map. Two copies can run for a moment while a replica is dying, so such work can be repeated or claims its effect in the database first.</p>
+<p>Two things take a session advisory lock: the start of a replica (the check, the migrations and the seeds) and the workflow retention sweeps. It needs a database session that belongs to its client: connect directly or through a pooler in session mode. Under transaction pooling the lock stays on a pooled server session after the client closes, so a second replica can land on it and also acquire. Npgsql has no multiplexing. A <code>ConnectionStrings__PrimaryDatabase</code> that sets <code>Multiplexing=true</code> is refused when it is parsed, so the backend does not start. Remove the keyword.</p>
 <p>The database initializer creates the first data-protection key before any replica loads its key ring, under a transaction-scoped advisory lock. Serving replicas also run this check at boot when migrations are disabled. The lock makes concurrent replicas create at most one replacement when all stored keys have expired or been revoked. A serving replica that cannot reach PostgreSQL fails through the counted boot-failure path rather than starting with a private key ring.</p>
-<p>Each replica is a member of the cluster library, which holds its lease and its status sections. Reeve elects no coordinator and keeps no assignment map. Work that must run on one replica is a unit kind registered with the cluster library, which places it, or a <a href="#background-steps">background step</a>. Placement is best-effort and correctness is hard: churn at the placement layer can cause a brief gap or a duplicated attempt, never double execution.</p>
-<h3 id="placed-unit-kinds">Placed unit kinds</h3>
-<p>Reeve registers no unit kind of its own. Periodic clean-up and refresh work runs as <a href="#background-steps">background steps</a>.</p>
-<p>The library places three convergent units of its own: <code>reeve.once-sweeper</code>, <code>reeve.command-sweep</code> and <code>reeve.primitive-retention</code> (which deletes slot rows 24 h after they end).</p>
-<p>The placer assigns a kind to one serving replica, moves it when that replica drains, and starts it again elsewhere within the library's failover bound after a crash. A unit whose feature is off is still placed and does nothing. A start that throws is logged and retried with a growing backoff (1 s up to 30 s) until the replica loses the kind. The replica that holds a kind is <code>owner_replica</code> of its row in <code>reeve_cluster.owned</code>.</p>
-<p><strong>Leader jobs.</strong> Each maintenance kind has one owner that runs its loop. A single node starts them one placement pass after it serves. Every replica still writes its own buffered alert raises every 10 s and at shutdown. Everything that derives alerts from the state of the home, and the snooze expiry and the purge, run in the <a href="../../reference/alerts/#the-health-pass">health pass</a> on one replica of the backend cluster.</p>
-<p>Each job asks the library whether the replica still owns the kind immediately before an effect outside the cluster (a send, an announcement, a delete). A replica whose stop has begun therefore does none of them, but a pass already past that check finishes. A pause longer than the member lease between that check and the effect can still produce one stale effect. A delivery row the old owner had claimed keeps its claim until it expires and is then sent by the new owner.</p>
-<p>The Matter bridge link is not one of these jobs: it runs on the replica the bridge is connected to. How its commands behave across replicas is in <a href="../matter-bridge/#how-commands-behave-across-replicas">the Matter bridge guide</a>.</p>
+<p>A replica raises its own alerts from a buffer every 10 s and at shutdown. Everything that derives alerts from the state of the home, and the snooze expiry and the purge, run in the <a href="../../reference/alerts/#the-health-pass">health pass</a> on one replica of the backend cluster. A delivery row that a replica had claimed when it stopped keeps its claim until it expires and is then sent by another one.</p>
+<p>The Matter bridge link runs on the replica the bridge is connected to. How its commands behave across replicas is in <a href="../matter-bridge/#how-commands-behave-across-replicas">the Matter bridge guide</a>.</p>
 <h3 id="background-steps">Background steps</h3>
 <p>Periodic clean-up and refresh work is a list of steps. One replica runs them all for the whole home, and another one takes over when it stops. After such a move, and after a restart, every step runs once within the first minute. That is safe, because every step can be repeated.</p>
 <p>System status, tab Cluster, box &quot;Background work&quot; shows each step with its last success, its next run and its last error. The times start again when the work moves to another replica. A step that keeps failing is tried again after five minutes at the latest, and after an hour without a success it raises the alert <code>background.step_failing</code> (<a href="../../reference/alerts/">alerts</a>). How the steps work inside is in <a href="../../architecture/cluster/#background-work">the cluster architecture</a>.</p>
@@ -541,89 +514,14 @@ tried again until its deadline, and then fails with the same reason.</p>
 itself. That leadership makes a node the leader of nothing else: the node that leads plugin communication does not have
 to lead the workloads. The orphan sweep is a <a href="#background-steps">background step</a>.</p>
 <p>The backend cluster chooses the replica that runs the engine, and the engine starts there within 5 s. When that replica stops, the engine stops its units and another replica takes over. After a crash another replica takes over once the crashed one has been declared dead: seconds after a crashed process, about a minute after a node that lost power. Running containers are not affected in between. For seconds after a network split two engines may run; their steps are journaled and a workload row refuses a lost update.</p>
-<p>A replica that has begun shutting down hands its unit kinds over at the start of its drain, while they still run, and the library places them on a peer within its failover bound.</p>
 <h3 id="the-lock-of-the-workflow-sweeps">The lock of the workflow sweeps</h3>
-<p>The two workflow retention sweeps (execution history and superseded versions) take a cluster mutex for one pass, so
-each runs on one replica at a time. A sweep whose replica loses the lock stops, and the next pass goes on. A crashed
-replica's lock frees after the mutex's 30 s time to live.</p>
+<p>The two workflow retention sweeps (execution history and superseded versions) take a session advisory lock for one pass, so
+each runs on one replica at a time. The lock of a replica that crashed is free at once, and that of a machine that lost
+its power about 30 seconds later. The next pass goes on.</p>
 <p>A workflow run takes no lock: <a href="../../architecture/cluster/#the-workflow-run-grain">one replica holds it at a time</a>, and
 its commits are conditioned on its stored row.</p>
-<h3 id="failover-and-overlap-bounds">Failover and overlap bounds</h3>
-<p>These are the cluster library's defaults, which Reeve keeps: <code>LeaseTtl</code> 30 s, <code>PlacementInterval</code> 2 s, <code>RenewTimeout</code> 3 s, <code>StopBudget</code> 5 s and <code>FencedTransactionTimeout</code> 5 s. The chart renders <code>LeaseTtl</code>, <code>RenewTimeout</code> and <code>StopBudget</code> explicitly and leaves <code>PlacementInterval</code> and <code>FencedTransactionTimeout</code> to the library.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Event</th>
-<th>Unit kinds</th>
-<th>Held mutexes</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Crash or node loss</td>
-<td>Started on a peer within <code>LeaseTtl</code> + 3 × <code>PlacementInterval</code> + <code>FencedTransactionTimeout</code>, 41 s</td>
-<td>Free at the slot's time to live, at most 30 s after its last renewal</td>
-</tr>
-<tr>
-<td>Fence</td>
-<td>Stopped at fence step 0. The member lease is released at step 3, at most <code>RenewTimeout</code> after step 0, or runs out within <code>LeaseTtl</code> when the release goes unanswered. A peer takes the kind at its next placement pass.</td>
-<td><code>Lost</code> fires at step 0. The slot ends with the lease at step 3 when the release is answered. When it goes unanswered, the member row stays <code>active</code> and the slot ends at its time to live.</td>
-</tr>
-<tr>
-<td>Drain</td>
-<td>Handed over from drain start: a peer takes the kind once the unit's stop returned, or after <code>StopBudget</code></td>
-<td><code>Lost</code> fires at drain start. The slot stays held until the holder disposes it, so a peer acquires only after the holder has stopped.</td>
-</tr>
-<tr>
-<td>Pause past the lease, then resume</td>
-<td>The kind has moved on. One effect whose ownership check passed before the pause can still happen.</td>
-<td>The mutex reads invalid at resume, on the monotonic clock. One effect whose check passed before the pause can still happen.</td>
-</tr>
-</tbody>
-</table></div>
-<p>A readmitted replica takes new tenures. The units it held start again only if the placer gives them back, and a mutex that read invalid stays invalid, so its holder acquires a new one.</p>
-<p><strong>What can overlap a peer after a fence.</strong> A peer can start once fence step 3 has passed. Work on the fenced replica that has not stopped by then overlaps it:</p>
-<ul>
-<li>a unit with an effect outside the cluster: one call already past its ownership check</li>
-<li>the workloads engine: it follows the backend cluster and not this fence, so it runs on until the cluster moves it to another replica</li>
-<li>a workflow run: the block it is running finishes, and it starts no other</li>
-<li>the workflow retention sweeps: the statement that is running; the pass is cancelled</li>
-<li>a flow: nothing, because a step that finishes after its turn or its flow ended is not written</li>
-</ul>
-<p>At a drain the mutex holders do not overlap, because each releases only after its effects stopped. A unit whose stop runs past <code>StopBudget</code> can overlap its successor by one call already past its check.</p>
-<h3 id="what-the-database-holds">What the database holds</h3>
-<p>The cluster library keeps owned work in its own schema, <code>reeve_cluster</code>. Read it for diagnosis and never write it, except for the documented delete of a member row above.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Table</th>
-<th>Content</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>reeve_cluster.owned</code></td>
-<td>One row per unit kind, keyed by the kind's name. <code>owner_replica</code> and <code>owner_epoch</code> (a number that changes each time a replica joins) name the holder and are null while the kind is free. <code>token</code> is the fencing token, drawn anew for every tenure.</td>
-</tr>
-<tr>
-<td><code>reeve_cluster.slot</code></td>
-<td>One row per held slot. A mutex is a slot with a limit of one. <code>key</code> is the slot's key (the lock of a workflow sweep is one). <code>holder_replica</code> and <code>holder_epoch</code> name the holder, and <code>expires_at</code> is its time to live, which each renewal pushes out. A slot counts only while <code>expires_at</code> is ahead and the holder's member row, with the same <code>holder_epoch</code>, is active or draining. A crashed holder's row stays until the next acquire of that key deletes it.</td>
-</tr>
-<tr>
-<td><code>reeve_cluster.member</code></td>
-<td>One row per replica: its epoch, state (<code>joining</code>, <code>active</code>, <code>draining</code>, <code>fenced</code>) and lease</td>
-</tr>
-<tr>
-<td><code>reeve_cluster.member_status</code></td>
-<td>Each replica's status sections, written once per renew interval</td>
-</tr>
-</tbody>
-</table></div>
-<p>The meter <code>Reeve.Cluster</code> reports <code>reeve_cluster_owned_takeover_duration_seconds</code>, <code>reeve_cluster_owned_release_overdue</code>, <code>reeve_cluster_slot_acquires_total</code>, <code>reeve_cluster_slot_renewals_total</code> and <code>reeve_cluster_slot_held</code> (see <a href="../observability/#instruments">observability</a>).</p>
 <h3 id="database-session-settings">Database session settings</h3>
-<p><strong><code>transaction_timeout</code> must be 0</strong> for the database role, the database and the session. Neither the Compose stack nor the Helm chart sets it. The cluster library checks every physical connection it opens and refuses one with a non-zero value (<code>TransactionTimeoutNotZero</code>). The start then fails before it migrates, with exit code 75. A fenced write on Reeve's own connection checks the same.</p>
-<p><strong><code>statement_timeout</code> must be 0</strong> for the same role, database and session, and for the application role too. The library refuses a non-zero value on its own connections with <code>StatementTimeoutNotZero</code>, and the application's fenced, claim and slot transactions refuse at begin.</p>
-<p>Clear both with <code>ALTER ROLE … RESET</code> and <code>ALTER DATABASE … RESET</code>, and do not set them in the connection string. A server-level value (<code>postgresql.conf</code> or <code>ALTER SYSTEM</code>) is not cleared by either. The check reads the session's effective value, so reset it at the server too. Fenced transactions need PostgreSQL 18 or later.</p>
+<p>Keep <strong><code>transaction_timeout</code></strong> and <strong><code>statement_timeout</code></strong> at 0, PostgreSQL's default, for the database role, the database and the session. Neither the Compose stack nor the Helm chart sets them, and Reeve does not check them. A timeout cuts a long migration or the upload of a large object.</p>
 <p>Leave <code>idle_in_transaction_session_timeout</code> unset for the Reeve role, or above your longest upload. A storage call keeps its transaction open for the whole transfer, and the timeout would fail it after the object landed.</p>
 <h2 id="how-configuration-reaches-every-replica">How configuration reaches every replica</h2>
 <p>Configuration is written to PostgreSQL. After the commit the writing replica reloads the changed group from the database and tells the others over the bus, and each of them reloads it too. This covers users, roles and access overrides, plugin installations, instances and grants, devices and their sources, helpers, automations and triggers, workflows, utility meters, the egress allowlist, OIDC, media-plane, workload and Matter bridge settings.</p>
@@ -631,9 +529,8 @@ its commits are conditioned on its stored row.</p>
 <p>A write does not wait for the other replicas, so one of them can answer from its earlier state until it has reloaded. That takes moments. A replica that missed the message is told so as soon as it can be reached and reads the whole configuration again. Every replica also does that when another one joins or leaves.</p>
 <p>Two changes are announced by nobody: one made directly in the database, past Reeve, and the loss of committed writes in a database failover. Restart the replicas after either.</p>
 <p>A replica that cannot load a group keeps the last state it has, tries again every 5 seconds and raises the alert <code>configuration.not_loaded</code> with the name of the group after two failures (<a href="../../reference/alerts/">alerts</a>). A replica that has never loaded a group starts all the same, and answers 503 to requests that need it until the first load succeeds. A replica that is cut off from the database keeps the last rights and settings it loaded for as long as the cut lasts. Its readiness check fails, so route only to ready replicas.</p>
-<p>A replica fences itself on its own facts: its lease could not be renewed, a fatal fault occurred in the cluster library, or the database moved to a new timeline after a failover. It never fences because a peer is ahead of it. <code>reeve_cluster_fences_total</code> counts fences by trigger. <a href="#what-a-fenced-replica-does">What a fenced replica does</a> is below.</p>
 <h3 id="timings">Timings</h3>
-<p>The values are the same on every replica and sized for a Raspberry Pi 4. The chart renders them from its <code>cluster</code> block, and the code carries the same defaults for the <code>Cluster:*</code> options. The chart and the Compose files set the shutdown timeout and the grace period; a deployment of your own sets the grace period itself. Give every replica the same values.</p>
+<p>The chart and the Compose files set the shutdown timeout and the grace period; a deployment of your own sets the grace period itself. Give every replica the same values.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -644,29 +541,14 @@ its commits are conditioned on its stored row.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>Cluster:LeaseTtl</code></td>
-<td>30 s</td>
-<td>How long a crashed replica counts as running and keeps its owned work</td>
-</tr>
-<tr>
-<td><code>Cluster:ProxyReadTimeout</code></td>
-<td>120 s</td>
-<td>The shortest read timeout of any proxy in front of a replica</td>
-</tr>
-<tr>
-<td><code>Cluster:ActionTimeBudget</code></td>
-<td>55 s</td>
-<td>The time a request may take to act</td>
-</tr>
-<tr>
 <td><code>Hosting:ShutdownTimeoutSeconds</code>, grace period</td>
 <td>45 s, 60 s (chart, a 5 s preStop sleep included); 45 s, 55 s (Compose)</td>
 <td>The whole stop, and when the orchestrator kills what is left</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>One shutdown budget.</strong> The library drains first. Every hosted service shares the one timeout, and the orchestrator's kill deadline (the pod's <code>terminationGracePeriodSeconds</code>, Compose's <code>stop_grace_period</code>) must be longer. A request that is still running when the budget is spent is cut off.</p>
-<p>With a synchronous PostgreSQL standby a commit waits for the standby before the save is answered. With an asynchronous one it does not, and every replica logs a warning (readiness is not affected). See <a href="../deployment/#postgresql-with-a-standby-cloudnativepg">PostgreSQL with a standby</a>. The proxy rules (skip a replica that accepts no connection, resend only a <code>503</code>, read for at least <code>ProxyReadTimeout</code>) are in <a href="../deployment/#ingress">deployment</a>. A release with a migration upgrades by a <a href="../upgrading/#the-full-stop">full stop</a>. A release without one may replace the replicas <a href="../upgrading/#upgrading-one-replica-at-a-time">one at a time</a>.</p>
+<p><strong>One shutdown budget.</strong> Every hosted service shares the one timeout, and the orchestrator's kill deadline (the pod's <code>terminationGracePeriodSeconds</code>, Compose's <code>stop_grace_period</code>) must be longer. A request that is still running when the budget is spent is cut off.</p>
+<p>With a synchronous PostgreSQL standby a commit waits for the standby before the save is answered. With an asynchronous one it does not. See <a href="../deployment/#postgresql-with-a-standby-cloudnativepg">PostgreSQL with a standby</a>. The proxy rules (skip a replica that accepts no connection, resend only a <code>503</code>, read for at least 120 s) are in <a href="../deployment/#ingress">deployment</a>. A release with a migration upgrades by a <a href="../upgrading/#the-full-stop">full stop</a>. A release without one may replace the replicas <a href="../upgrading/#upgrading-one-replica-at-a-time">one at a time</a>.</p>
 <h2 id="what-changes-when-you-scale-out">What changes when you scale out</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -694,7 +576,7 @@ its commits are conditioned on its stored row.</p>
 </tr>
 <tr>
 <td>Plugin workflow blocks per replica</td>
-<td>Each replica swaps or retires a native plugin's blocks itself and logs what it did. An uninstall answers with the outcome of the replica that served it. <em>Runs that use this plugin</em> opens the executions list filtered to the plugin's live runs, where each can be cancelled. Once none is left, a replica that kept the blocks still needs its restart to drop them.</td>
+<td>Each replica swaps or retires a plugin's blocks itself and logs what it did. An uninstall answers with the outcome of the replica that served it. <em>Runs that use this plugin</em> opens the executions list filtered to the plugin's live runs, where each can be cancelled. Once none is left, a replica that kept the blocks still needs its restart to drop them.</td>
 </tr>
 <tr>
 <td>A replica that missed an uninstall</td>
@@ -738,7 +620,7 @@ its commits are conditioned on its stored row.</p>
 </tr>
 <tr>
 <td>Restart of a replica</td>
-<td><code>POST /api/system/replicas/{id}/restart</code> with <code>{&quot;confirm&quot;: true}</code> stops exactly the replica it names and answers 202 once that replica has taken it. A fenced replica is reached too. Every restart names its replica: read the ids from <code>GET /api/system/status</code>. An id no active replica has is a 404 <code>REPLICA_NOT_RUNNING</code>. A replica that does not answer within 5 s is a 503 <code>REPLICA_NO_ANSWER</code>, and may be stopping all the same, so read the status before you try again. The container runtime starts the replica again.</td>
+<td><code>POST /api/system/replicas/{id}/restart</code> with <code>{&quot;confirm&quot;: true}</code> stops exactly the replica it names and answers 202 once that replica has taken it. Every restart names its replica: read the ids from <code>GET /api/system/status</code>. An id no active replica has is a 404 <code>REPLICA_NOT_RUNNING</code>. A replica that does not answer within 5 s is a 503 <code>REPLICA_NO_ANSWER</code>, and may be stopping all the same, so read the status before you try again. The container runtime starts the replica again.</td>
 </tr>
 <tr>
 <td>The workflow debugger</td>
@@ -873,12 +755,7 @@ handler only once the backend has applied the device.</li>
 <p>A second, read-only database context binds to the optional <code>ReplicaDatabase</code> connection. It is injected only into services classified replica-safe: analytics, device and location history and utility aggregation. Everything else stays on the primary, lists of configuration included.</p>
 <p>Read-only is not replica-safe. Token revocation, one-time-code replay protection and session role sync are read-only, and a stale answer to any of them is a security defect. Authentication, authorization, security and rate-limiting reads therefore never leave the primary. Neither does any read-after-create target (get-by-id, detail views, personal dashboards), which is why no read-your-writes stickiness is needed. The <code>postgresql-replica</code> health check asserts that the endpoint is a standby (<code>pg_is_in_recovery()</code>), so a connection string pointing at the primary is reported rather than accepted. Unset the connection and every read falls back to the primary.</p>
 <h2 id="readiness-and-degradation">Readiness and degradation</h2>
-<p><code>/health/live</code> answers while the process runs. <code>/health/ready</code> says that this replica has started and is not stopping. A fenced replica stays ready. PostgreSQL and the read replica are degraded-tagged. They appear in <code>/health/details</code> for alerting and never pull a pod out of rotation. Every replica shares them, so taking the pods out of the load balancer during an outage would only replace a clear error with no answer at all. PostgreSQL is required, but that is enforced at start-up, not by the readiness probe. See <a href="../observability/#health-checks">observability</a>.</p>
-<p><code>GET /api/admin/cluster/status</code> (needs <code>home.manage</code>) answers every member's row, sections and fence history as JSON, on a fenced replica too.</p>
-<h3 id="what-a-fenced-replica-does">What a fenced replica does</h3>
-<p>A fenced replica stays in the load balancer. It keeps its open connections, answers requests and hub calls, and its saves commit when the database answers.</p>
-<p>It stops its unit kinds at fence step 0, and its mutexes read lost from that step. It starts no workflow run, and a running one starts no further step on this replica: it moves to another. An automation fired by an event that only the fenced replica takes therefore does not run. An event a peer takes runs there. The replica takes its share back once the cluster library reports it <code>Serving</code> after that fence (the unit kinds at the library's next placement pass). The log reads <code>This replica is fenced: it stops its cluster work…</code> at the fence and <code>This replica serves again after fence N…</code> at readmission.</p>
-<p>Everything else goes on. The replica keeps its connections to the plugin pools, so commands, notifications, alert deliveries, peer calls and discovery scans reach the plugins. It evaluates helpers, claims device-model jobs and passes what the pools report on. While the database does not answer, whatever needs it fails, as on any replica.</p>
+<p><code>/health/live</code> answers while the process runs. <code>/health/ready</code> says that this replica has started and is not stopping. PostgreSQL and the read replica are degraded-tagged. They appear in <code>/health/details</code> for alerting and never pull a pod out of rotation. Every replica shares them, so taking the pods out of the load balancer during an outage would only replace a clear error with no answer at all. PostgreSQL is required, but that is enforced at start-up, not by the readiness probe. See <a href="../observability/#health-checks">observability</a>.</p>
 <h3 id="object-storage-backend-switch">Object-storage backend switch</h3>
 <p>An object-storage backend switch holds on any number of replicas. Every replica keeps the active backend and the open switch in memory, reads both from the database before its first storage call, and reads them again when a peer announces a change, when a replica joins or leaves, and when it learns that it missed a message. Before anything is copied, every active replica is asked to read that state again and, for a filesystem target, to read a file the running replica just wrote there. A replica that cannot, or does not answer within 10 seconds, fails the switch, and the error names it. Purge the old backend a minute after the admin page shows the migration done, when no replica reads it any more. Do not switch backends while replicas of two releases run. The provider list is configuration that every replica keeps in memory: adding, editing or removing a provider reaches every replica within a moment of the save, and after a lost message as soon as the replica can be reached.</p>
 <ul>
@@ -906,10 +783,6 @@ handler only once the backend has applied the device.</li>
 <td>4</td>
 </tr>
 <tr>
-<td>Cluster library</td>
-<td>four pools capped at <code>Database__Pool__MaxSize</code>, a renewal pool of 8, a read-index pool of 16, and a few unpooled connections</td>
-</tr>
-<tr>
 <td>Cluster store</td>
 <td>two pools, one for the backend replicas and one for the plugin pools, capped at 10 each when the store is in the application's database; a <code>ConnectionStrings__ClusterStore</code> you write keeps its own <code>Maximum Pool Size</code> (100 unless it names one)</td>
 </tr>
@@ -918,6 +791,7 @@ handler only once the backend has applied the device.</li>
 <p>Real use is a handful of connections, but a burst can reach the caps.</p>
 <h2 id="the-mqtt-broker-is-the-operators">The MQTT broker is the operator's</h2>
 <p>Reeve ships no broker, and scaling the backend scales none. Every replica's MQTT integrations connect to the broker named in the plugin instance's settings, so a highly available MQTT setup is a clustered broker of your own.</p>
+<p>Reeve's Home Assistant discovery plugin uses <code>homeassistant/status</code>, a topic Reeve stands in for. A real Home Assistant on the same broker writes its own <code>offline</code> Will there with the same payload, so the plugin answers it with <code>online</code> and every device that listens to the topic republishes its discovery each time. Do not share that topic between Reeve and a real Home Assistant.</p>
 <h2 id="plugin-pools">Plugin pools</h2>
 <p>A <a href="../plugin-pools/">plugin pool</a> is a cluster of its own, and every backend replica is a client of it, so no replica hosts
 a pool and the load balancer's choice of replica does not matter to it. A multi-replica host accepts every part of a pool's

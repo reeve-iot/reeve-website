@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -172,7 +171,8 @@ change must keep are in <a href="../../architecture/constraints/">constraints</a
 <a href="../backend-projects/">backend projects</a>.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <p>The .NET 11 SDK, Node.js 26 and Docker with Compose. The Android head also needs the <code>maui-android</code> workload and
-JDK 21. Everything restores from nuget.org and npmjs.com, so no package feed or token is needed.</p>
+JDK 21. The tests of the plugin host need a C compiler and the static C library on Linux, and the
+<a href="../backend-projects/#tests-of-native-plugins">tests of native plugins</a> a few tools more. Everything restores from nuget.org and npmjs.com, so no package feed or token is needed.</p>
 <p>Every project targets <code>net11.0</code> only (the properties in the root <code>Directory.Build.props</code>) and compiles with runtime
 async. The plugin SDK packages come from <a href="https://github.com/reeve-iot/reeve-sdk">the SDK repository</a> at the one
 version in <code>ReeveSdkVersion</code>.</p>
@@ -200,6 +200,14 @@ version in <code>ReeveSdkVersion</code>.</p>
 <tr>
 <td><code>backend/src/Reeve.Api</code></td>
 <td>Controllers, SignalR hubs, composition root</td>
+</tr>
+<tr>
+<td><code>backend/src/Reeve.PluginHost</code>, <code>.Runtime</code>, <code>.Native</code></td>
+<td>The pool process, the code that runs a plugin, and the library a native plugin links</td>
+</tr>
+<tr>
+<td><code>backend/native/launch</code></td>
+<td>The launcher that starts a native plugin, in C</td>
 </tr>
 <tr>
 <td><code>backend/src/Reeve.Api.Contracts</code></td>
@@ -248,7 +256,7 @@ echo &quot;COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml:docker-compo
 ./scripts/setup.sh              # the secret files and the Docker socket's group
 docker compose up -d --build    # TimescaleDB, backend, frontend
 </code></pre>
-<p>The stack runs no plugin pool, so no native plugin runs yet. A pool is a Reeve application that the workload provider
+<p>The stack runs no plugin pool, so no plugin runs yet. A pool is a Reeve application that the workload provider
 runs (<a href="../../operations/plugin-pools/">plugin pools</a>), and it should run the backend's own build, so a development stack
 deploys a pool built from the same checkout:</p>
 <ol>
@@ -268,7 +276,7 @@ of the backend's environment, or with <code>Workloads__ProductImages__Components
 (<a href="../../operations/workloads-configuration/">workloads configuration</a>).</p>
 </li>
 <li>
-<p>In Extensions &gt; Plugins &gt; Pools deploy a pool, make it the default and assign the native types the backend's start
+<p>In Extensions &gt; Plugins &gt; Pools deploy a pool, make it the default and assign the plugin types the backend's start
 lists.</p>
 </li>
 </ol>
@@ -302,7 +310,7 @@ Plugins__Pools__EgressProxy__AdvertisedHost=&lt;bridge address&gt; \
 built from the same checkout. The web app and <code>reeve-plugindev watch</code> keep using <code>http://localhost:5299</code>.</p>
 </li>
 </ul>
-<p>The simplest road to native plugins remains the Compose stack above with the backend in its container.</p>
+<p>The simplest road to plugins remains the Compose stack above with the backend in its container.</p>
 <p><a href="../../operations/deployment/">Deployment</a> and <a href="../../operations/configuration/">configuration</a> describe every setting.</p>
 <p>Reeve runs no MQTT broker, so an MQTT plugin needs one you start yourself; it connects with its own client to the
 address you enter, <code>localhost</code> included. A plugin's HTTP target or the core's own clients are different: an identity provider, registry mirror or webhook target on <code>localhost</code> needs its address listed.
