@@ -751,9 +751,11 @@ time limit is two minutes when none is given.</li>
 moment while a replica is dying, may run twice. An effect that must not happen twice claims it with a conditional
 <code>UPDATE</code> first.</li>
 <li><strong>It throws on failure.</strong> It does not catch an error to log it. A step that works through a list finishes the other
-items first and then throws one error that names the ones that failed.</li>
+items first and then throws one error that names the ones that failed. A failed device-model job is the exception: it
+is stored in its own row and does not fail the step.</li>
 <li><strong>It passes <code>stop</code> on.</strong> The token fires at the time limit and when the replica stops.</li>
-<li><strong>It limits one run.</strong> A long backlog is worked off in parts with <code>MoreToDo</code>.</li>
+<li><strong>It limits one run.</strong> A long backlog is worked off in parts with <code>MoreToDo</code>. <code>device-model-jobs</code> and
+<code>device-redescribe</code> are the exception: a person waits for their jobs, so a run ends only when no job is due.</li>
 <li><strong>It keeps nothing on its own.</strong> Its instance ends with the run. What has to survive goes into the database. What may
 be lost with the replica can stay in a singleton, as the retry times of <code>catalogue</code> do.</li>
 </ul>
@@ -763,8 +765,8 @@ be lost with the replica can stay in a singleton, as the retry times of <code>ca
 <li>After the grain has started, the first runs of all steps are spread over one minute.</li>
 <li>&quot;Run now&quot; is a call to <code>IMaintenanceGrain</code>. <code>RunNowAsync(name)</code> waits for the run and answers <code>Completed</code>, <code>Failed</code> with
 the error, or <code>UnknownStep</code>. <code>StartNowAsync(name)</code> does not wait. A call that comes while the step runs waits for that
-run and then for one more, which all such calls share. The network scan, the refresh of secrets and the storage switch
-are started this way.</li>
+run and then for one more, which all such calls share. The network scan, the refresh of secrets, the storage switch and
+the two device-model steps are started this way.</li>
 <li>A step that has failed for one hour without a success raises the alert <code>background.step_failing</code>. The next success
 clears it.</li>
 <li><code>GET /api/system/background-work</code> (<code>home.manage</code>) answers the last success, the last error, since when the step fails
@@ -989,11 +991,12 @@ or repair step answers a retry, and a start answers the pool's absence.</p>
 <p>A run is driven by its <a href="#the-workflow-run-grain">run grain</a>, on the silo that holds the grain, whichever replica asked for
 the start. Which pools its blocks are in does not choose that silo. The run opens a scope grain of each pool it needs and
 calls it from there (<a href="../plugins/#a-block-reaches-its-pool-from-the-replica-that-runs-the-workflow">the block</a>).</p>
-<h3 id="redescribe-runs-on-the-replica-that-has-the-job">Redescribe runs on the replica that has the job</h3>
-<p>The replica that claims a manual redescribe job runs it: it asks the plugin instance in its pool and applies the answer
-through the instance's event sink, which every replica can build. No other replica is asked. The job stays durable in the
-device-model job store. Its lease is at least <code>DeviceModel:RedescribeCallTimeout</code> (120 s) and is renewed while the job
-runs.</p>
+<h3 id="redescribe-is-a-background-step">Redescribe is a background step</h3>
+<p>A manual redescribe is a durable job in the device-model job store. The <a href="#background-work">step</a> <code>device-redescribe</code> runs
+it: it asks the plugin instance in its pool and applies the answer through the instance's event sink, which every replica
+can build. No other replica is asked. The step runs every 30 s, and a new job starts it at once. The other model jobs run
+in <code>device-model-jobs</code>, so a plugin that answers slowly does not hold them up
+(<a href="../device-model/#model-jobs-and-retention">model jobs</a>).</p>
 <h3 id="logs-and-restart-ask-one-named-replica">Logs and restart ask one named replica</h3>
 <p><code>GET /api/system/replicas/{id}/logs</code> and <code>POST /api/system/replicas/{id}/restart</code> ask the replica the path names, this one
 included, through <code>IReplicaRequests</code> and wait at most 5 s. Without session affinity the replica serving a request is

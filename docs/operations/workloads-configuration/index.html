@@ -351,7 +351,12 @@ change and every return of a live credential fails.</p>
 <tr>
 <td><code>Workloads:GatewayEndpoint:BackendPort</code></td>
 <td><code>8080</code></td>
-<td>Docker only: <code>ws://&lt;BackendServiceName&gt;:&lt;port&gt;</code></td>
+<td>Docker only: <code>ws://&lt;BackendServiceName&gt;:&lt;port&gt;</code>, the address of a workload on the Docker network</td>
+</tr>
+<tr>
+<td><code>Workloads:GatewayEndpoint:BackendPublishedPort</code></td>
+<td>unset</td>
+<td>Docker only: the port the backend is published on, on the machine's loopback. A workload on the host network dials <code>ws://127.0.0.1:&lt;port&gt;</code>. The overlay <code>docker-compose.docker-workloads.yml</code> sets it to <code>BACKEND_PORT</code>. Unset, such a workload gets the same address as the others</td>
 </tr>
 <tr>
 <td><code>Workloads:GatewayEndpoint:BackendServicePort</code></td>
@@ -459,6 +464,8 @@ and <code>externalGatewayUrl</code> on the Manual one. Set them with the entry o
 <li>The provider form's connection test reports it in its result.</li>
 <li>Rendering a Manual workload's artifacts answers <code>400</code>.</li>
 </ul>
+<p>A Docker gateway URL applies to every Docker workload, those on the host network included. Leave it blank and each gets
+the address that works on its network (<a href="#the-gateway-endpoint">the gateway endpoint</a>).</p>
 <p>The Kubernetes entry is used as written. See <a href="../../architecture/workloads/">workloads</a>.</p>
 <h2 id="managed-workload-settings">Managed workload settings</h2>
 <p>The deployment can declare the provider entries and the selection in two separate sections. Reeve writes them into the

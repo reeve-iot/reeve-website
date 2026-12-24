@@ -736,9 +736,18 @@ idempotently, against whichever device then owns the source. A deferred collapse
 </ul>
 <h3 id="model-jobs-and-retention">Model jobs and retention</h3>
 <ul>
-<li>Model jobs (redescribe, collapse, revalidation) are claimed through a lease decided on the database clock. Every
-replica runs a worker. A job kind written by a newer build stays queued for that build.
-<code>DeviceModel:RedescribeCallTimeout</code> may not exceed <code>DeviceModel:LeaseDuration</code>.</li>
+<li>Model jobs are durable rows in <code>core.device_model_jobs</code>. Two <a href="../cluster/#background-work">maintenance steps</a> run them,
+one job at a time each: <code>device-model-jobs</code> takes revalidations, settle scans and collapses, <code>device-redescribe</code> takes
+redescribes. A step runs every 30 seconds and at once when a job is queued, and ends when no job is due.</li>
+<li>A job is <code>running</code> while its handler works. A job that a stopped replica left <code>running</code> is taken again by the next run,
+so every handler can be repeated. While replicas of an older build run, a job one of them holds is left alone until
+its lease ends.</li>
+<li>Every claim counts up <code>attempts</code>, and a run ends or reschedules its job only while the row still holds the number of
+its own claim. Only a redescribe that was applied ends its job without that check, in the transaction that stores the
+descriptor.</li>
+<li>A failed job is queued again after 10 seconds, and each further failure doubles the delay, up to an hour. A failed
+redescribe ends as failed; it is tried again only while the pool of its plugin is not connected.</li>
+<li>A job kind written by a newer build stays queued for that build.</li>
 <li>A job that applied a model event reads pending until its paired revalidation is done. A source whose device link was
 cleared has nothing to re-describe against.</li>
 <li>Model events and terminal model jobs are kept for <code>DeviceModel:EventRetention</code>, thirty days by default (1 to 3650 days),
