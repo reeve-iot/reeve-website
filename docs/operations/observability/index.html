@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -180,11 +179,11 @@ production stack, because operators already run those. Dashboards and alert rule
 <tbody>
 <tr>
 <td><code>deploy/observability/grafana/dashboards/*.json</code></td>
-<td>Dashboards for Grafana 10.0 or later, including <code>reeve-cluster.json</code> (which replicas run, ownership and mutexes, the replica bus). They expect a Prometheus data source and tell replicas apart by the scrape target's <code>instance</code> label</td>
+<td>Dashboards for Grafana 10.0 or later, including <code>reeve-cluster.json</code> (the replicas, their grains and the replica bus). They expect a Prometheus data source and tell replicas apart by the scrape target's <code>instance</code> label</td>
 </tr>
 <tr>
 <td><code>deploy/observability/prometheus/alerts.yml</code></td>
-<td>Alert rules: group <code>reeve</code> for every installation, group <code>reeve-cluster</code> for the cluster library's series (several of its rules need more than one replica to fire). Check them with <code>promtool check rules deploy/observability/prometheus/alerts.yml</code></td>
+<td>Alert rules: group <code>reeve</code> for every installation, group <code>reeve-cluster</code> for the replica bus and the trigger runs (the bus rule needs more than one replica to fire). Check them with <code>promtool check rules deploy/observability/prometheus/alerts.yml</code></td>
 </tr>
 </tbody>
 </table></div>
@@ -268,7 +267,7 @@ Core, HttpClient, EF Core, Npgsql or workflow activity sources.</li>
 <tr>
 <td><code>GET /health/ready</code></td>
 <td><code>200</code> when every <code>ready</code>-tagged check passes, else <code>503</code></td>
-<td>Readiness: this replica has started and is not stopping. A fenced replica (one that has lost contact with the others or the database and stops taking work until it is back) stays ready, and a PostgreSQL outage does not change readiness either</td>
+<td>Readiness: this replica has started and is not stopping. A PostgreSQL outage does not change it</td>
 </tr>
 <tr>
 <td><code>GET /health/details</code></td>
@@ -393,12 +392,8 @@ with a <code>home.manage</code> credential. Degraded checks never pull a pod out
 </tbody>
 </table></div>
 <h3 id="the-reeve-cluster-group">The <code>reeve-cluster</code> group</h3>
-<p>The <code>reeve_cluster_*</code> series exist on every installation, a single replica included; rules about peers, fencing a replica beside others or the replica bus have nothing to report on one node. The timings are
-the cluster defaults: <code>LeaseTtl</code> 30 s, <code>ReleaseGrace</code> 12 s, and a
-stop of up to 45 s, the shutdown timeout. A
-rolling deploy drains and fences one pod at a time and moves every owned kind once, so each rule either excludes a
-draining pod, waits out the drain with <code>for:</code>, or is silenced for an hour by a replica that started or restarted (a new
-<code>instance</code> label or a counter reset). Replicas are told apart by <code>instance</code>.</p>
+<p>Replicas are told apart by <code>instance</code>. A rolling deploy replaces the replicas one at a time, so the bus rule is silenced for an
+hour by a replica that started or restarted (a new <code>instance</code> label or a counter reset).</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -408,46 +403,6 @@ draining pod, waits out the drain with <code>for:</code>, or is silenced for an 
 </tr>
 </thead>
 <tbody>
-<tr>
-<td><code>ClusterReplicaNotServing</code></td>
-<td>A replica is outside the serving phase for 2 minutes, a draining pod excepted</td>
-<td>Critical</td>
-</tr>
-<tr>
-<td><code>ClusterReplicaFenced</code></td>
-<td>Any fence not caused by a graceful stop (<code>fatal_fault</code>, <code>zero_row_renewal</code>, <code>timeline</code>, <code>unanswered_activation</code>)</td>
-<td>Critical</td>
-</tr>
-<tr>
-<td><code>ClusterReplicaFencedOutsideDeploy</code></td>
-<td>A <code>fence_start</code> fence, with the process still scraped 3 minutes later (a deploy's pod exits within its drain)</td>
-<td>Critical</td>
-</tr>
-<tr>
-<td><code>ClusterReplicaRejoined</code></td>
-<td>A rejoin of either decision</td>
-<td>Critical</td>
-</tr>
-<tr>
-<td><code>ClusterSlotRenewalLost</code></td>
-<td>A mutex renewal answers anything but <code>renewed</code></td>
-<td>Critical</td>
-</tr>
-<tr>
-<td><code>ClusterReleaseOverdue</code></td>
-<td>A release request is past <code>ReleaseGrace</code> for 2 minutes</td>
-<td>Warning</td>
-</tr>
-<tr>
-<td><code>ClusterTakeoverAtSteadyState</code></td>
-<td>Owned work changed owner and no replica started or stopped within the hour</td>
-<td>Warning</td>
-</tr>
-<tr>
-<td><code>ClusterLeaseRenewalSlow</code>, <code>ClusterLeaseRenewalUnanswered</code></td>
-<td>Renewal p99 above 1 s over 30 minutes, held for 10; any <code>unknown</code> or <code>not_mine</code> outcome</td>
-<td>Warning</td>
-</tr>
 <tr>
 <td><code>ClusterBusReceiveShortfall</code></td>
 <td>A replica receives under half of what the others publish, for 15 minutes, outside the hour after a restart</td>
@@ -460,8 +415,7 @@ draining pod, waits out the drain with <code>for:</code>, or is silenced for an 
 </tr>
 </tbody>
 </table></div>
-<p>A replica that is gone stops reporting rather than reporting a bad phase, so pair <code>ClusterReplicaNotServing</code> with an <code>up</code>
-alert on the backend target.</p>
+<p>A replica that is gone stops reporting, so add an <code>up</code> alert on the backend target of your own.</p>
 <h3 id="worth-watching-beyond-the-shipped-rules">Worth watching beyond the shipped rules</h3>
 <ul>
 <li>Any increase in <code>reeve_trigger_runs_dropped_total</code>: a trigger fired and its run never ran. With
@@ -565,10 +519,6 @@ SENTRY_HOST=https://errors.example.com sentry sourcemaps upload ./sourcemaps
 <tr>
 <td><code>Reeve.Infrastructure.Observability</code></td>
 <td>The secret-masking registry (<code>reeve_known_secret_*</code>)</td>
-</tr>
-<tr>
-<td><code>Reeve.Cluster</code></td>
-<td>The cluster library (which replicas run, who owns which work, fencing), exported by name. The <code>reeve_cluster_*</code> rows below list its instruments, names and tag values. Its histograms keep the library's second-sized bucket advice</td>
 </tr>
 <tr>
 <td><code>Microsoft.Orleans</code></td>
@@ -912,90 +862,8 @@ data, use <code>tools/sql-plan-compare</code>.</p>
 <td>counter</td>
 <td><code>source</code> (<code>raw | hourly</code>)</td>
 </tr>
-<tr>
-<td><code>reeve_cluster_replica_phase</code></td>
-<td>observable gauge</td>
-<td><code>phase</code> (<code>starting</code>, <code>loading</code>, <code>catching_up</code>, <code>activated</code>, <code>serving</code>, <code>fencing</code>, <code>fenced</code>, <code>draining</code>, <code>exited</code>): 1 for the current phase, 0 for the others</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_fences_total</code></td>
-<td>counter</td>
-<td><code>trigger</code> (<code>fence_start</code>, <code>fatal_fault</code>, <code>zero_row_renewal</code>, <code>timeline</code>, <code>unanswered_activation</code>). A database switchover or failover fences a serving replica once: with <code>timeline</code> when its renewal reaches the new primary before its fence start, otherwise with <code>fence_start</code> or <code>zero_row_renewal</code></td>
-</tr>
-<tr>
-<td><code>reeve_cluster_fence_step_overruns_total</code></td>
-<td>counter</td>
-<td><code>step</code> (<code>4</code>, <code>5</code>, <code>6</code>): fence steps not awaited past <code>StopBudget</code></td>
-</tr>
-<tr>
-<td><code>reeve_cluster_lease_renewal_duration_seconds</code></td>
-<td>histogram</td>
-<td><code>outcome</code> (<code>renewed</code>, <code>other_timeline</code>, <code>not_mine</code>, <code>unknown</code>): renewal round trips, the commit's wait for the standby included. <code>unknown</code> got no answer within <code>RenewTimeout</code> (3 s) or got an error</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_rejoins_total</code></td>
-<td>counter</td>
-<td><code>decision</code> (<code>rejoin</code>, <code>higher_epoch</code>)</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_rejoin_duration_seconds</code></td>
-<td>histogram</td>
-<td>Time out of service a rejoin ended; with the defaults it includes <code>RejoinBackoff</code> (60 s) when the replica had joined only a short time before</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_drain_duration_seconds</code></td>
-<td>histogram</td>
-<td><code>outcome</code> (<code>drained</code>, <code>unanswered</code>, <code>taken_over</code>). <code>unanswered</code>: the <code>draining</code> write got no answer, so writers wait for the lease to expire as after a crash</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_activation_refusals_total</code></td>
-<td>counter</td>
-<td><code>reason</code> (<code>activation.protocol-floor</code>, <code>activation.version-floor</code>): one per <code>RenewInterval</code> while refused</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_commit_duration_seconds</code></td>
-<td>histogram</td>
-<td><code>transaction</code> (<code>library</code>, <code>fenced</code>); <code>outcome</code> (<code>committed</code>, <code>unknown</code>, <code>failed</code>). With synchronous replication, the wait for the standby plus the primary's flush and one round trip</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_owned_takeover_duration_seconds</code></td>
-<td>histogram</td>
-<td><code>kind</code>: from the write that gave a unit to its new owner to the new owner starting it</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_owned_release_overdue</code></td>
-<td>up-down counter</td>
-<td><code>kind</code>: release requests past <code>ReleaseGrace</code>, reported by the placer's replica only</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_owned_running</code></td>
-<td>observable gauge</td>
-<td><code>kind</code>: tenures this replica runs; <code>sum by (kind)</code> across replicas is the number of owners (a handover can sum to 0 or 2 for one scrape)</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_slot_acquires_total</code></td>
-<td>counter</td>
-<td><code>store</code> (<code>postgresql</code>); <code>result</code> (<code>acquired</code>, <code>full</code>, <code>not_serving</code>, <code>unknown</code>)</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_slot_renewals_total</code></td>
-<td>counter</td>
-<td><code>store</code>; <code>result</code> (<code>renewed</code>, <code>ended</code>, <code>not_serving</code>, <code>unknown</code>)</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_slot_held</code></td>
-<td>observable gauge</td>
-<td><code>store</code>: slots this process holds</td>
-</tr>
-<tr>
-<td><code>reeve_cluster_retention_deleted_total</code></td>
-<td>counter</td>
-<td><code>record</code> (<code>claim</code>, <code>once</code>, <code>flight</code>, <code>budget</code>, <code>budget_id</code>, <code>counter</code>, <code>slot</code>)</td>
-</tr>
 </tbody>
 </table></div>
-<p><strong>Series without a use here.</strong> The cluster library also exports series about a change log, generations and skips. Reeve does
-not use those parts of the library, so the series stand still.</p>
 <h2 id="traces">Traces</h2>
 <p>Two activity sources are registered by the application itself, beside the auto-instrumented ASP.NET Core, HttpClient,
 EF Core and Npgsql spans.</p>
@@ -1005,8 +873,8 @@ EF Core and Npgsql spans.</p>
         └── (EF Core, HTTP, Npgsql spans from auto-instrumentation)
 </code></pre>
 <p>A run has no span of its own, and neither has a block.</p>
-<p>The pool process exports no traces and no metrics of its own runtime. The HTTP client spans and the runtime metrics
-describe the backend process, so a native plugin's HTTP calls, threads and allocations are in neither, and the pool's
+<p>The pool process exports no traces and no metrics of its own runtime, and neither does the process of a native plugin. The HTTP client spans and the runtime metrics
+describe the backend process, so a plugin's HTTP calls, threads and allocations are in neither, and the pool's
 memory is visible only as the container's. A plugin's own meters are collected (<a href="#plugin-meters">plugin meters</a>); an
 <code>Activity</code> a plugin starts goes nowhere.</p>
 <p>An inbound request span carries the HTTP semantic-convention attributes ASP.NET Core sets, each once. Its <code>url.query</code>
@@ -1014,7 +882,7 @@ keeps the parameter names and redacts every value.</p>
 <p><strong>Spans carry no secrets.</strong> Workflow input and output values, authentication tokens and signing keys, and broker
 passwords or connection strings are omitted. An outbound HTTP span made through the plugin or workflow egress pipeline
 carries no path text in <code>url.full</code>: the route template the plugin names, or a keyed fingerprint, stands in for it,
-because a plugin's path can carry a token. A native plugin's calls run in the pool process, which exports no span.
+because a plugin's path can carry a token. A plugin's calls run in the pool process, which exports no span.
 Anything added to a span is checked against that list.</p>
 <h2 id="logs">Logs</h2>
 <p>Logs go to standard output for the platform to collect. HttpClient request logs default to Warning; set
@@ -1030,16 +898,13 @@ duration. A plugin in any pool has no entries there: its calls are lines in the 
 &quot;(reported by the plugin process)&quot;. Bodies, headers and the query string are never captured, nor is the path's text, since plugins carry
 credentials there (a webhook token, a bridge key): the log shows the route template the plugin names for the request,
 or <code>/&lt;redacted:1a2b3c4d&gt;</code>, a fingerprint that is equal for equal paths within the process that wrote the line (the
-backend, or for a native plugin the pool process, whose key changes when it restarts) and shows nothing of the path.
-Workflow HTTP blocks and scripts keep the path in the run log, which only those who can view the workflow's runs
+backend, or for a plugin the pool process, whose key changes when it restarts) and shows nothing of the path.
+The HTTP Request block of a workflow keeps the path in the run log, which only those who can view the workflow's runs
 read.</li>
 </ul>
 <p>Permission denials are logged with the exact missing code; the client sees a generic message.</p>
 <p><strong>Levels worth knowing:</strong></p>
 <ul>
-<li>A cluster mutex lost without being asked logs <code>Mutex &lt;key&gt; is lost: &lt;reason&gt;</code> at Warning (a validity deadline that
-passed, a renewal the library refused, or a fence). A loss the holder asked for, or one caused by a graceful stop, is
-Debug.</li>
 <li>A <code>/health/ready</code> 503 whose only cause is that the replica starts or stops logs at Information. Any other unready answer
 logs at Error.</li>
 </ul>

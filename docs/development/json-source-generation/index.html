@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -169,7 +168,7 @@ GitHub
 <h1 id="json-source-generation">JSON source generation</h1>
 <p><code>System.Text.Json</code> can bind a type in two ways. Reflection inspects the type the first time it is serialized,
 at runtime. A source-generated <code>JsonSerializerContext</code> produces the same metadata at compile time. The seams
-below, where Reeve serializes a plugin's or an adapter's own type, accept generated metadata as a <code>JsonTypeInfo&lt;T&gt;</code>.</p>
+below, where Reeve serializes a .NET plugin's or an adapter's own type, accept generated metadata as a <code>JsonTypeInfo&lt;T&gt;</code>.</p>
 <p>What you get from it:</p>
 <ul>
 <li><strong>A missing type fails the build.</strong> <code>MyJson.Default.MyRecord</code> exists only if the context lists <code>MyRecord</code>.
@@ -177,7 +176,7 @@ With reflection, the same mistake shows up as an exception, or an empty object, 
 <li><strong>NativeAOT and trimming.</strong> An out-of-process adapter or workload written in .NET can publish with
 <code>PublishAot</code>. Reflection-bound serialization does not work there at all.</li>
 <li><strong>Cheaper first call and serialization.</strong> Generated metadata skips the reflection warm-up for each type.</li>
-<li><strong>Nothing to release when a native plugin unloads.</strong> Generated metadata lives in your assembly. Reflection
+<li><strong>Nothing to release when a plugin unloads.</strong> Generated metadata lives in your assembly. Reflection
 metadata is cached in the pool process and keeps your load context loaded until the pool clears it
 (<a href="../plugin-authoring/#serializing-your-own-types">serializing your own types</a>).</li>
 </ul>
@@ -224,7 +223,7 @@ The reflection overloads carry <code>[RequiresUnreferencedCode]</code> and <code
 <code>AdapterHealthMessage</code>) already go through <code>AdapterProtocolJsonContext</code>, so <code>CreateData(state)</code> needs nothing
 from you.</p>
 <h2 id="making-the-analyzer-enforce-it">Making the analyzer enforce it</h2>
-<p><strong>A native plugin</strong> always runs JIT-compiled inside a pool process. Turn on the analyzers only, so
+<p><strong>A plugin</strong> always runs JIT-compiled inside a pool process. Turn on the analyzers only, so
 every call to a reflection overload becomes a build error:</p>
 <pre><code class="language-xml">&lt;PropertyGroup&gt;
   &lt;EnableTrimAnalyzer&gt;true&lt;/EnableTrimAnalyzer&gt;

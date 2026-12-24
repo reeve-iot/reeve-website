@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FAQ · Reeve technical docs</title>
-<meta name="description" content="Known problems and recurring questions. Problems are listed by the symptom or the exact error, with the cause and the fix; questions have a short answer. The full symptom tables for a running installa">
+<title>Questions and fixes · Reeve technical docs</title>
+<meta name="description" content="Common questions, and what to do about a specific error. Look for the text you see on the screen or in the log. The full tables for a running installation are in Troubleshooting; option names and defa">
 <link rel="canonical" href="https://reeve-iot.dev/docs/faq/">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Known problems</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Questions and fixes</a>
 <a href="../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -166,28 +165,19 @@ GitHub
 <p class="docs-crumb">Technical docs</p>
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../">guide</a>.</p>
 <article class="doc">
-<h1 id="faq">FAQ</h1>
-<p>Known problems and recurring questions. Problems are listed by the symptom or the exact error, with the cause and
-the fix; questions have a short answer. The full symptom tables for a running installation are in
-<a href="../operations/troubleshooting/">Troubleshooting</a>; option names and defaults are in
-<a href="../operations/configuration/">Configuration</a>.</p>
+<h1 id="questions-and-fixes">Questions and fixes</h1>
+<p>Common questions, and what to do about a specific error. Look for the text you see on the screen or in the log. The full
+tables for a running installation are in <a href="../operations/troubleshooting/">Troubleshooting</a>; option names and defaults are
+in <a href="../operations/configuration/">Configuration</a>.</p>
 <h2 id="running-reeve">Running Reeve</h2>
-<h3 id="does-reeve-back-itself-up">Does Reeve back itself up?</h3>
-<p>No. PostgreSQL is the only persistent store and the backup surface; there is no in-app backup button and nothing
-warns you that a backup has not happened. Back the database up with your own tooling and test the restore, as in
-<a href="../operations/backup-and-restore/">Backup and restore</a>. An installation moves to new hardware the same way: restore
-the backup on the new host.</p>
-<h3 id="does-reeve-ship-prometheus-an-identity-provider-or-a-tls-terminator">Does Reeve ship Prometheus, an identity provider or a TLS terminator?</h3>
-<p>No. It exports metrics, traces and logs and delegates backup, identity and TLS to what you already run. See
-<a href="../operations/observability/">Observability</a> and <a href="../operations/deployment/">Deployment</a>.</p>
-<h3 id="why-does-readiness-stay-green-while-something-is-broken">Why does readiness stay green while something is broken?</h3>
-<p>Readiness says only that the replica has started and is not stopping. A fenced replica stays ready. PostgreSQL and everything else that all replicas share are deliberately left out of it. Alert on
-<code>/health/details</code> instead; it answers in full only to an administrator's session or token. See
+<h3 id="what-does-readiness-tell-me-and-what-should-i-alert-on">What does readiness tell me, and what should I alert on?</h3>
+<p>Readiness says only that the replica has started and is not stopping. PostgreSQL and everything else that all replicas share are left out of it. Alert on
+<code>/health/details</code>; it answers in full only to an administrator's session or token. See
 <a href="../operations/observability/">Observability</a>.</p>
 <h3 id="who-should-hold-workloadsapprove">Who should hold <code>workloads.approve</code>?</h3>
 <p>Only someone you would trust with root on the nodes. It approves privileged containers, device passthrough and host
-paths. In the same way, install a native plugin only from a publisher you would trust to run any program on the
-host: nothing sandboxes a native plugin, and network policy and an egress firewall are the only containment.</p>
+paths. In the same way, install a plugin only from a publisher you would trust to run any program on the
+host: nothing sandboxes a plugin, .NET or native, and network policy and an egress firewall are the only containment.</p>
 <h3 id="the-page-shows-a-network-error-right-after-a-restart-from-the-cluster-tab">The page shows a network error right after a restart from the Cluster tab</h3>
 <p>Cause: the restart succeeded. Stopping the host would close the socket that carries the <code>202</code> acknowledgement, so
 the host acknowledges first and stops a moment later; the page then loses its connection.</p>

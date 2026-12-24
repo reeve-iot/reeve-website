@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -646,7 +645,8 @@ same way you recover from total loss.</p>
 <p>Integrations are plugins. The pages <a href="../plugins/">Plugins</a>, <a href="../plugin-distribution/">Plugin distribution</a> and
 <a href="../integrations/">Integrations</a> hold the detail. This section lists what an operator can rely on.</p>
 <h3 id="one-manifest-one-pipeline">One manifest, one pipeline</h3>
-<p>A plugin is a .NET assembly in its own load context in a pool process. It has one manifest, one permission and consent
+<p>A plugin is a .NET assembly in its own load context in a pool process, or a Linux program in a process of its own beside
+it (a native plugin, in Rust, C or another compiled language). Both have one manifest, one permission and consent
 model and one install pipeline. What that guarantees is in <a href="../../architecture/security/plugin-trust/">plugin trust</a>.</p>
 <p>A plugin ships no frontend code. It declares a configuration schema and server-driven views, which the web
 application renders generically. Text supplied by a plugin author is shown quarantined and attributed. A plugin
@@ -720,17 +720,20 @@ default an incompatible plugin is refused. A warning mode, for an operator's own
 floor is above the provided SDK (<code>sdk_too_old</code>); a plugin of another SDK major, one with no floor and one signed with a
 retired algorithm are refused in both modes.
 Auto-update never takes a version the running host cannot satisfy. It takes the newest compatible version, or
-holds the subscription with the host as the reason. A native plugin instance loaded under the warning that then fails to start
+holds the subscription with the host as the reason. A plugin instance loaded under the warning that then fails to start
 is faulted as <code>sdk_too_old</code>. The host does not fall back to an earlier version.</p>
-<p>A native plugin whose entry assembly targets a newer .NET major than the host runs is refused. The install answers
+<p>A plugin whose entry assembly targets a newer .NET major than the host runs is refused. The install answers
 422 <code>target_framework_unsupported</code> and is audited as <code>plugin.install.failed</code>. An installed version this backend
-refuses is not offered, and a reload leaves the running copy running. <code>reeve-plugindev validate</code>
+refuses is not offered, and a reload leaves the running copy running. A native plugin lists one build per platform
+(<code>linux-x64</code>, <code>linux-arm64</code>) and is refused with <code>runtime_identifier_unsupported</code> where none fits. <code>reeve-plugindev validate</code>
 reports the same refusal. A release can list several <code>builds</code>, one per target framework. The host loads the
 highest framework it can run among the builds whose SDK floor it meets. Under <code>Plugins:RequireSignature</code> the
 selected build of an installed type that has no signing information is refused.</p>
 <h3 id="updates-and-lifecycle">Updates and lifecycle</h3>
 <ul>
-<li>The entry assembly is resolved from the manifest, and the factory's declared type must match it.</li>
+<li>The entry file is resolved from the manifest, and the plugin type its code declares must match it.</li>
+<li>A native plugin that crashes ends its own process only. Its instances show the reason and start again with a growing
+delay; the pool and the other plugins go on.</li>
 <li>A changed file never reloads an instance; that is an operator's action. A reload runs in the instance's pool, stops the running copy and starts the
 installed build; a build that is refused leaves the instance faulted with the reason.</li>
 <li>Auto-update subscriptions follow the latest patch or minor version. A candidate with an identity or privilege
@@ -747,7 +750,7 @@ not provide the SDK or the .NET version the build needs) or <em>Rejected</em> (a
 Neither is cured by a restart. An instance that cannot start at the new version shows it in its health. <a href="../../architecture/plugins/#an-install-reports-why-its-version-is-not-offered">The table of an
 install's outcome</a>
 holds the conditions.</li>
-<li>Workflow blocks and alert subscribers of a native plugin change without a restart when a replica registers the new
+<li>Workflow blocks and alert subscribers of a plugin change without a restart when a replica registers the new
 version. A block that is running finishes on the old code. A subscriber that cannot be built is tried again within
 60 seconds.</li>
 <li>An uninstall stops new starts of workflows that use the plugin's blocks at once. The blocks are removed without
@@ -952,8 +955,8 @@ exists. Any existing Docker network can be named, the platform's own included.</
 <p>Several backend replicas can run behind a load balancer with no session affinity. See
 <a href="../../architecture/cluster/">Multi-replica cluster</a>.</p>
 <ul>
-<li>PostgreSQL 18 or newer is required. PostgreSQL decides ownership, liveness and held slots, and
-holds the sessions. The replicas send each other hints over the backend cluster, and a lost hint is made up for by
+<li>PostgreSQL 18 or newer is required. PostgreSQL decides what must happen once, and
+holds the membership of the replicas and the sessions. The replicas send each other hints over the backend cluster, and a lost hint is made up for by
 reading the database again.</li>
 <li>Every process needs a unique <code>REPLICA_ID</code> or <code>Workflow:Engine:ReplicaId</code>, a single replica
 included. Startup is refused when neither is set.</li>
@@ -1390,11 +1393,10 @@ itself. Signing out ends every session on the phone.</li>
 <p>Every table that grows daily has a retention policy or a scheduled bulk delete. Audit retention is <code>Audit:RetentionDays</code> (default 365, range 1 to 3650). The audit log holds real changes and failures, not read activity or run history, and its page filters by event type, scope and actor.</p>
 <p>Migrations apply at boot behind a boot lock, followed by reference seeds and the bootstrap administrator.</p>
 <h3 id="a-replica-that-is-not-serving">A replica that is not serving</h3>
-<p>A replica that is starting or stopping fails <code>/health/ready</code>, so a load balancer that follows readiness sends it no requests. A fenced one (it has lost contact with the others or the database and stops taking work until it is back) stays ready, keeps its open connections and answers requests.</p>
-<p>A fenced replica runs no unit kind and starts no automation run, so an automation fired by an event that only this replica receives does not run. Plugins, helpers and device-model jobs go on. The replica resumes once the cluster reports it serving again.</p>
+<p>A replica that is starting or stopping fails <code>/health/ready</code>, so a load balancer that follows readiness sends it no requests.</p>
 <p>See <a href="../../operations/running-multiple-replicas/">running multiple replicas</a>.</p>
 <h3 id="health-and-observability">Health and observability</h3>
-<p>A liveness probe answers while the process runs. Readiness gates on the primary database and the cluster library's check. A details endpoint exposes degraded-tagged checks without pulling a pod from rotation.</p>
+<p>A liveness probe answers while the process runs. Readiness says that the replica has started and is not stopping. A details endpoint exposes degraded-tagged checks without pulling a pod from rotation.</p>
 <p>Observability is exported, never bundled: a Prometheus scrape endpoint (optionally bearer-protected) and OTLP trace push to the operator's collector. Prometheus scraping and OTLP metrics are off unless enabled, and tracing is registered only when a collector endpoint is set. Dashboards and alert rules ship as importable files. Spans carry no workflow values, tokens or connection strings. The backend and the browser app can each report errors to a Sentry-protocol service, each with its own project DSN, both off by default. See <a href="../../operations/observability/">observability</a>.</p>
 <h3 id="trusted-certificate-authorities">Trusted certificate authorities</h3>
 <p>The operator can add CA certificates as a PEM bundle in <code>Tls__TrustedCaCertificates</code> (chart
@@ -1412,15 +1414,17 @@ trust</a>.</p>
 <h3 id="resilience">Resilience</h3>
 <p>A backend that cannot start writes the reason as the last line of its log and exits, so its restart policy tries again. It counts no failures and has no reduced mode. A backend started while the database is still coming up waits for it for a bounded time.</p>
 <p>The operator status API summarises the permission-filtered cluster, plugin, workload, gateway, security, certificate and build views. A replica that does not answer is named, and the boxes show what the others report. Key-ring metadata is available to <code>secrets.bind</code> holders through the status API.</p>
-<h2 id="deliberately-not-in-the-product">Deliberately not in the product</h2>
+<h2 id="what-reeve-leaves-to-other-tools">What Reeve leaves to other tools</h2>
 <ul>
-<li>Cloud voice fulfilment. There is no Google Home or Alexa cloud integration. The local Matter bridge reaches those ecosystems instead.</li>
-<li>An in-application backup action. Use Postgres-native tooling.</li>
-<li>Video storage. Recording and retention belong to the recorder.</li>
-<li>A sandbox for the C# scripting block. Access control is the control.</li>
-<li>Plugin quality tiers or a certification programme. A manifest declaring a quality level is rejected. The only trust signal is a signature the operator's own key list verifies.</li>
-<li>iOS. The mobile companion is Android only.</li>
+<li><strong>Voice assistants.</strong> The local Matter bridge connects Reeve to Apple Home, Google Home and Alexa on your network.</li>
+<li><strong>Backup.</strong> PostgreSQL tools and the scripts in <code>deploy/scripts</code>. See <a href="../../operations/backup-and-restore/">backup and
+restore</a>.</li>
+<li><strong>Video recording.</strong> A recorder such as Frigate keeps the video. Reeve shows the live picture and reacts to detections.</li>
+<li><strong>Trust in plugins.</strong> A signature that your own list of keys verifies. A manifest that declares a quality level is
+rejected.</li>
 </ul>
+<p>The C# scripting block runs without a sandbox, so its permission belongs to administrators only. The mobile companion is
+for Android; other phones use the web application.</p>
 <h2 id="device-model-findings">Device model findings</h2>
 <p>When a device's capabilities change, the scenes, automations, workflows, baby-monitor profiles and utility meters that refer to it are checked again. Each finding names the affected device and object. The codes are in <a href="../devices/#model-findings">devices</a>, the design in <a href="../../architecture/device-model/#device-model-changes">device model</a> and the fixes in <a href="../../operations/troubleshooting/#device-model-changes">troubleshooting</a>.</p>
 <p><strong>Warnings and errors.</strong> A broken reference is a warning rather than an error only while a plugin-owned source of the device has not yet reported a descriptor. An <code>Unknown</code>, <code>Coordinator</code> or host-owned source never softens it. A warning becomes an error once a plugin reports a descriptor equal to the stored one and no source is awaiting description.</p>

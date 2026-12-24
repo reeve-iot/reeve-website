@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -237,7 +236,7 @@ and a length of at least 32 characters, and the initial password for presence on
 </tr>
 <tr>
 <td><code>REPLICA_ID</code> (or <code>Workflow:Engine:ReplicaId</code>)</td>
-<td>Names this replica in the list of running replicas and in the workflow store. Required on every start, a single replica included; a host without one exits before it is built. The chart sets it from the pod name; Compose sets it already</td>
+<td>Names this process in the backend cluster's membership and the workflow store. Required on every start, a single replica included; a host without one exits before it is built. The chart sets it from the pod name; Compose sets it already</td>
 </tr>
 <tr>
 <td>An MQTT broker, if an integration needs one</td>
@@ -245,11 +244,8 @@ and a length of at least 32 characters, and the initial password for presence on
 </tr>
 </tbody>
 </table></div>
-<p>The cluster library checks every database connection it opens and refuses a non-zero
-<code>transaction_timeout</code> or <code>statement_timeout</code> with <code>TransactionTimeoutNotZero</code> or
-<code>StatementTimeoutNotZero</code>. That fails the boot migration, and a replica that does not migrate never
-joins. A server-level value counts too, and the application role is held to <code>statement_timeout</code> as
-well: its fenced and claim transactions refuse at begin.</p>
+<p>Reeve does not check the two timeouts. A non-zero one, set at the server too, cuts a long migration or the upload of a
+large object.</p>
 <p>Reeve needs one writable PostgreSQL primary that every backend replica connects to. Standbys are for failover and for the
 optional read-only connection (<code>ConnectionStrings:ReplicaDatabase</code>). Multi-primary PostgreSQL is not supported, and
 neither is a proxy that sends reads of the main connection to a standby, such as Pgpool-II with load balancing.</p>
@@ -322,6 +318,9 @@ need one shared origin.</p>
 <li>Behind a reverse proxy set <code>FORWARDEDHEADERS__FORWARDLIMIT=2</code> in <code>.env</code> (<code>3</code> with the multi-replica overlay), or the
 per-address sign-in lock counts every client as the proxy, and narrow <code>TRUST_SUBNETS</code> to the frontend's network and
 your proxy; see <a href="../configuration/#forwarded-headers-and-the-counted-client-address">forwarded headers</a>.</li>
+<li>An HTTPS proxy must send <code>X-Forwarded-Proto: https</code>, or cookies are not marked <code>Secure</code>. Caddy and Traefik send it; in
+nginx set <code>proxy_set_header X-Forwarded-Proto $scheme;</code>. A browser that signed in over HTTPS cannot sign in over plain
+HTTP on the same host name, because it keeps the <code>Secure</code> cookie.</li>
 <li>Browsers offer passkeys only over HTTPS, apart from <code>localhost</code>. For passkeys on your host name, set
 <code>AUTHENTICATION__WEBAUTHN__RPID</code> and <code>AUTHENTICATION__WEBAUTHN__ORIGIN</code> as well; see
 <a href="../configuration/#authentication">Authentication</a>.</li>
@@ -390,7 +389,7 @@ its own is <code>postgresql.clusterStore.database</code> (<a href="../helm-value
 <p>The replicas talk to each other on the port <code>BackendCluster:SiloPort</code> (11111), which every replica must reach on every
 other. The Compose stacks need nothing, because the replicas share a network and each advertises its container address;
 the chart sets the pod address and <code>backend.silo.port</code>. Set <code>BackendCluster:AdvertisedAddress</code> to an IP address (never a
-host name) when a replica has more than one non-loopback address and the first is not the one its peers reach.</p>
+host name) when a replica has more than one non-loopback address and the lowest is not the one its peers reach.</p>
 <p>Some releases change the tables of the store, and such a release is a full stop
 (<a href="../upgrading/#the-full-stop">upgrading</a>): a backend that finds the store at another version while other
 replicas are running refuses to change it.</p>
@@ -488,13 +487,6 @@ pools</a>).</p>
 <p>The backend stops within 45 s (<code>Hosting:ShutdownTimeoutSeconds</code>), and its <code>stop_grace_period</code> is 55 s. Docker's default of
 10 s is shorter than the host's stop window, so a stack without it is killed part-way through stopping. Set both on a
 backend you add or in a Compose file you write.</p>
-<h3 id="single-replica-coordination-costs">Single-replica coordination costs</h3>
-<p>A single-replica installation runs as a cluster like any other. The
-cluster library's lease, its unit kinds and its held mutexes run at every replica count: a single node
-starts its unit kinds one placement pass after it serves, grants no mutex before it serves or while it is fenced (it
-has lost contact with the others or the database and stops taking work until it is back), and a PostgreSQL outage
-long enough to fence it stops its unit kinds. Read <a href="../running-multiple-replicas/">Running multiple replicas</a> before
-scaling out.</p>
 <h2 id="kubernetes-and-helm">Kubernetes and Helm</h2>
 <h3 id="quick-start-on-kubernetes">Quick start on Kubernetes</h3>
 <p>On a cluster with Kubernetes 1.30 or newer and a default StorageClass, with Helm 3.8 or newer:</p>
@@ -708,7 +700,7 @@ every workload, in the workloads namespace (<code>workloads.kubernetes.namespace
 <code>reeve-iot.dev/module</code>, the id of the module the workload belongs to, and <code>reeve-iot.dev/workload</code>, the workload's id
 in that module's manifest. An application's module id is its application type (<code>plugin-pool</code>, <code>media-plane</code>,
 <code>matter-bridge</code>) and a plugin's is its plugin type id. A workload id is unique only within its module, so select with
-both labels. The pool of the native plugins is <code>reeve-iot.dev/module: plugin-pool</code> with <code>reeve-iot.dev/workload: plugin-pool</code>, the media plane <code>media-plane</code> with <code>media-plane</code>, and the Matter bridge <code>matter-bridge</code> with
+both labels. The pool of the plugins is <code>reeve-iot.dev/module: plugin-pool</code> with <code>reeve-iot.dev/workload: plugin-pool</code>, the media plane <code>media-plane</code> with <code>media-plane</code>, and the Matter bridge <code>matter-bridge</code> with
 <code>matter-bridge</code>. An installation upgraded to a release that sets these labels applies every workload again once, so each
 restarts once.</p>
 <h4 id="who-dials-whom">Who dials whom</h4>
@@ -891,7 +883,7 @@ node's own namespace, and pod-selector rules do not cover it. The chart ships no
 <p>The policies below are examples, not a recommended configuration. Each one cuts off traffic that your
 installation may need, as stated with it. Replace <code>my-release</code> with your release name and check the namespace.</p>
 <p>Allow the workload pods to reach only the backend and DNS, and accept no connection, which also blocks the backend's calls to the pools' gateway port: the pool policy below opens that port and the pool rows of the table above add the rest. It assumes a workloads namespace
-of its own, <code>reeve-workloads</code> here, with the release in <code>my-namespace</code>, and selects every pod in it: the pools, so every native plugin runs under it, and
+of its own, <code>reeve-workloads</code> here, with the release in <code>my-namespace</code>, and selects every pod in it: the pools, so every plugin runs under it, and
 the sidecar workloads. It cuts off every socket a plugin or a sidecar opens itself to a device or service on the site
 network, and any name server other than the cluster's: what such a plugin needs has to go through the backend's egress
 proxy or be added as a rule. It also cuts off the media plane, which the backend and viewers dial and which dials cameras
@@ -1094,7 +1086,7 @@ lock hit everyone. See <a href="../configuration/#forwarded-headers-and-the-coun
 <td>A slow request may still be running, and one that timed out may have been carried out. Sent again, it happens twice</td>
 </tr>
 <tr>
-<td>Wait for an answer on <code>/api</code> for at least <code>cluster.proxyReadTimeoutSeconds</code> (120 s), and keep <code>/hubs</code> and <code>/ws/workloads</code> open for an hour</td>
+<td>Wait for an answer on <code>/api</code> for at least 120 s, and keep <code>/hubs</code> and <code>/ws/workloads</code> open for an hour</td>
 <td>A shorter wait cuts off a change that was saved</td>
 </tr>
 </tbody>
@@ -1128,7 +1120,7 @@ frontend has a single backend address, so it has the 2 s and nothing to send a r
 </tr>
 <tr>
 <td><code>proxy-read-timeout</code></td>
-<td><code>cluster.proxyReadTimeoutSeconds</code>; <code>3600</code> for <code>/hubs</code> and <code>/ws/workloads</code></td>
+<td><code>120</code>; <code>3600</code> for <code>/hubs</code> and <code>/ws/workloads</code></td>
 </tr>
 </tbody>
 </table></div>
@@ -1159,14 +1151,8 @@ unavailable, including CloudNativePG's own restart of it during an operator upgr
 <ul>
 <li><strong><code>wal_receiver_status_interval: &quot;1s&quot;</code></strong> belongs to synchronous replication. With PostgreSQL's default of 10 seconds
 a synchronous commit stalls for about that long, and every write waits behind it.</li>
-<li><strong>The replication warning.</strong> With asynchronous replication every replica logs a warning and shows it in its
-<code>replication</code> status section, because <code>synchronous_standby_names</code> is empty. It changes nothing else, readiness
-included. Set <code>cluster.checkSynchronousReplication: false</code> to turn it off.</li>
-<li><strong>No extra role for the application.</strong> The library's synchronous-replication check reads only what every
-role may read; the application role needs no <code>pg_read_all_stats</code> and should not hold it.</li>
-<li><strong>A failover is a short pause.</strong> The library detects the promotion within about the renewal interval
-plus its timeout, 6 s with the defaults, then fences and rejoins; the pause lasts until
-it has rejoined.</li>
+<li><strong>A failover is a short pause.</strong> Requests that need the database fail until the standby is promoted, and succeed again
+after that.</li>
 <li><strong>A network split can lose more than a crash.</strong> When the primary's node is cut off from the other nodes but clients
 still reach it, changes confirmed in about the first 10 seconds after the cut may be lost when the standby takes
 over. This holds for asynchronous replication and for <code>dataDurability: preferred</code>, because the cut-off primary has

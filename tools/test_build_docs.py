@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from build_docs import GUIDE_JARGON, GUIDE_NAV, INTERNAL_MENTION, NAV, SDK_DOCS_URL, SITE_ORIGIN, Site, canonical_url, prose_text, search_words  # noqa: E402
+from build_docs import GUIDE_JARGON, GUIDE_NAV, INTERNAL_MENTION, NAV, SDK_DOCS_URL, SITE_ORIGIN, Site, canonical_url, moved_page, prose_text, search_words  # noqa: E402
 
 ADR_URL = "https://github.com/reeve-iot/reeve-workloads/blob/main/docs/adr/0016-an-example-record.md"
 
@@ -191,6 +191,14 @@ class SitemapTest(unittest.TestCase):
     def test_the_canonical_url_of_the_landing_page_is_the_docs_directory(self):
         self.assertEqual(canonical_url(""), f"{SITE_ORIGIN}/docs/")
         self.assertEqual(canonical_url("faq"), f"{SITE_ORIGIN}/docs/faq/")
+
+
+class MovedPageTest(unittest.TestCase):
+    def test_an_old_address_leads_to_the_new_one(self):
+        page = moved_page("guide/why-reeve.md")
+        self.assertIn('<meta http-equiv="refresh" content="0; url=/docs/guide/why-reeve/">', page)
+        self.assertIn(f'<link rel="canonical" href="{SITE_ORIGIN}/docs/guide/why-reeve/">', page)
+        self.assertIn('<a href="/docs/guide/why-reeve/">', page)
 
 
 class InternalMentionTest(unittest.TestCase):

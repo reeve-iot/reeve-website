@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -328,18 +327,19 @@ npm run e2e:functional        # the outcome-proving suite
 npm run e2e:ui                # interactive
 npm run e2e:debug             # step-through
 </code></pre>
-<p><code>up.sh</code> exists because three things must happen before compose starts. The virtual-devices plugin artifact and its
+<p><code>up.sh</code> exists because four things must happen before compose starts. The virtual-devices plugin artifact and its
 simulator image are mirrored into a local registry, and that mirror is the tier's device source. The remaining
 bind-mounted plugin binary is fetched. The plugin pool image is built from the checkout (unless <code>--no-build</code> is given,
 when <code>E2E_POOL_IMAGE</code> names an image built already), pushed to the mirror, and its digest exported as
 <code>E2E_POOL_IMAGE_DIGEST</code>, which the backend takes as the digest of the product image <code>plugin-pool</code>, so a pool the specs
-deploy runs the backend's own build. Skipping any of them leaves a stack that reports every container healthy and fails
+deploy runs the backend's own build. Then <code>push-native-plugin.sh</code> builds a small native plugin in C against the library in
+that pool image, packs and signs it in two versions, and pushes both to the mirror. Skipping any of them leaves a stack that reports every container healthy and fails
 every device-bound or pool spec in setup. <code>up.sh</code> then starts every service but <code>default-pool</code>, waits for
 <code>/api/auth/login-options</code> to answer, seeds the row of the pool <code>default</code> through the test-only
 endpoint <code>POST /api/test/plugins/pools/default</code> (the row holds the hash of the stack's pool token, is the default pool
-and holds every native type the backend loaded), starts <code>default-pool</code>, and waits for its healthcheck, which
+and holds every plugin type the backend loaded), starts <code>default-pool</code>, and waits for its healthcheck, which
 asks the pool's health endpoint and passes while its Orleans silo is active. The pool starts only after its row
-exists, as a pool Reeve deploys does: a pool whose token no row holds ends with exit code 5. Every native plugin type runs in that pool, and a start
+exists, as a pool Reeve deploys does: a pool whose token no row holds ends with exit code 5. Every plugin type runs in that pool, and a start
 fails at once while it is away. A reset of the database keeps the pool rows and their placements, the applications
 (<code>core.workload_applications</code> and <code>core.workload_application_releases</code>) and the workload rows they own, and
 <code>resetDatabase</code> of the specs calls the seed endpoint after every reset. A reset of every table (<code>scope=all</code>) keeps the
@@ -423,13 +423,18 @@ polling for the state a deploy, a restart or a move's walk produces. A deploy wa
 the provider pulls the pool image from the mirror. No token is read: Reeve hands it to the pool's workload. The spec
 switches off the trace, the screenshot and the video, and each test sets its own timeout. A pool a test leaves is
 deleted after it and before the next one, which tears its workload down.</p>
+<h3 id="the-native-plugin-spec">The native plugin spec</h3>
+<p><code>frontend/e2e/native-plugin.spec.ts</code> installs the native plugin <code>e2e/native-lamp</code> from the mirror as an operator does:
+it trusts the key of the run, installs version 1.0.0, drives the lamp, runs its block and its camera, crashes the program and sees the instance come
+back, updates to 1.1.0 and uninstalls it. The source of the plugin is
+<code>deploy/e2e/native-plugin/</code>.</p>
 <h3 id="in-github-actions">In GitHub Actions</h3>
 <p><code>.github/workflows/e2e.yml</code> runs the same steps. CI calls it every night, and on a pull request or a push to <code>main</code> or a
 <code>release/</code> branch that changes the backend, the frontend, <code>services/adapter-protocol/</code> or the E2E stack in <code>deploy/</code>; it can also be
 started by hand from the Actions tab (<code>workflow_dispatch</code>). It pulls the
 virtual-devices simulator image, runs <code>deploy/e2e/up.sh</code>, which builds the images, starts the stack and waits for
 <code>/api/auth/login-options</code>, installs the frontend and a Chromium build, and runs the Playwright suite.</p>
-<p>Every native plugin type runs in the pool process, so the suite runs the <code>virtual-devices</code> and <code>notifications</code> plugin
+<p>Every plugin type runs in the pool process, so the suite runs the <code>virtual-devices</code> and <code>notifications</code> plugin
 types there. See the CI section of <a href="https://github.com/reeve-iot/reeve/blob/main/deploy/e2e/README.md#running-in-ci">deploy/e2e/README.md</a>.</p>
 <h3 id="the-kubernetes-job">The Kubernetes job</h3>
 <p><code>.github/workflows/e2e-kubernetes.yml</code> runs the specs tagged <code>@replicas</code> against Reeve on a <code>kind</code> cluster of three

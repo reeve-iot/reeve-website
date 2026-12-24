@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -881,9 +880,9 @@ refused.</p>
 <td>Upgrade Reeve</td>
 </tr>
 <tr>
-<td><code>native_plugin_unsupported</code></td>
-<td>The release is a native program (manifest member <code>executable</code>), which this Reeve does not run</td>
-<td>Install a release that ships a .NET assembly</td>
+<td><code>runtime_identifier_unsupported</code></td>
+<td>A native plugin has no build for the platform the backend runs on. The detail names the platforms it is built for. The compatibility warning mode does not admit it</td>
+<td>Ask the publisher for a build for that platform (<code>linux-x64</code> or <code>linux-arm64</code>)</td>
 </tr>
 <tr>
 <td><code>signature_retired</code></td>
@@ -897,12 +896,12 @@ refused.</p>
 </tr>
 <tr>
 <td><code>invalid_build</code></td>
-<td>A <code>builds</code> list is malformed or one of its builds fails verification. Malformed: declared beside a top-level <code>sha256</code>, <code>signature</code>, <code>minSdkVersion</code>, <code>minBackendVersion</code> or <code>compatibility</code>; empty; a framework that is not <code>netN.0</code> (N below 1000); two builds of one framework; some builds signed and others not; an unknown or malformed build field; on a GitHub or GitLab release. Failing: a missing build directory or entry, an entry that is not managed, a framework attribute or a SHA-256 that differs from the claim, builds that verify to different statuses or keys, or a <code>reeve-plugin.json</code> below the layer's top. A flat manifest's entry hash mismatch uses the same code. The detail names the build</td>
+<td>A <code>builds</code> list is malformed or one of its builds fails verification. Malformed: declared beside a top-level <code>sha256</code>, <code>signature</code>, <code>minSdkVersion</code>, <code>minBackendVersion</code> or <code>compatibility</code>; empty; a framework that is not <code>netN.0</code> (N below 1000) or a platform that is not <code>linux-x64</code> or <code>linux-arm64</code>; two builds of one target; some builds signed and others not; an unknown or malformed build field; on a GitHub or GitLab release. Failing: a missing build directory or entry, an entry that is not managed, a framework attribute or a SHA-256 that differs from the claim, builds that verify to different statuses or keys, or a <code>reeve-plugin.json</code> below the layer's top. For a native plugin also: no <code>reeve-native.json</code> in a build or one that differs from the manifest, a program that is not a dynamically linked one for the build's platform or does not need <code>libreeve.so.1</code>, a glibc newer than 2.43, or a <code>libreeve.so</code> in the build. A flat manifest's entry hash mismatch uses the same code. The detail names the build</td>
 <td>The publisher packs the release again</td>
 </tr>
 <tr>
 <td><code>invalid_asset_name</code>, <code>invalid_sha256</code></td>
-<td>The entry assembly's name has path separators or fails the filename pattern; a hash is not 64 lower-case hex characters</td>
+<td>The name of the entry assembly or the executable has path separators or fails the filename pattern; a hash is not 64 lower-case hex characters</td>
 <td>The publisher fixes the manifest</td>
 </tr>
 <tr>
@@ -954,15 +953,15 @@ refused.</p>
 <tbody>
 <tr>
 <td><code>type_not_found</code></td>
-<td>The assembly exports no plugin of the manifest's type id</td>
+<td>The plugin's code holds no plugin of the manifest's type id</td>
 </tr>
 <tr>
 <td><code>declaration_mismatch</code></td>
-<td>The assembly differs from the manifest's declaration; the text names the member</td>
+<td>The assembly differs from the manifest's declaration, or a native plugin's program does not answer what its declaration needs; the text names what differs</td>
 </tr>
 <tr>
 <td><code>assembly_not_loadable</code>, <code>preflight_host_type_missing</code></td>
-<td>The assembly or one it needs cannot be loaded, or it uses a type this host does not provide</td>
+<td>The assembly or one it needs cannot be loaded, or it uses a type this host does not provide; a native plugin's program did not start, ended at once or brought its own <code>libreeve.so.1</code></td>
 </tr>
 <tr>
 <td><code>factory_failed</code>, <code>plugin_failed</code></td>
@@ -1133,8 +1132,8 @@ plugin offers it.</p>
 auto-update subscription in one commit. From then on the type is gone. This replica withdraws it before it answers, and
 every other replica with its next refresh. The uninstall then deletes the stored artifacts and ends the operation,
 within 10 minutes in all. Installing the type again asks for consent again.</p>
-<p>The type's workflow blocks go once no live run uses them, and stay until the replica restarts when a run still does (<a href="../../architecture/plugins/#an-uninstall-retires-a-native-plugins-blocks-once-no-live-run-uses-them">an
-uninstall retires a native plugin's
+<p>The type's workflow blocks go once no live run uses them, and stay until the replica restarts when a run still does (<a href="../../architecture/plugins/#an-uninstall-retires-a-plugins-blocks-once-no-live-run-uses-them">an
+uninstall retires a plugin's
 blocks</a>). Its
 discovery matchers go at once. No new alert reaches its alert subscribers, and each is disposed once the deliveries in
 progress end, waited for at most 30 seconds.</p>

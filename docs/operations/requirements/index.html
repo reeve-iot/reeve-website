@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Requirements in detail</a>
-<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -228,6 +227,11 @@ Bring your own; see <a href="../observability/">Observability</a> and <a href=".
 <li><strong>Images.</strong> The published images (<code>ghcr.io/reeve-iot/reeve-backend</code>, <code>reeve-frontend</code>, <code>reeve-matter-bridge</code> and <code>reeve-media-plane</code>) are multi-architecture images for linux/amd64 and linux/arm64. The backend image is built on Microsoft's
 <code>aspnet:11.0</code> image, whose userland is Ubuntu 26.04 LTS (glibc 2.43, OpenSSL 3.5); an image you derive from it
 installs Ubuntu 26.04 packages. The machine's own distribution does not matter to the containers.</li>
+<li><strong>Kernel.</strong> Linux 6.12 or later with Landlock is recommended on the machines that run plugin pools, because it is what
+keeps <a href="../plugin-pools/#native-plugins-in-a-pool">native plugins</a> from the files and processes of the pool and of each
+other. They run without it, and the pool logs a Warning.</li>
+<li><strong>One architecture for backend and pools.</strong> A native plugin is installed for the platform of the backend, so in a
+Kubernetes cluster with amd64 and arm64 nodes keep the backend and the pools on one of them.</li>
 <li><strong>Docker Compose.</strong> Linux with Docker Engine and the Compose plugin, and <code>openssl</code> for the setup script. Reeve
 runs pools and plugin containers through the daemon's socket, which <code>setup.sh</code> sets up; rootless Docker works too. See <a href="../deployment/#the-docker-socket">The Docker socket</a>. Podman works best-effort through its
 Docker-compatible socket.</li>
@@ -302,7 +306,9 @@ compiled for arm64; see <a href="../../development/image-builds/#readytorun">Ima
 its start-up just in time, raise <code>Hosting:StartupTimeoutSeconds</code> (300 s) if the start runs into it and ends with exit code
 75; see <a href="../configuration/#first-start-start-and-stop">first start, start and stop</a>.</p>
 <h2 id="sizing">Sizing</h2>
-<p>The Compose stack's limits are a working starting point for a typical installation:</p>
+<p>The minimum is 1 GB of free memory, for one replica each of the backend, the database, the frontend and the plugin pool.
+Each further replica adds its own.</p>
+<p>The limits of the Compose stack are ceilings, not what it uses:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -341,8 +347,7 @@ install or update holds its new artifact beside what is already resident. Raise 
 running, none of them attached to a real device, the pool process held about 160 MiB, flat over two hours, and the
 container's memory, which is what the limit counts, was between 434 and 552 MiB in the samples, about half of the
 chart's 1 GiB limit; the measured stack set no limit. Devices and their traffic add to that, and this is one
-measurement, not a guarantee. The cluster library's default timings are sized for a small node of the Raspberry Pi 4
-class; see <a href="../running-multiple-replicas/#timings">Running multiple replicas</a>. Disk use is dominated by telemetry history
+measurement, not a guarantee. Disk use is dominated by telemetry history
 and its retention; see <a href="../configuration/#history-and-retention">History and retention</a>.</p>
 <h2 id="database">Database</h2>
 <ul>
@@ -355,8 +360,8 @@ backend and of the plugin pools are running, and what they save for themselves) 
 schema <code>cluster</code> of the application database, installs and replaces its tables itself, and needs no backup for it. It
 can live in another database instead (<code>ConnectionStrings:ClusterStore</code>), which needs no TimescaleDB. See
 <a href="../deployment/#the-cluster-store">the cluster store</a>.</li>
-<li><code>transaction_timeout</code> and <code>statement_timeout</code> at 0 for the application role, the database and the server;
-the backend refuses a connection that has either.</li>
+<li><code>transaction_timeout</code> and <code>statement_timeout</code> at 0 for the application role, the database and the server:
+a timeout cuts a long migration or the upload of a large object.</li>
 <li>With a standby, asynchronous replication, or synchronous replication that prefers availability; see
 <a href="../deployment/#postgresql-with-a-standby-cloudnativepg">PostgreSQL with a standby</a>.</li>
 <li>Enough <code>max_connections</code> for every replica's pools; see <a href="../configuration/#database">Database</a>.</li>
@@ -394,7 +399,7 @@ prerequisites (Bluetooth daemon, tun module, stable serial links, unfiltered mul
 <li><strong>Android app.</strong> Android 8.0 (API 26) or newer, with Google Play services: passkeys need its credential
 provider, and Matter and Thread onboarding use its Home and Thread network services.
 <ul>
-<li>The Quick Settings tile prompt needs Android 13 (API 33) or newer.</li>
+<li>Quick Settings tiles work on every supported version. From Android 13 the app can also offer to add one for you.</li>
 <li>Location reporting with &quot;Allow all the time&quot; is granted in two steps on Android 11 and newer: fine
 location first, then a separate request that opens the settings page. The app asks in that order.</li>
 <li>The baby monitor needs full-screen notifications, exact alarms, exemption from battery optimisation and

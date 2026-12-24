@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -389,11 +388,6 @@ Deployment do.</p>
 <td>Requests answer 503 &quot;The configuration ... is not loaded on this replica yet&quot;, or the alert <code>configuration.not_loaded</code> is open</td>
 <td>The replica cannot load the named group from the primary database. It tries again every 5 seconds and works with the last state it loaded, if it has one</td>
 <td>Read the error in the replica's log and check its path to the primary database. A restart does not help while the load fails</td>
-</tr>
-<tr>
-<td>Every replica logs that an acknowledged write may be lost on a failover</td>
-<td>The cluster library's synchronous-replication check: the database has a standby and <code>synchronous_standby_names</code> is empty or <code>synchronous_commit</code> is <code>local</code> or <code>off</code>. It is a warning in the log and the <code>replication</code> status section; readiness is not affected</td>
-<td>Nothing to do when you chose asynchronous replication: set <code>Cluster:CheckSynchronousReplication</code> to <code>false</code> to silence it. Otherwise make the standby synchronous; see <a href="../deployment/#postgresql-with-a-standby-cloudnativepg">PostgreSQL with a standby</a></td>
 </tr>
 <tr>
 <td>A host just added to the egress allowlist is still refused, but only sometimes</td>
@@ -769,13 +763,33 @@ Deployment do.</p>
 <tbody>
 <tr>
 <td>A plugin installs successfully and never starts</td>
-<td>The loaded factory's plugin type identifier differs from the manifest's, or the artifact is not a real managed assembly</td>
+<td>The loaded factory's plugin type identifier differs from the manifest's, or the artifact is neither a managed assembly nor a program the pool can start</td>
 <td>Read the instance error and the identity-mismatch audit entry. The publisher must fix the manifest or the build</td>
 </tr>
 <tr>
 <td>A plugin's instances are <em>Faulted</em> with &quot;The files of the plugin '…' … are not available: …&quot;</td>
 <td>Object storage has no usable copy of the installed artifact, and the plugin's repository cannot supply the same bytes</td>
 <td>Read the reason in the text. Repair the object storage or the repository; when neither can supply the files, install the plugin again (<a href="../../reference/plugin-installs/#where-an-installed-artifact-lives">where an installed artifact lives</a>)</td>
+</tr>
+<tr>
+<td>An instance is <em>Faulted</em> with &quot;The plugin's process ended with exit code …&quot; or &quot;The plugin's process was ended by the signal …&quot;</td>
+<td>The program of a native plugin ended. The text holds the last lines it wrote to its standard error. <code>SIGKILL</code> without such a line often means that the container ran out of memory</td>
+<td>The pool starts it again with growing delays, and the other plugins go on. If it repeats, read the plugin's lines in the pool's log, update or disable the plugin and report it to its publisher. A plugin that needs more than 512 MiB needs a higher <a href="../plugin-pools/#settings-of-the-pool">memory limit</a></td>
+</tr>
+<tr>
+<td>An instance is <em>Faulted</em> with &quot;The plugin's process was not ready within 15 s.&quot;</td>
+<td>The program of a native plugin did not connect to the pool in time: it hangs before it calls the library, or the machine is overloaded</td>
+<td>The start is tried again. If it repeats, report it to the publisher</td>
+</tr>
+<tr>
+<td>A release offers no install and reads &quot;The plugin is built for … ; this host runs on …&quot; (<code>runtime_identifier_unsupported</code>)</td>
+<td>A native plugin has no build for the platform of the backend</td>
+<td>Ask the publisher for a build for that platform</td>
+</tr>
+<tr>
+<td>The pool logs &quot;The kernel of this machine has no Landlock, so native plugins of this pool can read each other's files and the pool's&quot;, or names an old version of Landlock</td>
+<td>The kernel is older than Linux 6.12, or Landlock is not among its active security modules</td>
+<td>Native plugins run all the same. Update the kernel, or add <code>landlock</code> to the kernel's <code>lsm=</code> list, and restart the pool</td>
 </tr>
 <tr>
 <td>A newly published plugin never appears in the marketplace</td>
@@ -1014,9 +1028,9 @@ Deployment do.</p>
 </tr>
 </tbody>
 </table></div>
-<h3 id="a-native-plugin-type-the-backend-refuses">A native plugin type the backend refuses</h3>
-<p>The backend reads a native plugin's factory, workflow blocks and alert subscribers from the <code>declared</code>
-section of its <code>reeve-plugin.json</code> and loads no assembly to do so; the pool describes the assembly at the first use of
+<h3 id="a-plugin-type-the-backend-refuses">A plugin type the backend refuses</h3>
+<p>The backend reads a plugin's factory, workflow blocks and alert subscribers from the <code>declared</code>
+section of its <code>reeve-plugin.json</code> and runs no plugin code to do so; the pool describes the plugin at the first use of
 the type on each pool process and the backend compares the answer with the section. A type that is refused stays
 installed with its grant, consent, files and workloads, and only its code does not run. The stored refusal has one code
 and one text. Every instance of the type reads <code>Faulted</code> with the failure that carries it, which ends with a sentence
@@ -1043,13 +1057,15 @@ instances. Update the plugin to a version that declares one.</li>
 <li><code>block_declaration_refused</code>: the release declares a workflow block this host's workflow library refuses. The text
 names the block ids and a fixed reason per block. The publisher builds against this host's workflow library.</li>
 <li><code>declaration_mismatch</code>: the assembly beside the manifest differs from the section. The text names the first differing
-member path, for example <code>parts.blocks[1].inputs[0].type</code>, and no value. The stored text ends with the pool that
+member path, for example <code>parts.blocks[1].inputs[0].type</code>, and no value. For a native plugin it says which operation
+its program does not answer. The stored text ends with the pool that
 refused, and an instance reads it followed by the sentence above. Reinstall the plugin or update it. A plugin whose
 declared text is built from its runtime environment can differ on some hosts, so it is refused at the first use on
 those: the publisher builds declared texts from constants.</li>
 <li><code>type_not_found</code>, <code>assembly_not_loadable</code>, <code>factory_failed</code>, <code>preflight_host_type_missing</code>, <code>plugin_failed</code>,
-<code>response_too_large</code>, <code>malformed_response</code>: the pool could not describe the assembly or the assembly does not export
-the type. The stored text is the pool's, names a file, never a directory, and ends with the pool that refused, and an
+<code>response_too_large</code>, <code>malformed_response</code>: the pool could not describe the plugin or its code does not hold
+the type. For a native plugin <code>assembly_not_loadable</code> says that its program could not be started, ended at once or
+brought its own <code>libreeve.so.1</code>. The stored text is the pool's, names a file, never a directory, and ends with the pool that refused, and an
 instance reads it followed by the sentence above; for <code>preflight_host_type_missing</code> it names the host types the plugin
 lacks and needs a release built for this host. Reinstall or update the plugin.</li>
 <li><code>pool_not_running</code>: the pool was not up for the verification. The report is the one described under <a href="../plugin-pools/#what-not-connected-means">what &quot;not
@@ -1151,7 +1167,7 @@ says to give the pool a new token in the Pools tab (<a href="../plugin-pools/#th
 <ul>
 <li><code>Plugins:Pools:Default:Token and Plugins:Pools:Default:RequiredProcesses are not read</code> names the leftover settings
 (and <code>Plugins__Pools__Default__Token_FILE</code>): remove them, start, then deploy a pool in the panel, make it the default
-and assign the native types the start lists (<a href="../upgrading/#plugin-pools-are-reeve-applications">upgrading</a>).</li>
+and assign the plugin types the start lists (<a href="../upgrading/#plugin-pools-are-reeve-applications">upgrading</a>).</li>
 <li><code>Managed:Pools is not read</code> names a leftover <code>Managed:Pools</code> section: remove it and every <code>Managed__Pools__</code>
 variable, start, then deploy the pools in Extensions &gt; Plugins &gt; Pools.</li>
 </ul>
@@ -1257,7 +1273,7 @@ dialog that sent the request, which stays open.</p>
 <tr>
 <td><code>install_pool_required</code></td>
 <td>409</td>
-<td>No pool is the default and the install of a native type named no pool</td>
+<td>No pool is the default and the install of a plugin type named no pool</td>
 <td>Choose a pool in the install dialog, or make a pool the default</td>
 </tr>
 <tr>
@@ -1275,7 +1291,7 @@ dialog that sent the request, which stays open.</p>
 <tr>
 <td><code>plugin_type_unplaced</code></td>
 <td>none (the health text of an instance)</td>
-<td>A native type is in no pool, so its instances do not run</td>
+<td>A plugin type is in no pool, so its instances do not run</td>
 <td>Assign the type to a pool in the Pools tab; it starts without a restart</td>
 </tr>
 <tr>
@@ -1287,7 +1303,7 @@ dialog that sent the request, which stays open.</p>
 <tr>
 <td><code>type_not_pooled</code></td>
 <td>409</td>
-<td>The type is not a native type that runs in a pool</td>
+<td>The type is not a plugin type that runs in a pool</td>
 <td>Nothing to move</td>
 </tr>
 <tr>
@@ -1306,7 +1322,7 @@ dialog that sent the request, which stays open.</p>
 <td><code>verification_refused</code></td>
 <td>409</td>
 <td>The target pool described the build and refused it; the text ends with the pool's name and &quot;This verdict is kept until the type is installed again or the backend restarts; a restart of the pool does not clear it.&quot;</td>
-<td>Read the cause in the text (<a href="#a-native-plugin-type-the-backend-refuses">a native plugin type the backend refuses</a>). When the pool's image was repaired, install the type again at the same version or restart the backend: restarting the pool clears nothing</td>
+<td>Read the cause in the text (<a href="#a-plugin-type-the-backend-refuses">a plugin type the backend refuses</a>). When the pool's image was repaired, install the type again at the same version or restart the backend: restarting the pool clears nothing</td>
 </tr>
 <tr>
 <td><code>pool_not_answering</code></td>
@@ -1793,7 +1809,7 @@ not raise the privilege flag.</p>
 </tr>
 <tr>
 <td>Runs pile up in a running state, or a sleeping run never wakes</td>
-<td>The database does not answer, every replica is fenced (it has lost contact with the others or the database and stops taking work until it is back), or a block of the run is not registered</td>
+<td>The database does not answer, or a block of the run is not registered</td>
 <td>Check the path to the primary database and the backend log</td>
 </tr>
 <tr>

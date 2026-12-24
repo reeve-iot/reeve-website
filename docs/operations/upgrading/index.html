@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -193,10 +192,10 @@ the pools, on its own unless the update needs more consent (<a href="#the-pools-
 released. This release <a href="#the-plugin-sdk-comes-from-its-own-repository">takes the plugin SDK as packages</a>: a plugin
 built before it is refused with <code>sdk_floor_missing</code> or <code>signature_retired</code> until you update it, and the upgrade is a
 full stop. Its instances read <code>Faulted</code>, its devices read Offline, and its installation record, grant and consent
-stay; updating the plugin is the whole repair. A native plugin must also carry a declaration (a <code>declared</code> section in
+stay; updating the plugin is the whole repair. A plugin must also carry a declaration (a <code>declared</code> section in
 its manifest, which a release built on the SDK has). One that lacks it stays installed with its type refused as
 <code>declaration_missing</code>, and an auto-update offers no release that was synced without one
-(<a href="../troubleshooting/#a-native-plugin-type-the-backend-refuses">troubleshooting</a>). An auto-update that follows patch
+(<a href="../troubleshooting/#a-plugin-type-the-backend-refuses">troubleshooting</a>). An auto-update that follows patch
 releases takes no release of a higher minor, so a plugin whose release raises the minor is updated by hand.</li>
 <li>Check that the fleet is healthy: every replica is listed on the Cluster tab and answers.</li>
 <li>Confirm someone holds <code>workloads.approve</code>, so a workload that asks for consent can be approved.</li>
@@ -213,7 +212,7 @@ releases takes no release of a higher minor, so a plugin whose release raises th
 </ul>
 <h2 id="what-happens-on-its-own">What happens on its own</h2>
 <p>The backend applies pending migrations at boot, then runs the reference-data seeders, the bootstrap administrator and repository seeds. In a fleet, one replica takes the boot lock and initialises while the others wait for it. Nothing has to be run by hand.</p>
-<p><strong>Migration order.</strong> Under the boot lock, the migrators run in this order: the cluster library, the workflow library, the host, the workload engine.</p>
+<p><strong>Migration order.</strong> Under the boot lock, the migrators run in this order: the workflow library, the host, the workload engine.</p>
 <p><strong>Plugin type ids.</strong> Every start checks, after the host and workload migrations, that every plugin type id stored for installations, instances, grants, auto-update subscriptions, workload modules and workload instances is lower case with no surrounding whitespace. Otherwise it refuses and names each table and id. An installation, instance or workload instance in another form comes from a plugin whose manifest declared upper case and that an earlier release installed, possibly an older replica still serving during a roll: delete its instances and uninstall the type with that release, then install a release that declares the lower-case id. Do not rewrite those values, because plugin secrets and workloads are keyed by them. A grant, an auto-update subscription or a workload module in another form can also come from an API call that spelled the id differently, or outlive an uninstall: rewrite it to the lower-case id the installed plugin declares, or delete it when no such plugin is installed.</p>
 <p><strong>Start-up waits.</strong> The host waits for PostgreSQL up to <code>Database:StartupWaitSeconds</code> (0 to 600, and an invalid value is refused naming the key). A transient PostgreSQL error is a refused connection, or a pooler or server code <code>08xxx</code>, <code>53300</code> (too many connections) or <code>57P01</code> to <code>57P03</code>. The whole start is bounded by <code>Hosting:StartupTimeoutSeconds</code> (300 s, range 30 to 3600), after which the process exits with code 75. Raise it together with the chart's <code>startupProbe</code> if a large installation needs longer.</p>
 <p><strong>A start that fails</strong> writes one line, <code>[start] &lt;type&gt;: &lt;message&gt;</code>, and exits with code 75. The container runtime starts it again, as often as it takes. A refusal of the deployment's own configuration (an invalid <code>Managed:</code> section or directory, or a setting that a <code>Managed:</code> section replaced) exits with code 78 instead. The line says what to do (<a href="../troubleshooting/#the-backend-restarts-again-and-again">the backend restarts again and again</a>).</p>
@@ -374,7 +373,7 @@ Reeve did not deploy keeps its types, but its process can no longer connect: the
 card says so.</p>
 <p>A pool's workload has the parameters of the <code>plugin-pool</code> manifest and nothing else: the chart's per-pool
 <code>hostNetwork</code>, <code>nodeSelector</code>, tolerations, affinity, <code>extraEnv</code> and resources are gone, and a pool cannot be pinned
-to a node or given its devices. A native plugin that needs the node's network or hardware runs that part as a
+to a node or given its devices. A plugin that needs the node's network or hardware runs that part as a
 <a href="../../architecture/workloads/">workload</a> of its own.</p>
 <p>An install that ran pools of its own:</p>
 <ol>
@@ -392,7 +391,7 @@ was.</li>
 restart.</li>
 </ol>
 <p>With no pool, installing and updating a plugin from a repository is refused (<code>no_plugin_pool</code>). With pools and no default, a
-native install names its pool (<code>install_pool_required</code>). A plugin type stays in the pool it was placed in whichever pool
+plugin install names its pool (<code>install_pool_required</code>). A plugin type stays in the pool it was placed in whichever pool
 is the default later (<a href="../plugin-pools/#a-type-that-is-in-no-pool">plugin pools</a>). A network policy of your own has to let
 the pool workloads reach the backend and its egress proxy port (<a href="../deployment/#network-policy">Network policy</a>).</p>
 <h3 id="the-app-always-runs-as-a-cluster">The app always runs as a cluster</h3>
@@ -423,6 +422,16 @@ docker volume rm &lt;project&gt;_redis-data
 <code>.env</code>. Nothing reads them, so they do no harm until then.</p>
 <p><strong>A Redis of your own</strong> can be switched off if nothing else uses it.</p>
 <p>Keep the volume while you may still go back to the old release, which needs its Redis and its settings again.</p>
+<h3 id="the-replicas-have-one-membership">The replicas have one membership</h3>
+<p>The replicas find each other through the backend cluster alone, and the settings under <code>Cluster</code> and <code>ClusterMutex</code> are no
+longer read. Remove them when convenient. The migration drops the schema <code>reeve_cluster</code>, and
+<code>GET /api/admin/cluster/status</code> is gone: the replicas are on the Cluster tab of System status. The metrics <code>reeve_cluster_*</code>
+other than <code>reeve_cluster_bus_*</code> are gone too, so import the shipped dashboard and alert rules again.</p>
+<p><strong>Helm.</strong> Remove the <code>cluster</code> block from your values before the upgrade. The chart refuses it, whatever it holds. An install
+upgraded with <code>--reuse-values</code> carries the old chart's block: upgrade with <code>--reset-values -f values.yaml</code>. The <code>/api</code> Ingress
+reads for 120 s; set <code>nginx.ingress.kubernetes.io/proxy-read-timeout</code> in <code>ingress.annotations</code> for another value.</p>
+<p>The first start waits about 25 seconds for the entries of the old replicas to expire, also after a full stop. On
+Kubernetes, expect the API to be away for about a minute, once.</p>
 <h3 id="declared-workload-settings-become-ordinary-settings">Declared workload settings become ordinary settings</h3>
 <p>This concerns a deployment that declares <code>Managed:WorkloadProviders</code> or <code>Managed:WorkloadOrchestrator</code>. The migration drops
 the tables that held the applied versions, so copy the values in force into the ordinary settings first:</p>
@@ -703,7 +712,7 @@ strategy from the patch. Kubernetes reports a workload ready only once the appli
 update's health gate waits for the new pods.</p>
 <p>The migration adds a nullable column to the workload instances, which a build one release back ignores.</p>
 <h3 id="the-c-script-block-is-a-plugin">The C# Script block is a plugin</h3>
-<p>The backend no longer ships the C# Script block. The block <code>CSharpScript</code> is provided by the native plugin C# Script
+<p>The backend no longer ships the C# Script block. The block <code>CSharpScript</code> is provided by the plugin C# Script
 (<code>csharp-script</code>), which you install from the plugin catalogue. Until it is installed and the backend has registered
 its block, no workflow that holds the block runs:</p>
 <ul>
@@ -790,7 +799,6 @@ workflow.</li>
 <p>The alert clears when none is left. See <a href="../../reference/automation-and-workflows/#a-called-workflow-has-no-run-policy-of-its-own">called workflows</a>.</p>
 <h3 id="migrations-that-refuse">Migrations that refuse</h3>
 <p>A migration that meets data it cannot resolve stops rather than guess, and applies nothing. The changelog names a release whose migration can do that, with the query that finds the offending rows beforehand.</p>
-<p>A database outside the recognised schema states of the cluster library is refused at boot with <code>ClusterConfigurationException</code> (<code>UnknownSchemaState</code>). Restore a backup taken by a Reeve release, or start from an empty database.</p>
 <h3 id="settings-the-upgrade-checks">Settings the upgrade checks</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -802,15 +810,7 @@ workflow.</li>
 <tbody>
 <tr>
 <td>PostgreSQL</td>
-<td>18 or newer. The cluster library's migration refuses an older server.</td>
-</tr>
-<tr>
-<td><code>statement_timeout</code></td>
-<td>0 for the cluster library's role, the application's role, the database and the session.</td>
-</tr>
-<tr>
-<td><code>transaction_timeout</code></td>
-<td>0 as well.</td>
+<td>18 or newer.</td>
 </tr>
 <tr>
 <td>Replica id</td>
@@ -822,7 +822,6 @@ workflow.</li>
 </tr>
 </tbody>
 </table></div>
-<p>A non-zero <code>statement_timeout</code> is refused with <code>StatementTimeoutNotZero</code>, on the cluster library's connections at start and on the application's fenced, claim and slot transactions. Check it with <code>SHOW statement_timeout;</code> as that role, and clear it with <code>ALTER ROLE &lt;role&gt; RESET statement_timeout;</code> and <code>ALTER DATABASE &lt;db&gt; RESET statement_timeout;</code>.</p>
 <p><code>Workflow:Engine:ResumeIntervalSeconds</code>, <code>ResumeMaxBatch</code>, <code>CancellationPollSeconds</code>, <code>AuditTransitions</code>,
 <code>DurableSleepParkWhenAtLeastSeconds</code>, <code>Workflow:JournalReconcileIntervalSeconds</code>, <code>JournalReconcileGraceMinutes</code>,
 <code>JournalReconcileMaxBatch</code> and <code>Debug:SnapshotRetentionDays</code> are no longer read. A configured install starts with them;
@@ -894,8 +893,8 @@ docker compose -f … up -d            # the frontend, the balancer and anything
 <p><strong>What a browser caches.</strong> The frontend's nginx answers <code>no-cache</code> for the app shell (<code>index.html</code> and every deep link), <code>sw.js</code>, the manifest and every other unhashed public file. Only the content-hashed files under <code>/assets/</code> are cached, for a year, as <code>immutable</code>. <code>/api/</code> and <code>/hubs/</code> carry the backend's own headers. The service worker is stamped with a build id, so a new build installs a new worker, which deletes the previous build's cache. A reverse proxy or CDN in front of the frontend must not add its own caching to the shell or to <code>sw.js</code>.</p>
 <h3 id="behaviour-that-differs-while-two-builds-run">Behaviour that differs while two builds run</h3>
 <p>Anything a replica derives from what it received, rather than reads from a shared store, can differ between builds for the length of a roll.</p>
-<p><strong>Plugin metrics.</strong> The backend exports no <code>reeve_plugin_alc_*</code> instrument, so remove a dashboard or an alert built on <code>reeve_plugin_alc_unloading</code> or <code>reeve_plugin_alc_retained_total</code>. A native plugin runs in the pool; the backend exports no metric of the pool's restarts, so read them from the pool's workload.
-A native plugin's HTTP calls export no trace span and have no entry in the plugin call log, and the runtime metrics the
+<p><strong>Plugin metrics.</strong> The backend exports no <code>reeve_plugin_alc_*</code> instrument, so remove a dashboard or an alert built on <code>reeve_plugin_alc_unloading</code> or <code>reeve_plugin_alc_retained_total</code>. A plugin runs in the pool; the backend exports no metric of the pool's restarts, so read them from the pool's workload.
+A plugin's HTTP calls export no trace span and have no entry in the plugin call log, and the runtime metrics the
 backend exports do not cover plugin code (<a href="../observability/#traces">traces</a>).</p>
 <p><strong>Matter bridge.</strong> The scene export flag, the light, plug or switch choice and a vacuum's area labels are read by the replica the bridge is connected to and by its sidecar. As the bridge reconnects between old and new replicas, scenes can appear and disappear in the paired ecosystems. An older sidecar ignores fields it does not know until it is redeployed.</p>
 <h3 id="rolling-back-during-a-roll">Rolling back during a roll</h3>
@@ -904,7 +903,7 @@ backend exports do not cover plugin code (<a href="../observability/#traces">tra
 <p>Stop every replica on the previous release, then start the new one. Expect the downtime of one restart. The first new replica migrates; the others wait for it and then start.</p>
 <p>Every release with a migration needs it, and the Helm chart does it by default. A replica of the previous release would read and write a schema that does not fit it.</p>
 <h3 id="how-start-up-enforces-it">How start-up enforces it</h3>
-<p>Before it migrates, a replica looks for other replicas that are alive: active members of the backend cluster whose heartbeat is younger than about 30 seconds, and holders of a valid lease in <code>reeve_cluster.member</code>. Its own id is left out, because that entry can only be a dead process's.</p>
+<p>Before it migrates, a replica looks for other replicas that are alive: active members of the backend cluster whose heartbeat is younger than about 30 seconds and, on a database that a release before 1.6.0 still uses, holders of a valid lease in <code>reeve_cluster.member</code>. Its own id is left out, because that entry can only be a dead process's.</p>
 <ul>
 <li><strong>Nothing to migrate:</strong> it starts beside the others.</li>
 <li><strong>A migration, and nobody else alive:</strong> it migrates and starts.</li>
@@ -950,7 +949,7 @@ pools</a>).</p>
 <h3 id="the-published-chart">The published chart</h3>
 <p>Every release tag publishes the chart as an OCI artifact, <code>oci://ghcr.io/reeve-iot/charts/reeve</code>, at a version equal to the tag without its <code>v</code> (<code>1.0.0</code>, or <code>1.1.0-rc.1</code> for a release candidate). Its default image tags are the tag's images, so pinning the chart version pins the images too. Only a release moves <code>latest</code>, never a candidate. <code>image.backend.digest</code> and <code>image.frontend.digest</code> name an image by digest instead of by tag. A registry without TLS, such as a mirror you run, needs <code>--plain-http</code> (<code>helm pull oci://… --plain-http</code>, or an insecure OCI repository in Argo CD).</p>
 <h3 id="going-back-to-an-older-version">Going back to an older version</h3>
-<p>An older build does not start on a database that a newer one has migrated: it reports that the database is newer than the build and exits. Going back over a migration is therefore a restore:</p>
+<p>An older build does not start on a database that a newer one has migrated: it reports that the database is newer than the build and exits. A build before 1.6.0 does not report it: it starts, never becomes ready and logs missing tables. Going back over a migration is therefore a restore:</p>
 <ol>
 <li>Stop every replica of the new build.</li>
 <li><a href="../backup-and-restore/#restoring">Restore the backup taken before the upgrade</a>. What was written since is lost.</li>
@@ -959,9 +958,9 @@ pools</a>).</p>
 <p>Without a migration between the two releases, start the old image; nothing has to be restored. Going forward to a release with the fix is preferred over both.</p>
 <h2 id="plugin-compatibility">Plugin compatibility</h2>
 <p>A plugin manifest declares the minimum SDK it needs. A plugin with no floor, or one built for another SDK major, is refused in both modes. <code>Repositories:CompatibilityEnforcement</code> defaults to <code>Enforce</code>: a plugin whose floor is above the SDK this backend provides is not loaded, and the refusal is audited, naming the SDK floor and the SDK this backend provides. <code>Warn</code> loads only that case (<code>sdk_too_old</code>) anyway. The check runs at install, at reload and at cold start. A reload judges its target before it stops the instance, so a reload the check refuses leaves the running instance running and answers 409 with the reason.</p>
-<p>At install, under <code>Enforce</code>, an install refuses with <code>sdk_too_old</code>, <code>sdk_major_mismatch</code>, <code>sdk_floor_missing</code> or <code>target_framework_unsupported</code> before anything is written: no artifact is fetched, no version pin moves, and the running instance keeps serving its version. Under <code>Warn</code> the install proceeds. What an install answers when this backend cannot offer the version it installed is in <a href="../../architecture/plugins/#an-install-reports-why-its-version-is-not-offered">the table of an install's outcome</a>.</p>
-<p>Auto-update is stricter: <code>Warn</code> is an override for an operator's own install. Auto-update judges every release as <code>Enforce</code> would, in both modes. It takes the newest release this host can load, and when none newer than the baseline is loadable, it holds the subscription on the newest one. The marketplace page shows the hold as <code>Needs a newer Reeve backend</code> (or <code>Needs a newer .NET runtime</code>) with Approve disabled. Upgrading the backend releases it on the next sync, and Reject skips that version. A release no upgrade of this backend can run (no declared floor, or built for an older SDK major) is held the same way, and the page says that no upgrade helps; a newer compatible release releases it.</p>
-<p>A native plugin instance whose version loaded only because of <code>Warn</code> and whose start then throws is faulted as <code>sdk_too_old</code>, naming the SDK floor, the SDK this backend provides and the start error. The host does not fall back to an earlier version, because the installation record pins one version and loading another would run code the cluster did not install. Run a backend the version supports, or install a release this host supports from the marketplace page.</p>
+<p>At install, under <code>Enforce</code>, an install refuses with <code>sdk_too_old</code>, <code>sdk_major_mismatch</code>, <code>sdk_floor_missing</code>, <code>target_framework_unsupported</code> or <code>runtime_identifier_unsupported</code> before anything is written: no artifact is fetched, no version pin moves, and the running instance keeps serving its version. Under <code>Warn</code> the install proceeds. What an install answers when this backend cannot offer the version it installed is in <a href="../../architecture/plugins/#an-install-reports-why-its-version-is-not-offered">the table of an install's outcome</a>.</p>
+<p>Auto-update is stricter: <code>Warn</code> is an override for an operator's own install. Auto-update judges every release as <code>Enforce</code> would, in both modes. It takes the newest release this host can load, and when none newer than the baseline is loadable, it holds the subscription on the newest one. The marketplace page shows the hold as <code>Needs a newer Reeve backend</code> (or <code>Needs a newer .NET runtime</code>) with Approve disabled. Upgrading the backend releases it on the next sync, and Reject skips that version. A release no upgrade of this backend can run (no declared floor, built for an older SDK major, or a native plugin without a build for this platform) is held the same way, and the page says that no upgrade helps; a newer compatible release releases it.</p>
+<p>A plugin instance whose version loaded only because of <code>Warn</code> and whose start then throws is faulted as <code>sdk_too_old</code>, naming the SDK floor, the SDK this backend provides and the start error. The host does not fall back to an earlier version, because the installation record pins one version and loading another would run code the cluster did not install. Run a backend the version supports, or install a release this host supports from the marketplace page.</p>
 <p>A plugin's floor, <code>minSdkVersion</code>, is derived from the plugin SDK its build resolved. Bumping the SDK raises that floor silently: nothing fails at build or publish, and the plugin refuses to install on a Reeve that provides an older SDK (<code>sdk_too_old</code>). A freshly published plugin that will not install on a Reeve that ran it before is almost always this; upgrade Reeve to a release that provides the SDK.</p>
 <p>An existing installation does not gain a newly requested permission on upgrade. The new code path is denied until an administrator re-grants it, so a plugin missing a capability degrades to an actionable unhealthy state. A release that newly marks a permission as required parks instead of installing.</p>
 <p>Auto-update is opt-in per instance and accepts only strict three-part versions. Following patch releases stays within the same minor, and following minor releases stays within the same major. Neither crosses a major, and a prerelease ranks below its release core, so a stable install is never moved onto one. Auto-update skips a candidate the host cannot run rather than retrying it every sync. A failure never marks the running instance broken: it is audited, the old version keeps running, and the loop continues.</p>
@@ -1069,7 +1068,7 @@ end.</p>
 </tr>
 <tr>
 <td>Uninstalling a plugin type</td>
-<td>Refused while any instance exists, naming them, and it cascades nothing an instance owns. It removes the installation record, the permission grant, the recorded consent, the on-disk artifact and the registry entry on every replica, so a re-install asks for consent again. Workflows that use a native plugin's blocks stop starting at once (refused with <code>plugin-uninstalled</code>: <code>403</code> on the library's execute endpoint, <code>409</code> on a debug-session start). The request waits up to 30 s (or <code>Cluster:ActionTimeBudget</code> when that is shorter) for their live runs and answers <code>removed</code>, or <code>kept</code> with the runs still going, whose blocks then stay until the restart. It answers <code>none</code> for a type without native blocks, and <code>ended</code> when a reinstall or a stop ends the wait first</td>
+<td>Refused while any instance exists, naming them, and it cascades nothing an instance owns. It removes the installation record, the permission grant, the recorded consent, the on-disk artifact and the registry entry on every replica, so a re-install asks for consent again. Workflows that use a plugin's blocks stop starting at once (refused with <code>plugin-uninstalled</code>: <code>403</code> on the library's execute endpoint, <code>409</code> on a debug-session start). The request waits up to 30 s (or <code>Cluster:ActionTimeBudget</code> when that is shorter) for their live runs and answers <code>removed</code>, or <code>kept</code> with the runs still going, whose blocks then stay until the restart. It answers <code>none</code> for a type without native blocks, and <code>ended</code> when a reinstall or a stop ends the wait first</td>
 </tr>
 <tr>
 <td>Reloading a plugin</td>

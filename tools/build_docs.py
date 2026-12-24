@@ -36,6 +36,7 @@ GUIDE_NAV = [
     ("Start here", [
         ("", "Guide home"),
         ("guide/what-is-reeve.md", "What is Reeve?"),
+        ("guide/why-reeve.md", "Why Reeve"),
         ("guide/coming-from-home-assistant.md", "Coming from Home Assistant"),
         ("guide/what-you-need.md", "What you need"),
         ("guide/install-docker.md", "Install with Docker"),
@@ -73,9 +74,8 @@ TECHNICAL_NAV = [
     ("Technical docs", [
         (TECHNICAL, "Overview"),
         ("operations/requirements.md", "Requirements in detail"),
-        ("reference/when-to-choose.md", "When to choose Reeve"),
         ("reference/requirements.md", "What Reeve does"),
-        ("faq.md", "Known problems"),
+        ("faq.md", "Questions and fixes"),
         (CHANGELOG, "Full changelog"),
     ]),
     ("Operations", [
@@ -171,6 +171,9 @@ TECHNICAL_NAV = [
     ]),
 ]
 NAV = GUIDE_NAV + TECHNICAL_NAV
+
+# Old addresses under docs/, and the page that each one leads to.
+MOVED = {"reference/when-to-choose": "guide/why-reeve.md"}
 
 # The architecture decision records are a development artifact: the site publishes none of them and
 # mentions none. A link to one is dropped with the punctuation around it (see strip_internal_links); the
@@ -325,6 +328,14 @@ def url_from(from_dir, to_dir, fragment=""):
 def canonical_url(page_dir):
     """Absolute URL of the documentation page in docs/<page_dir>/."""
     return f"{SITE_ORIGIN}/docs/" + (page_dir + "/" if page_dir else "")
+
+
+def moved_page(key):
+    """The page left at an old address. It leads to the page of `key`."""
+    url = f"/docs/{out_dir_for(key)}/"
+    return (f'<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Moved · Reeve</title>\n'
+            f'<meta http-equiv="refresh" content="0; url={url}">\n<link rel="canonical" href="{SITE_ORIGIN}{url}">\n'
+            f'</head>\n<body><p>This page moved to <a href="{url}">{url}</a>.</p></body>\n</html>\n')
 
 
 def is_guide(key):
@@ -581,6 +592,11 @@ class Site:
             self.write_landing(key, name, title, description)
         index.insert(0, {"t": "Technical docs", "g": "Technical docs", "p": "technical", "u": "docs/technical/", "h": []})
         index.insert(0, {"t": "Guide", "g": "Guide", "p": "guide", "u": "docs/", "h": []})
+        for old, key in MOVED.items():
+            self.links.append(("MOVED", key, "", old))
+            target = OUT / old / "index.html"
+            target.parent.mkdir(parents=True)
+            target.write_text(moved_page(key), encoding="utf-8")
         (OUT / "search-index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
         (SITE / "sitemap.xml").write_text(self.sitemap_xml(), encoding="utf-8")

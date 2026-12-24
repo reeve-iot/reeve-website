@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../../reference/when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../../reference/requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -265,8 +264,9 @@ Advisory only: nothing is instantiated and no plugin is installed automatically.
 rule by which a plugin claims candidates and prefills its install form.</p>
 <h2 id="extension">Extension</h2>
 <p><strong>Plugin</strong> — the distributed driver package: a manifest plus an artifact, released and versioned on its
-own cadence, that translates one vendor system to and from the canonical model. Runs as a .NET
-assembly in a pool process, trusted code.</p>
+own cadence, that translates one vendor system to and from the canonical model. Trusted code that runs in a pool: a
+<strong>.NET plugin</strong> is an assembly in the pool process, a <strong>native plugin</strong> is a Linux program in a process of its own beside
+it.</p>
 <p><strong>Adapter</strong> — the out-of-process half of a plugin: a sidecar workload speaking the adapter protocol
 over the session plane to a paired thin <strong>adapter client plugin</strong>. Exists because of
 hardware coupling and replication, not trust.</p>
@@ -282,7 +282,7 @@ address it. <strong>Plugin instance</strong> — one configured, running copy of
 issues, views, sidecars and tokens. <strong>Dispatch check</strong> — the test a replica applies before handing a running plugin instance to a
 request or to background work: the replica must be eligible for work, and the instance must run in the pool its type is
 assigned to. A refusal reads as &quot;not running&quot;.</p>
-<p><strong>Manifest</strong> — the plugin's declaration: entry assembly, requested permissions and hosts,
+<p><strong>Manifest</strong> — the plugin's declaration: entry file (an assembly or an executable), requested permissions and hosts,
 compatibility range, optional signature, discovery matchers, configuration schema, and any workload
 deployment section.</p>
 <p><strong>Grant</strong> — the operator-approved subset of a plugin type's requested permissions, device types and
@@ -333,7 +333,7 @@ or output; a wired input always beats node configuration.</p>
 no assignment, no reflection, no I/O, and no extensibility hook.</p>
 <p><strong>Trigger</strong> — an event source bound to a workflow. <strong>Automation</strong> — a trigger bound to a published
 workflow together with its parameter bindings; the operator-facing &quot;when this, do that&quot;.</p>
-<p><strong>Block retirement</strong> — what an uninstall does to a native plugin's workflow blocks on each replica: new starts that
+<p><strong>Block retirement</strong> — what an uninstall does to a plugin's workflow blocks on each replica: new starts that
 use them are refused at once, and the blocks are removed when no live run uses them within 30 s, otherwise at the
 restart.</p>
 <p><strong>Execution</strong> — one invocation of a published workflow. <strong>Suspension</strong> — the persisted state of a run
@@ -373,7 +373,7 @@ switch's current value reveals it. Its values are delivered either way.</p>
 egress: back to the backend.</p>
 <p><strong>Runtime provider</strong> — what materialises a workload: Kubernetes, Docker or manual rendering.</p>
 <p><strong>Full stop</strong> — an upgrade in which every replica of the old build stops before the first replica of the new one starts. A release with a migration needs it, and the start check refuses to migrate while another replica is alive (<a href="../../operations/upgrading/#the-full-stop">the full stop</a>). A release without a migration may replace the replicas one at a time.</p>
-<p><strong>Frozen name</strong> — a name two builds share by spelling (a unit kind, a bus channel, a claim or slot key formula, a hub method); it is renamed only by a release with a migration (<a href="../constraints/#a-frozen-name-is-renamed-only-by-a-release-with-a-migration">constraints</a>).</p>
+<p><strong>Frozen name</strong> — a name two builds share by spelling (a grain alias, a bus channel, a claim or lock key formula, a hub method); it is renamed only by a release with a migration (<a href="../constraints/#a-frozen-name-is-renamed-only-by-a-release-with-a-migration">constraints</a>).</p>
 <p><strong>Session plane</strong> (workload gateway) — the backend-terminated WebSocket over which a sidecar talks to
 the backend. The authority on whether a workload is present.</p>
 <p><strong>Gateway URL</strong> — the base address a sidecar dials back on, one per provider: Docker's and
@@ -397,30 +397,18 @@ Bluetooth bind keys. Never auto-deleted, matched by label, single-owner.</p>
 evidence is verified.</p>
 <p><strong>Configuration group</strong> — a part of the configuration (the devices, the access data, the workflows) that a replica loads,
 holds in memory and replaces as a whole. A change reloads it on every replica.</p>
-<p><strong>Fenced replica</strong> — a replica that has stopped its exclusive work because its lease could not be renewed, a fatal fault
-occurred or the database moved to a new timeline. It fails its readiness check and rejoins by itself.</p>
-<p><strong>Running replica</strong> — one whose member row in the cluster library reads <code>joining</code> or <code>active</code> with a valid lease, or
-<code>fenced</code>. A stopped replica keeps a <code>draining</code> row and a crashed one an expired lease, and neither is running.</p>
+<p><strong>Running replica</strong> — an active silo of the backend cluster. A replica that stops leaves the membership at once, and one that
+crashed leaves it when Orleans declares it dead.</p>
 <p><strong>Process id</strong> — the id <code>ReplicaProcessIdentity</code> draws once per process. It names one run of a replica for
-requests between replicas, and unlike the library's epoch it survives a fence and rejoin.</p>
-<p><strong>Keyed resource</strong> — a unit kind whose keys the application creates and ends instead of the placer.</p>
-<p><strong>Unit kind</strong> — a named piece of exclusive background work that the cluster library places on one serving replica
-and moves when that replica drains, fences or dies. Its row in <code>reeve_cluster.owned</code> names the holder.
-<strong>Unit host</strong> — Reeve's adapter between its own work and a unit kind: <code>ReeveUnit</code> starts a Reeve unit when the replica
-takes the kind and stops it when the kind is lost, and <code>JobUnit</code> runs a periodic job's loop only while the kind is
-owned. Both retry a start that throws, with a growing backoff, until the kind is lost.</p>
+requests between replicas.</p>
 <p><strong>Maintenance step</strong> (also background step) — one piece of periodic work of the home, such as a clean-up or the repository
 sync: a class that does the work once, with a period and a time limit. <strong>Maintenance grain</strong> — the one grain that runs all
 steps for the whole home, on one replica at a time. The box &quot;Background work&quot; on the Cluster tab lists the steps.</p>
 <p><strong>Repository sync grain</strong> — the grain that runs every sync of one repository or index, one after another.</p>
 <p><strong>Storage switch</strong> — the move of all objects from the active object storage provider to another one. While it is open, writes
 to the object storage are refused.</p>
-<p><strong>Held mutex</strong> (<code>ClusterMutex</code>) — a per-key exclusion whose holder lives outside a unit: a held slot of the cluster
-library with a limit of one, a 30 s time to live and a renewal every 10 s. Its <code>Lost</code> token fires, for good, at a fence,
-at drain start, when its renewal is refused or overdue, and at disposal; the holder stops its work and then releases.
-A drain does not end its slot. The lock of a workflow sweep is a held mutex.</p>
-<p><strong>Tenure</strong> — one holding of exclusive work: a unit kind's ownership, with its fencing token, or a held mutex. It is never
-extended, and a readmitted replica takes a new one.</p>
+<p><strong>Session lock</strong> — a PostgreSQL advisory lock that lasts as long as its connection (<code>SessionLocks</code>). The start of a replica and
+the workflow sweeps take one.</p>
 <h2 id="alerts-and-system-status">Alerts and system status</h2>
 <p><strong>Alert</strong> — one row on the shared alert store for one problem that needs a person: a severity, a message, an
 optional fix route and the count of its repeats. Plugin issues, workload conditions, egress denials,
@@ -453,8 +441,7 @@ sign-in. &quot;Dismiss for now&quot; hides one from this user's bubble only; &qu
 <p><strong>Replica status report</strong> — what a replica says about itself when it is asked: its faulted plugin instances and plugin health,
 secret health, refused managed configuration, declared snapshots and faulted pool clients, with its build and start time. <code>IFleetReports</code> asks
 every active replica of the backend cluster and waits at most 4 seconds; nothing is stored. The <a href="../../reference/alerts/#the-health-pass">health pass</a> turns the reports into alerts and
-clears them only on positive evidence that a condition is gone. <strong>Status registry</strong> — the cluster library's per-member status
-sections on PostgreSQL, read through <code>IClusterStatus</code> and at <code>/api/admin/cluster/status</code>. <strong>Silent replica</strong> — an active
+clears them only on positive evidence that a condition is gone. <strong>Silent replica</strong> — an active
 replica that did not answer in time; the Cluster tab says &quot;Did not answer&quot;, and no alert clears meanwhile.</p>
 <h2 id="interface">Interface</h2>
 <p><strong>Dashboard</strong> — a customisable recursive layout of containers and widgets: personal, shared or pinned.

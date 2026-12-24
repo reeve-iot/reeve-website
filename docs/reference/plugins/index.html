@@ -57,9 +57,8 @@ GitHub
 <div style="margin-top: 8px; display: flex; flex-direction: column">
 <a href="../../technical/" style="padding: 7px 12px; color: #475569">Overview</a>
 <a href="../../operations/requirements/" style="padding: 7px 12px; color: #475569">Requirements in detail</a>
-<a href="../when-to-choose/" style="padding: 7px 12px; color: #475569">When to choose Reeve</a>
 <a href="../requirements/" style="padding: 7px 12px; color: #475569">What Reeve does</a>
-<a href="../../faq/" style="padding: 7px 12px; color: #475569">Known problems</a>
+<a href="../../faq/" style="padding: 7px 12px; color: #475569">Questions and fixes</a>
 <a href="../../changelog/" style="padding: 7px 12px; color: #475569">Full changelog</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Operations</summary>
@@ -176,16 +175,27 @@ above a plugin parses vendor keys or coerces wire values.</p>
 <li>What ships today: <a href="../integrations/">integrations</a></li>
 </ul>
 <h2 id="nothing-sandboxes-a-plugin">Nothing sandboxes a plugin</h2>
-<p>A plugin is a .NET assembly in a collectible assembly load context in a pool process. It runs with the full trust of
-that process's operating-system user, so it may use arbitrary .NET libraries, native SDKs and raw sockets. The permission
-model is consent, least privilege and an audit trail, not containment. A plugin can reach past its grants by
-reflection, and bypasses the vended HTTP client entirely by constructing its own client or opening a raw socket.</p>
+<p>A plugin comes in one of two forms:</p>
+<ul>
+<li>A <strong>.NET plugin</strong> is an assembly in a collectible assembly load context in a pool process.</li>
+<li>A <strong>native plugin</strong> is a Linux program in Rust, C or another compiled language, in a process of its own beside the pool
+process. A crash ends that process only (<a href="../../architecture/plugins/#a-native-plugin-runs-in-a-process-of-its-own">a native plugin runs in a process of its
+own</a>).</li>
+</ul>
+<p>Both offer the same: devices, workflow blocks, alert subscribers, configuration flows, cameras and views. Two things
+differ for a native plugin. It cannot deploy workloads, so it has no sidecar, and it is published to an OCI registry only.</p>
+<p>Either form runs with the full trust of the pool's operating-system user, so it may use arbitrary libraries, native SDKs
+and raw sockets. The permission
+model is consent, least privilege and an audit trail, not containment. A .NET plugin can reach past its grants by
+reflection, and either form bypasses the egress proxy entirely by constructing its own client or opening a raw socket.</p>
 <p>Install a plugin only from a publisher you would trust to run any program on the host.
 Installation is not a security boundary, and the sidecar/companion split is not one either — that
 split is about hardware coupling and replication. Network-level controls (cluster network policy, an
 egress firewall) are the only real containment for a plugin, and they need a network plugin
 that actually implements network policy.</p>
 <h2 id="what-a-plugin-may-reference">What a plugin may reference</h2>
+<p>This section is about .NET plugins. A native plugin links <code>libreeve.so.1</code>, which the pool provides, and any library it
+ships in its build; the SDK describes <a href="https://github.com/reeve-iot/reeve-sdk/blob/main/native/README.md">its interface</a>.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -285,8 +295,11 @@ connections and retires its workload ingestion sink. A later start builds fresh 
 the host and tells a crash from &quot;not started yet&quot;, so a plugin never returns it from a health report. Dispose sockets
 and native handles in the load context's unloading handler: a static reference blocks unload, and an unload can
 otherwise orphan a connection.</p>
-<h3 id="native-load-contexts">Native load contexts</h3>
-<p>A native plugin runs in a collectible assembly load context of the pool process, one for each instance. The pool
+<p>A native plugin has the same lifecycle. The host calls the functions <code>create</code>, <code>start</code>, <code>stop</code> and <code>destroy</code> of its
+program (<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/native/README.md#the-life-of-an-instance">the life of an instance</a>). All its instances share one process, and when that process ends by itself each of them fails with the
+exit code or the signal in its health and is started again with a growing delay.</p>
+<h3 id="load-contexts-of-net-plugins">Load contexts of .NET plugins</h3>
+<p>A .NET plugin runs in a collectible assembly load context of the pool process, one for each instance. The pool
 retires the context when its instance ends: it unloads the context and releases <code>System.Text.Json</code>'s type caches
 (<a href="../../architecture/constraints/#a-pool-retires-a-load-context-it-never-only-unloads-it">the constraint</a>). A plugin
 whose own static field reaches its factory or registration (a singleton <code>Instance</code>, for example) keeps its old context
@@ -388,7 +401,7 @@ when they exceed either.</li>
 to outputs with the grant-built facade as <code>context.HostServices</code>. Its <code>context.Services</code> resolves nothing and its
 expression evaluator throws. A block that declares sub-canvases
 (<code>SubCanvasNames</code>, <code>OnlyDrivesItsSubCanvases</code>), declared outputs (<code>SupportsDeclaredOutputs</code>,
-<code>DeclaredOutputsCollect</code>), generic ports (<code>TypeParameters</code>), dynamic ports (<code>HasDynamicPorts</code>) outside a native plugin, ports resolved elsewhere
+<code>DeclaredOutputsCollect</code>), generic ports (<code>TypeParameters</code>), dynamic ports (<code>HasDynamicPorts</code>) outside a plugin, ports resolved elsewhere
 (<code>PortsAreResolvedElsewhere</code>, <code>RunsWorkflowFrom</code>), suspension (<code>CanSuspend</code>) or an <code>Expression&lt;T&gt;</code> or scope-variable
 port is refused on its own: the plugin installs and its other blocks and types load, and the replica logs the refused
 block with every rule it breaks. A plugin's block may declare
@@ -554,8 +567,7 @@ speech reports them to the plugin that owns the camera device, which republishes
 host still neither defines nor inspects the payload — the type is there for the plugins, not for it,
 and the version field in the frame, not the package version, is what a receiver refuses on.</p>
 <h2 id="multiple-replicas">Multiple replicas</h2>
-<p>Every replica offers every installed plugin type and reads its manifest, and what differs is where an instance runs. A native
-plugin has one copy: its instances run in the pool its type is assigned to, in that pool only, which every replica reaches
+<p>Every replica offers every installed plugin type and reads its manifest, and what differs is where an instance runs. A plugin has one copy: its instances run in the pool its type is assigned to, in that pool only, which every replica reaches
 through its own client of the pool. The replicas read the loaded build of such an instance from the pool's
 report, and a call for it goes straight to the instance.</p>
 <h3 id="plugin-instance-health">Plugin instance health</h3>
@@ -690,7 +702,7 @@ lives.</li>
 Pair it with a fixed-resource lease when mutual exclusion matters. Switching its backend to the
 filesystem makes it silently per-replica.</li>
 <li>An operator's edit restarts your instance. The PUT advances a revision on the instance row, and the replica that runs
-the instance (the pool, for a native plugin) rebuilds a copy still on an older one — so configuration read
+the instance (the pool, for a plugin) rebuilds a copy still on an older one — so configuration read
 at start is applied within moments of the save. A newer
 edit supersedes a start still under way: the host cancels the token it gave <code>StartAsync</code> and discards the instance if
 it returns anyway. Writes your plugin makes to its own settings stay state: they advance nothing and restart nothing.</li>
@@ -707,7 +719,7 @@ manifest stored on the installation record.</p>
 <p>A flat manifest has one build, at the root of the artifact. A <code>builds</code> list has one build per target framework, in
 <code>&lt;framework&gt;/</code>, and a replica chooses among them each time it registers the type, so a host whose runtime or version
 changes picks again after its restart without a new download. The choice is one pure function of the declared builds, the running runtime's
-major, the SDK version the host provides and the compatibility switch; nothing names a runtime major:</p>
+major, the platform, the SDK version the host provides and the compatibility switch; nothing names a runtime major. For a .NET plugin:</p>
 <ol start="0">
 <li>A list in which no build declares a <code>minSdkVersion</code> is refused <code>sdk_floor_missing</code> before anything else.</li>
 <li>Candidates are the builds whose framework major is at most the runtime's. None: <code>target_framework_unsupported</code>,
@@ -719,10 +731,13 @@ its refusal is <code>sdk_too_old</code>, and the load is audited as <code>plugin
 floor is preferred whenever one exists.</li>
 <li>The highest framework wins; frameworks compare as numbers (<code>net100.0</code> ranks above <code>net99.0</code>).</li>
 </ol>
+<p>A native plugin's list has one build per platform, in <code>linux-x64/</code> and <code>linux-arm64/</code>. The host takes the build of the
+platform the backend runs on and judges its floor as above. None: <code>runtime_identifier_unsupported</code>, with the platforms
+the plugin is built for; the <code>warn</code> switch does not reach it.</p>
 <p>The floor of a flat manifest is judged by the same rule. A refusal is applied before anything is registered: the type is
 not offered, its reason is recorded as the type's registration occurrence, a start of its instances fails with that text,
 and the replica that served the install audits <code>plugin.load.rejected</code> when a newer Reeve cures it. The refusals are named
-<code>target_framework_unsupported</code> (the framework), <code>sdk_too_old</code>, <code>sdk_major_mismatch</code> and <code>sdk_floor_missing</code> (the floor),
+<code>target_framework_unsupported</code> (the framework), <code>runtime_identifier_unsupported</code> (the platform), <code>sdk_too_old</code>, <code>sdk_major_mismatch</code> and <code>sdk_floor_missing</code> (the floor),
 <code>declaration_missing</code> and <code>invalid_declaration</code> (the <code>declared</code> section), <code>manifest_unreadable</code> (a manifest that cannot be
 read), <code>not_stored</code> (a record without a manifest or a digest: install the plugin again) and <code>reserved_plugin_type_id</code>. What
 an install reads for each is in
@@ -734,7 +749,7 @@ change. Under <code>Plugins:RequireSignature</code> a type whose recorded result
 judged against the key that verified its install, unless that key has since been revoked. A development build has no
 installation record and is offered without a signature check.</p>
 <p>The install gate and the auto-update pre-check run the same selection on a <code>builds</code> list, before any download, so the
-refusal and the floor it names are the selected ones. A <code>targetFramework</code> is <code>netN.0</code> with N below 1000.</p>
+refusal and the floor it names are the selected ones. A <code>targetFramework</code> is <code>netN.0</code> with N below 1000, a <code>runtimeIdentifier</code> is <code>linux-x64</code> or <code>linux-arm64</code>.</p>
 <p>A development build is a plugin directory below <code>Plugins:PluginsDirectory</code> with a manifest that carries its <code>declared</code>
 section. The option is empty by default. A build found there wins over the installed type of the same id until it is
 removed. A <code>Reeve.Plugins.*.dll</code> with no manifest beside it is not found.</p>
