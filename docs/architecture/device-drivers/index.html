@@ -103,7 +103,7 @@ GitHub
 <a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -169,8 +169,8 @@ GitHub
 <p>A plugin is a driver. It is the only place vendor vocabulary is allowed: it emits fully normalised
 canonical state and accepts canonical commands, encoding them to the vendor wire itself. No
 framework, API or frontend code parses a vendor key or coerces a wire value
-(<a href="../constraints/#plugins-are-drivers-the-framework-never-translates">constraints</a>). A driver that leaves
-a conversion to the framework does not work, because the framework has no code that would perform it.</p>
+(<a href="../constraints/#plugins-are-drivers-the-framework-never-translates">constraints</a>). Do every conversion in
+the driver, because the framework has no code that would perform it.</p>
 <p>This page is the architecture view of the driver contract. The vocabulary a driver targets is in
 <a href="../device-model/">device-model.md</a>; the step-by-step guide is
 <a href="../../development/plugin-authoring/">development/plugin-authoring.md</a>.</p>
@@ -454,7 +454,7 @@ replaced wholesale.</p>
 is declared as an <code>OpenEnum</code> whose suggested options ride the instance's allowed-token list; a set of
 such tokens is a <code>TokenSet</code>.</p>
 <h3 id="adding-a-capability-to-the-canonical-model">Adding a capability to the canonical model</h3>
-<p>Adding one is a mechanical four-layer wiring, and a missing layer is a silent hole:</p>
+<p>Adding one touches four layers. Check all four, because a missing one raises no error:</p>
 <ol>
 <li>the member on the canonical record, as an init-only property;</li>
 <li>the matching optional feature slot on the typed discovery record in the SDK;</li>
@@ -631,14 +631,14 @@ catalog-validated map.</li>
 (<a href="../device-model/#the-logical-name-follows-the-primary-source-until-a-user-renames-it">naming</a>).</li>
 <li>A session plugin reports every device it knows in its snapshot on connect
 (<a href="../device-model/#a-down-plugin-instance-holds-its-sources-offline">device-model.md</a>).</li>
-<li>Vendor wire-translation tests drive the <strong>real</strong> mapper end to end. Hand-baked payload fixtures that
-bypass it turn a green suite into cover for a shipped protocol break.</li>
+<li>Vendor wire-translation tests drive the <strong>real</strong> mapper end to end. Payload fixtures written by hand
+bypass it, and the suite stays green while the protocol is broken.</li>
 </ul>
 <h2 id="see-also">See also</h2>
 <ul>
 <li><a href="../device-model/">device-model.md</a>: the vocabulary and its invariants.</li>
 <li><a href="../plugins/">plugins.md</a>: plugin pools, loading and distribution.</li>
-<li><a href="../integrations/">integrations.md</a>: sidecars, the session plane and protocol-level traps.</li>
+<li><a href="../integrations/">integrations.md</a>: sidecars, the session plane and protocol-level details.</li>
 <li><a href="../../development/plugin-authoring/">development/plugin-authoring.md</a>: the authoring guide, lifecycle,
 configuration and discovery matchers.</li>
 <li><a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md">The SDK's test kit</a>: testing a driver.</li>

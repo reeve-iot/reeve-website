@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Troubleshooting · Reeve technical docs</title>
-<meta name="description" content="Find the symptom that matches what you are looking at. Option names and defaults are in Configuration. Two habits save the most time: read the blocked-egress log whenever an integration &quot;silently does">
+<meta name="description" content="Find the symptom that matches what you see; its row gives the cause and the way out. Two habits save the most time. When an integration reaches nothing, read the blocked-egress log first, because it l">
 <link rel="canonical" href="https://reeve-iot.dev/docs/operations/troubleshooting/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,11 +166,12 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="troubleshooting">Troubleshooting</h1>
-<p>Find the symptom that matches what you are looking at. Option names and defaults are in
-<a href="../configuration/">Configuration</a>. Two habits save the most time: <strong>read the blocked-egress log</strong>
-whenever an integration &quot;silently does nothing&quot;, and <strong>read <code>/health/details</code>, not readiness</strong> —
-most degradation is deliberately invisible to the readiness probe. Short answers to recurring questions,
-and problems seen while building images or plugins, are in the <a href="../../faq/">FAQ</a>.</p>
+<p>Find the symptom that matches what you see; its row gives the cause and the way out. Two habits save the most
+time. When an integration reaches nothing, read the <strong>blocked-egress log</strong> first, because it lists the attempts Reeve
+refused. And when you want to know how Reeve is doing, read <strong><code>/health/details</code></strong>: readiness only says that a replica
+has started and serves, while the details show what is degraded.</p>
+<p>Option names and defaults are in <a href="../configuration/">Configuration</a>. Short answers to recurring questions, and help with
+building images or plugins, are in the <a href="../../faq/">FAQ</a>.</p>
 <h2 id="starting-up-and-staying-up">Starting up and staying up</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -189,7 +190,7 @@ and problems seen while building images or plugins, are in the <a href="../../fa
 <tr>
 <td>The backend container exits at once, before any Reeve log line, and may print that the current CPU is missing baseline instruction sets</td>
 <td>The processor is below the .NET 11 minimum (x86-64-v2: SSE4.2 and POPCNT)</td>
-<td>Run the backend on another machine; no setting works around it. See <a href="../requirements/#processor">Processor</a> for how to check one</td>
+<td>Run the backend on a machine with a newer processor. See <a href="../requirements/#processor">Processor</a> for how to check one</td>
 </tr>
 <tr>
 <td>The backend starts much more slowly on one machine than on another, or it exits with code 75 there after <code>Hosting:StartupTimeoutSeconds</code></td>
@@ -264,13 +265,13 @@ and problems seen while building images or plugins, are in the <a href="../../fa
 <tr>
 <td>A heap dump shows a third of the managed heap in reflection metadata, one <code>DynamicILGenerator</code> alive per <code>DynamicMethod</code></td>
 <td>Framework caches that live as long as the process — EF Core property accessors and compiled queries, reflection-invoke stubs, container resolvers — and a <code>DynamicMethod</code> never releases its IL generator</td>
-<td>Nothing. The count saturates once the process is warm and does not grow with traffic. The generator side is a few MiB, under one percent of resident memory</td>
+<td>Nothing to do. The count saturates once the process is warm and does not grow with traffic. The generator side is a few MiB, under one percent of resident memory</td>
 </tr>
 </tbody>
 </table></div>
 <h3 id="the-backend-restarts-again-and-again">The backend restarts again and again</h3>
-<p>A backend that cannot start exits and the container runtime starts it again. It does not count failures and has no reduced
-mode to look around in, so the cause is always found in the container's log:</p>
+<p>A backend that cannot start exits, and the container runtime starts it again until the start succeeds. The cause is always
+in the container's log:</p>
 <pre><code class="language-sh">docker compose logs --tail 50 backend
 kubectl logs &lt;backend-pod&gt; --previous
 </code></pre>
@@ -464,7 +465,7 @@ Deployment do.</p>
 <tr>
 <td>A control the device clearly supports is not rendered</td>
 <td>The capability is absent from that instance's availability descriptor</td>
-<td>By design. The fix belongs in the driver's descriptor, never in the interface</td>
+<td>The interface shows what the driver declares, so the fix belongs in the driver's descriptor</td>
 </tr>
 <tr>
 <td>A command is refused with a range or token error</td>
@@ -532,11 +533,6 @@ Deployment do.</p>
 <td>The confirmation dialog and the response both say which will happen</td>
 </tr>
 <tr>
-<td>A device reported by two integrations becomes uncontrollable after detaching one</td>
-<td>The ownership index dropped the device when the first source detached instead of the last</td>
-<td>If a device is unreachable by identifier while it still exists, this is the shape of it</td>
-</tr>
-<tr>
 <td>The same physical device appears twice</td>
 <td>Two sources hear it — two proxies, or a radio and a network proxy</td>
 <td>Attach both sources to one logical device. Never de-duplicate on signal strength inside a driver</td>
@@ -548,8 +544,8 @@ Deployment do.</p>
 </tr>
 <tr>
 <td>A device page briefly shows an old value after a command</td>
-<td>The client cache key did not travel with the command target</td>
-<td>A control that commands a source but invalidates the logical device's cache refreshes nothing while appearing to succeed</td>
+<td>The control refreshed another cache entry than the one of the target it commanded; a source and its logical device have an entry each</td>
+<td>Reload the page. In a control you write yourself, invalidate the key of the target you command</td>
 </tr>
 <tr>
 <td>A scene action stops firing after an upgrade</td>
@@ -584,7 +580,7 @@ Deployment do.</p>
 </tbody>
 </table></div>
 <h2 id="device-model-changes">Device model changes</h2>
-<p>A plugin update or a firmware change can make a device declare different channels or capabilities than the ones your scenes, automations and workflows were built on. Reeve never refuses such a change. It scans what refers to the device and records a finding on each object that no longer resolves; the alerts below summarise those findings.</p>
+<p>A plugin update or a firmware change can make a device declare different channels or capabilities than the ones your scenes, automations and workflows were built on. Reeve accepts such a change, scans everything that refers to the device and records a finding on each object that no longer resolves. The alerts below summarise those findings.</p>
 <p>A finding entry shows the name of the object it sits on, linked to that object's editor, then a message naming the device and the thing that changed. A channel is written with its number and, when there is one, its label: <code>Channel 3 (Kitchen light) of device 'Hallway' is no longer declared.</code> The number is the one the plugin assigned and keeps for the channel's lifetime, not its position in a list. Findings are listed on the device page, on the object's own form and, for a workflow, in the panel over the editor canvas.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -628,7 +624,7 @@ Deployment do.</p>
 <tr>
 <td><code>device.exposure_changed</code>: &quot;'{device}' changed {n} Matter endpoints&quot;</td>
 <td>A structural change removed, re-identified or made read-only a channel of a device that is bridged to Matter, or a re-home or collapse gave a bridged device new endpoints, or a collapse into a bridged device retired the bridged devices it replaced, and the bridge rebuilt its endpoints</td>
-<td>Nothing in Reeve can repair this. Re-add the device in Google Home or Apple Home and re-create the routines that used the changed endpoints; room and name are not carried over</td>
+<td>Re-add the device in Google Home or Apple Home, set its room and name again, and re-create the routines that used the changed endpoints. The controllers keep these themselves, so Reeve cannot carry them over</td>
 </tr>
 <tr>
 <td><code>device.rehomed</code>: &quot;'{device}' reported a different device type and moved to '{replacement}'&quot;</td>
@@ -716,7 +712,7 @@ Deployment do.</p>
 <tbody>
 <tr>
 <td>An MQTT integration cannot connect on a fresh install</td>
-<td>Reeve ships no broker, and the instance names none or one that refuses its credentials</td>
+<td>Reeve connects to the broker you run, and the instance names none or one that refuses its credentials</td>
 <td>Run a broker and enter its host, port and credentials in the plugin instance's settings. Sidecar adapters on the session plane need none and must not be given any</td>
 </tr>
 <tr>
@@ -804,7 +800,7 @@ Deployment do.</p>
 <tr>
 <td>A previously verified plugin drops to unsigned after a key change</td>
 <td>Setting or clearing a key immediately revalidates that repository's installed instances</td>
-<td>Deliberate. A stale verified status would make the next update look like a dropped signature</td>
+<td>Expected. The status always follows the key that is set, so the next update is not mistaken for a dropped signature</td>
 </tr>
 <tr>
 <td>A plugin update stops with a conflict and a list of changes</td>
@@ -992,9 +988,9 @@ Deployment do.</p>
 <td>Expected after a pool crash. For the other cases the plugin must keep less in its drain state</td>
 </tr>
 <tr>
-<td>A secret leaks in a diagnostics bundle despite redaction</td>
-<td>Redaction is key-based; a secret embedded inside a free-text value is not caught</td>
-<td>Plugins must not put secrets in free text</td>
+<td>A diagnostics bundle shows a secret inside a free-text value</td>
+<td>Redaction goes by key, so it does not catch a secret embedded in free text</td>
+<td>Read a bundle before you share it, and report the plugin to its publisher: plugins must not put secrets in free text</td>
 </tr>
 <tr>
 <td>A plugin issue comes back after being acknowledged</td>
@@ -1004,7 +1000,7 @@ Deployment do.</p>
 <tr>
 <td>Re-installing a plugin asks for permissions again</td>
 <td>Uninstalling the type drops its grant and recorded consent, and so does removing the last instance of a type with no installation record (a development build)</td>
-<td>Deliberate: a hijacked plugin cannot reuse an old grant. Deleting the last instance of an installed type keeps both</td>
+<td>Review and approve them again. Starting without the old grant means that a hijacked plugin cannot reuse it. Deleting the last instance of an installed type keeps both</td>
 </tr>
 <tr>
 <td>An instance added from Integrations never gets workload rows, and the log says consent does not cover it</td>
@@ -1498,7 +1494,7 @@ replica that never serves starts no instance.</li>
 <tr>
 <td>The install fails before scheduling with an architecture error</td>
 <td>The selected node's architecture does not match the image's declared platforms</td>
-<td>Deliberately an error, not a warning, so a mismatched image fails before it crash-loops</td>
+<td>Choose a node of an architecture the image declares, or an image built for the node. The install stops here so that a mismatched image never gets to crash-loop</td>
 </tr>
 <tr>
 <td>A workload that is clearly working reads as permanently unhealthy under a network attachment</td>
@@ -1563,7 +1559,7 @@ replica that never serves starts no instance.</li>
 <tr>
 <td>A parameter edit, a token rotation or a workload command is refused</td>
 <td>An update is in flight on that instance</td>
-<td>The response names it. This closes the mid-update mutation races</td>
+<td>The response names the update. Repeat the change once it has ended</td>
 </tr>
 <tr>
 <td>A settings save restarts more adapters than expected</td>
@@ -1613,7 +1609,7 @@ not raise the privilege flag.</p>
 <tr>
 <td>A camera stays unavailable after the workload recovers</td>
 <td>The verdict has to be re-probed</td>
-<td>The preview retries with escalating backoff and prefers the snapshot route, which shares the camera's fate but costs no viewer slot. This holds for a device-list or room tile too: its verdict is deliberately not frozen, because nothing else could ever clear it</td>
+<td>The preview retries with escalating backoff and prefers the snapshot route, which shares the camera's fate but costs no viewer slot. A device-list or room tile does the same, so its message clears by itself</td>
 </tr>
 <tr>
 <td>A snapshot fails while the stream works</td>
@@ -1623,17 +1619,17 @@ not raise the privilege flag.</p>
 <tr>
 <td>A camera tile on a device list or in a room shows one frozen picture</td>
 <td>A <code>compact</code> tile takes a single still and never opens a session, so nothing refreshes it</td>
-<td>Working as designed. Open the camera for live video. A tile of a camera that publishes no snapshot has no picture at all and says so</td>
+<td>Open the camera for live video. A tile of a camera that publishes no snapshot has no picture at all and says so</td>
 </tr>
 <tr>
 <td>A camera tile shows a message where the picture was, but the detail page plays fine</td>
 <td>Either the still failed — which says nothing about the stream — or the device reports a closed shutter or livestream privacy on, and a tile must not keep a frame taken before that</td>
-<td>Both are correct. The tile probes its own way back, and the message clears when the state does</td>
+<td>Nothing to do: the tile keeps probing, and the message clears when the state does</td>
 </tr>
 <tr>
 <td>A camera is unplugged and the device still reads idle and online</td>
 <td>A restreamer always lists a configured producer, so an unreachable camera and a healthy unwatched one look identical to it</td>
-<td>Only a source that pulls frames whether or not anyone is watching can tell them apart — which is what a recorder is for</td>
+<td>Add a recorder for the camera. It pulls frames whether or not anyone is watching, so it notices a camera that stopped</td>
 </tr>
 <tr>
 <td>A recorder-backed camera says unavailable while the device stays online</td>
@@ -1643,7 +1639,7 @@ not raise the privilege flag.</p>
 <tr>
 <td>A picture works but no motion or detections ever arrive</td>
 <td>The broker permission was not granted</td>
-<td>The plugin logs a warning and stays healthy by design</td>
+<td>Grant the permission. Until then the plugin keeps the picture running and logs a warning</td>
 </tr>
 <tr>
 <td>A camera tile stays blank on an encrypted deployment</td>
@@ -1657,8 +1653,8 @@ not raise the privilege flag.</p>
 </tr>
 <tr>
 <td>A camera is exposed but no tile appears in the controller</td>
-<td>That controller does not implement Matter cameras</td>
-<td>Nothing is broken; a controller that does not understand the endpoint ignores it</td>
+<td>The controller ignores an endpoint it does not know, and Matter cameras depend on the controller</td>
+<td>Use a controller that supports them (<a href="../matter-bridge/#cameras">cameras on the Matter bridge</a>)</td>
 </tr>
 <tr>
 <td>Turning motion detection off is refused while object detection is on</td>
@@ -1678,12 +1674,12 @@ not raise the privilege flag.</p>
 <tr>
 <td>An external recorder's broker connection times out with encryption on</td>
 <td>The broker uses a private certificate authority; validation runs against the system trust store and there is no per-connection authority field</td>
-<td>A known gap, logged explicitly</td>
+<td>Give the broker a certificate from a CA in the system trust store. The log names the reason</td>
 </tr>
 <tr>
 <td>Detections appear that no camera produced</td>
 <td>The managed recorder's per-instance broker listens anonymously on the workload network, so anything co-resident can publish forged detections</td>
-<td>Treat the workload network as trusted</td>
+<td>Keep the workload network to workloads you trust</td>
 </tr>
 <tr>
 <td>A managed recorder starts and then dies at the first frame</td>
@@ -1693,12 +1689,12 @@ not raise the privilege flag.</p>
 <tr>
 <td>Camera media fails only on the Docker provider</td>
 <td>The backend must join the workloads' shared network — this is the first traffic that flows from backend to workload</td>
-<td>A backend running outside that topology has no configuration that reaches a workload</td>
+<td>Run the backend on the network <code>reeve-workloads</code>, which the Docker workloads overlay joins it to (<a href="../deployment/#the-docker-socket">the Docker socket</a>)</td>
 </tr>
 <tr>
 <td>A camera sheet on a phone keeps a viewer slot after it is closed</td>
 <td>The embedded view was not navigated away on teardown</td>
-<td>A sheet reused across devices spends slots nobody is watching, and the third such sheet locks the household out of its own camera</td>
+<td>Update the app, which leaves the camera's page when the sheet closes. In an embedded view of your own, navigate to a blank page on teardown, so that the slot is free for the next viewer</td>
 </tr>
 </tbody>
 </table></div>
@@ -1764,8 +1760,8 @@ not raise the privilege flag.</p>
 </tr>
 <tr>
 <td>Filtering a collection always returns nothing, with no error</td>
-<td>The items are dictionary-shaped and the filter reflects only over object properties</td>
-<td>Expected shape mismatch, not a fault</td>
+<td>The predicate is <code>true</code> for none of the items. It reads each item as <code>${item}</code>, and an item stays only when the answer is exactly <code>true</code>; a predicate that fails, fails the node</td>
+<td>Look at one item in the run's history and correct the predicate, for example <code>${item} &gt; 2</code></td>
 </tr>
 <tr>
 <td>A room-scoped automation actuates the whole home</td>
@@ -1805,7 +1801,7 @@ not raise the privilege flag.</p>
 <tr>
 <td>A run fails naming an unavailable pinned version</td>
 <td>The pinned version, or a sub-workflow that was unpublished when the run started, is gone</td>
-<td>Publish the child and re-run. There is deliberately no fallback</td>
+<td>Publish the child and re-run. A run continues only on the versions it started with</td>
 </tr>
 <tr>
 <td>Runs pile up in a running state, or a sleeping run never wakes</td>
@@ -1869,13 +1865,13 @@ not raise the privilege flag.</p>
 </tr>
 <tr>
 <td>A webhook fires the automation but the payload is nowhere</td>
-<td>By design. The body is stored for inspection and replay only, never mapped into input ports</td>
+<td>The body is stored for inspection and replay only, never mapped into input ports</td>
 <td>Pass values through automation parameters instead</td>
 </tr>
 <tr>
-<td>A scene tile reports success whether the scene fully applied, partly skipped or failed</td>
-<td>The tile discarded the activation result</td>
-<td>Scene activation is partial by design. The scenes page reports the skipped list correctly</td>
+<td>A scene started from the phone's quick settings does not say which actions were skipped</td>
+<td>The tile starts the scene and shows no result. A scene runs every action it can and skips the rest</td>
+<td>Start the scene from the scenes page, which reports the skipped actions</td>
 </tr>
 <tr>
 <td>A blueprint installation flips to a binding error and its automation is disabled</td>
@@ -1910,7 +1906,7 @@ not raise the privilege flag.</p>
 <tr>
 <td>Estimated utility cost differs from the invoice</td>
 <td>Sampling gaps, counter resets, rounding, billing-day alignment, unmetered devices and provider surcharges all diverge</td>
-<td>Expected. It estimates; it does not reproduce a bill</td>
+<td>Read the figure as an estimate; the provider's invoice is the exact amount</td>
 </tr>
 <tr>
 <td>The dashboard shows only part of the home's consumption</td>
@@ -1972,12 +1968,12 @@ not raise the privilege flag.</p>
 <tr>
 <td>Passkeys stop working for everyone after a domain change</td>
 <td>The relying-party identifier is part of the credential</td>
-<td>Protocol behaviour, not a defect. Everyone re-enrols</td>
+<td>Everyone enrols a passkey again under the new domain, so settle on the domain before people start to enrol</td>
 </tr>
 <tr>
 <td>Passkeys refuse with &quot;not configured&quot;</td>
 <td>No relying-party configuration</td>
-<td>The server answers 503 for that method rather than pretending it is available. Set the relying-party identifier</td>
+<td>Set the relying-party identifier. Until then the server answers 503 for that method</td>
 </tr>
 <tr>
 <td>A <code>tls.certificate_rejected</code> alert names a host and an issuer</td>
@@ -1997,7 +1993,7 @@ not raise the privilege flag.</p>
 <tr>
 <td>A denied audit export downloads as a file</td>
 <td>Attachment headers are written before the permission check, so the refusal body arrives as a downloadable file</td>
-<td>A mid-stream failure also leaves a truncated response that looks complete</td>
+<td>Check the file's content, not only that a download happened: a failure in mid-stream leaves a truncated file that looks complete</td>
 </tr>
 <tr>
 <td>A plugin update sits parked instead of installing</td>
@@ -2005,9 +2001,9 @@ not raise the privilege flag.</p>
 <td>Unattended paths park rather than refuse. Review and approve</td>
 </tr>
 <tr>
-<td>A user keeps receiving real-time device updates after losing access</td>
-<td>Subscriptions are access-filtered at subscribe time and not re-checked on broadcast</td>
-<td>Access changes take effect on the subscriber's next reconnect</td>
+<td>A user still receives real-time device updates after losing access</td>
+<td>Each replica sends an update only to the users its own access state admits, and it learns of a change moments after it is saved. A per-user time window restricts control and history, not these updates</td>
+<td>Wait a moment after a change. To hide a device from somebody altogether, use the hidden override instead of a time window. If the updates go on, look for the alert <code>configuration.not_loaded</code>: a replica that cannot load the change keeps working with the access it loaded last</td>
 </tr>
 <tr>
 <td>A page is reachable but every request on it is forbidden</td>
@@ -2017,7 +2013,7 @@ not raise the privilege flag.</p>
 <tr>
 <td>Disabling the bootstrap administrator, or removing its Administrator role, answers 409 <code>built_in_administrator</code></td>
 <td>It is the break-glass account, the one administrator that can always be admitted, so it has to stay usable. When it is also the last administrator, this refusal is the one returned</td>
-<td>Deliberate. Keep its password and second factor somewhere safe. Linking it to your provider does not turn its password off; with &quot;use roles from the identity provider&quot; on, role sync keeps its Administrator role whatever the claim says</td>
+<td>Keep the account, with its password and second factor somewhere safe. Linking it to your provider does not turn its password off; with &quot;use roles from the identity provider&quot; on, role sync keeps its Administrator role whatever the claim says</td>
 </tr>
 </tbody>
 </table></div>
@@ -2173,8 +2169,8 @@ FROM core.alert_delivery_outbox WHERE state = 'Failed' ORDER BY completed_at_utc
 </tr>
 <tr>
 <td>Disk grows without bound on a history table</td>
-<td>Several history tables ship with no retention policy at all</td>
-<td>Add one. Remember the application settings do not enforce retention — the database job does</td>
+<td>Several history tables keep their rows until you give them a retention policy</td>
+<td>Add one. Remember that the application settings do not enforce retention — the database job does</td>
 </tr>
 <tr>
 <td>Audit queries are slow and cleanup spikes processor use</td>
@@ -2188,12 +2184,12 @@ FROM core.alert_delivery_outbox WHERE state = 'Failed' ORDER BY completed_at_utc
 </tr>
 <tr>
 <td>The aggregate disagrees with the raw table</td>
-<td>The refresh policy deliberately excludes the most recent hour</td>
+<td>The refresh policy leaves out the most recent hour</td>
 <td>Compare the two over the identical window, excluding the last hour from both</td>
 </tr>
 <tr>
 <td>A metric never appears in the hourly aggregate</td>
-<td>The aggregate filters to rows with a numeric value; text and boolean metrics are excluded by design</td>
+<td>The aggregate holds rows with a numeric value; text and boolean metrics stay in the raw table</td>
 <td>Query the raw table for that metric</td>
 </tr>
 <tr>
@@ -2235,7 +2231,7 @@ FROM core.alert_delivery_outbox WHERE state = 'Failed' ORDER BY completed_at_utc
 </tr>
 <tr>
 <td>A device opens saying it has no controls to show</td>
-<td>Its type has no dedicated control, and raw property writing is deliberately absent from the resident surface</td>
+<td>Its type has no dedicated control, and writing raw properties belongs to the operator surface</td>
 <td>Operate it from the operator surface</td>
 </tr>
 <tr>
@@ -2271,7 +2267,7 @@ FROM core.alert_delivery_outbox WHERE state = 'Failed' ORDER BY completed_at_utc
 <tr>
 <td>A command fails with &quot;the device is not responding&quot;</td>
 <td>A timeout or gateway failure. The command may or may not have been applied</td>
-<td>The wording deliberately does not claim either way</td>
+<td>Look at the device before you repeat the command</td>
 </tr>
 <tr>
 <td>The phone reads &quot;stale&quot; and geofence automations fire late or not at all</td>
@@ -2286,7 +2282,7 @@ FROM core.alert_delivery_outbox WHERE state = 'Failed' ORDER BY completed_at_utc
 <tr>
 <td>The system device-controls panel shows &quot;sign in&quot; to a signed-in user</td>
 <td>A surface decided before the persisted session was rehydrated, or a probe latched on an offline failure</td>
-<td>Open the app once. A correctly built surface rehydrates on a cold bind</td>
+<td>Open the app once, which loads the saved session</td>
 </tr>
 <tr>
 <td>The app never appears in the system's device-controls picker</td>
@@ -2305,13 +2301,13 @@ FROM core.alert_delivery_outbox WHERE state = 'Failed' ORDER BY completed_at_utc
 </tr>
 <tr>
 <td>Widget timestamps read hours old, or in the future</td>
-<td>A timestamp rendered in coordinated time rather than the phone's zone</td>
-<td>Convert at the widget's own callers</td>
+<td>The widget shows the time in the phone's own time zone, so the zone set on the phone is wrong, or an outdated app renders coordinated time</td>
+<td>Check the phone's time zone and update the app</td>
 </tr>
 <tr>
 <td>A brightness or temperature control opens at zero and applying it drives the device to its minimum</td>
 <td>The sheet's preview state was not seeded from the device's current value</td>
-<td>A client fix; do not work around it by re-reading</td>
+<td>Set the value you want before you apply it, and update the app</td>
 </tr>
 <tr>
 <td>Tapping a critical device does nothing the first time</td>
@@ -2326,7 +2322,7 @@ FROM core.alert_delivery_outbox WHERE state = 'Failed' ORDER BY completed_at_utc
 <tr>
 <td>The app refuses to talk to a locally hosted server</td>
 <td>Cleartext traffic is refused for the whole app, with no exceptions, or the server's certificate comes from a CA the phone does not trust</td>
-<td>Put encryption in front of the server. There is no development shortcut. For a private CA, install its root on the phone as a user CA certificate; a self-signed certificate installs only when it is marked as a CA (basic constraints <code>CA:TRUE</code>); the app trusts user-installed CAs beside the system ones</td>
+<td>Put encryption in front of the server, a development one included. For a private CA, install its root on the phone as a user CA certificate; a self-signed certificate installs only when it is marked as a CA (basic constraints <code>CA:TRUE</code>); the app trusts user-installed CAs beside the system ones</td>
 </tr>
 <tr>
 <td>Pairing a device offers nothing</td>

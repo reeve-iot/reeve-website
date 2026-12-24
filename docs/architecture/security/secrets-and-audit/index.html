@@ -103,7 +103,7 @@ GitHub
 <a href="../network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Secrets and audit</a>
-<a href="../known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -441,11 +441,11 @@ is needed.</li>
 <li>The specific missing permission code on a denial. That goes to the server log; the client receives
 one stable generic message.</li>
 </ul>
-<h3 id="the-trail-is-detection-not-prevention">The trail is detection, not prevention</h3>
-<p>Audit rows carry <strong>no append-only constraint and no hash chain</strong>. Write access to the database can
-rewrite history undetectably. This is an accepted, documented limitation: the trail is evidence for an
-operator investigating an incident, not a tamper-proof ledger. See
-<a href="../known-limitations/">known limitations</a>.</p>
+<h3 id="the-trail-is-evidence-so-protect-it">The trail is evidence, so protect it</h3>
+<p>The trail is evidence for an operator investigating an incident, not a tamper-proof ledger. Audit rows carry <strong>no
+append-only constraint and no hash chain</strong>, and write access to the database can rewrite history undetectably. Keep
+that access to the backend and the operators (<a href="../known-limitations/#protect-the-audit-trail-with-database-access">security
+boundaries</a>).</p>
 <p>The audit export writes its attachment headers before the permission check, so a denied export arrives
 as a downloadable file containing the refusal rather than as a plain error, and a mid-stream failure
 leaves a truncated response that looks complete. Check the file, not just the download.</p>
@@ -455,10 +455,11 @@ the signing keys for presence and a minimum length of 32 characters, and the pas
 <strong>there is no weak-value blocklist</strong>. No example values ship, so choose strong ones (<code>deploy/scripts/bootstrap-secrets.sh</code> generates them). The bootstrap administrator's credential is flagged
 must-change; the first sign-in issues a short-lived, single-purpose change token instead of a session.</p>
 <h2 id="backup">Backup</h2>
-<p>There is no in-application backup action: it would need database credentials in the process and could not be
-atomic. Database backup is delegated to PostgreSQL-native tooling, described in <a href="../../../operations/backup-and-restore/">backup and restore</a>.
-A backup carries the key ring with the ciphertexts it protects, so protect it as you protect the secrets.
-Moving an installation to new hardware is the same database backup, restored on the new host.</p>
+<p>Reeve fits into the backup you already have for PostgreSQL. Scripts to back up, restore and verify are included, and
+any PostgreSQL tool works; <a href="../../../operations/backup-and-restore/">backup and restore</a> describes both, and what to add
+when object storage lives outside the database. A backup carries the key ring with the ciphertexts it protects, so
+protect it as you protect the secrets. To move an installation to new hardware, restore that backup on the new host,
+together with any object storage and workload volumes you back up beside the database.</p>
 </article>
 </main>
 </div>

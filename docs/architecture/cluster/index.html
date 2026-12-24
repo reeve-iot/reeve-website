@@ -103,7 +103,7 @@ GitHub
 <a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -770,7 +770,7 @@ clears it.</li>
 <li><code>GET /api/system/background-work</code> (<code>home.manage</code>) answers the last success, the last error, since when the step fails
 and the next run. The box &quot;Background work&quot; on the Cluster tab shows it.</li>
 </ul>
-<h3 id="what-is-lost-in-a-crash">What is lost in a crash</h3>
+<h3 id="after-a-crash">After a crash</h3>
 <p>The times and errors live only in the memory of the grain. When its replica stops, another active replica starts the
 grain, and every step runs again within the first minute. The box is empty until then, the hour before an alert starts
 again, and a daily step runs once more. A step that was cut off starts from the beginning. No step runs while no replica
@@ -895,12 +895,11 @@ seconds. After two failed loads in a row it raises the alert <code>configuration
 (<a href="../../reference/alerts/">alerts</a>), and the next good load clears it. A replica that has never loaded a group still starts
 and serves. What needs that group is answered with 503 until the first load succeeds, a guarded outgoing request is
 refused, and background work waits.</p>
-<p><strong>Limits.</strong> A replica that misses a message works with its earlier state until the sender reaches it again or leaves the
-cluster. Two changes are announced by nobody: one made directly in the database, past Reeve, and the loss of committed
-writes in a database failover. A replica reads the database's state after them with the next change of the group or at its
-restart. A replica that is cut off
-from the database keeps the last rights, plugins and settings it loaded for as long as the cut lasts. It stays in the load
-balancer, and its clients are judged by that state.</p>
+<p><strong>After a missed message.</strong> A replica that misses a message works with its earlier state until the sender reaches it
+again or leaves the cluster. Two changes are announced by nobody: one made directly in the database, past Reeve, and the
+loss of committed writes in a database failover. A replica reads the database's state after them with the next change of
+the group or at its restart. A replica that is cut off from the database keeps the last rights, plugins and settings it
+loaded for as long as the cut lasts. It stays in the load balancer, and its clients are judged by that state.</p>
 <h3 id="groups-with-special-rules">Groups with special rules</h3>
 <p><strong>Resource indexes.</strong> The <code>Indexes</code> group watches only the configuration columns of <code>integration.resource_indexes</code>. The sync
 job writes the state columns (ETag, sync times, error, publisher key) on the same row. An update that touches only

@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -175,9 +175,9 @@ canonical commands back over the same socket.</p>
 <p>mDNS is browsed for the Cast service type. Each resolved record supplies a stable device
 identifier from its TXT record — the source id — and a friendly name, both falling back to the mDNS
 display name when absent. The port defaults to 8009 when the service record advertises zero.</p>
-<p><strong>On a VLAN where multicast does not propagate, discovery finds nothing.</strong> The escape hatch is a
-static host-and-port list; a static device's source id is its host and port, since there is no TXT
-identifier.</p>
+<p>Multicast usually stays within one VLAN, and discovery finds only the receivers it can reach that way. List
+receivers on another VLAN by host and port in <code>StaticDevices</code>. A static device's source id is its host and
+port, since there is no TXT identifier.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -216,9 +216,9 @@ counted — on one of four namespaces: connection, heartbeat, receiver and media
 <p>On connect: connect and request status on the receiver namespace; when a running application appears
 in the receiver status, connect and request status again on the media namespace, addressed to that
 application's transport id.</p>
-<p><strong>Cast devices present self-signed certificates</strong>, so the transport accepts any certificate and there
-is no pinning knob. The threat model assumes a trusted LAN: on a network where an attacker can
-intercept traffic, interception is technically possible.</p>
+<p><strong>Cast devices present self-signed certificates</strong>, so the transport accepts any certificate and has
+no setting to pin one. Keep the receivers on a LAN you trust: an attacker who can intercept traffic on that
+network can intercept this connection too.</p>
 <p>A ping goes out every heartbeat interval. If no message of any kind arrives for three intervals, the plugin
 declares the socket dead and reconnects with exponential backoff from one second to a thirty-second cap, with
 jitter.</p>

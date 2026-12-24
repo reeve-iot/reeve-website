@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Operating Reeve · Reeve technical docs</title>
-<meta name="description" content="The guide for whoever deploys Reeve, runs it and repairs it. What Reeve is and why it is built this way is in Architecture.">
+<meta name="description" content="Everything an administrator needs to install Reeve, set it up, keep it running and move it to the next version. How it is built, and why, is in Architecture.">
 <link rel="canonical" href="https://reeve-iot.dev/docs/operations/">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,8 +166,8 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../">guide</a>.</p>
 <article class="doc">
 <h1 id="operating-reeve">Operating Reeve</h1>
-<p>The guide for whoever deploys Reeve, runs it and repairs it. What Reeve is and why it is built this way is
-in <a href="../architecture/">Architecture</a>.</p>
+<p>Everything an administrator needs to install Reeve, set it up, keep it running and move it to the next version. How it is
+built, and why, is in <a href="../architecture/">Architecture</a>.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -233,7 +233,7 @@ in <a href="../architecture/">Architecture</a>.</p>
 <td><a href="observability/">Observability</a></td>
 </tr>
 <tr>
-<td>Something is broken</td>
+<td>Finding the cause of an error, and the fix</td>
 <td><a href="troubleshooting/">Troubleshooting</a>, <a href="../faq/">FAQ</a></td>
 </tr>
 </tbody>
@@ -244,14 +244,14 @@ in <a href="../architecture/">Architecture</a>.</p>
 <tr>
 <th>Component</th>
 <th>Role</th>
-<th>Losing it costs</th>
+<th>What depends on it</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Backend</td>
 <td>The whole application. Stateless; scales horizontally</td>
-<td>Everything, until it restarts</td>
+<td>All of Reeve</td>
 </tr>
 <tr>
 <td>Frontend</td>
@@ -261,12 +261,12 @@ in <a href="../architecture/">Architecture</a>.</p>
 <tr>
 <td>PostgreSQL with TimescaleDB</td>
 <td>The only persistent store: devices, users, automations, integration metadata, the audit trail, all time-series history</td>
-<td>Everything. This is the backup surface</td>
+<td>All of Reeve. This is what you back up</td>
 </tr>
 <tr>
 <td>MQTT broker</td>
 <td>Only MQTT plugins (Zigbee2MQTT, Home Assistant MQTT discovery, Frigate detections, the discovery host). Sidecar workloads never use it</td>
-<td>Those integrations, until it returns</td>
+<td>Those integrations</td>
 </tr>
 <tr>
 <td>Workloads</td>
@@ -276,17 +276,17 @@ in <a href="../architecture/">Architecture</a>.</p>
 <tr>
 <td><a href="matter-bridge/">Matter bridge</a></td>
 <td>Optional sidecar exposing Reeve devices over Matter</td>
-<td>Ecosystem control; its fabric volume is backup-worthy</td>
+<td>Control from the ecosystems. Back up its fabric volume</td>
 </tr>
 <tr>
 <td><a href="media-plane/">Camera media plane</a></td>
 <td>Optional shared media server for cameras and viewers, deployed by Reeve as an application</td>
-<td>Live view through the plane, until it restarts</td>
+<td>Live view through the plane</td>
 </tr>
 <tr>
 <td><a href="plugin-pools/">Plugin pool</a></td>
 <td>Optional container that runs plugin types apart from the backend</td>
-<td>The plugins assigned to it, until it connects again</td>
+<td>The plugins assigned to it</td>
 </tr>
 </tbody>
 </table></div>
@@ -294,8 +294,8 @@ in <a href="../architecture/">Architecture</a>.</p>
 provider for sign-in, your reverse proxy or Ingress for TLS, and PostgreSQL tools for backup.</p>
 <h2 id="standing-operator-rules">Standing operator rules</h2>
 <ul>
-<li><strong>Schedule a PostgreSQL backup, monitor the job and test the restore.</strong> Reeve does not raise an alert when a backup is
-missing. The scripts are in <a href="backup-and-restore/">Backup and restore</a>.</li>
+<li><strong>Schedule a PostgreSQL backup, monitor the job and test the restore.</strong> Let the scheduler or the monitoring you already
+run tell you when a backup did not happen. The scripts are in <a href="backup-and-restore/">Backup and restore</a>.</li>
 <li><strong>Move an installation with a database backup.</strong> Restore the backup on the
 new host, as in <a href="backup-and-restore/#moving-an-installation-to-new-hardware">Moving an installation to new hardware</a>.</li>
 <li><strong>Take a backup and render the chart before every upgrade</strong>, and read <a href="upgrading/">Upgrading</a> for
@@ -305,9 +305,9 @@ passthrough and host paths.</li>
 <li><strong>Know what the Docker socket grants.</strong> On Compose the backend holds the machine's Docker socket, so Reeve can run
 plugins. Whoever controls the backend controls that Docker. Use rootless Docker, or the Manual provider, where that is
 too much. See <a href="deployment/#the-docker-socket">The Docker socket</a>.</li>
-<li><strong>Install a plugin only from a publisher you would trust to run any program on the host.</strong> Nothing
-sandboxes a plugin; network policy and an egress firewall are the only containment. See
-<a href="../architecture/security/plugin-trust/">Plugin trust</a>.</li>
+<li><strong>Install a plugin only from a publisher you would trust to run any program on the host.</strong> A plugin is trusted code
+and does not run in a sandbox: the only limits on it are the ones you set with a network policy and an egress
+firewall. See <a href="../architecture/security/plugin-trust/">Plugin trust</a>.</li>
 <li><strong>Alert on <code>/health/details</code>, not on readiness.</strong> Readiness says that the replica has started and serves; PostgreSQL and the read replica never fail it.</li>
 </ul>
 </article>

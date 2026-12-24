@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -196,7 +196,7 @@ GitHub
 <tr>
 <td>MQTT broker</td>
 <td>only for MQTT integrations</td>
-<td>Zigbee2MQTT and the other MQTT plugins, which connect to the broker named in their configuration. Reeve ships none: run your own, any MQTT 3.1.1 or 5 broker. The host itself and sidecar workloads never use one</td>
+<td>Zigbee2MQTT and the other MQTT plugins, which connect to the broker named in their configuration. Any MQTT 3.1.1 or 5 broker works, so you can keep the one you run. The host itself and sidecar workloads never use one</td>
 </tr>
 <tr>
 <td>Matter bridge sidecar</td>
@@ -220,8 +220,9 @@ GitHub
 </tr>
 </tbody>
 </table></div>
-<p>Reeve bundles no identity provider, no TLS terminator, no metrics or tracing stack and no backup tool.
-Bring your own; see <a href="../observability/">Observability</a> and <a href="../backup-and-restore/">Backup and restore</a>.</p>
+<p>Everything around these components can be what you already run: your OpenID Connect provider beside Reeve's own accounts,
+your reverse proxy for TLS, your metrics and tracing stack (<a href="../observability/">Observability</a>) and your PostgreSQL backup
+(<a href="../backup-and-restore/">Backup and restore</a>).</p>
 <h2 id="platform">Platform</h2>
 <ul>
 <li><strong>Images.</strong> The published images (<code>ghcr.io/reeve-iot/reeve-backend</code>, <code>reeve-frontend</code>, <code>reeve-matter-bridge</code> and <code>reeve-media-plane</code>) are multi-architecture images for linux/amd64 and linux/arm64. The backend image is built on Microsoft's
@@ -245,11 +246,10 @@ runtime that supports them (idmap mounts for tmpfs need Linux 6.3 or newer). A w
 <a href="../../development/getting-started/">Getting started</a>.</li>
 </ul>
 <h2 id="processor">Processor</h2>
-<p>The backend runs on .NET 11, and the processor of the machine that runs it decides whether it starts at all
-and how fast. The backend image is published ReadyToRun: the host and the framework ship precompiled for the
-.NET 11 ReadyToRun target, and a processor below that target runs the same image by compiling that code just
-in time instead. That costs start-up time, not features; the difference is in the boot and the first
-requests, not in steady running.</p>
+<p>The backend runs on .NET 11, which needs a 64-bit processor: any arm64 one, or an x64 one at x86-64-v2 or above. The
+backend image is published ReadyToRun: the host and the framework ship precompiled for the .NET 11 ReadyToRun target, and
+a processor below that target runs the same image by compiling that code just in time instead. Every feature works there
+as well. Only the boot and the first requests take longer, and steady running is the same.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -341,20 +341,20 @@ Each further replica adds its own.</p>
 </table></div>
 <p>The chart requests 250m CPU and 512 MiB for each backend replica, limited to 1 CPU and 1 GiB. Plugins run in a
 <a href="../plugin-pools/">pool</a>, a workload of its own that requests 100m CPU and 256 MiB and is limited to 2 CPU and 1 GiB
-(<a href="../plugin-pools/#settings-of-the-pool">its settings</a>), so one backend replica and a pool of one replica request
-350m CPU and 768 MiB between them. Each replica of a pool has these requests and limits of its own; an
-install or update holds its new artifact beside what is already resident. Raise the pool's resources in its workload's settings with the number of plugins. In one measurement of a pool with 17 plugin types installed and 15 instances
-running, none of them attached to a real device, the pool process held about 160 MiB, flat over two hours, and the
-container's memory, which is what the limit counts, was between 434 and 552 MiB in the samples, about half of the
-chart's 1 GiB limit; the measured stack set no limit. Devices and their traffic add to that, and this is one
-measurement, not a guarantee. Disk use is dominated by telemetry history
-and its retention; see <a href="../configuration/#history-and-retention">History and retention</a>.</p>
+(<a href="../plugin-pools/#settings-of-the-pool">its settings</a>), so one backend replica and a pool of one replica request 350m
+CPU and 768 MiB between them. Each replica of a pool has these requests and limits of its own; an install or update
+holds its new artifact beside what is already resident. Raise the pool's resources in its workload's settings with the
+number of plugins. In one measurement of a pool with 17 plugin types installed and 15 instances running, none of them
+attached to a real device, the pool process held about 160 MiB, flat over two hours, and the container's memory, which
+is what the limit counts, was between 434 and 552 MiB in the samples, about half of the chart's 1 GiB limit; the
+measured stack set no limit. Devices and their traffic add to that, so leave some room above these figures. Disk use is
+dominated by telemetry history and its retention; see <a href="../configuration/#history-and-retention">History and retention</a>.</p>
 <h2 id="database">Database</h2>
 <ul>
 <li>PostgreSQL 18 or newer with the TimescaleDB extension.</li>
-<li>TimescaleDB Community edition. Reeve is MIT-licensed, but it uses compression, retention policies and continuous
-aggregates, which are Timescale License features, so the Apache-2.0-only <code>-oss</code> edition is not enough. Self-hosting
-under the Timescale License is free, including commercially.</li>
+<li>TimescaleDB Community edition, not an <code>-oss</code> image: Reeve uses compression, retention policies and continuous
+aggregates, which come under the Timescale License. Self-hosting under that license is free, including commercially.
+Reeve itself is MIT-licensed.</li>
 <li>The application's role needs <code>CREATE</code> on its database: the backend keeps the cluster store (which replicas of the
 backend and of the plugin pools are running, and what they save for themselves) in the
 schema <code>cluster</code> of the application database, installs and replaces its tables itself, and needs no backup for it. It
@@ -407,7 +407,8 @@ access to Do Not Disturb, which the app requests when the feature is enabled.</l
 <li>Matter commissioning from the phone needs the Bluetooth scan and connect permissions (and fine location
 for the scan).</li>
 <li>Camera and baby-monitor pages start media only after a tap, because the Android WebView requires a user
-gesture. A camera serves about three viewers at once.</li>
+gesture. By default each backend replica serves three viewers of a camera at once
+(<code>Cameras:Media:MaxViewersPerCamera</code>).</li>
 <li>The supported build for a phone is the signed Release APK attached to each GitHub Release.</li>
 </ul>
 </li>

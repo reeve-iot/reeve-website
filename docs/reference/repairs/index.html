@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Repairs and the plugin issue registry · Reeve technical docs</title>
-<meta name="description" content="A plugin raises an issue to tell an operator about a problem only the operator can fix — an expired token, an unreachable bridge, an outdated configuration. An issue is an alert on the shared alert st">
+<meta name="description" content="A plugin raises an issue when it needs a hand from the operator, for example because a token expired, a bridge cannot be reached or a configuration is outdated. An issue is an alert on the shared aler">
 <link rel="canonical" href="https://reeve-iot.dev/docs/reference/repairs/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,8 +166,8 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="repairs-and-the-plugin-issue-registry">Repairs and the plugin issue registry</h1>
-<p>A plugin raises an <strong>issue</strong> to tell an operator about a problem only the operator can fix — an expired token, an
-unreachable bridge, an outdated configuration. An issue is an <a href="../alerts/">alert</a> on the shared alert store: it is
+<p>A plugin raises an <strong>issue</strong> when it needs a hand from the operator, for example because a token expired, a bridge cannot
+be reached or a configuration is outdated. An issue is an <a href="../alerts/">alert</a> on the shared alert store: it is
 listed on the Alerts tab of System status, with an optional fix hint and an optional guided repair flow, and the operator can
 acknowledge, snooze or silence it like any other alert.</p>
 <p>Health checks answer &quot;is the system up&quot; and audit records answer &quot;who did what&quot;. The issue registry answers
@@ -242,7 +242,7 @@ Error, and it reaches only sinks whose threshold is Warning, unless its Warning 
 and across restarts of the host. A crash loop or a stall with no outage alert still raises its own alert, and so does a
 <code>stuck</code> Error for an outage whose <code>Failed</code> spells each last under 30 seconds between <code>Degraded</code> or <code>Unknown</code> ones,
 since no outage alert opens for it. <code>version_skew</code>, <code>parked</code> and <code>rollback_failed</code> are never folded.</p>
-<p>Accepted limits:</p>
+<p>In two cases an outage can still send a second notification:</p>
 <ul>
 <li>A stall or crash loop Warning raised before the outage alert opened has already reached the sinks whose threshold is
 Warning; the outage Error is then a severity escalation and is delivered as one.</li>
@@ -399,8 +399,9 @@ registry, one per workload of the update, coded <code>workload.{workloadId}.…<
 </tr>
 </tbody>
 </table></div>
-<h2 id="out-of-scope">Out of scope</h2>
-<p>Assignees and service-level tracking. Sending an alert out by email or push is the alert delivery setting, described in <a href="../alerts/#delivery">alerts</a>.</p>
+<h2 id="sending-issues-to-people">Sending issues to people</h2>
+<p>An issue can go out by email or push like any other alert, through the notification sinks that the alert delivery setting
+selects. See <a href="../alerts/#delivery">alerts</a>.</p>
 </article>
 </main>
 </div>

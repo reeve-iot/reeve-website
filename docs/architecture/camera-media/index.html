@@ -103,7 +103,7 @@ GitHub
 <a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -219,9 +219,8 @@ the media plane and relays the viewer's negotiation with it. Reeve core stores n
 <p>A camera workload is never exposed to the browser, the LAN or the internet: clients know only Reeve's own
 routes under the device, and the backend dials the workload in-process. Access control then applies to every
 frame, including per-user device overrides, and the operator configures nothing. Any new transport must
-survive HTTP or a WebSocket; a client that &quot;just needs the stream URL&quot; is asking for something that does not
-exist. Breaking this produces a working-looking system with no error: a picture that bypasses every access
-check.</p>
+survive HTTP or a WebSocket, and every client uses Reeve's route, including one that &quot;just needs the stream
+URL&quot;. Breaking this raises no error and still shows a picture, one that bypasses every access check.</p>
 <h3 id="a-plugin-supplied-media-path-stays-inside-its-declared-origin">A plugin-supplied media path stays inside its declared origin</h3>
 <p>A media path must be rooted, carry no authority and contain no upward segment (however its dots are
 spelled), and it must resolve to the same scheme, host and port as the declared origin. Media paths are
@@ -284,8 +283,8 @@ A camera that declares neither capability is served.</p>
 the Matter bridge's stream open whatever the privacy state says, and rely on the camera honouring its own
 privacy mode: a camera switched to privacy stops its media, and the viewer treats the drop as an outage
 (<a href="../camera-webrtc-signalling/">camera WebRTC signalling</a>). A camera that keeps streaming while it reports
-privacy on is shown; that residual risk is in
-<a href="../security/known-limitations/#live-camera-streams-are-not-withheld-for-privacy">known limitations</a>.</p>
+privacy on is shown, so check a camera's privacy mode before you rely on it; see
+<a href="../security/known-limitations/#camera-privacy-and-live-streams">security boundaries</a>.</p>
 <h3 id="a-compact-tile-takes-the-still-never-a-session">A compact tile takes the still, never a session</h3>
 <p>A device-list card and the room widget's row render a preview nobody is watching. Mounting a live rung there
 would open a real stream per camera and hold one of its viewer slots, so a list could lock a
@@ -344,7 +343,7 @@ A failed still frame is not a transport failure and never spends the transport's
 memory. A slot is an open response of that process, so it needs no renewal and no expiry: a crashed replica's
 viewers are gone with it, and the count starts at zero after a restart. Replicas do not know each other's viewers, so
 three replicas together admit three times the limit. The limit protects a camera and the household network from an
-accidental pile-up of open pages; it is not an exact quota, and that is not worth a database write per viewer.</p>
+accidental pile-up of open pages. It is a guard rather than an exact quota, so a viewer costs no database write.</p>
 <h3 id="event-media-has-a-budget-of-its-own">Event media has a budget of its own</h3>
 <p>The event routes take no viewer slot: a link opened from a notification must not be able to evict a live
 viewer or lock the household out of its live view. They draw on a separate per-camera budget, four by default
@@ -383,18 +382,17 @@ path is composed, which protects in-process callers that do not sit behind the r
 would be the identity function, since every accepted character is unreserved. A template must contain the
 event-id placeholder ahead of any fragment, or a plugin could declare the configuration document as its
 event-snapshot template.</p>
-<h3 id="a-detection-link-works-in-a-signed-in-client-and-nowhere-else">A detection link works in a signed-in client, and nowhere else</h3>
-<p>The cookie-only filter excludes exactly one thing: a request carrying <code>Authorization: Bearer</code>. The phone is not
-excluded: the mobile app authenticates with the shared session cookies and sends no Authorization header, so it
-reads event media as a browser does; the app's only camera surface is the live embed. A bare link pasted into a
-mail or opened where nobody signed in does not work. Making that work would need a scoped, short-lived media
-token, the one design that puts a credential in a URL, and it is deliberately not built. Dropping the cookie-only
-filter is not that design either: it would open every camera route to any personal access token carrying the
-device scope.</p>
+<h3 id="a-detection-link-opens-in-a-signed-in-client">A detection link opens in a signed-in client</h3>
+<p>The link carries no credential. Wherever it was pasted, only a client that is signed in to Reeve and may view the
+camera gets the picture. Keep it that way: a link that opens for everyone would need a token in the URL, and dropping
+the cookie-only filter would open every camera route to any personal access token carrying the device scope.</p>
+<p>The filter excludes exactly one thing, a request carrying <code>Authorization: Bearer</code>. The mobile app authenticates with
+the shared session cookies and sends no Authorization header, so it reads event media as a browser does; the app's
+only camera surface is the live embed.</p>
 <h3 id="a-link-outlives-its-media">A link outlives its media</h3>
 <p>The files live on the plugin's own retention, so a link opened a week later fetches a 404 from the workload,
-restated as a gateway error in the shared media wording. The workload behaved correctly and the message blames
-it; this is accepted.</p>
+restated as a gateway error in the shared media wording. For an old link that usually means the plugin's retention
+period has passed.</p>
 <h2 id="the-plugin-decides-how-narrow-its-own-surface-is">The plugin decides how narrow its own surface is</h2>
 <p>A camera plugin returns a media origin (base URI, per-transport rooted paths and request headers) and the host
 proxies exactly that. The base URI is the camera's own address, one every backend of a cluster can reach: a backend
@@ -488,7 +486,7 @@ handler described in <a href="../constraints/#every-outbound-client-is-guarded">
 guard refuses private ranges, and a workload's ClusterIP or the plane's workload address is exactly that. The
 origin is the owning plugin's or the operator's to name, confined by the origin rules above, with redirects
 disabled. What this exposes, and why it is accepted, is on <a href="../security/network-egress/">network egress</a> and
-<a href="../security/known-limitations/">known limitations</a>.</p>
+<a href="../security/known-limitations/">security boundaries</a>.</p>
 <h2 id="motion">Motion</h2>
 <h3 id="camera-motion-is-an-event-with-a-hold-decided-once-per-camera-at-one-gate">Camera motion is an event with a hold, decided once per camera at one gate</h3>
 <p>Any plugin sends <code>camera.motionDetected</code> (&quot;motion now&quot;) onto a camera at least every 2 seconds while motion lasts:
@@ -683,7 +681,7 @@ inverting it would disagree with the vendor's interface and the value read back.
 recorder's motion returns to false roughly 30 seconds after movement stops, on its own off-delay; camera motion
 through the gate ends about 4 to 6 seconds after a reporter's off-delay.</li>
 </ul>
-<h2 id="behaviour-that-looks-like-a-defect">Behaviour that looks like a defect</h2>
+<h2 id="symptoms-and-what-they-mean">Symptoms and what they mean</h2>
 <p>Operator-facing symptoms are in <a href="../../operations/troubleshooting/#cameras">troubleshooting</a>. These are the ones a
 contributor meets:</p>
 <div class="table-wrap"><table>

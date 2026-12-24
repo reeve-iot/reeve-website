@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Configuration · Reeve technical docs</title>
-<meta name="description" content="The complete reference of what an operator sets: every application setting the backend reads, every environment variable of the Compose stack and the sidecars, the configuration files shipped under de">
+<meta name="description" content="A standard installation runs on the defaults, with a handful of values that setup.sh or your Helm values fill in. This page is for the day you want to change something else. It lists every application">
 <link rel="canonical" href="https://reeve-iot.dev/docs/operations/configuration/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,12 +166,13 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="configuration">Configuration</h1>
-<p>The complete reference of what an operator sets: every application setting the backend reads, every
-environment variable of the Compose stack and the sidecars, the configuration files shipped under
-<code>deploy/</code>, and, last, every value of the Helm chart. How to stand an installation up is in
-<a href="../deployment/">deployment</a>; moving credentials to a secret store is in <a href="../secrets/">secrets</a>. Settings a
-deployment declares in files are in <a href="../managed-configuration/">managed configuration</a>, and the workload settings are in
-<a href="../workloads-configuration/">workloads configuration</a>.</p>
+<p>A standard installation runs on the defaults, with a handful of values that <code>setup.sh</code> or your Helm values fill in.
+This page is for the day you want to change something else. It lists every application setting the backend reads, the
+environment variables of the Compose stack and the sidecars, the configuration files under <code>deploy/</code> and, at the end,
+every value of the Helm chart.</p>
+<p>To set up an installation, start with <a href="../deployment/">deployment</a>. Moving credentials to a secret store is covered in
+<a href="../secrets/">secrets</a>, declaring settings in files in <a href="../managed-configuration/">managed configuration</a>, and the
+containers of plugins and applications in <a href="../workloads-configuration/">workloads configuration</a>.</p>
 <h2 id="how-configuration-is-read">How configuration is read</h2>
 <p>The backend reads <code>appsettings.json</code>, then <code>appsettings.{Environment}.json</code>, then environment variables,
 then command-line arguments, then <code>appsettings.override.json</code>. The override file loads <strong>last and wins</strong>,
@@ -181,8 +182,8 @@ above the command-line arguments and below the override file (the resolved-secre
 underscores, and an indexed list is <code>Section__Key__0</code>, <code>__1</code> and so on. Names are case-insensitive, so
 <code>AUTHENTICATION__OIDC__CALLBACKBASEURL</code> and <code>Authentication__Oidc__CallbackBaseUrl</code> are the same setting.</p>
 <p>The <code>Development</code> and <code>E2E</code> environments ship their own <code>appsettings.{Environment}.json</code> with local defaults.
-Production (<code>ASPNETCORE_ENVIRONMENT</code> unset or <code>Production</code>) ships no
-default JWT signing key, OIDC state key or bootstrap password.</p>
+In Production (<code>ASPNETCORE_ENVIRONMENT</code> unset or <code>Production</code>) the JWT signing key, the OIDC state key and the bootstrap
+password have no default, so all three are always your own.</p>
 <p>A value is range-checked at the start, before anything touches the database. A bad value ends the start with a
 message naming the key, and the restart policy repeats that until the value is corrected
 (<a href="#first-start-start-and-stop">how a start ends</a>).</p>
@@ -778,7 +779,7 @@ policy, and one person's wrong passwords block everyone</strong>, unless forward
 <tr>
 <td><code>ForwardedHeaders:Enabled</code></td>
 <td><code>false</code> in the backend; <code>true</code> in the Compose stack and the Helm chart</td>
-<td>Honour <code>X-Forwarded-For</code> and <code>X-Forwarded-Proto</code></td>
+<td>Honour <code>X-Forwarded-For</code> and <code>X-Forwarded-Proto</code>. A proxy may name a WebSocket's scheme <code>wss</code>, as Traefik does; it counts as <code>https</code></td>
 </tr>
 <tr>
 <td><code>ForwardedHeaders:TrustedNetworks</code></td>
@@ -1019,8 +1020,8 @@ restart clears them. The counted address is the one
 <p>Fixed and not configurable: a mid-login second-factor challenge that expires after five minutes and is destroyed
 by five wrong attempts; step-up tokens valid for five minutes and one use, bound to a single purpose; ten
 single-use backup codes per enrolment. Passkey credentials bind to the relying-party identifier at the
-authenticator, so changing the deployment domain forces everyone to re-enrol; plan the cut-over, because there is
-no migration.</p>
+authenticator, so after a change of the deployment domain everyone enrols their passkeys again. Settle on the domain
+before people enrol, and plan the cut-over if you change it later.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -1294,9 +1295,9 @@ it; on the Manual provider, render the artifacts again and deploy them.
 <p>A plugin view is resolved from the live plugin under a short budget, after the caller is authorised, and its
 payload is never logged; a timeout or failure returns nothing. A diagnostics bundle redacts every field the
 plugin's <strong>current</strong> schema marks sensitive and every name the instance itself recorded as sensitive, plus any key
-ending in <code>Key</code>, <code>Token</code>, <code>Secret</code> or <code>Password</code>, recursively, with no administrator bypass. Two gaps are
-structural: a value stored by an older schema version whose field is gone passes through unredacted, and a secret
-embedded inside a free-text value is not caught.</p>
+ending in <code>Key</code>, <code>Token</code>, <code>Secret</code> or <code>Password</code>, recursively, with no administrator bypass. Read a bundle before you
+share it all the same: a value stored by an older schema version whose field is gone passes through unredacted, and so
+does a secret embedded inside a free-text value.</p>
 <h3 id="what-the-plugin-host-does-on-its-own">What the plugin host does on its own</h3>
 <ul>
 <li><strong>Artifact retention.</strong> Once an update has committed, the stored artifacts of older versions are deleted, except the
@@ -1305,16 +1306,8 @@ version it replaced and the one before that (<a href="../../reference/plugin-ins
 recorded release again and puts the copy back. A source that does not answer never stops a boot.</li>
 </ul>
 <h3 id="plugin-pools">Plugin pools</h3>
-<p>One setting holds for every pool.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Setting</th>
-<th>Default</th>
-<th>Effect</th>
-</tr>
-</thead>
-</table></div>
+<p>Pools are deployed and assigned in the panel, under Extensions &gt; Plugins &gt; Pools (<a href="../plugin-pools/">plugin pools</a>). The
+one thing to configure here is the egress proxy that carries the HTTP requests of their plugins, in the table below.</p>
 <h3 id="the-pool-processes">The pool processes</h3>
 <p>Every pool is a Reeve application that the workload provider runs and that authenticates to the backend with the token Reeve
 generated for it (<a href="../plugin-pools/#where-reeve-runs-a-pool">where Reeve runs a pool</a>). Its image is the product image
@@ -1378,9 +1371,8 @@ the same code before anything changes. A multi-replica host takes the section on
 address. The listener has no authentication of its own beyond the per-binding password, so the port must be reachable
 from the pools' network only. The hop is not encrypted: the binding's credentials, every destination host name and port
 and the whole request and answer of a plain-HTTP target cross it in clear, and TLS on the pool's gateway URL does not
-cover this port. See the limitation on reaching the network through the proxy in <a href="../../architecture/security/known-limitations/">known
-limitations</a>, and <a href="../plugin-pools/#network-egress-of-a-pool">plugin
-pools</a>.</p>
+cover this port. See <a href="../plugin-pools/#network-egress-of-a-pool">plugin pools</a> and the <a href="../../architecture/security/known-limitations/">security
+boundaries</a>.</p>
 <p><strong>What a pooled plugin carries.</strong> Every plugin type runs in the pool. A pooled plugin has the baseline host
 services and the gated facades its grant holds, including object storage, the device state feeds, <code>IHostTlsTrust</code>
 whatever the grant and, when the grant holds <code>http.outbound</code>, the vended HTTP client, whose requests go through the
@@ -1808,9 +1800,9 @@ alert catalogue.</p>
 </tr>
 </tbody>
 </table></div>
-<p><strong>The analytics retention settings are descriptive only.</strong> Nothing at runtime reads them; the database job enforces
-retention. Change the policy in the database <em>and</em> the setting, or the configuration file misleads the next
-operator. Every history table and its policy is listed in <a href="../../architecture/data/#time-series-storage">time-series storage</a>.</p>
+<p><strong>The database enforces analytics retention.</strong> The <code>Analytics:*RetentionDays</code> settings record its policy and nothing at
+runtime reads them, so change the policy in the database first and then the setting, to keep the two in step. Every
+history table and its policy is listed in <a href="../../architecture/data/#time-series-storage">time-series storage</a>.</p>
 <h3 id="workflow-version-history">Workflow version history</h3>
 <p><code>Workflow:Retention</code> governs the superseded versions behind a workflow's version history, swept daily. The current
 version, the draft, and any version a run still points at are never candidates; deleting the last would cascade that
@@ -2022,10 +2014,9 @@ the privilege level is the control. The automation model is in
 </table></div>
 <p>Browser error reporting loads its SDK only when these settings switch it on, sends the page URL and the stack but not
 who the user is or what requests carried, and disables session pings. Maps use OpenStreetMap tiles and the Nominatim
-geocoder for address search: an air-gapped installation shows blank tiles and an unavailable search, never a crash.
-The application
-supports plain-HTTP LAN installations, where the browser clipboard is unavailable, so copy actions report whether
-they worked.</p>
+geocoder for address search, so those two need internet access; an air-gapped installation shows blank tiles and an
+unavailable search. The application also runs over plain HTTP on a LAN. Browsers withhold the clipboard there, so copy
+actions report whether they worked.</p>
 <h2 id="feature-flags">Feature flags</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -2104,8 +2095,7 @@ they worked.</p>
 to apply a change. The heartbeat interval must be less than half the session lifetime, or the replica refuses to
 start, so a session survives at least one missed heartbeat. The feature is described in
 <a href="../../reference/baby-monitor/">baby monitor</a>.</p>
-<p>The baby monitor has no on/off control in the application; the operator turns it on. Set the same value on every
-replica. On Helm:</p>
+<p>The operator turns the baby monitor on in the deployment, with the same value on every replica. On Helm:</p>
 <pre><code class="language-yaml">backend:
   extraEnv:
     - name: BabyMonitor__Enabled
@@ -2122,9 +2112,9 @@ with <code>-f</code>, so a <code>git pull</code> never conflicts with it:</p>
 carries its own environment. Changing it restarts the backend: phones with a running session see the restart as a
 short link loss, and after turning it off they are told once that the operator turned it off and stop.</p>
 <h2 id="mqtt-broker">MQTT broker</h2>
-<p>Reeve ships no MQTT broker and the host has no MQTT client, so it has no broker settings. An MQTT plugin connects
-with its own client to the broker named in its instance's configuration, which the operator runs; any MQTT 3.1.1 or 5
-broker works. The plugin derives its client id from the replica id
+<p>Reeve works with the broker you already run; any MQTT 3.1.1 or 5 broker will do. You name it in the configuration of the
+MQTT plugin's instance, and the plugin connects to it with its own client, so there is nothing to set on the backend. The
+plugin derives its client id from the replica id
 (<a href="#replica-identity">replica identity</a>). The connection is the plugin's own socket, so the plugin egress
 host list and address check do not apply to it.</p>
 <h2 id="the-matter-bridge">The Matter bridge</h2>
@@ -2484,7 +2474,7 @@ on port 5433 and the test broker fixture on 1884. <code>deploy/demo.env.example<
 </table></div>
 <p>The multi-replica overlay unwinds two forwarded hops. No
 replica has the Docker socket; do not add the Docker workloads overlay to it. Its <code>backend2</code> and <code>backend3</code> use their
-own replica ids, plugin volumes and ports (8081, 8082) and the Manual workload provider.</p>
+own replica ids and ports (8081, 8082) and the Manual workload provider.</p>
 <h3 id="secret-files">Secret files</h3>
 <p><code>scripts/bootstrap-secrets.sh</code> creates the files below in a directory only its owner can enter and never
 replaces an existing file.</p>
@@ -2595,8 +2585,8 @@ missing hashed asset answers 404 rather than the application.</li>
 <li>Proxies <code>/api/</code> with gzip off (against BREACH), a 120 s read and 60 s send timeout; <code>/hubs/</code> and the camera socket
 locations with the WebSocket upgrade and 3600 s timeouts (without the upgrade headers a socket answers 400). The
 upstream is never marked down (<code>max_fails=0</code>).</li>
-<li>Passes on the <code>X-Forwarded-Proto</code> of a proxy in front of it, with <code>wss</code> sent as <code>https</code>, and sends <code>http</code> when there is
-none. The backend marks its cookies <code>Secure</code> from it.</li>
+<li>Passes on the <code>X-Forwarded-Proto</code> of a proxy in front of it, and sends <code>http</code> when there is none. The backend marks its
+cookies <code>Secure</code> from it.</li>
 <li>Serves <code>/manifest.webmanifest</code> as <code>application/manifest+json</code>, and <code>/.well-known/assetlinks.json</code> as exactly
 <code>application/json</code>, with 404 when the file is missing rather than the application's fallback page.</li>
 <li>Falls back to <code>index.html</code> for every other path.</li>
@@ -2629,7 +2619,7 @@ list item.</p>
 <tr>
 <td><code>replicaCount</code></td>
 <td><code>1</code></td>
-<td>Number of backend replicas. Also the frontend default. There is no autoscaler; scale by changing this value.</td>
+<td>Number of backend replicas. Also the frontend default. Scale by changing this value; the chart renders no autoscaler.</td>
 </tr>
 <tr>
 <td><code>nameOverride</code></td>
@@ -2758,8 +2748,13 @@ list item.</p>
 </tr>
 <tr>
 <td><code>clusterDomain</code></td>
+<td><code>cluster.local</code></td>
+<td>The cluster's DNS domain, used in the fully qualified backend address the frontend proxies to.</td>
+</tr>
+<tr>
 <td><code>frontend.replicaCount</code></td>
 <td><code>null</code></td>
+<td><code>null</code> follows <code>replicaCount</code>; a number scales the stateless frontend on its own.</td>
 </tr>
 <tr>
 <td><code>frontend.affinity</code></td>
@@ -2901,7 +2896,8 @@ refused for it, because the Prometheus scraper must read the same value and does
 until the provider returns. An invalid reference, an access denial or a TLS validation failure stops the
 process at once with a message naming the setting, the provider and the failure kind.</p>
 <h3 id="database-postgresql-database">Database (<code>postgresql</code>, <code>database</code>)</h3>
-<p>No PostgreSQL is bundled; the chart expects an external server, by default a CloudNativePG cluster.</p>
+<p>The chart connects to the PostgreSQL you run, so backups, upgrades and failover stay in the hands of the tools you
+already use for it. The defaults fit a CloudNativePG cluster.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -2964,11 +2960,11 @@ process at once with a message naming the setting, the provider and the failure 
 </tbody>
 </table></div>
 <p>The backend migrates the database when it starts: the first pod applies the migrations under a database lock and the
-others wait up to 2 minutes for it (<a href="../helm-values/#database-migration">database migration</a>).</p>
+others wait until it is done (<a href="../helm-values/#database-migration">database migration</a>).</p>
 <h3 id="mqtt">MQTT</h3>
-<p>The chart deploys no MQTT broker and has no <code>mqtt</code> values.
-MQTT integrations connect to the broker named in their plugin instance's configuration. Under a network policy of your
-own, the backend pods need egress to its port; see <a href="../deployment/#network-policy">Network policy</a>.</p>
+<p>MQTT integrations connect to the broker named in their plugin instance's configuration, so the chart needs no <code>mqtt</code>
+values. Under a network policy of your own, the backend pods and the pods of the plugin pools need egress to the broker's
+port; see <a href="../deployment/#network-policy">Network policy</a>.</p>
 <h3 id="service-ingress-and-client-addresses">Service, ingress and client addresses</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -3412,12 +3408,12 @@ the backend's side. See
 <tr>
 <td><code>analytics.rawRetentionDays</code></td>
 <td><code>90</code></td>
-<td><code>Analytics__RawRetentionDays</code>: how long raw telemetry is kept.</td>
+<td><code>Analytics__RawRetentionDays</code>: records how long the database keeps raw telemetry (<a href="#history-and-retention">history and retention</a>).</td>
 </tr>
 <tr>
 <td><code>analytics.hourlyRetentionDays</code></td>
 <td><code>1825</code></td>
-<td><code>Analytics__HourlyRetentionDays</code>: how long hourly aggregates are kept.</td>
+<td><code>Analytics__HourlyRetentionDays</code>: the same for the hourly aggregates.</td>
 </tr>
 <tr>
 <td><code>analytics.routingThresholdDays</code></td>
@@ -3540,8 +3536,8 @@ the backend's side. See
 </table></div>
 <p>See <a href="../observability/">observability</a>.</p>
 <h3 id="matter-bridge">Matter bridge</h3>
-<p>The chart does not deploy the Matter bridge. Reeve deploys it as an <a href="../matter-bridge/#deploying-it">application</a>
-through its Kubernetes workload provider, and the chart refuses any <code>adapters</code> value.</p>
+<p>Reeve deploys the Matter bridge itself, as an <a href="../matter-bridge/#deploying-it">application</a>, through its Kubernetes
+workload provider. There is nothing to set in the chart, which refuses any <code>adapters</code> value.</p>
 <h3 id="gitops-argocd">GitOps (<code>argocd</code>)</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -3581,8 +3577,8 @@ network policies (see <a href="../deployment/#network-policy">Network policy</a>
 <code>startupProbe</code> is off while startup secret references exist;</li>
 <li><code>backend.shutdown.gracePeriodSeconds</code> is not longer than the timeout and the preStop sleep together;</li>
 <li><code>backend.strategy</code> is neither <code>Recreate</code> nor <code>RollingUpdate</code>;</li>
-<li>a value that the chart no longer has is set, whatever it holds: <code>persistence.plugins</code>, <code>databaseMigration</code>,
-<code>cluster</code> or <code>redis</code>. The error names the value and what to do instead;</li>
+<li>one of the values <code>persistence.plugins</code>, <code>databaseMigration</code>, <code>cluster</code>, <code>redis</code> or <code>automations.durableSleep</code> is set,
+whatever it holds. The error names the value and what to do instead;</li>
 <li>an image digest is not <code>sha256:&lt;64 hex&gt;</code>;</li>
 <li><code>errorReporting.&lt;side&gt;.enabled</code> has no <code>dsn</code>;</li>
 <li><code>forwardedHeaders.forwardedForHeader</code> is not a header name, or is <code>X-Original-For</code>;</li>
@@ -3590,11 +3586,11 @@ network policies (see <a href="../deployment/#network-policy">Network policy</a>
 is set without <code>configMap</code>;</li>
 <li><code>workloads.kubernetes.enabled</code> is on with <code>serviceAccount.create: false</code> and no <code>serviceAccount.name</code> (the
 backend would run as the namespace default account and every call would answer 403);</li>
-<li>any <code>cameras.mediaPlane</code> value is set: the chart no longer deploys the media plane, which is an application
+<li>any <code>cameras.mediaPlane</code> value is set, because Reeve deploys the media plane as an application
 (<a href="../media-plane/">Media plane</a>), or <code>backend.extraEnv</code> sets one of the <code>Cameras__MediaPlane__</code> settings the backend
 refuses (<a href="../../reference/media-plane/#refused-settings">refused settings</a>);</li>
-<li>any <code>adapters</code> value is set: the chart no longer deploys the Matter bridge;</li>
-<li>any <code>pools</code> value is set, an empty list included, or <code>defaultPool</code>: the chart runs no plugin pool;</li>
+<li>any <code>adapters</code> value is set, because Reeve deploys the Matter bridge as an application;</li>
+<li>any <code>pools</code> value is set, an empty list included, or <code>defaultPool</code>, because Reeve deploys the plugin pools;</li>
 <li><code>assetlinks.releaseFingerprint</code> is not 32 uppercase colon-separated hex pairs (lowercase <code>apksigner</code> output is
 refused too), <code>extraFingerprints</code> is set without <code>acknowledgeExtraSigningKeys</code>, without <code>ingress.tls</code>, or with a
 host that is not publicly resolvable, or an ingress annotation rewrites or redirects the request URI;</li>

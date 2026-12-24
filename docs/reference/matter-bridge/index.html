@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -388,10 +388,10 @@ fabric's client nodes when the fabric is removed. An unreadable fabric table pru
 <p>The Matter library's storage holds the fabric table with the per-ecosystem operational certificates and keys, the
 pinned passcode and discriminator, and endpoint-number assignments. It lives on a local writable volume keyed by a
 deployment-stable node id. A new id on every boot would be a fresh, uncommissioned node.</p>
-<p>The storage is read synchronously on the hot path, so it cannot live in the application database. There is no in-app
-export and no fabric backup button. Recovery is a volume snapshot or a volume tar, and losing the volume means
-re-commissioning every ecosystem. After every fabric add or remove, the storage tree is fsynced, so a hard kill right
-after commissioning still leaves the operational certificate intact.</p>
+<p>The storage is read synchronously on the hot path, so it has a volume of its own beside the application database. Include
+that volume in the backup you already run, as a volume snapshot or a volume tar. Recovery is restoring that copy, and
+losing the volume without one means re-commissioning every ecosystem. After every fabric add or remove, the storage
+tree is fsynced, so a hard kill right after commissioning still leaves the operational certificate intact.</p>
 <h2 id="attestation">Attestation</h2>
 <p>The bridge ships the Matter library's test attestation chain under a test vendor and product id. Certification is a paid
 process per product. Without it, two ecosystems show a one-time prompt, and a third needs a free developer-console
@@ -423,8 +423,8 @@ set on the manufacturer-specific raw cluster, by default. It composes the full c
 both a media port and a signaller wired. The Matter library generates every camera cluster but implements no
 command, and Matter derives the advertised command list from the schema, so a type whose commands are unimplemented
 would advertise a permanently broken tile. The snapshot type disallows video and audio features and the full type
-mandates them, so the feature set follows the device type. Only one major controller ships Matter camera support, so an
-exposed camera may not appear elsewhere.</p>
+mandates them, so the feature set follows the device type. An exposed camera appears in the controllers that support
+Matter cameras.</p>
 <h3 id="webrtc-media">WebRTC media</h3>
 <p>Frames come from Reeve's canonical fMP4 surface and are re-packetised from AVCC without transcoding. The bridge sends
 H.264 only, and never audio. Audio streams are allocated as bookkeeping because the full camera type mandates the
@@ -496,11 +496,11 @@ ServiceArea id, so an ordinal would repoint a saved automation when rooms are re
 name only. Clean-mode numbers follow the same all-or-nothing rule. An administrator's area names travel as the optional
 <code>AreaLabels</code> of the expose message (area token to name) and are shown as the ServiceArea location name. A change of
 labels rebuilds the endpoint with the same endpoint ids.</p>
-<p>Unit and polarity traps:</p>
+<p>Units and polarity:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
-<th>Trap</th>
+<th>Topic</th>
 <th>Rule</th>
 </tr>
 </thead>
@@ -622,7 +622,7 @@ channel) is not bridged: the channel's On/Off follows <code>isOn</code>, and the
 declaration's <code>Number</code> as the endpoint member identity. <code>channelLabels</code> are a fallback only when declarations are
 absent, and device state never creates endpoints. Read-only gang channels reject On/Off commands, while scene-controller
 buttons remain event sources although they are non-controllable.</p>
-<p>Structural limits:</p>
+<p>How devices become endpoints:</p>
 <ul>
 <li>There is no per-ecosystem device-type morphing on one endpoint. A lowest-common-denominator fallback is always a
 separately advertised endpoint, never a runtime type change.</li>
@@ -634,7 +634,7 @@ skipped.</li>
 fails on every interaction is worse than no tile. A write-only capability key with nowhere to route is refused for
 the same reason.</li>
 </ul>
-<h2 id="limits">Limits</h2>
+<h2 id="capacity-and-ports">Capacity and ports</h2>
 <ul>
 <li>The pairing window lasts 15 minutes by default and mints a fresh single-use code. Windows are closed at rest.</li>
 <li>The node-side supported-fabric cap is effectively off (<code>MATTER_BRIDGE_SUPPORTED_FABRICS</code>, default 254). The limits
@@ -698,7 +698,7 @@ against limits of one core and 512 MiB and requests of 100 millicores and 192 Mi
 <tr>
 <td>Every ecosystem must be re-paired after a redeploy</td>
 <td>The fabric volume was lost, or the node's storage identity changed</td>
-<td>Restore from a volume snapshot. There is no other recovery.</td>
+<td>Restore the volume from its snapshot or archive. Without one, pair every ecosystem again.</td>
 </tr>
 <tr>
 <td>Fabric slots exhausted</td>
@@ -707,13 +707,13 @@ against limits of one core and 512 MiB and requests of 100 millicores and 192 Mi
 </tr>
 <tr>
 <td>Media controls, sirens and alarm panels work in one ecosystem and not others</td>
-<td>Known rendering limits of the bridged types</td>
-<td>A mismatch from the documented rendering, such as a controller crashing on the raw cluster, is a defect worth reporting</td>
+<td>Each controller decides how it renders the bridged types</td>
+<td>Compare it with the documented rendering. A mismatch, such as a controller crashing on the raw cluster, is a defect worth reporting</td>
 </tr>
 <tr>
 <td>A camera is exposed but no tile appears</td>
 <td>The controller does not implement Matter cameras</td>
-<td>Nothing is broken</td>
+<td>The bridge is fine. View the camera in a controller that supports them, or in Reeve</td>
 </tr>
 <tr>
 <td>The bridge reports healthy with zero fabrics</td>

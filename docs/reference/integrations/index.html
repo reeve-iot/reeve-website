@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Integrations · Reeve technical docs</title>
-<meta name="description" content="Every device integration is a plugin. This page is the catalogue: what ships, where it lives, and the driver traps that are not specific to one protocol.">
+<meta name="description" content="Every device integration is a plugin. This page is the catalogue: what ships, where it lives, and the rules that hold for every driver, whatever protocol it speaks.">
 <link rel="canonical" href="https://reeve-iot.dev/docs/reference/integrations/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -167,7 +167,7 @@ GitHub
 <article class="doc">
 <h1 id="integrations">Integrations</h1>
 <p>Every device integration is a <a href="../plugins/">plugin</a>. This page is the catalogue: what ships, where it
-lives, and the driver traps that are not specific to one protocol.</p>
+lives, and the rules that hold for every driver, whatever protocol it speaks.</p>
 <h2 id="where-integrations-live">Where integrations live</h2>
 <p>Protocol integrations live in their own repositories under <a href="https://github.com/reeve-iot">github.com/reeve-iot</a> and
 release independently. They consume the published contract packages and, where they need a process outside the
@@ -269,13 +269,11 @@ plugin.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Reeve has no cloud voice fulfilment for Google Home or Amazon Alexa. That would need per-partner cloud projects, skill
-approvals and event-gateway registration, which a self-hosted product cannot ship. The
-<a href="../matter-bridge/">Matter bridge</a> reaches the same assistants locally, with no cloud, no per-vendor OAuth and no
-public HTTPS endpoint.</p>
+<p>Voice control goes through the <a href="../matter-bridge/">Matter bridge</a>. You choose which devices to expose, and Apple Home,
+Google Home and Alexa reach them over your local network, with no per-vendor OAuth and no public HTTPS endpoint to set up.</p>
 <h2 id="operator-guides">Operator guides</h2>
-<p>Each ecosystem that needs a sidecar has an operator guide covering what the integration does, how to set it up and
-how it behaves when it goes wrong.</p>
+<p>The Matter bridge has an operator guide of its own, which covers what it does, how to set it up and how to troubleshoot
+it.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -301,8 +299,8 @@ stack over the host's device bus) or a heavy native runtime. The sidecar never t
 persistence flows through its companion plugin.</p>
 <p>The split is about topology, not trust: the sidecar and its companion plugin are equally trusted, so a sidecar is not
 a sandbox. A protocol that is just a network socket stays a plugin with no sidecar.</p>
-<h2 id="cross-protocol-driver-traps">Cross-protocol driver traps</h2>
-<p>These apply to any driver regardless of protocol.</p>
+<h2 id="rules-for-every-driver">Rules for every driver</h2>
+<p>These hold for any driver, regardless of protocol.</p>
 <ul>
 <li>Vendor payloads are not in canonical units. Voltage in millivolts, energy in the vendor's own
 scale, temperature in centi-degrees. The driver converts, the descriptor declares the unit, and no
@@ -344,7 +342,7 @@ strictly opt-in on the host-services surface, exactly like the guarded HTTP clie
 discovery or integration subsystem must degrade and keep retrying — it must never be able to abort
 host startup.</li>
 </ul>
-<h2 id="discovery-traps">Discovery traps</h2>
+<h2 id="discovery-across-networks">Discovery across networks</h2>
 <p>The backend browses multicast DNS itself, because it only works from a process on the devices' layer-2 segment.
 The other network-level providers run in a per-node discovery workload that scans on demand, once, to completion, and
 then exits, so no privileged scanner stays resident on every node.</p>
@@ -352,16 +350,16 @@ then exits, so no privileged scanner stays resident on every node.</p>
 <li>mDNS multicast does not traverse a pod-network overlay, and mDNS-typed candidates are not
 accepted from a remote forwarder — the forwarded-candidate validator accepts only the SSDP, USB,
 BLE and DHCP types.</li>
-<li>On a VLAN where multicast does not propagate, protocol discovery silently finds nothing.
-Plugins for such protocols carry a static host-and-port list as the escape hatch. A
-controller-backed discovery source, which knows every client across every VLAN, is the other way to
-seed candidates where multicast cannot reach.</li>
+<li>On a VLAN where multicast does not propagate, protocol discovery finds nothing and reports no error.
+Plugins for such protocols therefore take a static host-and-port list. A controller-backed
+discovery source, which knows every client across every VLAN, is the other way to seed candidates
+where multicast cannot reach.</li>
 <li>Unicast discovery to a device's own address crosses subnet boundaries; broadcast discovery does
 not. Where a vendor protocol offers both, addressing the device directly is what makes it work
 across a routed LAN.</li>
 <li>Bluetooth devices using resolvable private addresses rotate their advertised address roughly
 every quarter hour, so each rotation is a new discovery candidate. Resolving them needs the
-bonding key, which only exists after pairing — this cannot be fixed downstream.</li>
+bonding key, which only exists after pairing.</li>
 </ul>
 <p>Candidates are ephemeral. They carry a time-to-live and are keyed by provider type plus a stable identifier.
 Discovery metadata is allowlisted for privacy, and raw Bluetooth addresses are hashed rather than stored.</p>
@@ -429,8 +427,8 @@ for a pure query.</li>
 </tr>
 <tr>
 <td>An integration that needs a broker cannot connect on a fresh install</td>
-<td>Reeve ships no broker, and the instance names none or one that refuses its credentials</td>
-<td>Run a broker and enter it with its credentials in the instance's settings; sidecars on the session plane need none and must not be given any</td>
+<td>The instance names no broker, or one that refuses its credentials. Reeve connects to the broker you run</td>
+<td>Enter your broker and its credentials in the instance's settings; sidecars on the session plane need none and must not be given any</td>
 </tr>
 </tbody>
 </table></div>

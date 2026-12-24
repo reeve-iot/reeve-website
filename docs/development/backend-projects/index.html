@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -193,7 +193,7 @@ builds.</p>
 <tbody>
 <tr>
 <td><code>Reeve.Api.Contracts</code></td>
-<td>The remaining DTOs on the wire between the backend and the SPA or the mobile app: REST request and response shapes, realtime event payloads, the workload and plugin-repository DTOs, serializer options. Same namespaces as the SDK's <code>Reeve.Contracts</code>. Not published.</td>
+<td>The DTOs on the wire between the backend and the SPA or the mobile app: REST request and response shapes, realtime event payloads, the workload and plugin-repository DTOs, serializer options. Same namespaces as the SDK's <code>Reeve.Contracts</code>. Not published.</td>
 <td>the SDK <code>Reeve.Contracts</code> package (packages <code>ReeveWorkflow.Abstractions</code>, <code>Reeve.Workloads.Abstractions</code>)</td>
 <td><code>Devices/</code>, <code>Cameras/</code>, <code>Automations/</code>, <code>Workloads/</code>, <code>Serialization/</code>, <code>Validation/</code></td>
 </tr>
@@ -320,9 +320,9 @@ hosted services start. A registration that belongs to the HTTP and realtime entr
 <p><code>Reeve.Infrastructure</code> and <code>Reeve.Api</code> set <code>EnableConfigurationBindingGenerator</code>, so every call that binds
 configuration (<code>Bind</code>, <code>Get&lt;T&gt;</code>, <code>GetValue&lt;T&gt;</code>, <code>Configure&lt;T&gt;</code>) is compiled into generated code rather than resolved by
 reflection. The host is prepared for NativeAOT this way, and a configuration value reaches an options type the same
-way on both runtimes. <code>Reeve.Api</code> cannot be published as NativeAOT while it hosts the silo of the backend cluster,
-because Orleans does not support NativeAOT; the preparation is kept for the code that does not depend on Orleans and is
-not worked around. Rules that keep it that way:</p>
+way on both runtimes. <code>Reeve.Api</code> is published for the JIT runtime, because it hosts the silo of the backend cluster and
+Orleans does not support NativeAOT; the code that does not depend on Orleans stays ready for it. Rules that keep it that
+way:</p>
 <ul>
 <li>An options type has settable properties (<code>{ get; set; }</code>). The generator skips an <code>init</code>-only property without a
 diagnostic, which leaves it at its default whatever the configuration says. A property whose accessor validates the

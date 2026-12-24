@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Run Reeve on several machines · Reeve guide</title>
-<meta name="description" content="Reeve can run more than once at the same time. If one machine dies, the others carry on, and the lights still react at night. This page helps you decide whether that is worth it for your home.">
+<meta name="description" content="Reeve can run on several machines at once. They share the work, and if one of them dies, the others carry on with your automations. On Kubernetes you choose how many copies run. Most homes do well wit">
 <link rel="canonical" href="https://reeve-iot.dev/docs/guide/several-machines/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -99,8 +99,9 @@ GitHub
 <p class="docs-crumb">Guide / Running Reeve</p>
 <article class="doc">
 <h1 id="run-reeve-on-several-machines">Run Reeve on several machines</h1>
-<p>Reeve can run more than once at the same time. If one machine dies, the others carry on, and the lights still react at
-night. This page helps you decide whether that is worth it for your home.</p>
+<p>Reeve can run on several machines at once. They share the work, and if one of them dies, the others carry on with your
+automations. On Kubernetes you choose how many copies run. Most homes do well with a single machine, so come back to
+this page when you want more than that.</p>
 <h2 id="what-a-replica-is">What a replica is</h2>
 <p>A <strong>replica</strong> is one more running copy of Reeve. All replicas share one database, so they know the same devices,
 automations and people. They work at the same time: it does not matter which one your phone reaches, and there is no
@@ -108,12 +109,12 @@ automations and people. They work at the same time: it does not matter which one
 <h2 id="when-you-might-want-it">When you might want it</h2>
 <ul>
 <li>You already run a Kubernetes cluster at home with two or more machines.</li>
-<li>Reeve controls things that must not stop while you are on holiday, such as heating or locks.</li>
+<li>Reeve looks after things that should keep going while you're on holiday, such as the heating or the locks.</li>
 <li>You want to restart or repair a machine without the house noticing.</li>
 </ul>
 <h2 id="when-one-machine-is-enough">When one machine is enough</h2>
-<p>For most homes it is. With a good <a href="../backup/">backup</a> and a spare mini PC you are back after a short restore, and you do not
-need Kubernetes.</p>
+<p>With one machine, Docker is all you need. A good <a href="../backup/">backup</a> and a spare mini PC bring you back after a short
+restore.</p>
 <h2 id="what-happens-when-a-machine-dies">What happens when a machine dies</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -146,8 +147,8 @@ need Kubernetes.</p>
 </tbody>
 </table></div>
 <h2 id="what-it-needs">What it needs</h2>
-<p>Reeve is only as safe as the weakest part behind it. For a home that really survives a dead machine, you need more than
-one of each of these:</p>
+<p>Extra copies of Reeve are the first step, but Reeve relies on a few other parts as well. For the house to carry on
+without one machine, you need more than one of each:</p>
 <ul>
 <li><strong>Machines</strong>, in one Kubernetes cluster. Three is the usual minimum for the cluster itself to survive.</li>
 <li><strong>The database.</strong> The one from the <a href="../install-kubernetes/">quick installation</a> runs once. If its machine dies, Reeve
@@ -158,8 +159,8 @@ button <strong>Replicas</strong> (switch the menu to <strong>Advanced</strong>).
 Kubernetes has to start the pool again elsewhere, which can take several minutes.</li>
 <li><strong>The way in.</strong> Your phone needs an address that still works when one machine is gone.</li>
 </ul>
-<p>Some things stay single whatever you do. A Zigbee stick is plugged into one machine, and Zigbee2MQTT runs once. The same
-is true for most MQTT brokers at home. If that machine dies, the Zigbee lamps wait for it.</p>
+<p>Give some thought to where Zigbee lives. The stick is plugged into one machine, Zigbee2MQTT runs once, and so do most
+MQTT brokers at home. Put them on the machine you trust most, because the Zigbee lamps wait for it if it goes down.</p>
 <h2 id="how-to-turn-it-on">How to turn it on</h2>
 <p>On Kubernetes, set the number of copies and update Reeve. For the quick installation:</p>
 <pre><code class="language-bash">helm upgrade reeve oci://ghcr.io/reeve-iot/charts/reeve --version 1.6.0 --namespace reeve \
@@ -173,9 +174,9 @@ is true for most MQTT brokers at home. If that machine dies, the Zigbee lamps wa
 <p>In the panel, <strong>System &gt; System status &gt; Cluster</strong> lists every replica. To see it work, switch one machine off while you
 are at home, and use the house for ten minutes.</p>
 <h2 id="docker-compose-or-kubernetes">Docker Compose or Kubernetes</h2>
-<p>Docker Compose runs everything on one machine, so it cannot survive the loss of that machine. The file
-<code>docker-compose.multi.yml</code> starts three copies on one machine, but it is a test setup for developers. For several
-machines, use Kubernetes. For one machine, stay with Compose: it does everything else just as well.</p>
+<p>Several machines means Kubernetes, and on one machine Compose gives you the same Reeve. The file
+<code>docker-compose.multi.yml</code> that you may find in the folder starts three copies on the same machine and is a test setup
+for developers.</p>
 <h2 id="next">Next</h2>
 <ul>
 <li><a href="../install-kubernetes/">Install on Kubernetes</a></li>

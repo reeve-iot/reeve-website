@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Camera WebRTC signalling: what the host relays, and what it never touches · Reeve technical docs</title>
-<meta name="description" content="Some cameras cannot be proxied. A Matter 1.5 camera speaks WebRTC and nothing else: its WebRtcTransportProvider cluster carries SDP strings and candidate lists, and there is no HTTP origin to dial. Fo">
+<meta name="description" content="Some cameras speak WebRTC and nothing else. A Matter 1.5 camera is one of them: its WebRtcTransportProvider cluster carries SDP strings and candidate lists, and there is no HTTP origin to dial. For th">
 <link rel="canonical" href="https://reeve-iot.dev/docs/architecture/camera-webrtc-signalling/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,7 +166,7 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="camera-webrtc-signalling-what-the-host-relays-and-what-it-never-touches">Camera WebRTC signalling: what the host relays, and what it never touches</h1>
-<p>Some cameras cannot be proxied. A Matter 1.5 camera speaks WebRTC and nothing else: its
+<p>Some cameras speak WebRTC and nothing else. A Matter 1.5 camera is one of them: its
 <code>WebRtcTransportProvider</code> cluster carries SDP strings and candidate lists, and there is no HTTP origin
 to dial. For those, <code>ICameraMediaSource</code> has nothing to return, and the picture is only reachable if
 the viewer and the camera become peers, or if the shared media plane pulls the camera and becomes the
@@ -489,12 +489,12 @@ only when the viewer reported it with ICE never connected.</li>
 <p>A viewer can falsify its own outcome, so the figures are operator statistics and never a security
 decision. Viewers on networks STUN cannot cross keep fMP4, and a camera with no fMP4 rung has no picture
 there.</p>
-<h2 id="no-relay-and-no-disclosure-policy">No relay, and no disclosure policy</h2>
+<h2 id="the-media-plane-takes-the-place-of-a-relay">The media plane takes the place of a relay</h2>
 <p>A viewer that cannot route to a camera reaches the media plane, which answers with its own addresses and
-keeps the camera off the wire, without a component to operate, a shared secret to hold or a credential
-to mint per viewer. The host originates the <code>ice-servers</code> message only as the go-ahead a client waits for
-before building anything. Without viewer STUN it is a literal: an empty list and <code>all</code>. The viewer STUN
-setting can fill the list with <code>stun:</code> servers, and nothing else.</p>
+keeps the camera off the wire. There is no separate relay server to operate, no shared secret to hold and
+no credential to mint per viewer. The host originates the <code>ice-servers</code> message only as the go-ahead a
+client waits for before building anything. Without viewer STUN it is a literal: an empty list and <code>all</code>.
+The viewer STUN setting can fill the list with <code>stun:</code> servers, and nothing else.</p>
 <h2 id="what-the-viewer-builds-and-reports">What the viewer builds and reports</h2>
 <p>The viewer builds its <code>RTCPeerConnection</code> from the <code>ice-servers</code> message: <code>iceServers</code> and
 <code>iceTransportPolicy</code>, each server <code>urls</code> as a string or strings plus optional <code>username</code> and
@@ -600,7 +600,7 @@ demotion is silent and remembered against the negotiated route alone; a still UR
 not a reason to retry a failed transport. With nothing below it, the negotiation rebuilds on the
 transport's own backoff and settles a verdict only once that is spent; its recovery probe is then the
 still route, which cannot say whether a viewer slot came free, but not healing at all is worse.</p>
-<h2 id="what-this-does-not-change">What this does not change</h2>
+<h2 id="what-stays-the-same">What stays the same</h2>
 <ul>
 <li>The backend carries no media. <code>CameraSignal</code> holds SDP and candidate strings; there is no byte
 channel and no URL a plugin could hand back for the host to read frames from. A plugin that must
@@ -617,8 +617,8 @@ stays the floor and the fMP4 rung must remain.</li>
 <h2 id="what-a-plugin-has-to-do">What a plugin has to do</h2>
 <p>Implement <code>ICameraWebRtcSource</code> on the plugin instance. <code>OpenWebRtcSessionAsync</code> answers with a
 <code>CameraWebRtcOpening</code>: a session the host pushes viewer signals into, <code>NotSupported</code> when the device has
-no WebRTC, or <code>Refused(reason, detail)</code> when it has one and cannot give it now. The refusal is not
-decoration: the reference Matter camera reports one encoder, so &quot;busy&quot; is the ordinary answer, and the
+no WebRTC, or <code>Refused(reason, detail)</code> when it has one and cannot give it now. Expect to use the
+refusal: the reference Matter camera reports one encoder, so &quot;busy&quot; is the ordinary answer, and the
 detail is what the viewer is shown. Name the camera, not the gate.</p>
 <p><code>CanNegotiateAsync</code> is the side-effect-free half. It defaults to true, and a plugin that owns every camera it publishes
 can leave it alone. Override it where that is not so: a plugin that answers true for a camera it cannot serve advertises
@@ -645,12 +645,12 @@ workload is reachable through a media plane the operator deployed, or not at all
 <p>A plugin that implements <code>ICameraPlaneIngestSource</code> as well owes one more thing: the address it declares
 is dialled by the plane, not by the host, so it has to be one the plane can reach and it must carry the
 camera's own credentials rather than a viewer's.</p>
-<h2 id="what-the-host-does-and-does-not-enforce">What the host does and does not enforce</h2>
-<p>Nothing about the media path. The host forwards candidates in both directions without choosing among
-them, and reads them only where a configured plane session needs a viewer's address or type, so what each
-peer discloses is what its own stack chose to gather. The only lever is which of the two the viewer
-negotiates with, the camera or the plane. On a home network both peers are already on the LAN, so in a
-camera-direct session each learns the other's address.</p>
+<h2 id="the-peers-choose-the-media-path">The peers choose the media path</h2>
+<p>The host forwards candidates in both directions without choosing among them, and reads them only where a
+configured plane session needs a viewer's address or type, so what each peer discloses is what its own
+stack chose to gather. The only lever is which of the two the viewer negotiates with, the camera or the
+plane. On a home network both peers are already on the LAN, so in a camera-direct session each learns the
+other's address.</p>
 <p>Where the plane carries the camera, the camera is not a peer at all: the plane pulls it over RTSP or from
 this backend, and the viewer learns the plane's addresses instead, which belong to a server the operator
 deployed, published a media port for and pointed viewers at.</p>

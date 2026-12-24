@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Network egress · Reeve technical docs</title>
-<meta name="description" content="Everything the platform sends outbound (webhooks, integration calls, plugin HTTP, workflow script requests, repository fetches) passes through one shared guard. This page states what it blocks, what i">
+<meta name="description" content="The platform&#x27;s outbound requests (webhooks, integration calls, plugin HTTP, workflow script requests, repository fetches) pass through one shared guard, and the few clients that connect directly are l">
 <link rel="canonical" href="https://reeve-iot.dev/docs/architecture/security/network-egress/">
 <link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Network egress</a>
 <a href="../plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,10 +166,11 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../../">guide</a>.</p>
 <article class="doc">
 <h1 id="network-egress">Network egress</h1>
-<p>Everything the platform sends outbound (webhooks, integration calls, plugin HTTP, workflow script
-requests, repository fetches) passes through one shared guard. This page states what it blocks, what it
-cannot block, and how an operator opens a hole deliberately. The contributor rule is
-<a href="../../constraints/#every-outbound-client-is-guarded">every outbound client is guarded</a>.</p>
+<p>The platform's outbound requests (webhooks, integration calls, plugin HTTP, workflow script requests, repository
+fetches) pass through one shared guard, and the <a href="#clients-that-do-not-use-the-guard">few clients that connect directly</a>
+are listed below. This page explains what the guard refuses, how an operator opens an address on purpose, and where a
+network policy takes over. The contributor rule is <a href="../../constraints/#every-outbound-client-is-guarded">every outbound client is
+guarded</a>.</p>
 <h2 id="what-the-guard-refuses">What the guard refuses</h2>
 <p>Deny-by-default, in this order:</p>
 <ol>
@@ -361,8 +362,8 @@ before anything stops (<a href="../../plugins/#a-move-reports">a move reports</a
 <p>A password crosses the pools' network in clear, as SOCKS5 username and password authentication does, and so do every
 destination host name and port and the whole request and answer of a plain-HTTP target (TLS on the pool's gateway URL
 does not cover this port); it protects one instance or scope and its allowlist, not the backend, and the port is to be
-reachable from the pools' network only (<a href="../known-limitations/#a-plugin-reaches-the-network-through-the-proxy-only-by-its-vended-client">known
-limitations</a>).</p>
+reachable from the pools' network only (<a href="../known-limitations/#the-egress-proxy-and-a-plugins-own-sockets">security
+boundaries</a>).</p>
 <p>The section has three keys, which are set together or not at all: <code>Plugins:Pools:EgressProxy:ListenAddress</code>,
 <code>Plugins:Pools:EgressProxy:Port</code> and <code>Plugins:Pools:EgressProxy:AdvertisedHost</code>. <code>ListenAddress</code> is an IP address
 literal such as <code>0.0.0.0</code>, with no brackets and no port; an IPv4 address is four decimal numbers without leading zeros.
@@ -424,11 +425,11 @@ bytes sent and 0 bytes received, and clears an open <code>egress.denied</code> a
 both sides have closed (a close by one side is passed on as a half-close), when either side resets, when the binding
 is unbound, and when the host stops.</li>
 <li>The per-binding limits apply to each binding, and nothing counts bindings per type. An instance, a workflow run that
-executed a block of the type, the alert subscriber and a flow step in flight each hold a binding of
-their own, so a type with many of them can hold as many connections and dials as its bindings allow together. Nothing
-limits how many bindings a type holds at once, so N workflow runs that executed one of its blocks hold up to N × 256
-connections together; what bounds them all is the backend process's limit on open files, because every relay holds two
-sockets of the backend (<a href="../known-limitations/">known limitations</a>).</li>
+executed a block of the type, the alert subscriber and a flow step in flight each hold a binding of their own, so a
+type with many of them can hold as many connections and dials as its bindings allow together. Nothing limits how many
+bindings a type holds at once, so N workflow runs that executed one of its blocks hold up to N × 256 connections
+together; what bounds them all is the backend process's limit on open files, because every relay holds two sockets of
+the backend (<a href="../known-limitations/#the-egress-proxy-and-a-plugins-own-sockets">security boundaries</a>).</li>
 </ul>
 <p>A client sees these replies: <code>NotAllowed</code> for a host outside the grant and for a blocked address, <code>GeneralFailure</code> for a
 binding that is unbound or at its limit, <code>HostUnreachable</code> for a name that does not resolve, a connect timeout and any
@@ -595,13 +596,13 @@ given in either form, at URL time and at connect time.</li>
 <p>A <code>Host</code> entry naming an address is what lets a URL with that address through a strict list. An <code>IpAddress</code> entry
 does not; it only opens the connect-time private-address block.</p>
 <h2 id="clients-that-do-not-use-the-guard">Clients that do not use the guard</h2>
-<p>The camera proxy client and the media-plane control, WHEP and remux clients are built <strong>without</strong> the
-guard. The guard blocks RFC 1918 addresses at connect, and a Kubernetes ClusterIP is one; these clients
-exist to reach a plugin's workload or the media plane's workload, both on the provider's own network. The camera proxy's origin
-is named by the owning plugin; the media plane's address is derived from the workload Reeve deployed for it. Each client
-disables redirects, so the request goes only to the origin as named, and each has a bounded connect timeout.
-The residual risk, a plugin that controls its camera origin reaching internal addresses, is in
-<a href="../known-limitations/">known limitations</a>.</p>
+<p>The camera proxy client and the media-plane control, WHEP and remux clients are built <strong>without</strong> the guard. The guard
+blocks RFC 1918 addresses at connect, and a Kubernetes ClusterIP is one; these clients exist to reach a plugin's
+workload or the media plane's workload, both on the provider's own network. The camera proxy's origin is named by the
+owning plugin; the media plane's address is derived from the workload Reeve deployed for it. Each client disables
+redirects, so the request goes only to the origin as named, and each has a bounded connect timeout. A plugin that
+controls its camera origin can reach internal addresses this way, so <a href="../known-limitations/#camera-and-media-clients-reach-internal-addresses">choose with care who may install a camera
+plugin</a>.</p>
 <p>Some clients reach an address only an administrator sets and are not guarded, because that address is usually
 on the LAN or in the cluster: the S3 object-storage endpoint (from configuration or the storage administration
 page), a Vault or OpenBao address (from configuration), and the external gateway URL the workload gateway's upgrade
@@ -718,20 +719,20 @@ the accepted certificate names, and on every replica. The usual cause is a repla
 leaf, a new intermediate), after which the old rejection describes nothing that still happens. A plugin instance is its own subsystem, so one instance's success never clears
 another's rejection. A pooled plugin's reports have a subsystem of their own, described under
 <a href="#tls-in-the-pool">TLS in the pool</a>.</p>
-<h2 id="limits-stated-plainly">Limits, stated plainly</h2>
-<p><strong>A plugin that constructs its own HTTP client bypasses the guard and the block log entirely.</strong> Such a call is
-neither blocked nor recorded. Containing it is an infrastructure concern (a Kubernetes network policy or an egress
-firewall; a plugin in a pool is no exception, .NET or native, because its own sockets do not pass the proxy and no
-address or port is closed to them), and
-interception in the application layer is deliberately not attempted, because a half-scoped version would create false
-confidence. See <a href="../plugin-trust/">plugin trust</a> and
-<a href="../../constraints/#only-the-vended-http-client-is-gated">the constraint</a>.</p>
+<h2 id="containing-a-plugins-own-connections">Containing a plugin's own connections</h2>
+<p><strong>Put a Kubernetes network policy or an egress firewall around the pools to limit the connections a plugin opens
+itself.</strong> The guard and the block log cover the client Reeve gives a plugin. A plugin that constructs its own HTTP
+client bypasses both entirely: such a call is neither blocked nor recorded. A plugin in a pool is no exception, .NET or
+native, because its own sockets do not pass the proxy and no address or port is closed to them. Reeve leaves this to
+the network layer, where every connection can be seen; intercepting only some of them in the application would create
+false confidence. See <a href="../plugin-trust/">plugin trust</a> and <a href="../../constraints/#only-the-vended-http-client-is-gated">the
+constraint</a>.</p>
 <h2 id="rules-for-contributors">Rules for contributors</h2>
 <ul>
-<li><strong>Register every new outbound HTTP client with the shared guarded handler.</strong> A bare client
-registration silently opts out of every egress control and out of the block log. A client that must
-reach in-cluster addresses, as the camera and media-plane clients do, disables redirects and is listed
-in <a href="../known-limitations/">known limitations</a>.</li>
+<li><strong>Register every new outbound HTTP client with the shared guarded handler.</strong> A bare client registration silently opts
+out of every egress control and out of the block log. A client that must reach in-cluster addresses, as the camera
+and media-plane clients do, disables redirects and is listed in <a href="../known-limitations/#camera-and-media-clients-reach-internal-addresses">security
+boundaries</a>.</li>
 <li>Do not add a redirect-following handler of your own; use the safe wrapper.</li>
 <li>Do not relax the connect-time check to make a test pass. Point the test at a documentation-range
 address or use the allowlist the same way an operator would.</li>

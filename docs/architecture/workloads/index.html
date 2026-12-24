@@ -103,7 +103,7 @@ GitHub
 <a href="../security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -231,11 +231,12 @@ not compiled in is refused.</p>
 auth-provider credential plugins, and skip-TLS-verify are refused at save time.</p>
 <p>Inspecting a remote cluster degrades per read. A <code>403</code> means the identity is RBAC-limited but the cluster is reachable, so only that field is unavailable and the remaining reads still run. A <code>401</code> or a transport failure (a TLS or certificate-authority error is named separately) ends the inspection at once, instead of stacking every read's timeout against an unreachable API server.</p>
 <h3 id="the-docker-provider-drives-the-one-daemon-its-backend-reaches">The Docker provider drives the one daemon its backend reaches</h3>
-<p>Reeve registers Docker's auto-detect probe on every backend, so Automatic resolves to Docker where the socket is
-reachable, and accepts a settings save that selects Docker. Docker has no replicas, and Reeve writes no rule of its own
-about it. Only the leader applies container workloads, and a leader that moves to a machine with another daemon cannot
-adopt the previous host's containers or volumes. Either every backend replica
-reaches the same Docker socket, or only one replica runs.</p>
+<p>One machine with Docker is enough for this provider: all it needs is a daemon socket that the backend can reach. Reeve
+registers Docker's auto-detect probe on every backend, so Automatic resolves to Docker where the socket is reachable, and
+accepts a settings save that selects Docker. Docker has no replicas.</p>
+<p>With more than one backend replica, let every replica reach the same Docker socket; otherwise run only one replica.
+Reeve does not check this. Only the leader applies container workloads, and a leader that moves to a machine with
+another daemon cannot adopt the previous host's containers or volumes.</p>
 <h2 id="the-manifest">The manifest</h2>
 <p>Workloads are declared under the <code>deployment</code> section of a release manifest and by nothing else. Its JSON
 schema is a closed contract: unknown keys are refused. The parser collects all errors, fails closed at install
@@ -295,7 +296,7 @@ and is tolerant at load.</p>
 </tbody>
 </table></div>
 <p>A new top-level manifest key must be added to the strict parser, the release manifest passthrough and
-every DTO allowlist. Miss one and the key is silently dropped.</p>
+every DTO allowlist. A key that one of them does not know is dropped without an error.</p>
 <p>A <code>per-node</code> workload may not declare volumes, since a read-write-once claim cannot be shared across
 nodes. It uses node-local state.</p>
 <h3 id="the-reeve-extension">The reeve extension</h3>
@@ -369,7 +370,7 @@ the mask literal. An unreadable manifest masks everything.</li>
 <li>On write, a posted mask literal means &quot;keep the stored value&quot; for every parameter name.</li>
 </ul>
 <p>The halves must stay inverses, because the install wizard prefills from the read projection and posts it
-back. Otherwise the mask would be persisted as a literal. The cost is that no parameter can be set to the
+back. Otherwise the mask would be persisted as a literal. It follows that no parameter can be set to the
 literal mask string.</p>
 <h4 id="sections-and-switches-are-presentation">Sections and switches are presentation</h4>
 <p>A parameter may name a <code>section</code>. The install wizard and the day-2 form group parameters per section. An
@@ -1052,7 +1053,7 @@ between create and connect leaves the right label and no attachment.</li>
 <li>A live container at the target spec hash but with a stale restart nonce counts as old, so an
 operator-triggered restart causes exactly one recreate.</li>
 </ul>
-<h2 id="failure-modes">Failure modes</h2>
+<h2 id="troubleshooting">Troubleshooting</h2>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -1082,7 +1083,7 @@ operator-triggered restart causes exactly one recreate.</li>
 <td>Hand-installed network plugin binaries are lost, and the attachment definition must live in the workload's namespace. A deleted network keeps working for a running pod and fails at the next apply.</td>
 </tr>
 <tr>
-<td>Workloads run after a database rebuild but the product does not know them</td>
+<td>Workloads run after a database rebuild but Reeve does not list them</td>
 <td>The fresh install has a new installation id while the volumes carry the old one. Use the previous-installation adoption path.</td>
 </tr>
 </tbody>

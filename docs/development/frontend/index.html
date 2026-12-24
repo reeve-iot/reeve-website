@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -840,11 +840,11 @@ answers no body.</li>
 <li><code>findBy*</code> and <code>waitFor</code> time out after 5000 ms. The shared render helper also waits for the lazy route chunk, which is not the page: a page behind a data query still shows its spinner when <code>renderApp</code> returns.</li>
 <li>A test file that renders a route warms it up once in <code>beforeAll</code> with <code>warmUpRoute(options, ready)</code> from <code>src/test/render.tsx</code>, so that no test pays the cold render of the page inside its 5000 ms wait. Put the <code>beforeAll</code> at the top of the file, not inside a later <code>describe</code>, so that it runs before any test and does not depend on state an earlier test left behind. The warm-up serves the data that makes the page render its data-driven content, a populated list even where the file's first test serves an empty one, waits for that content (for a page behind a data query not its spinner, its static title or subtitle, or any other element that renders without data; the shell only where the shell is the page under test) for at most 240 s, then cleans up. Each warm-up has its own <code>beforeAll</code>, so that its wait sits inside that hook's 300 s timeout. A warm-up that stops at the route chunk leaves the first test to pay the cold render of the content, which fails on a loaded machine. The one file that renders a route without a warm-up is <code>src/test/renderApp.test.tsx</code>, which tests the helper's own wait for the cold route chunk and would prove nothing on a warm one.</li>
 </ul>
-<h2 id="failure-modes-a-user-will-meet">Failure modes a user will meet</h2>
+<h2 id="what-a-user-may-see-and-what-to-do">What a user may see, and what to do</h2>
 <div class="table-wrap"><table>
 <thead>
 <tr>
-<th>Symptom</th>
+<th>What the screen shows</th>
 <th>Cause</th>
 <th>What to do</th>
 </tr>

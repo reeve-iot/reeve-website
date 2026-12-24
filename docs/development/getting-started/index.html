@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Getting started · Reeve technical docs</title>
-<meta name="description" content="How to build, run and test Reeve from a checkout, and what a change has to pass before it is merged. The rules a change must keep are in constraints, and the project layout is in backend projects.">
+<meta name="description" content="This page takes you from a checkout to a running Reeve, and from there to a pull request that is ready to merge. The rules a change must keep are in constraints, and the project layout is in backend p">
 <link rel="canonical" href="https://reeve-iot.dev/docs/development/getting-started/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@ GitHub
 <a href="../../architecture/security/network-egress/" style="padding: 7px 12px; color: #475569">Network egress</a>
 <a href="../../architecture/security/plugin-trust/" style="padding: 7px 12px; color: #475569">Plugin trust</a>
 <a href="../../architecture/security/secrets-and-audit/" style="padding: 7px 12px; color: #475569">Secrets and audit</a>
-<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Known limitations</a>
+<a href="../../architecture/security/known-limitations/" style="padding: 7px 12px; color: #475569">Security boundaries</a>
 </div></details>
 <details class="docs-group"><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Reference</summary>
 <div style="margin-top: 8px; display: flex; flex-direction: column">
@@ -166,9 +166,10 @@ GitHub
 <p class="docs-note">This page goes into technical detail. To set up and use Reeve at home, read the <a href="../../">guide</a>.</p>
 <article class="doc">
 <h1 id="getting-started">Getting started</h1>
-<p>How to build, run and test Reeve from a checkout, and what a change has to pass before it is merged. The rules a
-change must keep are in <a href="../../architecture/constraints/">constraints</a>, and the project layout is in
-<a href="../backend-projects/">backend projects</a>.</p>
+<p>This page takes you from a checkout to a running Reeve, and from there to a pull request that is ready to merge. The
+rules a change must keep are in <a href="../../architecture/constraints/">constraints</a>, and the project layout is in
+<a href="../backend-projects/">backend projects</a>. To write a plugin you don't have to change this repository at all: go to
+<a href="../plugin-contribution-kit/">your first plugin</a>.</p>
 <h2 id="prerequisites">Prerequisites</h2>
 <p>The .NET 11 SDK, Node.js 26 and Docker with Compose. The Android head also needs the <code>maui-android</code> workload and
 JDK 21. The tests of the plugin host need a C compiler and the static C library on Linux, and the
@@ -243,10 +244,10 @@ version in <code>ReeveSdkVersion</code>.</p>
 </tr>
 </tbody>
 </table></div>
-<p><code>Reeve.slnx</code> references the backend, service, tool and test projects and the mobile core and test projects; the two Android workload projects under <code>mobile/</code> are built separately. There is no plugin source in this tree. Every
-plugin, the shared blueprints, the shared widgets and the plugin index live in their own repositories under
-<a href="https://github.com/reeve-iot">github.com/reeve-iot</a> and release on their own cadence. Nothing here references them
-and nothing in the build assumes they are checked out next to this repository.</p>
+<p><code>Reeve.slnx</code> references the backend, service, tool and test projects and the mobile core and test projects; the two Android workload projects under <code>mobile/</code> are built separately.</p>
+<p>Every plugin, the shared blueprints, the shared widgets and the plugin index live in their own repositories under
+<a href="https://github.com/reeve-iot">github.com/reeve-iot</a> and release on their own cadence. Nothing here references them, so
+one checkout is all you need to build Reeve.</p>
 <h2 id="running-the-stack">Running the stack</h2>
 <p>The stack runs published images. <code>docker-compose.build.yml</code> builds the backend and the frontend from the checkout instead,
 under the tag that <code>REEVE_VERSION</code> names:</p>
@@ -256,9 +257,9 @@ echo &quot;COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml:docker-compo
 ./scripts/setup.sh              # the secret files and the Docker socket's group
 docker compose up -d --build    # TimescaleDB, backend, frontend
 </code></pre>
-<p>The stack runs no plugin pool, so no plugin runs yet. A pool is a Reeve application that the workload provider
-runs (<a href="../../operations/plugin-pools/">plugin pools</a>), and it should run the backend's own build, so a development stack
-deploys a pool built from the same checkout:</p>
+<p>Plugins run in a plugin pool, which you add once the stack is up. A pool is a Reeve application that the workload
+provider runs (<a href="../../operations/plugin-pools/">plugin pools</a>), and it should run the backend's own build, so a
+development stack deploys a pool built from the same checkout:</p>
 <ol>
 <li>
 <p>Build the pool image from the checkout the backend was built from and push it to a registry your Docker daemon
@@ -289,9 +290,8 @@ database (its owner has it). Set <code>ConnectionStrings:ClusterStore</code> to 
 <pre><code class="language-bash">dotnet run --project backend/src/Reeve.Api
 </code></pre>
 <p>The <code>http</code> and <code>https</code> launch profiles of <code>Reeve.Api</code> listen on loopback and set the <code>Plugins:Pools:EgressProxy</code>
-section on loopback with a port the system chooses. No pool container reaches a loopback address. To run plugins
-with <code>dotnet run</code>, a pool that the Docker provider
-deploys has to reach the backend:</p>
+section on loopback with a port the system chooses. A pool container cannot reach a loopback address, so to run plugins
+with <code>dotnet run</code>, give the backend an address that a pool deployed by the Docker provider reaches:</p>
 <ul>
 <li>
 <p>Run the backend without its launch profile, whose values would override the environment, and bind it to loopback
@@ -310,10 +310,12 @@ Plugins__Pools__EgressProxy__AdvertisedHost=&lt;bridge address&gt; \
 built from the same checkout. The web app and <code>reeve-plugindev watch</code> keep using <code>http://localhost:5299</code>.</p>
 </li>
 </ul>
-<p>The simplest road to plugins remains the Compose stack above with the backend in its container.</p>
+<p>The simplest road to plugins is the Compose stack above, with the backend in its container.</p>
 <p><a href="../../operations/deployment/">Deployment</a> and <a href="../../operations/configuration/">configuration</a> describe every setting.</p>
-<p>Reeve runs no MQTT broker, so an MQTT plugin needs one you start yourself; it connects with its own client to the
-address you enter, <code>localhost</code> included. A plugin's HTTP target or the core's own clients are different: an identity provider, registry mirror or webhook target on <code>localhost</code> needs its address listed.
+<p>An MQTT plugin needs a broker, which you start yourself. The plugin connects with its own client to the address you enter,
+<code>localhost</code> included.
+A plugin's HTTP target and the core's own clients follow another rule: an identity provider, registry mirror or webhook
+target on <code>localhost</code> needs its address listed.
 The <code>deploy/test-broker</code> image is the broker fixture the test stacks use.</p>
 <h2 id="build">Build</h2>
 <pre><code class="language-bash">dotnet build Reeve.slnx                                                   # backend, services and mobile core
@@ -413,11 +415,14 @@ runs only the named areas, without the SonarQube Cloud analysis, and a wrong nam
 <code>areas</code> every job runs except the <a href="../e2e-testing/">failure suite</a>, which starts only as <code>-f areas=failure</code>. Add
 <code>-f arm64=false</code> to leave out the arm64 jobs.</p>
 <h2 id="writing-a-plugin">Writing a plugin</h2>
-<p>Plugins live in their own repositories and compile against the released SDK packages, never against a local project
-reference. Start with the <a href="../plugin-contribution-kit/">plugin contribution kit</a>. The
-<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md">development CLI</a> and <a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md">test kit</a> are documented in the SDK repository, and
-<a href="../../architecture/security/plugin-trust/">plugin trust</a> explains what operators look for before they trust a
-publisher.</p>
+<p>With a plugin you add something of your own to Reeve, such as a device it doesn't know yet or a new block for the
+automation editor. It lives in your own repository, compiles against the released SDK packages (never against a local
+project reference) and is released whenever you decide.</p>
+<p><a href="../plugin-contribution-kit/">Your first plugin</a> starts from a template and ends with a published release. The
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md">development CLI</a> and the
+<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md">test kit</a> are documented in the SDK
+repository, and <a href="../../architecture/security/plugin-trust/">plugin trust</a> explains what operators look for before they
+trust a publisher.</p>
 </article>
 </main>
 </div>

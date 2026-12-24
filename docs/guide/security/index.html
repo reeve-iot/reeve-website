@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Security · Reeve guide</title>
-<meta name="description" content="What Reeve protects from the start, where it has to trust you or a plugin, and what is worth doing in the first week.">
+<meta name="description" content="Reeve starts closed, and you open only what you need. Here is what it protects from the start, what Docker and your plugins can reach, and the few things worth doing in the first week.">
 <link rel="canonical" href="https://reeve-iot.dev/docs/guide/security/">
 <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -99,37 +99,34 @@ GitHub
 <p class="docs-crumb">Guide / Running Reeve</p>
 <article class="doc">
 <h1 id="security">Security</h1>
-<p>What Reeve protects from the start, where it has to trust you or a plugin, and what is worth doing in the first week.</p>
+<p>Reeve starts closed, and you open only what you need. Here is what it protects from the start, what Docker and your
+plugins can reach, and the few things worth doing in the first week.</p>
 <h2 id="what-is-protected-from-the-start">What is protected from the start</h2>
-<ul>
-<li><strong>Nothing is open.</strong> After installation the panel answers only on the machine itself. You decide when <a href="../remote-access/">other devices
-may reach it</a>.</li>
-<li><strong>Everybody signs in.</strong> The panel shows nothing of your home without an account. The first password is random, and you
-have to change it.</li>
-<li><strong>Guessing is slow.</strong> After five wrong passwords, the address they came from is blocked for 15 minutes.</li>
-<li><strong>People see only what you allow.</strong> You decide for each person which devices they see and which they may switch. See
-<a href="../people-and-access/">people and access</a>.</li>
-<li><strong>Stored passwords are encrypted.</strong> That includes the ones you type into plugins. The key is in the same database, so
-keep <a href="../backup/">backups</a> as safe as passwords.</li>
-<li><strong>Changes are recorded.</strong> <strong>System &gt; Audit log</strong> shows who changed what, for one year.</li>
-<li><strong>No root.</strong> Reeve and the container that your plugins run in work as ordinary users.</li>
-</ul>
+<p>After installation the panel answers only on the machine itself, and you decide when <a href="../remote-access/">other devices may reach
+it</a>. Even then, nobody sees anything of your home without an account. The first password is random and
+has to be changed, and after five wrong passwords the address they came from is blocked for 15 minutes.</p>
+<p>For each person you choose which devices they see and which they may switch, as described in <a href="../people-and-access/">people and
+access</a>. If you wonder who changed something, look in <strong>System &gt; Audit log</strong>, which goes back one
+year.</p>
+<p>Stored passwords are encrypted, including the ones you type into plugins. The key is in the same database, so keep
+<a href="../backup/">backups</a> as safe as passwords. Reeve and the container that your plugins run in work as ordinary users,
+without root.</p>
 <h2 id="the-docker-socket">The Docker socket</h2>
 <p>Your plugins run in a container of their own, the plugin pool, and Reeve starts it for you. To be able to do that, Reeve
-has access to Docker on your machine, through the so-called Docker socket. Portainer and Watchtower work the same way.</p>
+has access to Docker on your machine, through the so-called Docker socket. The plugins themselves don't get this access.</p>
 <p>Whoever controls Docker controls the machine. So if somebody broke into Reeve itself, they could take over the whole
-machine. The plugins do not get this access.</p>
-<p>If that is too much for you, choose one of these:</p>
+machine. The <a href="#sensible-steps">steps below</a> help to keep strangers out. If you also want more distance between Reeve and
+the rest of the machine, choose one of these:</p>
 <ul>
 <li><strong>Rootless Docker.</strong> Docker then runs as an ordinary user, and so does everything it starts. <code>setup.sh</code> recognises it.
 Plugins that need hardware, such as a Bluetooth adapter, are limited there.</li>
-<li><strong>A virtual machine only for Reeve.</strong> Then there is nothing else on it to take over.</li>
+<li><strong>A virtual machine only for Reeve.</strong> Your other programs and files are then somewhere else.</li>
 <li><strong>Kubernetes.</strong> Reeve gets rights in its own namespace and no Docker socket.</li>
 <li><strong>No access at all.</strong> Reeve then shows you what to start, and you start the containers yourself. It is described in
 <a href="../../operations/deployment/#the-docker-socket">the Docker socket</a> in the technical docs.</li>
 </ul>
 <h2 id="what-a-plugin-can-do">What a plugin can do</h2>
-<p>A plugin is a program from somebody else in your home network.</p>
+<p>A plugin is a program from another author that runs in your home network. This is how far it can go:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -148,12 +145,12 @@ Plugins that need hardware, such as a Bluetooth adapter, are limited there.</li>
 </tr>
 <tr>
 <td>Get new permissions in an update without asking you</td>
-<td>Do harm if its author wants to</td>
+<td>Do whatever its author programmed, so the author has to be somebody you trust</td>
 </tr>
 </tbody>
 </table></div>
-<p>The permissions you confirm during installation keep an honest plugin within its limits. They do not stop a dishonest
-one. So the real protection is to <a href="../plugins/#before-you-trust-a-plugin">install plugins only from people you trust</a>.</p>
+<p>The permissions you confirm during installation keep an honest plugin within its limits, but they do not stop a dishonest
+one. Your best protection is to <a href="../plugins/#before-you-trust-a-plugin">install plugins only from people you trust</a>.</p>
 <p>The plugin <strong>C# Script</strong> lets an administrator run their own program code in automations. Install it only if you need
 it.</p>
 <h2 id="sensible-steps">Sensible steps</h2>
@@ -174,15 +171,15 @@ connect without being allowed to.</li>
 <ul>
 <li>Change the password of the account, and switch the account off if you do not need it.</li>
 <li>Look in <strong>System &gt; Audit log</strong> at what it did.</li>
-<li>Uninstall a plugin you do not trust, and choose <strong>Stop</strong> and then <strong>Start</strong> on its pool, so that nothing of it is left
+<li>Uninstall a plugin you don't trust, and choose <strong>Stop</strong> and then <strong>Start</strong> on its pool, so that nothing of it is left
 running. Then change the passwords that you had typed into it.</li>
 </ul>
 <p>Found a security problem in Reeve? Please report it privately, as <a href="https://github.com/reeve-iot/reeve/blob/main/SECURITY.md">the security policy</a> describes.</p>
 <h2 id="next">Next</h2>
 <ul>
 <li><a href="../people-and-access/">People and access</a></li>
-<li><a href="../../architecture/security/plugin-trust/">Plugin trust</a> and <a href="../../architecture/security/known-limitations/">known
-limitations</a>, in the technical docs</li>
+<li><a href="../../architecture/security/plugin-trust/">Plugin trust</a> and <a href="../../architecture/security/known-limitations/">security
+boundaries</a>, in the technical docs</li>
 </ul>
 </article>
 </main>
