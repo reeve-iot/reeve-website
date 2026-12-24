@@ -171,6 +171,17 @@ Changelog</a> and the project adheres to <a href="https://semver.org/spec/v2.0.0
 Versioning</a>. The SDK a Reeve provides is what a plugin manifest's SDK floor is
 checked against.</p>
 <h2 id="unreleased"><a href="https://github.com/reeve-iot/reeve/compare/v1.1.0...HEAD">Unreleased</a></h2>
+<p>Fixed:</p>
+<ul>
+<li><strong>A long loop of device commands in a workflow no longer slows down as it runs.</strong> Every command sent without a wait in
+between made the next one cost more time and memory until the run ended.</li>
+<li><strong>Cookies are marked <code>Secure</code> behind an HTTPS proxy on Compose.</strong> The frontend replaced the proxy's
+<code>X-Forwarded-Proto</code> with <code>http</code>. Afterwards a browser that signed in over HTTPS cannot sign in over plain HTTP on the
+same host name; use the HTTPS address, or the IP address on the local network.</li>
+<li><strong>A session renewed by a WebSocket behind Traefik keeps its <code>Secure</code> cookie.</strong> Traefik sends <code>X-Forwarded-Proto: wss</code>
+for a WebSocket, and the backend did not count it as HTTPS.</li>
+</ul>
+<h2 id="160---2026-12-24">[1.6.0] - 2026-12-24</h2>
 <p>Added:</p>
 <ul>
 <li><strong>A shorter installation.</strong> <code>deploy/scripts/setup.sh</code> prepares a Compose install, rootless Docker included, and
@@ -258,21 +269,41 @@ command, and a second execute of a session is refused with <code>409</code>.</li
 <li><strong>Automations no longer depend on one replica that holds the triggers.</strong> Reports, phone locations and webhook calls are
 evaluated on the replica that receives them, and one clock runs the schedules and moves to another replica when its own
 stops (<a href="../operations/running-multiple-replicas/#automations-when-a-replica-dies">when a replica dies</a>).</li>
+<li><strong>Schedules go on within a minute when the replica that runs them stops while others stay.</strong> An occurrence that falls
+due in between runs late. Periodic clean-ups and refreshes, the work on containers and the closing of an interrupted
+plugin install can wait up to a minute then, too.</li>
 <li><strong>The minimum interval of a camera trigger holds across a restart.</strong> It is stored in PostgreSQL.</li>
 <li><strong>A saved setting takes effect at once on the replica that took it, and on the others within moments.</strong> A save no
 longer waits for the other replicas and is no longer refused because one of them is behind.</li>
 <li><strong>Declared workload settings are written into the ordinary workload settings.</strong> Changed values apply without a restart,
 and a declaration that cannot be applied raises <code>configuration.pending</code> at once
 (<a href="../operations/workloads-configuration/#managed-workload-settings">managed workload settings</a>).</li>
+<li><strong>Each counter increment is stored and announced by itself.</strong> An automation sees every value of a counter, and an
+increment is no longer lost when its replica stops. The increment endpoint and the block &quot;Increment Helper&quot; answer with
+the new value, so a workflow that added the delta to the answer must stop doing so.</li>
+</ul>
+<p>Removed:</p>
+<ul>
+<li><strong><code>DeviceModel:LeaseDuration</code>, <code>DeviceModel:LeaseRenewalInterval</code> and <code>DeviceModel:ErrorBackoff</code>.</strong> The background
+steps <code>device-model-jobs</code> and <code>device-redescribe</code> apply the changes of device models and need none of them. A value
+that is still set has no effect.</li>
 </ul>
 <p>Fixed:</p>
 <ul>
+<li><strong>A plugin no longer stays down for up to 30 seconds after its pool replica died.</strong> In rare cases the remaining
+replica left it to the next check of the backend instead of starting it at once.</li>
+<li><strong>Workloads on the host network connect on a Compose install.</strong> The Matter bridge and the adapters of the Matter and
+Bluetooth plugins were given an address that exists only inside the Docker network. With the Docker gateway URL blank
+they now dial the backend's published port. An install that keeps its own copy of <code>docker-compose.docker-workloads.yml</code>
+has to add <code>Workloads__GatewayEndpoint__BackendPublishedPort: ${BACKEND_PORT:-8080}</code> to the backend's environment.</li>
 <li><strong>The history of a run shows the calls of the HTTP Request block again</strong>, which 1.6.0-rc.1 left out: one log entry for
 each call, now also for a call that timed out or was cancelled
 (<a href="../reference/automation-and-workflows/">the detail of a run</a>).</li>
 <li><strong>A killed backend is back sooner on Compose.</strong> A container in two networks advertised one or the other address after a
 restart, and with the other one it waited about 50 seconds for its own former entry in the cluster. It now always
 advertises the lowest of its IPv4 addresses.</li>
+<li><strong>A backend no longer ignores a plugin pool for up to 30 seconds after connecting to it.</strong> In rare cases a replica
+missed its own connection, and assigning a plugin type to the pool was refused because the replica was not registered.</li>
 <li><strong>A plugin moved to another pool no longer runs twice for a moment.</strong> A replica whose view of the old pool was
 missing or old could start the plugin in the new pool while the old copy still ran.</li>
 <li><strong>A restart or an update no longer cuts off a plugin block that is about to finish.</strong> A replica that stops waits up to
@@ -291,14 +322,9 @@ or a 403.</li>
 skip a backend that does not accept a connection in that time. The Compose balancer sends a GET once more when its
 replica left while the request waited.</li>
 <li><strong><code>docker compose up --wait</code> waits for the backend.</strong> The Compose backend has a health check.</li>
-<li><strong>Cookies are marked <code>Secure</code> behind an HTTPS proxy on Compose.</strong> The frontend replaced the proxy's
-<code>X-Forwarded-Proto</code> with <code>http</code>. Afterwards a browser that signed in over HTTPS cannot sign in over plain HTTP on the
-same host name; use the HTTPS address, or the IP address on the local network.</li>
 <li><strong>A replica that lost the database for a while keeps working.</strong> It still sends commands and notifications to plugins, an
 expression helper no longer keeps an old value afterwards, and automations go on once the database answers.</li>
 <li><strong>A database outage no longer disconnects open clients.</strong></li>
-<li><strong>A session renewed by a WebSocket behind Traefik keeps its <code>Secure</code> cookie.</strong> Traefik sends <code>X-Forwarded-Proto: wss</code>
-for a WebSocket, and the backend did not count it as HTTPS.</li>
 <li><strong>One failing device no longer stops a scene.</strong> Commands, scenes and location reports finish even if the client
 disconnects, and answer 504 after 30 seconds.</li>
 <li><strong>A replica that loses its power or its network is dropped after about 10 seconds</strong>, in the backend and in a pool. It
@@ -318,8 +344,15 @@ build ships the same manifest as the one deployed, instead of the version it was
 <li><strong>&quot;Previous container&quot; no longer reports a restart that never happened.</strong> Without a previous container the page says
 that the lines are the log of the current one, and a long current log no longer hides the previous one.</li>
 </ul>
-<p>Upgrading:</p>
+<p>Upgrading from 1.5.x:</p>
 <ul>
+<li>
+<p><strong>A full stop.</strong> No older build serves beside this release: stop every replica and start the fleet on this release
+(<a href="../operations/upgrading/#the-full-stop">the full stop</a>). Do the same when you come from a 1.6.0 prerelease.</p>
+</li>
+<li>
+<p>The images carry the tags <code>1.6.0</code>, <code>1.6</code> and <code>1</code>, and <code>latest</code> moves to 1.6.0.</p>
+</li>
 <li>
 <p><strong>The Compose stack runs the published images.</strong> <code>docker compose build</code> no longer builds a release: check the release out
 and run <code>docker compose pull</code> (<a href="../operations/upgrading/#compose">Compose</a>).</p>
@@ -771,7 +804,7 @@ and the mobile companion shows its power and air quality on the tile. A scene do
 bridge exposes it as a Matter Air Purifier with filter monitoring and a sensor endpoint for its readings.</p>
 </li>
 <li>
-<p><strong>Workloads library 1.14.1: providers degrade instead of refusing.</strong> Docker mounts a disk scratch directory without a
+<p><strong>Workloads library 1.15.0: providers degrade instead of refusing.</strong> Docker mounts a disk scratch directory without a
 size bound and runs a <code>scan-per-node</code> workload as one run-once container per scan; Kubernetes applies a pod without an
 <code>unsupportedPodPatch</code> the installation does not allow or that would grant more than the spec, and fills small CPU and
 memory defaults a namespace <code>ResourceQuota</code> requires. Each is reported as a degradation, not a refusal. The workload
@@ -781,7 +814,7 @@ blue note that needs no action, and one that loses function or isolation as an a
 provider also reads <code>limitranges</code> in the workload namespace: the Helm chart's workloads Role grants <code>get</code> and <code>list</code>
 on it, and an installation that manages the Role itself adds it
 (<a href="../operations/deployment/#enabling-the-workload-provider">enabling the workload provider</a>,
-<a href="../operations/upgrading/#the-workloads-library-is-1141">upgrading</a>).</p>
+<a href="../operations/upgrading/#the-workloads-library-is-1150">upgrading</a>).</p>
 </li>
 <li>
 <p><strong>A camera the plane pulls from the backend keeps one path across replicas.</strong> Each replica registered the path at
@@ -791,6 +824,41 @@ replica that registered it, known from a new <code>media-plane</code> cluster st
 ingest address, and takes it over only when that replica drains, stops or restarts at another address
 (<a href="../architecture/camera-webrtc-signalling/#replicas-share-one-path-per-camera">replicas share one path</a>).</p>
 </li>
+</ul>
+<h2 id="160-rc3---2026-12-24">[1.6.0-rc.3] - 2026-12-24</h2>
+<p>A release candidate of 1.6.0, for testing and for plugin authors who rebuild a plugin before 1.6.0. It is not meant for
+production.</p>
+<ul>
+<li>This build carries what the <a href="https://github.com/reeve-iot/reeve/blob/v1.6.0-rc.3/CHANGELOG.md#unreleased">Unreleased section at its tag</a>
+lists. Its Upgrading part has steps to take before the upgrade, and every replica has to be stopped for it, also when
+it comes from an earlier release candidate.</li>
+<li>New since 1.6.0-rc.2: plugins written in Rust, C and other compiled languages install and run
+(<a href="../operations/plugin-pools/#native-plugins-in-a-pool">native plugins in a pool</a>).</li>
+<li>New since 1.6.0-rc.2: schedules go on within a minute when the replica that runs them stops, and each counter
+increment is stored by itself. The increment endpoint and the block &quot;Increment Helper&quot; now answer with the new value,
+so a workflow that added the delta to the answer must stop doing so.</li>
+<li>Fixed since 1.6.0-rc.2: on Compose, a workload on the host network, such as the Matter adapter, reaches the backend.</li>
+<li>A plugin's <code>minSdkVersion</code> is compared with the SDK this build provides, 1.14.1. A widget's <code>minBackendVersion</code> is
+compared with the application version: a prerelease sorts below its release, so this build does not meet <code>1.6.0</code>. A
+widget to be tested on this build declares <code>1.6.0-rc.3</code> or lower.</li>
+<li>The images carry only the tag <code>1.6.0-rc.3</code>, and <code>latest</code> stays on 1.5.1. Use this prerelease on a test installation.</li>
+</ul>
+<h2 id="160-rc2---2026-12-24">[1.6.0-rc.2] - 2026-12-24</h2>
+<p>A release candidate of 1.6.0, for testing and for plugin authors who rebuild a plugin before 1.6.0. It is not meant for
+production.</p>
+<ul>
+<li>This build carries what the <a href="https://github.com/reeve-iot/reeve/blob/v1.6.0-rc.2/CHANGELOG.md#unreleased">Unreleased section at its tag</a>
+lists. Its Upgrading part has steps to take before the upgrade, and every replica has to be stopped for it, also when
+it comes from 1.6.0-rc.1.</li>
+<li>New since 1.6.0-rc.1: the replicas have one membership, that of the backend cluster, and the chart refuses a <code>cluster</code>
+block (<a href="../operations/upgrading/#the-replicas-have-one-membership">steps</a>).</li>
+<li>Fixed since 1.6.0-rc.1: the history of a run shows the calls of the HTTP Request block again.</li>
+<li>Fixed since 1.6.0-rc.1: a killed backend on Compose no longer waits about 50 seconds for its own former entry in the
+cluster.</li>
+<li>A plugin's <code>minSdkVersion</code> is compared with the SDK this build provides, 1.14.1. A widget's <code>minBackendVersion</code> is
+compared with the application version: a prerelease sorts below its release, so this build does not meet <code>1.6.0</code>. A
+widget to be tested on this build declares <code>1.6.0-rc.2</code> or lower.</li>
+<li>The images carry only the tag <code>1.6.0-rc.2</code>, and <code>latest</code> stays on 1.5.1. Use this prerelease on a test installation.</li>
 </ul>
 <h2 id="160-rc1---2026-12-24">[1.6.0-rc.1] - 2026-12-24</h2>
 <p>A release candidate of 1.6.0, for testing and for plugin authors who rebuild a plugin before 1.6.0. It is not meant for

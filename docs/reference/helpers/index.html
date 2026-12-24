@@ -354,7 +354,7 @@ by its automation.</li>
 <p>A change that keeps the term (Counter and DateTime) is not held up by compile checks or by the helpers that read it.</p>
 <p>Nothing is rewritten when a change is applied. A value helper emits a value change when the stored text moved. An
 expression helper keeps its body, is queued for evaluation, and its stored value is reset to null and emitted as a
-value change. A value write or counter flush that loses a race to a type change is refused, and a flush is dropped.</p>
+value change. A value write or counter increment that loses a race to a type change is refused.</p>
 <p>The check is a snapshot taken before the change commits. A version published, a run admitted or a run parked
 meanwhile is not refused by it. The version is refused at its own next compile or admission, and a run that holds values
 of the old type fails at the gate or on resume.</p>
@@ -402,12 +402,8 @@ written, and two JSON strings when they decode to the same text, so an escaped <
 </table></div>
 <p>A helper the form cannot list (it was removed, or the list could not be loaded) still shows its stored target, and the
 form says why it cannot be changed there.</p>
-<h2 id="counter-coalescing">Counter coalescing</h2>
-<p>Increments coalesce in process over a short debounce window. A thousand rapid increments land as <code>original + 1000</code>
-with a bounded number of database writes and emitted events. The emitted event carries the value from before the
-window as the previous value and the final value after it, never the intermediates, so an automation does not see the
-values in between. Pending increments are held in process memory and are lost if the process restarts before the
-window closes.</p>
+<h2 id="counters">Counters</h2>
+<p>Each increment is stored and announced by itself, on any replica, and the answer carries the new value.</p>
 <h2 id="expression-derived-helpers">Expression-derived helpers</h2>
 <p>An expression helper is event-driven and is never polled.</p>
 <ol>
@@ -502,10 +498,6 @@ with increment and decrement buttons.</p>
 <tr>
 <td>Helpers vanish when a device is removed</td>
 <td>Attached helpers are deleted with their logical device. References then resolve to null with one log warning.</td>
-</tr>
-<tr>
-<td>A counter's intermediate values never reach an automation</td>
-<td>Coalescing emits only the values before and after the window.</td>
 </tr>
 <tr>
 <td>A wrap-around counter drifts to a nonsense value</td>

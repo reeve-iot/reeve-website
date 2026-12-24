@@ -662,7 +662,7 @@ GitHub
 </table></div>
 <p>The job has a <code>state</code> and a failure <code>reason</code>. Its <code>revalidation</code> is <code>pending</code> until the scan that follows the applied
 model event is <code>done</code>, and absent when no event was applied. The deadline is <code>DeviceModel:RedescribeCallTimeout</code> (2
-minutes), plus 30 seconds. Every replica can run the job, because it asks the plugin instance in its pool.</p>
+minutes), plus 30 seconds. The background step <code>device-redescribe</code> runs the job and asks the plugin instance in its pool.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -707,7 +707,7 @@ minutes), plus 30 seconds. Every replica can run the job, because it asks the pl
 </table></div>
 <p>The web app offers Rediscover in the More actions menu of a source's page when the physical device detail reports <code>supportsRedescribe</code>. The result stays on screen while a job exists.</p>
 <h3 id="model-event-and-job-maintenance">Model event and job maintenance</h3>
-<p>Model events and finished jobs are kept for <code>DeviceModel:EventRetention</code> (30 days; 1 to 3650 days) and outlive the device. Revalidation jobs are durable. A failed job retries with backoff (<code>DeviceModel:ErrorBackoff</code>, 5 s, doubling to 30 s). Workers claim jobs under leases (<code>DeviceModel:LeaseDuration</code>, 2 minutes, renewed every <code>LeaseRenewalInterval</code>, 30 s), so a crashed or stopped host's jobs are recovered by the next claimant and several replicas never run one job twice. See <a href="../../operations/configuration/">Configuration</a> for the options.</p>
+<p>Model events and finished jobs are kept for <code>DeviceModel:EventRetention</code> (30 days; 1 to 3650 days) and outlive the device. The jobs are durable. The background steps <code>device-model-jobs</code> and <code>device-redescribe</code> run them, one at a time each, at once when a job is queued and every 30 seconds (<a href="../../operations/running-multiple-replicas/#background-steps">background steps</a>). A failed job other than a redescribe is tried again after 10 seconds, and each further failure doubles the delay, up to an hour. The next run can take a retry up to 30 seconds after it is due. A job that a crashed or stopped replica left unfinished is taken again by the next run. See <a href="../../operations/configuration/">Configuration</a> for the options.</p>
 <p>A revalidation of a structural event is one job per event. Passthrough jobs for a device merge into one queued job, with the changed keys combined. After a report that leaves the descriptor unchanged, a device that still has an open Warning (other than <code>device.channel.labels-orphaned</code>) and no source awaiting description gets one settle scan. It judges the whole device at structural severity, so a warning no source resolves becomes an Error and disables its automation.</p>
 <h2 id="scene-activation">Scene activation</h2>
 <p>Scene activation checks each device's assignments against the same validation as the command path, one assignment at a time. A refused action is skipped and reported in <code>SkippedActions</code> with a <code>Reason</code> and, when the target was refused, a <code>Code</code>. The remaining actions of the device are sent as one command. The device command API stays all-or-nothing.</p>

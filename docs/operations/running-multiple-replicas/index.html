@@ -224,8 +224,8 @@ GitHub
 restart</a>), and the Matter bridge's pairing actions and resync, which go to the replica the bridge is connected to.</p>
 <p>A replica is <strong>running</strong> while its silo is active. One that stopped, or that Orleans declared dead, is not.</p>
 <p>A request through the <code>/api</code> proxies has 120 s to answer. A polling step's single submit may run for up to <code>ConfigFlow:PollingSubmitTimeoutMs</code> (180 s), but the <code>/api</code> proxies (the frontend image, the Compose balancer and the chart's ingress) cut the request at 120 s. The step then gets a 504 with no error code from the proxy, which the web application does not retry. A plugin keeps each poll short by running a long operation in the background and answering the poll at once.</p>
-<p><strong>Manual device redescribe</strong> runs on the replica that claims the job, and that replica asks the plugin instance in its
-pool. An instance that is not running produces <code>failed/plugin-not-running</code>. While the pool is not connected, the job is
+<p><strong>Manual device redescribe</strong> runs in the <a href="#background-steps">background step</a> <code>device-redescribe</code>, which asks the plugin
+instance in its pool. An instance that is not running produces <code>failed/plugin-not-running</code>. While the pool is not connected, the job is
 tried again until its deadline, and then fails with the same reason.</p>
 <h2 id="load-balancing-without-session-affinity">Load balancing without session affinity</h2>
 <p>The ingress needs no session affinity. Plain round-robin works, and so does a controller with no cookie persistence at all, such as Cilium's Gateway API implementation. The web application and the companion app open the hub WebSocket directly instead of negotiating a connection id first, so one connection is one request, and the cluster bus carries every group and broadcast to whichever replica holds the socket. The route to the backend must pass WebSocket upgrades, because nothing falls back to server-sent events or long polling.</p>
@@ -386,7 +386,7 @@ tried again until its deadline, and then fails with the same reason.</p>
 <p>A replica raises its own alerts from a buffer every 10 s and at shutdown. Everything that derives alerts from the state of the home, and the snooze expiry and the purge, run in the <a href="../../reference/alerts/#the-health-pass">health pass</a> on one replica of the backend cluster. A delivery row that a replica had claimed when it stopped keeps its claim until it expires and is then sent by another one.</p>
 <p>The Matter bridge link runs on the replica the bridge is connected to. How its commands behave across replicas is in <a href="../matter-bridge/#how-commands-behave-across-replicas">the Matter bridge guide</a>.</p>
 <h3 id="background-steps">Background steps</h3>
-<p>Periodic clean-up and refresh work is a list of steps. One replica runs them all for the whole home, and another one takes over when it stops. After such a move, and after a restart, every step runs once within the first minute. That is safe, because every step can be repeated.</p>
+<p>Periodic clean-up and refresh work is a list of steps. One replica runs them all for the whole home. Another one takes over within a minute after that replica stopped or was declared dead by Orleans; after a power cut that is about 75 seconds in all. After such a move, and after a restart, every step runs once within the first minute. That is safe, because every step can be repeated.</p>
 <p>System status, tab Cluster, box &quot;Background work&quot; shows each step with its last success, its next run and its last error. The times start again when the work moves to another replica. A step that keeps failing is tried again after five minutes at the latest, and after an hour without a success it raises the alert <code>background.step_failing</code> (<a href="../../reference/alerts/">alerts</a>). How the steps work inside is in <a href="../../architecture/cluster/#background-work">the cluster architecture</a>.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -439,6 +439,18 @@ tried again until its deadline, and then fails with the same reason.</p>
 <td>Follow up on changed devices</td>
 <td>1 minute</td>
 <td>Alerts about devices are raised and cleared, and automations that use a removed device stop.</td>
+</tr>
+<tr>
+<td><code>device-model-jobs</code></td>
+<td>Apply changes of device models</td>
+<td>30 seconds, and at once when there is work</td>
+<td>After a device changed, the automations, scenes and workflows that use it are checked, and devices that replace others take over from them.</td>
+</tr>
+<tr>
+<td><code>device-redescribe</code></td>
+<td>Read devices again on request</td>
+<td>30 seconds, and at once when there is work</td>
+<td>A device is read again after you press Rediscover.</td>
 </tr>
 <tr>
 <td><code>device-model-retention</code></td>
@@ -514,7 +526,7 @@ tried again until its deadline, and then fails with the same reason.</p>
 <p>The workload library's reconciler, watch plane, retained-volume scan and repairs run under a leader the library elects
 itself. That leadership makes a node the leader of nothing else: the node that leads plugin communication does not have
 to lead the workloads. The orphan sweep is a <a href="#background-steps">background step</a>.</p>
-<p>The backend cluster chooses the replica that runs the engine, and the engine starts there within 5 s. When that replica stops, the engine stops its units and another replica takes over. After a crash another replica takes over once the crashed one has been declared dead: seconds after a crashed process, about a minute after a node that lost power. Running containers are not affected in between. For seconds after a network split two engines may run; their steps are journaled and a workload row refuses a lost update.</p>
+<p>The backend cluster chooses the replica that runs the engine, and the engine starts there within 5 s. When that replica stops, the engine stops its units. Another replica takes over within a minute after that replica stopped or was declared dead; after a power cut that is about 75 seconds in all. Running containers are not affected in between. For seconds after a network split two engines may run; their steps are journaled and a workload row refuses a lost update.</p>
 <h3 id="the-lock-of-the-workflow-sweeps">The lock of the workflow sweeps</h3>
 <p>The two workflow retention sweeps (execution history and superseded versions) take a session advisory lock for one pass, so
 each runs on one replica at a time. The lock of a replica that crashed is free at once, and that of a machine that lost
@@ -593,7 +605,7 @@ its commits are conditioned on its stored row.</p>
 </tr>
 <tr>
 <td>An install, update or uninstall whose replica went away</td>
-<td>The <a href="../../reference/plugin-installs/#the-plugin-upkeep">plugin upkeep</a> ends it as <code>interrupted</code> within about half a minute after the cluster drops the replica, and the type can be installed again.</td>
+<td>The <a href="../../reference/plugin-installs/#the-plugin-upkeep">plugin upkeep</a> ends it as <code>interrupted</code> within about a minute and a half after the cluster drops the replica, and the type can be installed again.</td>
 </tr>
 <tr>
 <td>Config, options, action and repair flows</td>
@@ -694,7 +706,7 @@ its commits are conditioned on its stored row.</p>
 </tr>
 <tr>
 <td>Schedules and sun triggers</td>
-<td>The clock starts on another replica: within seconds to about a minute after a crash, and about 70 seconds after a power cut. It runs what was due in between once, if it is at most 10 minutes old. An older occurrence is not run and raises <code>automation.schedule_missed</code> (<a href="../../reference/automation-and-workflows/#schedules-and-missed-occurrences">schedules</a>).</td>
+<td>The clock starts on another replica within a minute after its replica stopped or was declared dead by Orleans; after a power cut that is about 75 seconds in all. It runs what was due in between once, if it is at most 10 minutes old. An older occurrence is not run and raises <code>automation.schedule_missed</code> (<a href="../../reference/automation-and-workflows/#schedules-and-missed-occurrences">schedules</a>).</td>
 </tr>
 <tr>
 <td>Geofences</td>

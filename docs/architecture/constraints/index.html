@@ -863,9 +863,9 @@ scope, so a grain resolves from it only the scoped services of its own feature, 
 from <code>HomeSingletonGrain</code>. A new one needs three things: a grain interface of its own that extends
 <code>IHomeSingletonGrain</code>, a class that names its work in <code>Configure()</code> with <code>Every(name, period, work)</code>, and one
 <code>AddHomeSingleton&lt;TGrain&gt;()</code> with that interface where the feature registers its services. Every replica then makes
-sure the grain runs, at its start and whenever the set of active replicas changes, and a reminder wakes it every
-minute besides. A grain whose replica is stopping refuses that call, and the caller asks again after 5 s until the grain
-runs elsewhere. No feature adds a lease, an ownership row or an election of its own.</p>
+sure at its start that the grain runs, and asks again every 5 s until it has answered once. A reminder wakes the grain
+every minute, which is also what starts it elsewhere after its replica has left. No feature adds a lease, an ownership
+row or an election of its own.</p>
 <p>Periodic work of the home needs no singleton of its own. It is a
 <a href="#periodic-work-of-the-home-is-a-maintenance-step">maintenance step</a>, which the one maintenance grain runs. A new home
 singleton is for work that has to keep state or connections between its runs.</p>
@@ -906,7 +906,7 @@ answer fails the switch; it is never skipped.</p>
 when its silo cannot start or is declared dead. No code restarts a silo inside a living process
 (<a href="../cluster/#start-and-stop">start and stop</a>).</p>
 <h3 id="which-singletons-may-live-on-one-replica">Which singletons may live on one replica</h3>
-<p>A few singletons outlive requests on one replica. They are the camera codec memory, the media plane's hardware probe and decorator, the repairs orchestrator and the helper coalescer's pending state. Anything else kept in one replica's memory is a
+<p>A few singletons outlive requests on one replica. They are the camera codec memory, the media plane's hardware probe and decorator and the repairs orchestrator. Anything else kept in one replica's memory is a
 <a href="#no-correctness-critical-state-in-one-replicas-memory">multi-replica hazard</a>. A mutable per-process coordination
 dictionary in the infrastructure layer is either propagated through the cluster or safe to lose with its replica.</p>
 <h3 id="the-host-never-replaces-the-static-logger">The host never replaces the static logger</h3>
@@ -941,6 +941,7 @@ host that overwrites the static logger disconnects the sink of the host that sta
 <li>A table or column that a group starts to read is added to <code>ConfigTables</code> in the same change.</li>
 <li>A write to a table named there goes through one of the two contexts: a tracked save, <code>ExecuteUpdate</code>, <code>ExecuteDelete</code> or raw SQL run through EF. A command on a connection of its own is not seen.</li>
 <li>A raw <code>INSERT</code> names its columns, because only the named ones count. An update of runtime columns only (health, timestamps, state values) announces nothing.</li>
+<li>The expressions of <code>ConfigTables</code> live as long as the process, so they are built without <code>RegexOptions.NonBacktracking</code>, whose matching tables keep about 1 MB for each expression. They stay plain alternations between word boundaries, for which backtracking is linear in the length of the statement.</li>
 </ul>
 <p>Every hard delete of a logical device goes through <code>LogicalDeviceRemoval.RemoveAsync</code>, which loads the attached helpers, so that their detachment is saved and announced beside the device.</p>
 <h3 id="configuration-is-read-from-the-state-in-memory">Configuration is read from the state in memory</h3>

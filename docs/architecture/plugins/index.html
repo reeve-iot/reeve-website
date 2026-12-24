@@ -970,7 +970,9 @@ whose back-off is already due (the first failure of a streak) is stopped, and th
 start that gave up on its own time budget (<code>instance_lifecycle_timeout</code>) is not treated so: the plugin may still hang,
 so it waits for a sweep. A second failure backs off for an interval, as every failing start does, so a start that keeps
 failing does not loop. An entry whose start or confirm is still in flight during a sweep is left alone by that sweep,
-and when Orleans breaks the call at the silo's death it settles the same way and is stopped and started again.</p>
+and when Orleans breaks the call at the silo's death it settles the same way and is stopped and started again. The entry
+keeps that sweep (<code>SweepKept</code>) until its step has settled: a stop that then fails, because the silo it was sent to is
+gone, is asked again once. Without a kept sweep a failed stop waits for the next sweep.</p>
 <p>A backend replica is an Orleans client of each pool. It reads the pool's membership rows through its own
 <code>PoolGatewayListProvider</code>, which Orleans calls every <code>PoolClientSettings.GatewayRefresh</code> (2 s) and which hands each
 successful read to <code>IPoolMembershipWatch</code>. <code>GatewayLoss.Between</code> compares the silo statuses of the previous read with
