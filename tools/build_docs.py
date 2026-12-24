@@ -29,13 +29,53 @@ REPO_URL = "https://github.com/reeve-iot/reeve"
 CHANGELOG = "../CHANGELOG.md"
 SDK_DOCS_URL = "https://github.com/reeve-iot/reeve-sdk/blob/main/docs"
 
-NAV = [
-    ("Get started", [
-        ("", "Overview"),
-        ("operations/requirements.md", "Requirements"),
+TECHNICAL = "technical.md"
+
+# The guide and the technical docs have a menu each. The search lists the part of the current page first.
+GUIDE_NAV = [
+    ("Start here", [
+        ("", "Guide home"),
+        ("guide/what-is-reeve.md", "What is Reeve?"),
+        ("guide/coming-from-home-assistant.md", "Coming from Home Assistant"),
+        ("guide/what-you-need.md", "What you need"),
+        ("guide/install-docker.md", "Install with Docker"),
+        ("guide/install-kubernetes.md", "Install on Kubernetes"),
+        ("guide/first-steps.md", "First steps"),
+    ]),
+    ("Using Reeve", [
+        ("guide/devices-and-rooms.md", "Devices and rooms"),
+        ("guide/automations.md", "Automations"),
+        ("guide/scenes-and-helpers.md", "Scenes and helpers"),
+        ("guide/dashboards.md", "Dashboards"),
+        ("guide/people-and-access.md", "People and access"),
+        ("guide/energy.md", "Energy"),
+        ("guide/cameras.md", "Cameras"),
+        ("guide/phone-app.md", "Phone app"),
+        ("guide/apple-google-alexa.md", "Apple, Google and Alexa"),
+    ]),
+    ("Running Reeve", [
+        ("guide/plugins.md", "Plugins"),
+        ("guide/remote-access.md", "Reach it from your phone"),
+        ("guide/alerts.md", "Alerts"),
+        ("guide/updating.md", "Updating"),
+        ("guide/backup.md", "Backup"),
+        ("guide/several-machines.md", "Several machines"),
+        ("guide/security.md", "Security"),
+    ]),
+    ("Help", [
+        ("guide/troubleshooting.md", "Troubleshooting"),
+        ("guide/faq.md", "Questions and answers"),
+        ("guide/words.md", "Words used in Reeve"),
+    ]),
+]
+
+TECHNICAL_NAV = [
+    ("Technical docs", [
+        (TECHNICAL, "Overview"),
+        ("operations/requirements.md", "Requirements in detail"),
         ("reference/when-to-choose.md", "When to choose Reeve"),
         ("reference/requirements.md", "What Reeve does"),
-        ("faq.md", "FAQ"),
+        ("faq.md", "Known problems"),
         (CHANGELOG, "Full changelog"),
     ]),
     ("Operations", [
@@ -130,6 +170,7 @@ NAV = [
         ("development/image-builds.md", "Image builds"),
     ]),
 ]
+NAV = GUIDE_NAV + TECHNICAL_NAV
 
 # The architecture decision records are a development artifact: the site publishes none of them and
 # mentions none. A link to one is dropped with the punctuation around it (see strip_internal_links); the
@@ -155,6 +196,11 @@ BLOCK = re.compile(r"<(p|li|td|th)\b[^>]*>((?:(?!<(?:p|li|td|th)\b).)*?)</\1>\n?
 LIST_ITEM_HEAD = re.compile(r"<li>((?:(?!<(?:p|li|ul|ol)\b).)*?)(?=<(?:ul|ol)\b)", re.S)
 INTERNAL_MENTION = re.compile(r"\bADRs?\b|\bADR[-\s]?\d|\bdecision\s+records?\b|/adr\b|\b\d{4}-[a-z0-9-]+\.md\b", re.I)
 
+# Words the guide does not use. Bold text and code are not checked: they hold labels and names from the screen.
+GUIDE_JARGON = re.compile(
+    r"\b(orleans|silos?|grains?|activations?|fenced|fencing|epochs?|leases?|signalr|websockets?|grpc|rbac|workloads?|sidecars?"
+    r"|egress|idempotent|reconcil\w+|ephemeral|stateless|digests?|preflight|manifests?|appsettings|endpoints?)\b|\.NET\b", re.I)
+
 GROUP_LABEL ='font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E'
 LINK = "padding: 7px 12px; color: #475569"
 LINK_ACTIVE = "padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600"
@@ -174,6 +220,17 @@ def plain_text(inline):
         elif child.type in ("softbreak", "hardbreak"):
             parts.append(" ")
     return "".join(parts)
+
+
+def search_words(body):
+    """The words of a guide page, each once, so that a reader finds a page by a word that is in none of its headings."""
+    text = html.unescape(re.sub(r"<[^>]+>", " ", body)).lower()
+    return " ".join(sorted(set(re.findall(r"[^\W\d_][\w-]{2,}", text))))
+
+
+def prose_text(body):
+    body = re.sub(r"<(strong|code|pre)\b.*?</\1>", " ", body, flags=re.S)
+    return html.unescape(re.sub(r"<[^>]+>", " ", body))
 
 
 def strip_internal_links(body):
@@ -270,6 +327,10 @@ def canonical_url(page_dir):
     return f"{SITE_ORIGIN}/docs/" + (page_dir + "/" if page_dir else "")
 
 
+def is_guide(key):
+    return key in ("", "README.md") or key.startswith("guide/")
+
+
 def is_external(key):
     return key.startswith("https://")
 
@@ -299,7 +360,10 @@ class Site:
 
     def navigation_problems(self):
         problems = [f"navigation names a page that does not exist: {key}"
-                    for key in sorted(self.nav_keys - set(self.pages) - {""})]
+                    for key in sorted(self.nav_keys - set(self.pages) - {"", TECHNICAL})]
+        problems += [f"page is in the navigation of the other part: {k}"
+                     for nav, guide in ((GUIDE_NAV, True), (TECHNICAL_NAV, False))
+                     for _, items in nav for k, _ in items if not is_external(k) and is_guide(k) != guide]
         problems += [f"page is in no navigation group: {key}" for key in sorted(set(self.pages) - self.nav_keys)]
         return problems
 
@@ -312,11 +376,13 @@ class Site:
     def render_nav(self, key):
         page_dir = out_dir_for(key)
         active = self.nav_key_for(key) if key else ""
-        active_group = self.group_of.get(active, "Get started")
-        parts = ['<nav aria-label="Documentation" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">',
-                 '<details class="docs-menu" open><summary>Documentation menu</summary>']
-        for group, items in NAV:
-            is_open = " open" if group == active_group else ""
+        active_group = self.group_of.get(active)
+        guide = is_guide(key)
+        menu = "Guide" if guide else "Technical docs"
+        parts = [f'<nav aria-label="{menu}" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">',
+                 '<details class="docs-menu" open><summary>' + menu + " menu</summary>"]
+        for group, items in GUIDE_NAV if guide else TECHNICAL_NAV:
+            is_open = " open" if guide or group == active_group else ""
             parts.append(f'<details class="docs-group"{is_open}><summary style="{GROUP_LABEL}">{group}</summary>')
             parts.append('<div style="margin-top: 8px; display: flex; flex-direction: column">')
             for item_key, label in items:
@@ -329,6 +395,8 @@ class Site:
                 else:
                     parts.append(f'<a href="{href}" style="{LINK}">{html.escape(label)}</a>')
             parts.append("</div></details>")
+        other, label = (TECHNICAL, "Technical docs") if guide else ("", "Guide")
+        parts.append(f'<a class="docs-switch" href="{url_from(page_dir, out_dir_for(other))}">Go to: {label}</a>')
         parts.append("</details></nav>")
         return "\n".join(parts)
 
@@ -430,7 +498,7 @@ class Site:
 
     def sitemap_xml(self):
         """sitemap.xml: the home page, the highlights page and every documentation page, in a fixed order and without dates."""
-        urls = [SITE_ORIGIN + "/", SITE_ORIGIN + "/changelog/", canonical_url("")]
+        urls = [SITE_ORIGIN + "/", SITE_ORIGIN + "/changelog/", canonical_url(""), canonical_url(out_dir_for(TECHNICAL))]
         urls += sorted(canonical_url(out_dir_for(key)) for key in self.pages)
         entries = "".join(f"  <url><loc>{html.escape(url)}</loc></url>\n" for url in dict.fromkeys(urls))
         return ('<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -443,14 +511,37 @@ class Site:
                 .replace("{{description}}", html.escape(description, quote=True))
                 .replace("{{canonical}}", html.escape(canonical_url(page_dir), quote=True))
                 .replace("{{nav}}", self.render_nav(key))
+                .replace("{{part}}", "guide" if is_guide(key) else "technical")
+                .replace("{{part_name}}", "Guide" if is_guide(key) else "Technical docs")
+                .replace("{{guide}}", url_from(page_dir, ""))
+                .replace("{{technical}}", url_from(page_dir, out_dir_for(TECHNICAL)))
+                .replace("{{guide_current}}", ' aria-current="true"' if is_guide(key) else "")
+                .replace("{{technical_current}}", "" if is_guide(key) else ' aria-current="true"')
                 .replace("{{main}}", main)
                 .replace("{{root}}", root_from(page_dir)))
         if INTERNAL_MENTION.search(page):
             self.problems.append(f"{key or 'landing'}: the page still mentions an internal page: "
                                  + ", ".join(sorted(set(INTERNAL_MENTION.findall(page)))))
+        if is_guide(key):
+            words = sorted({w.lower() for w in GUIDE_JARGON.findall(prose_text(main))})
+            if words:
+                self.problems.append(f"{key or 'landing'}: a word the guide does not use: {', '.join(words)}")
         target = OUT / page_dir / "index.html"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(page, encoding="utf-8")
+
+    def write_landing(self, key, name, title, description):
+        """A hand-written start page; {{page:<file>.md}} in it becomes the link to that page."""
+        landing = (TEMPLATES / name).read_text(encoding="utf-8")
+
+        def landing_link(match):
+            target_key = match.group(1)
+            self.links.append((key, target_key, "", target_key))
+            return url_from(out_dir_for(key), out_dir_for(target_key))
+
+        landing = re.sub(r"\{\{page:([^}]*)\}\}", landing_link, landing)
+        self.ids[key] = set(re.findall(r'\bid="([^"]+)"', landing))
+        self.write_page(key, title, description, landing)
 
     def build(self):
         if OUT.exists():
@@ -469,25 +560,27 @@ class Site:
                     self.problems.append(f"{key}: SOURCE_EDITS text not found, the page changed: {old[:60]!r}")
             title, description, body, headings = self.render_markdown(key, text)
             group = self.group_of.get(self.nav_key_for(key) or "", "Docs")
-            crumb = f'<p class="docs-crumb">Docs / {html.escape(group)}</p>'
+            part = "Guide" if is_guide(key) else "Technical docs"
+            trail = part if group == part else f"{part} / {group}"
+            crumb = f'<p class="docs-crumb">{html.escape(trail)}</p>'
+            if not is_guide(key):
+                crumb += (f'\n<p class="docs-note">This page goes into technical detail. '
+                          f'To set up and use Reeve at home, read the <a href="{url_from(out_dir_for(key), "")}">guide</a>.</p>')
             main = f'{crumb}\n<article class="doc">\n{body}</article>'
-            self.write_page(key, f"{title} · Reeve docs", description, main)
+            self.write_page(key, f"{title} · Reeve {part.lower()}", description, main)
             page_dir = out_dir_for(key)
-            index.append({"t": title, "g": group, "u": "docs/" + (page_dir + "/" if page_dir else ""),
+            index.append({"t": title, "g": trail, "p": "guide" if is_guide(key) else "technical", "u": "docs/" + (page_dir + "/" if page_dir else ""),
                           "h": [[words, anchor] for words, anchor in headings]})
+            if is_guide(key):
+                index[-1]["w"] = search_words(body)
 
-        landing = (TEMPLATES / "landing.html").read_text(encoding="utf-8")
-
-        def landing_link(match):
-            target_key = match.group(1)
-            self.links.append(("", target_key, "", target_key))
-            return url_from("", out_dir_for(target_key))
-
-        landing = re.sub(r"\{\{page:([^}]+)\}\}", landing_link, landing)
-        self.ids[""] = set(re.findall(r'\bid="([^"]+)"', landing))
-        self.write_page("", "Reeve documentation",
-                        "Install, run, secure and extend Reeve, the self-hosted home automation platform.", landing)
-        index.insert(0, {"t": "Documentation", "g": "Get started", "u": "docs/", "h": [["Quick start", "quick-start"]]})
+        for key, name, title, description in (
+                ("", "landing.html", "Reeve guide", "Install Reeve, connect your devices and keep your home running."),
+                (TECHNICAL, "technical.html", "Reeve technical docs",
+                 "Every setting, how Reeve is built, and how to write a plugin or change the code.")):
+            self.write_landing(key, name, title, description)
+        index.insert(0, {"t": "Technical docs", "g": "Technical docs", "p": "technical", "u": "docs/technical/", "h": []})
+        index.insert(0, {"t": "Guide", "g": "Guide", "p": "guide", "u": "docs/", "h": []})
         (OUT / "search-index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
         (SITE / "sitemap.xml").write_text(self.sitemap_xml(), encoding="utf-8")
@@ -498,7 +591,7 @@ class Site:
                 self.problems.append(f"{key or 'landing'}: link to a page that does not exist: {href}")
             elif fragment and fragment not in self.ids[target_key]:
                 self.problems.append(f"{key or 'landing'}: link to a missing heading: {href}")
-        return len(self.pages) + 1
+        return len(self.pages) + 2
 
 
 def main():

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backup and restore · Reeve guide</title>
+<meta name="description" content="Reeve has no backup button and does not remind you. This page sets up a nightly backup with the scripts that come with Reeve, and shows how to check that it works. It takes about ten minutes.">
+<link rel="canonical" href="https://reeve-iot.dev/docs/guide/backup/">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#143329}
+*{box-sizing:border-box}
+h1,h2,h3{margin:0;font-family:'Spectral',Georgia,serif;letter-spacing:-0.01em}
+h4,p,ul,pre{margin:0}
+pre,code{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:#1B4332;text-decoration:none}a:hover{color:#7A5C2E}
+</style>
+<link rel="stylesheet" href="../../../assets/docs.css">
+<script src="../../../assets/docs.js" defer></script>
+</head>
+<body data-root="../../../" data-part="guide">
+<div style="font-family: 'Inter', system-ui, sans-serif; color: #475569; background: #F8F4ED; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<header style="background: #F8F4ED; border-bottom: 1px solid #E7DFD1">
+<div style="max-width: 1320px; margin: 0 auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px">
+<div style="display: flex; align-items: center; gap: 14px">
+<a href="../../../" aria-label="Reeve home" style="display: flex; align-items: center; gap: 11px">
+<svg viewBox="0 0 60 60" width="28" height="28" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="10" x2="12" y2="50" stroke="#1B4332"></line><line x1="22" y1="10" x2="22" y2="50" stroke="#1B4332"></line><line x1="32" y1="10" x2="32" y2="50" stroke="#1B4332"></line><line x1="42" y1="10" x2="42" y2="50" stroke="#1B4332"></line><line x1="6" y1="48" x2="48" y2="12" stroke="#C9A267"></line></svg>
+<span style="font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: -0.02em; color: #1B4332">Reeve</span>
+</a>
+<span class="docs-parts"><a href="../../" aria-current="true">Guide</a><a href="../../technical/">Technical docs</a></span>
+</div>
+<div style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E7DFD1; border-radius: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6878" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="docs-search" style="font-size: 13.5px; font-weight: 500; color: #5C6878">Search</label>
+<input id="docs-search" autocomplete="off" aria-controls="docs-search-results" type="search" placeholder="Backup, Zigbee, camera ..." style="flex: 1 1 0; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #22302A">
+</div>
+<nav aria-label="Site" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; font-size: 14.5px; font-weight: 500">
+<a href="../../../" style="padding: 12px 0">Home</a>
+<a href="../../../#works-with" style="padding: 12px 0">Plugins</a>
+<a href="../../../#roadmap" style="padding: 12px 0">Roadmap</a>
+<a href="../../../changelog/" style="padding: 12px 0">Changelog</a>
+<a href="https://github.com/reeve-iot/reeve" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid #1B4332; border-radius: 8px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.78 0 12.29c0 5.2 3.44 9.6 8.2 11.16.6.1.82-.25.82-.56v-2c-3.34.7-4.04-1.58-4.04-1.58-.55-1.36-1.33-1.72-1.33-1.72-1.09-.73.08-.72.08-.72 1.2.08 1.84 1.21 1.84 1.21 1.07 1.79 2.8 1.27 3.48.97.11-.76.42-1.27.76-1.56-2.67-.3-5.47-1.3-5.47-5.79 0-1.28.47-2.33 1.23-3.15-.12-.3-.53-1.5.12-3.14 0 0 1-.31 3.3 1.2a11.6 11.6 0 0 1 6 0c2.28-1.51 3.29-1.2 3.29-1.2.65 1.64.24 2.84.12 3.14.77.82 1.23 1.87 1.23 3.15 0 4.5-2.81 5.48-5.49 5.77.43.36.81 1.08.81 2.18v3.23c0 .31.22.67.83.56A12.02 12.02 0 0 0 24 12.29C24 5.78 18.63.5 12 .5z"></path></svg>
+GitHub
+</a>
+</nav>
+</div>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; gap: 0 56px">
+
+<nav aria-label="Guide" class="docs-nav" style="flex: 1 1 220px; max-width: 270px; min-width: 0; padding: 36px 0 48px; font-size: 14px">
+<details class="docs-menu" open><summary>Guide menu</summary>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Start here</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../../" style="padding: 7px 12px; color: #475569">Guide home</a>
+<a href="../what-is-reeve/" style="padding: 7px 12px; color: #475569">What is Reeve?</a>
+<a href="../coming-from-home-assistant/" style="padding: 7px 12px; color: #475569">Coming from Home Assistant</a>
+<a href="../what-you-need/" style="padding: 7px 12px; color: #475569">What you need</a>
+<a href="../install-docker/" style="padding: 7px 12px; color: #475569">Install with Docker</a>
+<a href="../install-kubernetes/" style="padding: 7px 12px; color: #475569">Install on Kubernetes</a>
+<a href="../first-steps/" style="padding: 7px 12px; color: #475569">First steps</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Using Reeve</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../devices-and-rooms/" style="padding: 7px 12px; color: #475569">Devices and rooms</a>
+<a href="../automations/" style="padding: 7px 12px; color: #475569">Automations</a>
+<a href="../scenes-and-helpers/" style="padding: 7px 12px; color: #475569">Scenes and helpers</a>
+<a href="../dashboards/" style="padding: 7px 12px; color: #475569">Dashboards</a>
+<a href="../people-and-access/" style="padding: 7px 12px; color: #475569">People and access</a>
+<a href="../energy/" style="padding: 7px 12px; color: #475569">Energy</a>
+<a href="../cameras/" style="padding: 7px 12px; color: #475569">Cameras</a>
+<a href="../phone-app/" style="padding: 7px 12px; color: #475569">Phone app</a>
+<a href="../apple-google-alexa/" style="padding: 7px 12px; color: #475569">Apple, Google and Alexa</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Running Reeve</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../plugins/" style="padding: 7px 12px; color: #475569">Plugins</a>
+<a href="../remote-access/" style="padding: 7px 12px; color: #475569">Reach it from your phone</a>
+<a href="../alerts/" style="padding: 7px 12px; color: #475569">Alerts</a>
+<a href="../updating/" style="padding: 7px 12px; color: #475569">Updating</a>
+<a href="./" aria-current="page" style="padding: 7px 12px; background: #1B4332; border-radius: 6px; color: #F8F4ED; font-weight: 600">Backup</a>
+<a href="../several-machines/" style="padding: 7px 12px; color: #475569">Several machines</a>
+<a href="../security/" style="padding: 7px 12px; color: #475569">Security</a>
+</div></details>
+<details class="docs-group" open><summary style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7A5C2E">Help</summary>
+<div style="margin-top: 8px; display: flex; flex-direction: column">
+<a href="../troubleshooting/" style="padding: 7px 12px; color: #475569">Troubleshooting</a>
+<a href="../faq/" style="padding: 7px 12px; color: #475569">Questions and answers</a>
+<a href="../words/" style="padding: 7px 12px; color: #475569">Words used in Reeve</a>
+</div></details>
+<a class="docs-switch" href="../../technical/">Go to: Technical docs</a>
+</details></nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 40px 0 72px">
+<p class="docs-crumb">Guide / Running Reeve</p>
+<article class="doc">
+<h1 id="backup-and-restore">Backup and restore</h1>
+<p>Reeve has no backup button and does not remind you. This page sets up a nightly backup with the scripts that come with
+Reeve, and shows how to check that it works. It takes about ten minutes.</p>
+<h2 id="what-to-back-up">What to back up</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Where</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The database</td>
+<td>Made by the script below</td>
+<td>Everything you see in the panel: devices, rooms, automations, people, history, and the installed plugins with their settings</td>
+</tr>
+<tr>
+<td><code>.env</code></td>
+<td><code>reeve/deploy/.env</code></td>
+<td>Your settings, such as the address</td>
+</tr>
+<tr>
+<td>The secrets directory</td>
+<td><code>reeve/deploy/secrets/</code></td>
+<td>The passwords that Reeve made during installation</td>
+</tr>
+<tr>
+<td>Plugin data on disk</td>
+<td>Docker volumes whose name starts with <code>reeve-</code></td>
+<td>Pairings of Matter and Bluetooth devices, if you use those plugins or the Matter bridge</td>
+</tr>
+</tbody>
+</table></div>
+<p>Zigbee2MQTT and your MQTT broker are programs of their own. Back up their folders too, or you will have to pair your
+Zigbee devices again.</p>
+<p>The database also holds the key that protects the passwords stored in it, for example the one for your MQTT broker. So
+whoever has the backup can read them. Keep it as safe as the passwords themselves.</p>
+<h2 id="back-up-with-docker">Back up with Docker</h2>
+<p>Run this in the folder <code>reeve/deploy</code>:</p>
+<pre><code class="language-bash">./scripts/backup-db.sh
+tar czf backups/settings.tar.gz .env secrets
+</code></pre>
+<p>The first command writes a file such as <code>backups/reeve-20261223-030000.sql.gz</code>. Reeve keeps running meanwhile. The
+second one packs the settings and passwords.</p>
+<p>If you use Matter or Bluetooth, save their volumes as well:</p>
+<pre><code class="language-bash">for v in $(docker volume ls -q --filter name=reeve-); do
+  docker run --rm -v &quot;$v:/data:ro&quot; -v &quot;$PWD/backups:/backup&quot; busybox:1.38.0 \
+    tar czf &quot;/backup/$v.tar.gz&quot; -C /data .
+done
+</code></pre>
+<p>Copy the folder <code>backups</code> to another machine. A backup on the same disk is lost together with that disk.</p>
+<h2 id="every-night">Every night</h2>
+<p>Open the list of scheduled jobs with <code>crontab -e</code> and add this line. Change the path if Reeve is somewhere else:</p>
+<pre><code class="language-text">0 3 * * * cd ~/reeve/deploy &amp;&amp; ./scripts/backup-db.sh &amp;&amp; find backups -name '*.sql.gz' -mtime +14 -delete
+</code></pre>
+<p>It makes a backup at three in the morning and deletes those older than two weeks. Let your usual tool, such as restic or
+a NAS job, copy the folder away afterwards.</p>
+<h2 id="test-it">Test it</h2>
+<p>Find out now whether the backup works, not on the day you need it. This command restores the file into a temporary
+database, looks inside and deletes it again. Your running Reeve is not touched:</p>
+<pre><code class="language-bash">./scripts/verify-backup.sh --input backups/reeve-20261223-030000.sql.gz
+</code></pre>
+<p>It should end with <strong>VERIFICATION PASSED</strong>. Do this once now, and then every month or so.</p>
+<h2 id="restore-on-the-same-machine">Restore on the same machine</h2>
+<p>This replaces everything in Reeve with the state of the backup.</p>
+<pre><code class="language-bash">docker compose stop backend
+./scripts/restore-db.sh --input backups/reeve-20261223-030000.sql.gz
+docker compose up -d --wait
+</code></pre>
+<p>Then open <strong>Extensions &gt; Plugins &gt; Pools</strong> (switch the menu to <strong>Advanced</strong> to find it) and choose <strong>Stop</strong> and then
+<strong>Start</strong> on each plugin pool, the container that your plugins run in. It has to connect again after a restore.</p>
+<h2 id="restore-on-a-new-machine">Restore on a new machine</h2>
+<p>The same steps move Reeve to new hardware.</p>
+<ol>
+<li>
+<p>Install Docker and get the <strong>same version</strong> of Reeve that made the backup:</p>
+<pre><code class="language-bash">git clone --depth 1 --branch v1.6.0 https://github.com/reeve-iot/reeve.git
+cd reeve/deploy
+</code></pre>
+</li>
+<li>
+<p>Copy your folder <code>backups</code> into <code>reeve/deploy</code> and unpack the settings:</p>
+<pre><code class="language-bash">tar xzf backups/settings.tar.gz
+</code></pre>
+</li>
+<li>
+<p>Open <code>.env</code>, delete the lines that start with <code>DOCKER_GID</code> and <code>DOCKER_SOCKET</code>, and correct <code>FRONTEND_BIND</code> if the
+address is different. The first two describe the old machine, and the next command writes them again.</p>
+</li>
+<li>
+<p>Prepare the machine and start only the database:</p>
+<pre><code class="language-bash">./scripts/setup.sh
+docker compose up -d --wait timescaledb
+</code></pre>
+</li>
+<li>
+<p>Restore and start Reeve:</p>
+<pre><code class="language-bash">./scripts/restore-db.sh --input backups/reeve-20261223-030000.sql.gz
+docker compose up -d --wait
+</code></pre>
+</li>
+<li>
+<p>Sign in with your usual password and switch a lamp on.</p>
+</li>
+</ol>
+<p>If you lost the settings file, leave out steps 2 and 3. <code>setup.sh</code> then makes new passwords for the database, and your
+people still sign in with their own. Passkeys work only under the same domain name as before.</p>
+<p>Volumes with pairings need extra care on a new machine. See <a href="../../operations/backup-and-restore/#fabric-and-credential-volumes">backup and
+restore</a> in the technical docs before you start the
+plugins that use them.</p>
+<h2 id="on-kubernetes">On Kubernetes</h2>
+<p>The scripts work with Docker only, and the database of the <a href="../install-kubernetes/">quick installation</a> has no backup of
+its own. Either back up its volume with the tool you already use for the cluster, or run the database with
+<a href="../../operations/deployment/#postgresql-with-a-standby-cloudnativepg">CloudNativePG</a>, which can make backups by itself.
+Save the secret <code>reeve-secrets</code> too.</p>
+<h2 id="next">Next</h2>
+<ul>
+<li><a href="../updating/">Update Reeve</a></li>
+<li><a href="../../operations/backup-and-restore/">Backup and restore in detail</a>, in the technical docs</li>
+</ul>
+</article>
+</main>
+</div>
+
+<footer style="padding: 28px 0 32px; background: #143329; color: rgba(248,244,237,0.74)">
+<div style="max-width: 1320px; margin: 0 auto; padding: 0 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px">
+<span>© 2026 grzonu · MIT licensed</span>
+<span>Product names and trademarks belong to their owners; Reeve is not affiliated with or certified by them.</span>
+<span>Home automation on your own hardware.</span>
+</div>
+</footer>
+
+</div>
+</body>
+</html>
