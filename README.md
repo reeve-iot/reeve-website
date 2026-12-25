@@ -5,6 +5,8 @@ Product website for Reeve, served at https://reeve-iot.dev.
 Plain static HTML, no server-side code:
 
 - `index.html` is the home page, edited by hand.
+- `privacy/` is the privacy policy of the Android app and the website, edited by hand. The app and its Google Play
+  listing link to it, so the address must not change.
 - `docs/` is the documentation, generated from the Markdown in the Reeve repository. Do not edit it by hand.
 - `assets/` holds the documentation stylesheet and script (navigation and search), and under `assets/screenshots/`
   the home-page captures that the Reeve README does not use.
