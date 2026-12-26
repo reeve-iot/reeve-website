@@ -436,12 +436,12 @@ for a bare identifier suggests writing it as <code>${name}</code>, and a misspel
 run anyway. <code>GET /api/expressions/context-schema</code> requires <code>automations.manage</code> for a workflow scope and <code>helpers.manage</code>
 for <code>scope=helper</code>, whose answer lists every standalone helper; the helper editor previews through
 <code>POST /api/helpers/preview-expression</code>, which also requires <code>helpers.manage</code>.</p>
-<p>The preview evaluates outside any run, so it refuses every <code>${previous.*}</code> and <code>${parameter.*}</code> read as
-<code>expression-out-of-scope</code>, and it reports only its first refusal. Both the workflow preview and the helper preview read the
+<p>The preview evaluates outside any run and any input, so it refuses every <code>${previous.*}</code> and <code>${parameter.*}</code> read, and
+every scope variable (<code>${value}</code>, <code>${item}</code>), as <code>expression-out-of-scope</code>, and it reports only its first refusal. Both the workflow preview and the helper preview read the
 <code>now.local*</code> fields in the household's time zone, as a run does. It has no trigger either, so every <code>${trigger.*}</code> key
 reads as null there: a projection of one into a type that is not nullable fails with <code>expression-runtime-error</code>, and a
-nullable one previews as null. For an expression that reads <code>${previous.*}</code>, <code>${parameter.*}</code> or <code>${trigger.*}</code>, the workflow editor shows none of
-these: not the refusal, not a failed evaluation and not the value a trigger read previews as. It shows what the draft
+nullable one previews as null. For an expression that reads <code>${previous.*}</code>, <code>${parameter.*}</code>, <code>${trigger.*}</code> or a scope variable its input declares,
+the workflow editor shows none of these: not the refusal, not a failed evaluation and not the value a trigger read previews as. It shows what the draft
 analysis, which compiles the whole graph, refuses in the node's expressions. When the analysis accepts them, the
 editor says the expression reads values known only when the workflow runs. Until the analysis answers for the
 draft on screen, a <code>${previous.&lt;node&gt;.&lt;output&gt;}</code> that names no block wired before the edited one is a warning, not an

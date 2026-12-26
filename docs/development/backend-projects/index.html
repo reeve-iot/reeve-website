@@ -432,10 +432,66 @@ publish it once and name its directory:</p>
 </code></pre>
 <pre><code class="language-bash">REEVE_LIBRARY_DIR=/tmp/libreeve dotnet test backend/tests/Reeve.PluginHost.Native.Tests/Reeve.PluginHost.Native.Tests.csproj
 </code></pre>
+<p><code>PythonPluginInPoolTests</code> in <code>Reeve.Api.IntegrationTests</code> takes a signed Python plugin through the backend and a real pool
+process: refused by a pool without Python, installed, started, commanded, held back at an update that needs a newer Python,
+and uninstalled. In CI the job <code>native-plugins</code> runs it on amd64 with the packages of the SDK version this repository uses.
+The test serves the package and the pool's Python itself and downloads nothing. It runs on linux-x64,
+needs a C compiler with the static C library, and is skipped unless these variables name its parts:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Directory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>REEVE_LIBRARY_DIR</code></td>
+<td>The library published above, from the same sources: a pool refuses the library of another build</td>
+</tr>
+<tr>
+<td><code>REEVE_PYTHON_PACKAGES_DIR</code></td>
+<td><code>reeve-plugin</code> and <code>reeve-plugin-dev</code>, installed with <code>uv pip install --target &lt;directory&gt; reeve-plugin reeve-plugin-dev</code></td>
+</tr>
+<tr>
+<td><code>REEVE_PYTHON_HOME_DIR</code></td>
+<td>A standalone Python that a pool offers, such as the one <code>uv python install 3.13</code> installs</td>
+</tr>
+</tbody>
+</table></div>
 <p><code>Reeve.PluginHost.Tests</code> holds the tests of the launcher and of the processes in the pool. Its build compiles the
 launcher and a test program with <code>cc</code>. A test that needs a newer Landlock than the kernel has is skipped.
 <code>backend/native/launch/test-in-pool-image.sh</code> runs the launcher's tests in the runtime image of the pool. In CI the job
 <code>native-plugins</code> runs both on each architecture, and the unit-test job leaves <code>Reeve.PluginHost.Native.Tests</code> out.</p>
+<p><code>backend/tests/Reeve.PluginHost.Tests/Python/test-upstream-python.sh</code> runs plugins in Python with what a pool really
+downloads. It builds the image of the pool, and in it the pool's code installs every Python version a pool offers from
+python-build-standalone and runs two plugins on each: the example of <code>reeve-sdk</code>, and a probe that uses two compiled
+packages, <code>orjson</code> and <code>cryptography</code>, and HTTPS. A server of the test has a certificate the probe is told to trust, and
+<code>github.com</code> one that only the certificate store of the image can vouch for. When upstream renames its files, the test
+fails with the version a pool does not find and the names upstream has. The script needs Docker, the .NET SDK,
+<a href="https://docs.astral.sh/uv/"><code>uv</code></a> 0.14 or newer, a C compiler and the internet, and takes
+two options:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--sdk</code></td>
+<td>A checkout of <code>reeve-sdk</code>, whose last commit is taken, or a branch, tag or commit of it on GitHub. Without the option it is the release this repository uses</td>
+</tr>
+<tr>
+<td><code>--image</code></td>
+<td>An image of the pool that is there already, built from the same sources. Without the option the script builds one</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>.github/workflows/upstream-python.yml</code> runs the script every Wednesday on x64 and arm64, and by hand with
+<code>gh workflow run upstream-python.yml --ref &lt;branch&gt; -f sdk=&lt;revision&gt;</code>. It never runs on a pull request, because it
+depends on what others publish. Elsewhere these tests are skipped.</p>
 <p>The unit-test job arms the runtime's crash report for every process of its test step, and writes no dump file. When one
 of them crashes (a fault in native code, an abort, <code>Environment.FailFast</code> or an unhandled managed exception), the failed
 job uploads that process's <code>*.crashreport.json</code> as the artifact <code>unit-crash-reports-&lt;arch&gt;</code>, kept for 7 days. The

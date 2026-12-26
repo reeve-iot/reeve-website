@@ -246,12 +246,15 @@ text.</li>
 most one. Clear it, or make another pool the default, whenever you like: nothing that is placed moves.</li>
 <li>Assign the types that are in no pool (<a href="#a-type-that-is-in-no-pool">below</a>). Each type starts without a restart.</li>
 </ol>
+<p>The first-run wizard offers the same steps when no pool exists. It suggests the id <code>main</code>, the name <code>Main</code> and one
+replica, keeps the id, the replica count and the workload's settings under <strong>Advanced settings</strong>, and makes the pool the
+default once it is deployed.</p>
 <p>The same request is <code>POST /api/plugins/pools</code> with the <code>id</code>, the <code>name</code>, the <code>parameters</code>, the optional
 <code>replicas</code> and <code>requiredProcesses</code>, and the <code>requirementsFingerprint</code> of the preview
 <code>POST /api/applications/types/plugin-pool/preview</code>.
 The generic application routes refuse to deploy or remove a pool: a pool is deployed and deleted only through the Pools
 tab, which creates and deletes its row with its application. Starting and stopping a pool are the application's own
-(Start and Stop on the pool's card, <code>PUT /api/applications/{id}/enabled</code>). A stopped pool is not connected, and its
+(Start and Stop on the pool's card, <code>PUT /api/applications/{id}/enabled</code>). Stop asks first and names the plugins that stop with the pool. A stopped pool is not connected, and its
 types do not run.</p>
 <p>Each pool's card has its workload's state, Start or Stop, the settings the pool runs with, Replicas, New token and
 Delete. The settings form changes the pool's parameters, and the pool restarts with them. Replicas changes <a href="#a-pools-replicas">the replica
@@ -409,9 +412,17 @@ the ones the deploy dialog and the pool's settings form show.</p>
 <td><code>security.readOnlyRootFilesystem</code></td>
 <td><code>true</code></td>
 </tr>
+<tr>
+<td><code>python</code></td>
+<td><a href="#python-plugins-in-a-pool">The Python the pool installs</a>: <code>none</code>, <code>recommended</code>, <code>latest</code>, <code>3.15</code>, <code>3.14</code>, <code>3.13</code> or <code>3.12</code></td>
+</tr>
+<tr>
+<td><code>pythonSource</code></td>
+<td>The address of <a href="#python-plugins-in-a-pool">a mirror for Python</a>, empty for <code>github.com</code></td>
+</tr>
 </tbody>
 </table></div>
-<p>Reeve gives the workload its environment; none of it is a parameter.</p>
+<p>Reeve gives the workload its environment. <code>REEVE_POOL_PYTHON</code> and <code>REEVE_POOL_PYTHON_SOURCE</code> come from parameters.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -447,6 +458,14 @@ the ones the deploy dialog and the pool's settings form show.</p>
 <tr>
 <td><code>REEVE_POOL_HEALTH_PORT</code></td>
 <td><code>8081</code>, the port of the pool's health endpoint, which answers <code>GET /healthz</code> with 200 while the process is an active replica of the pool and 503 otherwise (<a href="#the-pools-health-endpoint">the health endpoint</a>). The workload exposes it</td>
+</tr>
+<tr>
+<td><code>REEVE_POOL_PYTHON</code></td>
+<td>The parameter <code>python</code>. Without the variable the pool has no Python</td>
+</tr>
+<tr>
+<td><code>REEVE_POOL_PYTHON_SOURCE</code></td>
+<td>The parameter <code>pythonSource</code>, left out when it is empty</td>
 </tr>
 <tr>
 <td><code>XDG_CACHE_HOME</code></td>
@@ -489,6 +508,66 @@ the pool starts. When that fails, the pool runs all the same and logs a Warning 
 of a pool</a>).</li>
 </ul>
 <p>A native plugin has no workloads: its publisher cannot ship a sidecar with it.</p>
+<h2 id="python-plugins-in-a-pool">Python plugins in a pool</h2>
+<p>A plugin written in Python is a native plugin that brings its code and its packages but no interpreter. It runs only in
+a pool whose setting <strong>Python</strong> gives it a version it accepts. The setting is in the deploy dialog and in the pool's
+settings form, and the pool restarts with it.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>The pool installs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Recommended</td>
+<td>The newest patch of the version Reeve recommends, now 3.14. An update of Reeve can move it to a later version</td>
+</tr>
+<tr>
+<td>Latest</td>
+<td>The newest Python that is not a preview. It moves to a new version, such as 3.16, at the first start after its release</td>
+</tr>
+<tr>
+<td>Python 3.15, 3.14, 3.13 or 3.12</td>
+<td>The newest patch of that version</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Which plugins fit.</strong> A plugin names either the versions it runs on, which is usual when it brings compiled packages,
+or the earliest one. A plugin of the first kind needs a pool that stays on one of its versions, so it does not fit
+<em>Latest</em>.</li>
+<li><strong>Where the panel shows it.</strong> The version list of a plugin says which Python each version runs on, and offers no install
+when no pool fits. The install dialog shows the Python of each pool, and a pool that does not fit cannot be chosen and
+says why; the default pool is preselected only when it fits. A pool's card shows its Python and a warning with what to
+do at each plugin that does not fit.</li>
+<li><strong>The installation.</strong> Each time the pool starts it looks up the newest patch in the latest release of
+<a href="https://github.com/astral-sh/python-build-standalone">python-build-standalone</a> and downloads it unless it has it already. A running pool does not change its Python. A firewall has to let the pool reach <code>github.com</code>
+and <code>release-assets.githubusercontent.com</code>. The pool compares the download with the SHA-256 in the list of the same
+release. This finds a damaged file; it does not protect against a release that is itself malicious. The download is
+about 30 MB and takes about 100 MB of <code>/var/lib/reeve</code>. Every replica does this for itself, and again in a new
+container or pod. The pool deletes every other version.</li>
+<li><strong>The wait.</strong> The pool takes no instance before Python is there, for at most 90 seconds. A pool that has a Python then
+keeps it for this run. A pool without one starts and goes on installing; its Python plugins start within 5 minutes
+after that is done.</li>
+<li><strong>A mirror.</strong> The setting <strong>Python download address</strong> is for a pool that does not reach GitHub: the address of a
+directory, over <code>http</code> or <code>https</code>, with <code>SHA256SUMS</code> and the archives it names, copied from a release of
+python-build-standalone. An address with a user name, a password, a query or a fragment is refused. The pool needs the
+file
+<code>cpython-&lt;version&gt;+&lt;release&gt;-&lt;x86_64 or aarch64&gt;-unknown-linux-gnu-install_only_stripped.tar.gz</code> and takes the newest
+one the directory lists for the chosen version. It then asks no other address.</li>
+<li><strong>Without internet access</strong> a pool that already has a fitting Python in its container keeps it and logs a Warning. A
+pool without one logs the reason as an Error and runs all the same. Its other plugins are not affected. A Python plugin
+does not start and gives the reason, and each new start, at most 5 minutes later, tries the download again. Meanwhile
+an install, an update or a move of a Python plugin into the pool is refused with the same reason, and an automatic
+update is held with it.</li>
+<li><strong>A plugin in a pool without a fitting Python</strong> does not start. Its instances say what to do, and start
+by themselves within 5 minutes after the pool has it. An automatic update to a version that does not fit is held; the
+plugin's page says what to change, and the update installs by itself once the pool fits.</li>
+<li><strong>The separation</strong> is that of a native plugin. The process can read the pool's Python. With Landlock in
+the kernel it cannot change it; without Landlock it can, because it runs as the user of the pool.</li>
+</ul>
 <h2 id="the-pools-ports">The pool's ports</h2>
 <p>Every pool process is one replica of its pool and listens on two ports, on every interface: the port the replicas of the
 pool use to talk to each other (<code>REEVE_POOL_SILO_PORT</code>), and the gateway port, which the backend connects to
@@ -693,7 +772,7 @@ plugin type is in no pool.</p>
 <p>The request is refused before anything changes in these cases, each with a code and a text the dialog shows:
 <code>pool_not_connected</code> (the pool has no connected client on this replica: start it, or wait until its workload runs),
 <code>type_not_offered</code>, <code>type_not_pooled</code>, <code>pool_unknown</code>, <code>egress_proxy_not_configured</code> (a type that uses network egress,
-below), <code>verification_refused</code>, <code>pool_not_answering</code>, <code>assignment_changed</code> (another request changed the type at the same
+below), <code>pool_python_unfit</code> (a plugin in Python that does not run on the pool's), <code>verification_refused</code>, <code>pool_not_answering</code>, <code>assignment_changed</code> (another request changed the type at the same
 moment: read the tab and try again), <code>capability_switched_off</code>, and <code>plugin_files_unreadable</code> when the
 backend cannot list the type's files. <a href="../../architecture/plugins/#a-move-reports">What each means and what the backend
 does</a> is in the architecture; <a href="../troubleshooting/#a-pool-or-assignment-refusal">what to
@@ -765,7 +844,8 @@ count</a> is 1 while a replica's client of the pool has been faulted for two min
 pool and the replicas that report the fault (<a href="../../architecture/plugins/#a-pool-that-is-not-connected-raises-one-alert">how the alert is
 filled</a>). An instance whose start met the absent pool raises no
 <code>plugin.load_fault</code> of its own, and an instance with another fault keeps its own alert. The check runs every 30 seconds
-and clears at the first pass after the pool is back.</li>
+and clears at the first pass after the pool is back. For a pool you stopped, the text says that the pool is stopped
+instead of naming the replicas and their faults, and <code>plugin.pool_degraded</code> is not raised.</li>
 <li><strong>Devices of a running instance.</strong> The proxies of a pool one replica cannot reach read Unknown with &quot;pool unreachable&quot;
 on that replica, and the instance stays recorded as running. The alert alone does not change the devices: the devices
 of the pool's instances read Offline only while the alert is marked as lost everywhere, which is the case when every serving
@@ -905,8 +985,8 @@ pool's log names them in a Warning when it is back. If it happens again, disable
 <li><strong>A failed start</strong> is tried again with growing delays: at the next pass, then after 30 seconds, 90 seconds and so on,
 at most 15 minutes.</li>
 <li><strong>A native plugin whose process ended</strong> counts as a failed start. Five minutes of running clear the count.</li>
-<li><strong>A refused start</strong> (the build does not match its manifest, or its code holds no plugin of the type) is tried
-again every 5 minutes.</li>
+<li><strong>A refused start</strong> (the build does not match its manifest, its code holds no plugin of the type, or the pool has no
+Python it runs on) is tried again every 5 minutes.</li>
 <li><strong>At once.</strong> Either is tried again at once when the type's build, the instance's configuration or the type's grant
 changes, and when you disable the instance and enable it again.</li>
 <li><strong>Not ready.</strong> An instance whose type the backend has not loaded in the installed version yet, as during an upgrade,
@@ -1010,7 +1090,7 @@ replicas keeps the count of the time so far and keeps counting. The active repli
 the count of the time in memory: whenever a replica takes over the check, even one that ran it before, it starts
 counting again, so the alert is up to 2 minutes later, and a standing alert stays open meanwhile.</p>
 <p>A pool whose <a href="#a-pools-required-process-count">required process count</a> is 0 raises neither this alert nor
-<code>plugin.pool_not_connected</code>. A pool with no active replica at all raises both, once their waits have passed: the
+<code>plugin.pool_not_connected</code>. A stopped pool raises only <code>plugin.pool_not_connected</code>. A running pool with no active replica at all raises both, once their waits have passed: the
 <code>plugin.pool_not_connected</code> text names why the backend cannot connect, the degraded text says how many replicas are
 missing.</p>
 <p>What to do: open <a href="#the-page-of-one-pool">the pool's page</a>. Its replica list shows a replica that is not responding or

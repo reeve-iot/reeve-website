@@ -167,8 +167,8 @@ GitHub
 <article class="doc">
 <h1 id="plugin-authoring-guide">Plugin authoring guide</h1>
 <p>A plugin gives Reeve something new: a device, a service, an automation block. This guide covers what a plugin can do and what Reeve expects of it. If this is your first one, begin with <a href="../plugin-contribution-kit/">your first plugin</a> and come back here when you need a detail. <a href="../../reference/plugins/">Plugins</a> describes the model this guide assumes: the trust position, isolation and the multi-replica rules.</p>
-<p>You can write a plugin in .NET, as this guide does, or as a <strong>native plugin</strong>, a Linux program in Rust, C or another
-compiled language: see <a href="#native-plugins">native plugins</a> for where to start and what is specific to them.</p>
+<p>You can write a plugin in .NET, as this guide does, or as a <strong>native plugin</strong>, a Linux program in Rust, C, another
+compiled language or Python: see <a href="#native-plugins">native plugins</a> for where to start and what is specific to them.</p>
 <p>What a plugin compiles against and the tools around it are in <a href="https://github.com/reeve-iot/reeve-sdk">the SDK repository</a>: the packages and their contract rules, the <code>reeve-plugindev</code> tool (<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-dev-cli.md">reference</a>), the <code>dotnet new reeve-plugin</code> template and the test kit (<a href="https://github.com/reeve-iot/reeve-sdk/blob/main/docs/plugin-testkit.md">reference</a>). This guide is what the platform adds: the manifest the host reads, what the host enforces at install and at load, and how a plugin behaves across replicas.</p>
 <h2 id="good-habits-from-the-start">Good habits from the start</h2>
 <p>These are easy to get right while you write the code, and worth knowing early: the compiler accepts the other way too, and
@@ -270,6 +270,10 @@ with:</p>
 <tr>
 <td>Rust</td>
 <td>the crate <a href="https://crates.io/crates/reeve-plugin"><code>reeve-plugin</code></a> and its <a href="https://github.com/reeve-iot/reeve-sdk/tree/main/languages/rust/example">example</a></td>
+</tr>
+<tr>
+<td>Python</td>
+<td>the package <a href="https://pypi.org/project/reeve-plugin/"><code>reeve-plugin</code></a>, its <a href="https://github.com/reeve-iot/reeve-sdk/blob/main/languages/python/README.md">guide</a> and <a href="https://github.com/reeve-iot/reeve-sdk/tree/main/languages/python/example">example</a>, and <a href="https://github.com/reeve-iot/reeve-python-plugins">finished plugins</a></td>
 </tr>
 <tr>
 <td>C, C++ or another language that calls C functions</td>
@@ -1223,9 +1227,10 @@ public async Task&lt;ConfigFlowResult&gt; SubmitAsync(string stepId,
 <li>Flow state is ephemeral.</li>
 <li>An options flow reconfigures an existing instance. On every submit, including after the operator goes back a step, <code>context.PriorStepAnswers[OptionsFlow.PriorAnswersKey]</code> holds the instance's current configuration keyed by field name. A sensitive field's value there is <code>OptionsFlow.RedactedValue</code>, and a field that your <code>Finish</code> returns with that value keeps its stored value.</li>
 </ul>
-<p>Which pool process runs a submit depends on the flow. Every submit of a configuration or options flow opens a scope of its
-own, and a pool with several replicas can open it on any of them, so a step can reach a process that holds nothing of the
-flow. An action step, and a repair step served by the factory of a running instance, run on the process where that
+<p>Which pool process runs a submit depends on the flow. The submits of a configuration or options flow go to one replica of
+the pool as long as no replica joins or leaves, and its process of a native plugin lasts at least 10 minutes after a step,
+so a pairing can keep its connection between two steps. After a change of replicas, a restart or a longer pause a step can
+reach a process that holds nothing of the flow. An action step, and a repair step served by the factory of a running instance, run on the process where that
 instance runs. In a pool with one replica every step reaches the same process until it restarts. Keep work that has to
 last between submits (a commissioning run, an open connection) in something every replica reaches, such as your adapter or
 a shared store, keyed by the flow id. Treat a submit for a flow you hold nothing for as a fresh start from the answers in
@@ -1295,7 +1300,7 @@ other scope of the type.</p>
 <p>A token response without a positive <code>expires_in</code> counts as valid for 3600 seconds.</p>
 <p>The host refreshes the token when the plugin asks for it and it is about to expire, and honours refresh-token rotation, so ask for the token before each use instead of keeping it. While the provider cannot be reached or refuses, the plugin gets the stored token until it expires, and then an <code>InvalidOperationException</code> that names the cause. When the provider answers <code>invalid_grant</code>, or the stored sign-in cannot be decrypted, the host marks the instance as requiring re-authentication, audits <code>plugin.oauth.reauth_required</code> and raises the <code>oauth.reauth_required</code> issue on the instance. That is an Error alert that tells the operator to sign in again through Edit configuration. A successful refresh, or an options flow that saves new tokens, clears the flag and the alert.</p>
 <h2 id="discovery-matchers">Discovery matchers</h2>
-<p>A factory may declare matchers that prefill the install form from a discovery candidate. Matching is AND across criteria, case-insensitive, and the first match wins in registration order. An unknown matcher type rejects the whole plugin at load. Discovery never installs anything by itself: an operator always reviews.</p>
+<p>A factory may declare matchers that prefill the install form from a discovery candidate. Matching is AND across criteria, case-insensitive, and the first match wins in registration order. An unknown matcher type rejects the whole plugin at load. Discovery never installs anything by itself: an operator always reviews. When the plugin has a config flow, the values go into the fields of its first step with the same names, except secret ones. Edit configuration fills the first step with the saved values in the same way. A later step gets its defaults from the plugin.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -1306,7 +1311,7 @@ other scope of the type.</p>
 <tbody>
 <tr>
 <td><code>mdns</code></td>
-<td>Service type and TXT-record fields</td>
+<td><code>serviceType</code>, such as <code>_http._tcp.local</code>, which a scan then browses for. For the prefill, <code>address</code> is the IPv4 address and <code>host</code> the name under <code>.local</code>, which a pool often cannot resolve</td>
 </tr>
 <tr>
 <td><code>ssdp</code></td>

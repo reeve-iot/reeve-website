@@ -211,7 +211,7 @@ dotnet test mobile/Reeve.Mobile.Tests
 </code></pre>
 <p><code>Reeve.slnx</code> references the Core and test projects. The Android head is built on its own, with the first command above. Mobile builds need JDK 21 in <code>JAVA_HOME</code>.</p>
 <p>Tests use xUnit v3, AwesomeAssertions and hand-written fakes (the shared ones are in <code>mobile/Reeve.Mobile.Tests/TestDoubles.cs</code>, plus <code>FakeTimeProvider</code> for time). There is no mocking library.</p>
-<p>CI runs the Core tests and does not build the Android head. The release workflow builds the signed Release APK on a version tag (<code>vX.Y.Z</code> or <code>vX.Y.Z-rc.N</code>) and attaches it to the GitHub Release. The tag sets the app version and the workflow run number is the Android <code>versionCode</code>. A local build has no release signature, because the release keystore is a secret of the <code>release</code> GitHub environment, which only a version tag can use. A green CI run therefore says nothing about the head: when you change it, build it locally in Release configuration and run it on a device or emulator, uninstalling the previous build first.</p>
+<p>CI runs the Core tests and does not build the Android head. The release workflow builds the signed Release APK on a version tag (<code>vX.Y.Z</code> or <code>vX.Y.Z-rc.N</code>) and attaches it to the GitHub Release. The same run keeps the signed app bundle for Google Play as the artifact <code>android-app-bundle</code>. The tag sets the app version and the workflow run number is the Android <code>versionCode</code>. A local build has no release signature, because the release keystore is a secret of the <code>release</code> GitHub environment, which only a version tag can use. A green CI run therefore says nothing about the head: when you change it, build it locally in Release configuration and run it on a device or emulator, uninstalling the previous build first.</p>
 <h3 id="on-device-ui-tests">On-device UI tests</h3>
 <p><code>mobile/Reeve.Mobile.UiTests</code> drives the app through Appium and UiAutomator2. Without a device, an Appium server and an APK, every test skips with a reason naming what is missing, so <code>dotnet test</code> on a machine with nothing attached passes. The project's README has the full runbook. The rules that matter:</p>
 <ul>
@@ -250,7 +250,7 @@ dotnet test mobile/Reeve.Mobile.Tests
 <li>Nothing validates permission strings or manifest attribute names. A typo compiles and silently disables the surface, and a bind permission the platform does not define makes the system list zero candidate services. Confirm a permission exists on a real image before adding it.</li>
 <li>Keep both sides equal for a component declared by an attribute and in the hand-written manifest. The manifest merger unions them and does not reconcile.</li>
 <li>To debug a dead OS surface, dump the built app's compiled resource XML, check the permission is real, then check what the system accepted and what the package manager sees. If the package manager finds the service and the system reports zero, the permission filter is the cause.</li>
-<li>The baby monitor needs <code>SCHEDULE_EXACT_ALARM</code> with <code>maxSdkVersion=&quot;32&quot;</code> next to <code>USE_EXACT_ALARM</code>, because <code>USE_EXACT_ALARM</code> exists only from API 33.</li>
+<li>The baby monitor uses <code>SCHEDULE_EXACT_ALARM</code>, which the user grants from the readiness check. Do not declare <code>USE_EXACT_ALARM</code>: Google Play allows it only in alarm clock and calendar apps.</li>
 <li>Resolve the live host page explicitly. After an activity re-creation (a font-scale or locale change too), window index zero is the dying window for about a second.</li>
 <li>Keep the main activity single-top and give it an explicit class name. Without single-top a plain start discards the intent or pushes a second activity, and pinned shortcuts store the component name.</li>
 <li>Rehydrate the session before an external surface (widget, shortcut, controls panel, tile, notification receiver) decides the user is signed out. These start in a cold process with no activity. Latch a session probe only on an authoritative outcome (a real HTTP status or an explicit login or sign-out), never on a cancelled wait, an offline failure or a deadline.</li>
@@ -262,7 +262,9 @@ dotnet test mobile/Reeve.Mobile.Tests
 <h3 id="location-and-networking">Location and networking</h3>
 <ul>
 <li>Start a foreground service while the app is visible, never from the background. A <code>location</code>-typed service is checked against runtime permissions at start, so a revoked permission throws on the main thread. Drop the location job instead.</li>
-<li>Declare both coarse and fine location. The framework's permission wrapper throws when coarse is missing. Request fine location first, then background location as a separate request that opens a system settings page.</li>
+<li>Declare both coarse and fine location. The framework's permission wrapper throws when coarse is missing. Do not declare background location. A location service that starts while the app is visible keeps the grant for use of the app.</li>
+<li>Explain the use of location in the app before the system prompt, and mention that it goes on with the app closed. <code>LocationSharingController</code> is the only place that asks.</li>
+<li>A blocked local network looks like a timeout, not like a refused permission. Go through <code>ILocalNetworkAccess</code> before contacting a server at a new address.</li>
 <li>Do not read a missing speed on a GPS fix as standing still. The fused provider omits speed on nearly every fix.</li>
 <li>The app refuses cleartext HTTP, including embedded web views. Use HTTPS.</li>
 <li>Seed the platform cookie manager explicitly for an embedded web view, which has its own cookie jar. Build embed URLs by appending to the configured base so a server under a path prefix is not rewritten to the root.</li>
@@ -334,7 +336,7 @@ dotnet test mobile/Reeve.Mobile.Tests
 <li>One loop in <code>DeviceUpdatesClient</code> holds the device hub connection and never gives up. SignalR's automatic reconnect stays off, so nothing else opens a connection. Every reason to try now (foreground, network, a screen) goes through the loop's one wake signal.</li>
 <li>The server mutes the device stream while the app is hidden and unheld, and the client retries unmuting on a timer. Automation notifications arrive either way, and <code>AutomationNotificationPresenter</code> reads the ones missed while disconnected. After a mute, reconnect or restart, raise &quot;frames may have been missed&quot; so screens reload, but not for a first connection made at the first try.</li>
 <li>&quot;Notify me when the app is closed&quot; is opt-in and off by default. The hub stays up in the background only when the preference reads true or a baby-monitor session is live. An unreadable preference hangs up.</li>
-<li>Location sharing consent defaults on, and the GPS loop and foreground service start and stop with it. Polling slows when the battery is low or the phone is not moving.</li>
+<li>Location sharing is off until the user accepts the explanation, and the GPS loop and foreground service start and stop with it. Polling slows when the battery is low or the phone is not moving.</li>
 </ul>
 <h3 id="device-sheets">Device sheets</h3>
 <p>Device sheets mirror the web rules and share projections with the tiles, so the two cannot disagree.</p>
