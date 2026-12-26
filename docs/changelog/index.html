@@ -171,8 +171,53 @@ Changelog</a> and the project adheres to <a href="https://semver.org/spec/v2.0.0
 Versioning</a>. The SDK a Reeve provides is what a plugin manifest's SDK floor is
 checked against.</p>
 <h2 id="unreleased"><a href="https://github.com/reeve-iot/reeve/compare/v1.1.0...HEAD">Unreleased</a></h2>
+<h2 id="170---2026-12-26">[1.7.0] - 2026-12-26</h2>
+<p>Added:</p>
+<ul>
+<li><strong>A plugin pool can run plugins written in Python.</strong> The pool's settings have a new choice, Python: the
+recommended version, the latest one, or one from 3.12 to 3.15. The pool downloads its newest patch from <code>github.com</code>
+when it starts
+(<a href="../operations/plugin-pools/#python-plugins-in-a-pool">Python plugins in a pool</a>). A plugin that needs another
+Python than the pool has is refused with what to choose, and its automatic update waits until the pool has it. The
+version list, the pool choice of the install dialog and the Pools tab show which Python is needed and which pools fit.</li>
+</ul>
+<p>Changed:</p>
+<ul>
+<li><strong>The Android app asks before it shares your location.</strong> After you sign in it explains what the location is used for,
+and sharing stays off until you agree. If you never changed the switch, the app asks once after the update. It no
+longer needs the &quot;Allow all the time&quot; permission.</li>
+<li><strong>The baby monitor asks for permission to set exact alarms.</strong> Open <strong>Check readiness</strong> after the update and allow it,
+or a stopped monitor may not be reported on time.</li>
+<li><strong>A helper's debounce counts for all replicas together.</strong> Every expression helper is evaluated in one place of the
+installation, one evaluation at a time.</li>
+</ul>
+<p>Removed:</p>
+<ul>
+<li><strong>The metrics <code>reeve_helper_evaluation_dropped_total</code> and <code>reeve_helper_evaluation_queue_depth</code>.</strong> Remove them from
+your dashboards and alerts.</li>
+</ul>
 <p>Fixed:</p>
 <ul>
+<li><strong>The setup of a plugin with steps starts with what is known.</strong> A discovered device brings its address into the first
+step, and Edit configuration shows the saved values there. Passwords stay empty.</li>
+<li><strong>Back in the setup of a plugin keeps what you entered.</strong> The step before came back empty. Only passwords have to be
+typed again.</li>
+<li><strong>mDNS discovery finds the devices of every installed plugin.</strong> It looked only for the service types in
+<code>Discovery:Mdns:ServiceTypes</code>, and now also for those the plugins name.</li>
+<li><strong>A native plugin keeps its connection between the steps of its setup.</strong> The steps ran in any replica of the pool, and
+the plugin's process ended after 30 seconds, so a device showed a new pairing code when the first one was entered late.</li>
+<li><strong>The failure of a plugin in Rust or C reads as its message.</strong> The general code <code>FAILED</code> no longer stands before it; a
+code that says more still does.</li>
+<li><strong>The Android app reaches a server on the home network on Android 17.</strong> It asks for the &quot;Nearby devices&quot; permission
+that Android 17 requires, and the sign-in names the permission when it is missing.</li>
+<li><strong>Settings in the Android app open without an error for everyone.</strong> A user who may not add devices got &quot;You do not have
+permission to perform this action&quot;.</li>
+<li><strong>The first-run wizard says when the plugin list is loading for the first time.</strong> It kept saying that the pool was not
+running, although it was.</li>
+<li><strong>Deploying the first plugin pool asks only for a name.</strong> The other settings have suggested values under <strong>Advanced
+settings</strong>, and the button to the next step is always in view.</li>
+<li><strong>Workflow problems and the debugger name blocks as you see them</strong>, for example &quot;Compare (2 of 3)&quot;, not by an internal
+id, and ask you to choose a property or a helper while one is missing.</li>
 <li><strong>A long loop of device commands in a workflow no longer slows down as it runs.</strong> Every command sent without a wait in
 between made the next one cost more time and memory until the run ended.</li>
 <li><strong>Cookies are marked <code>Secure</code> behind an HTTPS proxy on Compose.</strong> The frontend replaced the proxy's
@@ -180,6 +225,43 @@ between made the next one cost more time and memory until the run ended.</li>
 same host name; use the HTTPS address, or the IP address on the local network.</li>
 <li><strong>A session renewed by a WebSocket behind Traefik keeps its <code>Secure</code> cookie.</strong> Traefik sends <code>X-Forwarded-Proto: wss</code>
 for a WebSocket, and the backend did not count it as HTTPS.</li>
+</ul>
+<p>Upgrading from 1.6.1:</p>
+<ul>
+<li><strong>A full stop.</strong> This release has a database migration: stop every replica and start the fleet on this release
+(<a href="../operations/upgrading/#the-full-stop">the full stop</a>).</li>
+</ul>
+<h2 id="170-alpha1---2026-12-25">[1.7.0-alpha.1] - 2026-12-25</h2>
+<p>An early prerelease of 1.7.0, for testing. It is not meant for production: what it introduces can still change before
+1.7.0.</p>
+<ul>
+<li>This build carries what the <a href="https://github.com/reeve-iot/reeve/blob/v1.7.0-alpha.1/CHANGELOG.md#unreleased">Unreleased section at its tag</a>
+lists. It has a database migration, so every replica has to be stopped for the upgrade.</li>
+<li>A plugin pool can run plugins written in Python
+(<a href="../operations/plugin-pools/#python-plugins-in-a-pool">Python plugins in a pool</a>).</li>
+</ul>
+<h2 id="161---2026-12-24">[1.6.1] - 2026-12-24</h2>
+<p>Fixed:</p>
+<ul>
+<li><strong>The first-run wizard helps when no plugin pool exists.</strong> It offered demo devices that could not start. It now deploys
+the first pool and makes it the default, and says when a pool is not running yet.</li>
+<li><strong>Adding a line to a saved multi-line secret no longer destroys it.</strong> The field shows that the saved value is hidden and
+that new text replaces all of it, and a value that mixes <code>***</code> with other text is refused.</li>
+<li><strong>Stopping a plugin pool asks first</strong> and names the plugins that stop with it. A stopped pool raises one alert that says
+so, instead of several about missing replicas and failed plugins.</li>
+<li><strong>The debugger says when its session is lost</strong>, for example after a restart of Reeve. It kept showing a paused run whose
+buttons did nothing.</li>
+<li><strong>An open workflow has its own address</strong>, so a reload keeps it open and the browser's Back leaves the editor.</li>
+<li><strong>The question about unsaved changes no longer flickers or loses its buttons</strong> while the workflow editor redraws.</li>
+<li><strong><code>${value}</code> and <code>${item}</code> are no longer shown as an error</strong> in an expression of a block that provides them.</li>
+<li><strong>The value of Set Property is chosen in the block's own panel.</strong> It was hidden in the window behind the connection
+line. Workflows you already have keep working.</li>
+<li><strong>The predicate of Wait For Property and Filter opens in Expression mode</strong>, the only one in which it can be valid.</li>
+<li><strong>Searching for a block opens the groups with matches.</strong></li>
+<li><strong>The settings panel of a block is wide enough</strong> for its &quot;Connection&quot; tab and no longer scrolls sideways.</li>
+<li><strong>The workflow editor lists each problem once and no longer covers the blocks with them.</strong> A bar below the drawing area
+counts the problems, and a click opens the list.</li>
+<li><strong>Plain words when you choose a property</strong> instead of texts such as &quot;T is Number&quot;.</li>
 </ul>
 <h2 id="160---2026-12-24">[1.6.0] - 2026-12-24</h2>
 <p>Added:</p>

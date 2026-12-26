@@ -178,8 +178,8 @@ above a plugin parses vendor keys or coerces wire values.</p>
 <p>A plugin comes in one of two forms:</p>
 <ul>
 <li>A <strong>.NET plugin</strong> is an assembly in a collectible assembly load context in a pool process.</li>
-<li>A <strong>native plugin</strong> is a Linux program in Rust, C or another compiled language, in a process of its own beside the pool
-process. A crash ends that process only (<a href="../../architecture/plugins/#a-native-plugin-runs-in-a-process-of-its-own">a native plugin runs in a process of its
+<li>A <strong>native plugin</strong> is a Linux program in Rust, C, another compiled language or Python, in a process of its own beside
+the pool process. A crash ends that process only (<a href="../../architecture/plugins/#a-native-plugin-runs-in-a-process-of-its-own">a native plugin runs in a process of its
 own</a>).</li>
 </ul>
 <p>Both offer the same: devices, workflow blocks, alert subscribers, configuration flows, cameras and views. Two things
@@ -519,7 +519,8 @@ resolved hosts as <code>configHosts</code>. A field holding a secret reference i
 <p><strong>Validation on save.</strong> Every owner write of instance config refuses a value that does not parse in its token's mode
 with <code>plugin_config_field_invalid</code> and the field in <code>invalidFields</code> (HTTP 400). This covers creating or editing an
 instance through the API, the end of a config or options flow, and an install or update that carries config. A masked
-secret that is not being changed (<code>***</code>) and a secret reference are not checked on save.</p>
+secret that is not being changed (<code>***</code>) and a secret reference are not checked on save. A secret that holds <code>***</code>
+together with other text is refused with HTTP 400, and the stored value stays.</p>
 <p><strong>Where tokens apply.</strong> The resolved hosts feed the HTTP allowlist of the instance's vended client, which re-checks
 every redirect hop. Workflow blocks, alert subscribers, config
 flows and repair flows run without instance config, so a token grants them no host. A resolved

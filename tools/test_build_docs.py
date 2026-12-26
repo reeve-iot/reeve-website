@@ -172,6 +172,7 @@ class SitemapTest(unittest.TestCase):
         self.assertEqual(locs, [
             f"{SITE_ORIGIN}/",
             f"{SITE_ORIGIN}/changelog/",
+            f"{SITE_ORIGIN}/privacy/",
             f"{SITE_ORIGIN}/docs/",
             f"{SITE_ORIGIN}/docs/technical/",
             f"{SITE_ORIGIN}/docs/changelog/",

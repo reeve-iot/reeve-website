@@ -176,7 +176,7 @@ covers the graph model, blocks, triggers, execution, waits, webhooks and the deb
 (canvas, palette, dialogs, configuration panel) and <code>@reeve-iot/workflow-adapters</code> (reads the server's port-type
 vocabulary). The engine is the <code>ReeveWorkflow.*</code> NuGet packages. Sources:
 <a href="https://github.com/reeve-iot/reeve-workflow">github.com/reeve-iot/reeve-workflow</a>.</p>
-<p>The libraries know nothing about devices, rooms, scenes or C#. Reeve adds these parts:</p>
+<p>The libraries know nothing about devices, rooms, scenes or C#. Reeve draws its own block palette and adds these parts:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -195,7 +195,7 @@ vocabulary). The engine is the <code>ReeveWorkflow.*</code> NuGet packages. Sour
 </tr>
 <tr>
 <td>Live analysis</td>
-<td><code>POST /api/workflows/analysis</code> (needs <code>automations.manage</code> and the same scripting gate as a save) compiles the draft as a save would, writes nothing, and returns the diagnostics and every node's ports. The editor posts each edit, debounced, and lists the diagnostics in one collapsible panel. A click or Enter on a row selects its block. A save's or publish's compile result shows only while there is no live answer.</td>
+<td><code>POST /api/workflows/analysis</code> (needs <code>automations.manage</code> and the same scripting gate as a save) compiles the draft as a save would, writes nothing, and returns the diagnostics and every node's ports. The editor posts each edit, debounced, and lists the diagnostics, together with its own checks, in one panel below the canvas. The panel is closed until it is opened or a save finds problems, and its bar always shows the count. Each problem is listed once. A click or Enter on a row selects its block. A save's or publish's compile result shows only while there is no live answer.</td>
 </tr>
 <tr>
 <td>Projection controls</td>
@@ -210,7 +210,11 @@ vocabulary). The engine is the <code>ReeveWorkflow.*</code> NuGet packages. Sour
 <p>In a node's panel the expression editor knows the blocks wired before that node: <em>Insert value</em> lists each one's
 outputs (&quot;Get Property → Value&quot;) and inserts <code>${previous.&lt;id&gt;.&lt;output&gt;}</code> at the caret, and the autocomplete offers them
 under <code>previous</code>. A node whose id an expression cannot read (a UUID, a blueprint's <code>light-on</code>) is listed disabled with
-&quot;add the block again&quot;.</p>
+&quot;add the block again&quot;. A field that takes only an expression, such as the <code>Predicate</code> of <code>WaitForProperty</code>, opens in
+Expression mode while it is empty.</p>
+<p>An open workflow has the address <code>/app/workflows?edit=&lt;workflow id&gt;</code>, so a reload or a bookmark opens it again and the
+browser's Back leaves the editor. Leaving with unsaved changes asks first. An address of a workflow that does not exist
+shows the list with a message.</p>
 <h2 id="graph-rules-that-hard-block-a-save">Graph rules that hard-block a save</h2>
 <p>The rules are enforced on import and again before execution, not only in the editor.</p>
 <div class="table-wrap"><table>
@@ -860,9 +864,10 @@ of kind <code>Toggle</code> gives <code>Boolean</code>, <code>Number</code> give
 gives <code>Collection&lt;String&gt;</code>. A channel member key (<code>switch.channels[N].isOn</code>) gives <code>Boolean</code> when the catalogue lists
 the type's <code>&lt;path&gt;.channels</code>. A <code>Color</code> key, a <code>Channel</code> list, a scene controller's member key and any other key give
 no <code>T</code>.</p>
-<p><code>SetProperty</code>, <code>GetProperty</code> and <code>WaitForProperty</code> (category <code>Devices</code>) take <code>Target: Property&lt;$T&gt;</code>. <code>Target</code> and
-<code>Value</code> have no configuration field, since an object has no field type. A literal is a mapping on an incoming edge
-keyed by the input name, and a root node gets it on the edge from <code>__workflow_input__</code>. The node carries
+<p><code>SetProperty</code>, <code>GetProperty</code> and <code>WaitForProperty</code> (category <code>Devices</code>) take <code>Target: Property&lt;$T&gt;</code>. <code>Target</code> has no
+configuration field, since an object has no field type. Its literal is a mapping on an incoming edge keyed by the input
+name, and a root node gets it on the edge from <code>__workflow_input__</code>. The <code>Value</code> of <code>SetProperty</code> is a literal or an
+expression under <code>Value</code> in the node's configuration, which its panel writes, or a mapping on an incoming edge. The node carries
 <code>typeArguments: { &quot;T&quot;: &quot;&lt;X&gt;&quot; }</code>. A wired <code>Target</code> binds <code>T</code> from the wire. The editor's target picker offers the
 device's keys that give a <code>T</code> and writes the literal and <code>T</code> together. On a <code>SubWorkflow</code> node it offers the same
 picker for each <code>Property&lt;X&gt;</code> input of the child and writes only the literal. An automation's <code>Property&lt;T&gt;</code> input is
@@ -1639,6 +1644,10 @@ hold.</p>
 its breakpoints, and really commands devices. So does a retried attempt after the first.</p>
 </blockquote>
 <p>Sessions and their newest 50 snapshots live in memory for 24 hours after the last use and are lost with their replica.
+When the session is gone, the panel says that it was lost. A run that was moving goes on without the debugger. A paused
+run goes on too when its own replica was lost, and is cancelled after the 300 seconds below when only the session's
+replica was. The panel notices when its connection comes back, on its regular read of the session, or when a command
+answers <code>NotFound</code>.
 Any replica answers a command. A pause nobody answers within 300 seconds (<code>Debug:OrphanedSessionTimeoutSeconds</code>) cancels
 the run, because an unattended half-stepped workflow can leave devices and external services mid-state. A second
 <code>execute</code> of a session answers 409.</p>
