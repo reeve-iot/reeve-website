@@ -872,8 +872,8 @@ waits on backend readiness only, so no pool holds it.</p>
 <p>Pin the next release only once every backend pod runs the previous one and is ready. A rollback is a revert of that change. Leave self-heal on: neither strategy needs a scale by hand.</p>
 <h3 id="compose">Compose</h3>
 <p>A stack with one backend moves to the release you check out. Run this in <code>deploy/</code>:</p>
-<pre><code class="language-bash">git fetch --depth 1 origin tag v1.7.1
-git checkout v1.7.1
+<pre><code class="language-bash">git fetch --depth 1 origin tag v1.7.3
+git checkout v1.7.3
 docker compose pull
 docker compose up -d --wait
 </code></pre>
@@ -1035,7 +1035,7 @@ end.</p>
 <ol>
 <li>Open the plugin's page under Plugins, Marketplace. It shows a <em>Workload consent needed</em> notice for each installed plugin whose workloads are held this way.</li>
 <li>Choose <strong>Review and consent</strong>. The dialog lists what each held workload requires now and what the recorded consent does not cover.</li>
-<li>Choose <strong>Consent</strong>. This needs <code>workloads.approve</code>. A widening code such as <code>privileged</code> also needs the <code>PrivilegedInstall</code> switch on (<a href="../configuration/">configuration</a>). The consent is recorded, audited as <code>plugin.workload_consent.renewed</code>, and the workload resumes on the next reconcile. If what the workloads require changed after you opened the dialog, the consent is refused. Review it again.</li>
+<li>Choose <strong>Consent</strong>. This needs <code>workloads.approve</code> and the <code>PluginInstall</code> switch on. A widening code such as <code>privileged</code> also needs the <code>PrivilegedInstall</code> switch on (<a href="../configuration/">configuration</a>). The consent is recorded, audited as <code>plugin.workload_consent.renewed</code>, and the workload resumes on the next reconcile. If what the workloads require changed after you opened the dialog, the consent is refused. Review it again.</li>
 </ol>
 <p>When a workload's kind, network mode or unsupported pod patch changed, the dialog says so and offers no consent. Reinstall the plugin, which reviews and records the full consent.</p>
 <p>The same is reachable over the API. <code>GET api/workloads/consent/{pluginTypeId}</code> lists the held workloads and the <code>requirementsFingerprint</code> of what consenting records. <code>POST</code> to the same route with that <code>requirementsFingerprint</code> in the body consents. Consenting widens the recorded consent only. It changes no grant, parameter or artifact.</p>

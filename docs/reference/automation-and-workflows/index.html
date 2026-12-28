@@ -558,7 +558,7 @@ in the seconds between its due time and its start skips that occurrence.</p>
 </tr>
 <tr>
 <td><code>DeviceEvent</code></td>
-<td>A momentary device event such as a button press.</td>
+<td>A momentary device event such as a button press or a dial rotation.</td>
 </tr>
 <tr>
 <td><code>Webhook</code></td>
@@ -596,7 +596,7 @@ in the seconds between its due time and its start skips that occurrence.</p>
 <tbody>
 <tr>
 <td>Coordinates gate sun triggers</td>
-<td>A sun trigger has no firing time while the home has no location (<code>latitude</code> and <code>longitude</code> are <code>null</code>; <code>0, 0</code> is a real place). The one-minute maintenance pass raises <code>home.location_missing</code> with the count of enabled automations whose sun triggers wait.</td>
+<td>A sun trigger has no firing time while the home has no location (<code>latitude</code> and <code>longitude</code> are <code>null</code>; <code>0, 0</code> is a real place). Setting the location later does not run or report the events before it. The one-minute maintenance pass raises <code>home.location_missing</code> with the count of enabled automations whose sun triggers wait.</td>
 </tr>
 <tr>
 <td>One subject per state-change trigger</td>
@@ -708,6 +708,13 @@ camera move is held back until it pauses for about 6 s, while motion already vis
 camera whose plugin reports no motion at all (an RTSP-only camera) can only use <code>CameraMotion</code>.</p>
 <p>A <code>DeviceEvent</code> trigger with no event type on a camera whose plugin reports motion also fires on each motion edge. Set
 its event type, or use <code>CameraMotion</code>.</p>
+<p>A dial of a remote sends <code>dial.rotated</code> while it turns, about twice a second, so one turn fires a <code>DeviceEvent</code> trigger
+several times. <code>buttonIndex</code> names the dial and <code>steps</code> says how far it turned since the previous event, positive for
+clockwise. A trigger with no event type also fires on rotation; set its event type to leave rotation out.</p>
+<p>The event is delivered at once, while the value of <code>scenecontroller.lastUsedDial</code> is stored a moment later. An
+automation therefore picks the dial by the event's <code>buttonIndex</code> and does not combine a <code>dial.rotated</code> trigger with a
+condition on <code>lastUsedDial</code>. Give such an automation the run mode <code>Queued</code> with a queue size: <code>Single</code> skips the turns
+that arrive while a run is going, and a full queue drops them.</p>
 <h3 id="how-a-fire-becomes-a-run">How a fire becomes a run</h3>
 <p><strong>What a fire payload may carry.</strong> The host drops, with a warning naming the key and the rule (never the value), in the
 server log and in the history of the run the fire starts and of each parked run it wakes: an empty key, a top-level
@@ -864,7 +871,8 @@ of kind <code>Toggle</code> gives <code>Boolean</code>, <code>Number</code> give
 gives <code>Collection&lt;String&gt;</code>. A channel member key (<code>switch.channels[N].isOn</code>) gives <code>Boolean</code> when the catalogue lists
 the type's <code>&lt;path&gt;.channels</code>. A <code>Color</code> key, a <code>Channel</code> list, a scene controller's member key and any other key give
 no <code>T</code>.</p>
-<p><code>SetProperty</code>, <code>GetProperty</code> and <code>WaitForProperty</code> (category <code>Devices</code>) take <code>Target: Property&lt;$T&gt;</code>. <code>Target</code> has no
+<p><code>SetProperty</code>, <code>GetProperty</code> and <code>WaitForProperty</code> (category <code>Devices</code>) take <code>Target: Property&lt;$T&gt;</code>, and
+<code>AdjustProperty</code> takes <code>Target: Property&lt;Number&gt;</code>, so it has no <code>T</code>. <code>Target</code> has no
 configuration field, since an object has no field type. Its literal is a mapping on an incoming edge keyed by the input
 name, and a root node gets it on the edge from <code>__workflow_input__</code>. The <code>Value</code> of <code>SetProperty</code> is a literal or an
 expression under <code>Value</code> in the node's configuration, which its panel writes, or a mapping on an incoming edge. The node carries
@@ -890,11 +898,36 @@ without a whole object, and shows a saved key the picker no longer offers as sto
 <td>Reads the active source's canonical state as the CLR type of <code>T</code>. Fails with <code>device.capability.missing</code> or <code>device.channel.missing</code> when no source declares the key, and with a failure without a code when the state holds no value for it (a <code>Number</code> that is not finite is no value). Idempotent.</td>
 </tr>
 <tr>
+<td><code>AdjustProperty</code></td>
+<td>Adds <code>Delta</code> to a number property, or to <code>InitialValue</code> when the property holds no value, keeps the result between <code>Minimum</code> and <code>Maximum</code>, sends it as <code>SetProperty</code> does and returns it as <code>Value</code>. It fails as <code>GetProperty</code> and <code>SetProperty</code> do. Not idempotent (<a href="#adjusting-a-property">details</a>).</td>
+</tr>
+<tr>
 <td><code>WaitForProperty</code></td>
 <td>Reads as <code>GetProperty</code> does. If the state holds a value, it evaluates <code>Predicate</code> over <code>value</code>. <code>true</code> ends the node <code>satisfied</code> with that value and no park. Otherwise it parks (below). Not idempotent.</td>
 </tr>
 </tbody>
 </table></div>
+<h4 id="adjusting-a-property">Adjusting a property</h4>
+<p>A device reports a change after it has made it, and a light that fades reports levels in between. <code>AdjustProperty</code>
+therefore adds <code>Delta</code> to the value last commanded for that device and key, when a command carrying it was accepted
+less than 2 seconds ago, and to the stored state otherwise. The device's command log holds these commands, so those of
+every origin and every replica count. A command that failed, timed out or was refused does not count, and neither does
+a raw-property write. Without either value it starts from the optional <code>InitialValue</code>, as for the colour temperature of
+a lamp that is showing a colour, and without that the node fails.</p>
+<p>A lamp showing a colour does not show the <code>light.colorTemperature</code> it stores. For that key the lamp counts as showing a
+colour when a <code>light.color</code> command was accepted less than 2 seconds ago and no temperature command after it, or, with
+neither, when <code>light.colorMode</code> reports a mode other than <code>color_temp</code> and <code>white</code>. The block then starts from
+<code>InitialValue</code> when it is given and from the stored value otherwise, and always sends the result, also at the end of the
+range, so that the lamp turns white. A lamp that declares <code>light.color</code> and reports no <code>light.colorMode</code> may be showing
+a colour too: with no recent light command the block starts from the stored value, or from <code>InitialValue</code> when there is
+none, and always sends the result.</p>
+<p>The result stays in the range the device declares for the key. <code>Minimum</code> and <code>Maximum</code> can only narrow that range, never
+widen it, and a side with neither has no limit. When nothing is left between the two ends, such as <code>Minimum</code> above
+<code>Maximum</code>, the node fails. When the result equals the stored value it started from, the node succeeds and sends
+nothing, except in the colour lamp cases above. A result that equals a commanded value is sent again, so that the next adjustment within 2 seconds starts from
+it too.</p>
+<p>Two runs, or a run and a restart, that adjust the same property at the same moment may both start from the older value,
+so one adjustment is lost.</p>
 <p>A target that names no device, a device hidden from the run's owner, or a device with no source at all fails the
 property blocks with <code>device.not-found</code>. The code leads the node's error message and lands in <code>_error.code</code>. A device
 none of whose sources is online fails the read blocks (including both raw device-property blocks) with
@@ -974,6 +1007,19 @@ device and key of such a literal in a draft, and a binding on the old number get
 finding. A collapse moves both.</p>
 <p>The simple automation wizard's action step emits a <code>SetProperty</code> node with a literal <code>Target</code> and <code>Value</code> and
 <code>typeArguments</code> taken from the picked key's catalogue kind.</p>
+<h4 id="turning-a-lights-colour">Turning a light's colour</h4>
+<p><code>AdjustHue</code> (category <code>Devices</code>) takes <code>Light: LightDevice</code>, <code>Delta: Number</code> in degrees and an optional
+<code>Saturation: Number</code> from 0 to 100. It adds <code>Delta</code> to the light's hue, wraps the result into 0 to 360, sends the new
+colour to <code>light.color</code> and returns the hue as <code>Hue</code>. It starts from the colour last commanded for the light when a
+command carrying it was accepted less than 2 seconds ago and no <code>light.colorTemperature</code> command was accepted after it,
+otherwise from the reported colour. It starts from hue 0 and saturation 100 when there is neither, after such a colour
+temperature command, and when <code>light.colorMode</code> reports <code>color_temp</code> or <code>white</code>, where the reported colour is the tint
+of the white. Without <code>Saturation</code> the light keeps its own; a saturation under 1, a white or
+grey light, becomes 100. The command keeps the colour model of the colour it started from. With no colour it takes hue
+and saturation when <code>light.colorMode</code> declares <code>hs</code>, xy when it declares <code>xy</code>, and RGB otherwise. When it started from the reported colour and neither the hue nor the saturation changes, as with a
+<code>Delta</code> of 0 or 360, the node succeeds and sends nothing. A light without a
+<code>light.color</code> it may write fails with the same codes as a <code>SetProperty</code> on a missing or read-only capability. Not
+idempotent.</p>
 <h3 id="device-subtypes">Device subtypes</h3>
 <p>Reeve registers one port type per device type except <code>Unknown</code> (<code>LightDevice</code>, <code>OutletDevice</code>,
 <code>SmokeCoDetectorDevice</code>, ...). Each has <code>Device</code>'s id-string JSON and literal form and widens to <code>Device</code>. A subtype
@@ -1049,7 +1095,7 @@ channel input except another channel of its list.</p>
 <p><code>IsIdempotent</code> matters when the engine retries only idempotent blocks: it gates a node that says nothing about retries
 itself. A read is idempotent. So is a write that sets an absolute target state: <code>SetProperty</code>, <code>SetHelperValue</code> and
 <code>ActivateScene</code> land in the same place however often they run. Anything that toggles, appends, sends or spends is not:
-<code>IncrementHelper</code>, both notification blocks, <code>HttpRequest</code> (the method is an input, so it may be a POST),
+<code>AdjustProperty</code>, <code>AdjustHue</code>, <code>IncrementHelper</code>, both notification blocks, <code>HttpRequest</code> (the method is an input, so it may be a POST),
 <code>SetRawDeviceProperty</code> (the host does not know what the vendor key means), <code>CSharpScript</code> and <code>SubWorkflow</code>. Every
 container answers <code>false</code>, because a retry re-runs its whole body. A node's own retry setting beats the factory's
 answer.</p>

@@ -189,8 +189,9 @@ Matter bridge's state messages run at every replica count. No setting switches a
 count: the replicas that count are the active silos of the backend cluster.</p>
 <h3 id="postgresql-decides">PostgreSQL decides</h3>
 <p>What must be true once is decided by a write in PostgreSQL, never by what replicas think of each other. A partition then
-collapses to one question: can this replica reach the database? A silo that cannot reach the membership table is declared
-dead by the others, and a grain's effect that must not happen twice is claimed in the database first.</p>
+collapses to one question: can this replica reach the database? A silo that cannot reach the membership table while
+another one does is <a href="#a-silo-cut-off-from-the-database">declared dead by it</a>, and a grain's effect that must not happen
+twice is claimed in the database first.</p>
 <p>See <a href="../constraints/#postgres-arbitrates-ownership">the arbitration rule</a>.</p>
 <h3 id="state-across-requests-has-no-in-memory-twin">State across requests has no in-memory twin</h3>
 <p>The second-factor, passkey, step-up and OIDC hand-off stores live in PostgreSQL at every replica count. There is no
@@ -221,7 +222,7 @@ run lives in the workflow library's tables, and no secret goes into grain state.
 <h3 id="the-automation-clock-is-one-grain">The automation clock is one grain</h3>
 <p><code>AutomationClockGrain</code> has one activation in the backend cluster. It starts the schedule and sun triggers and requests
 the helpers that read the time, so none of this belongs to one replica for good. Orleans activates it on another replica when its silo
-stops or dies. For a moment two activations can exist, so correctness does not rest on there being one: the conditional
+stops or dies. Two activations can exist while a silo is dying, so correctness does not rest on there being one: the conditional
 write of a schedule's mark in PostgreSQL decides which of them starts a run
 (<a href="../automation/#one-clock-grain-serves-every-schedule">automation</a>). Every other trigger is evaluated on the replica that
 receives the event and needs no owner.</p>
@@ -284,8 +285,22 @@ the silent one and answers too late. Such a probe counts as unknown and brings n
 <p>A process that ends resets its connections, so its peers notice at once. A silo joins only when every active silo of the
 table answers it. A replica that crashed and returns at a new address therefore first has to evict its old silo: it
 starts to probe it after about 15 s and declares it dead after three missed probes, so it is active after about 30 s.
-One that returns at the same address replaces its old row at once. A membership table that cannot be written for a while
-costs no silo its membership, because silos that answer each other's probes do not declare each other dead.</p>
+One that returns at the same address replaces its old row at once.</p>
+<h4 id="a-silo-cut-off-from-the-database">A silo cut off from the database</h4>
+<p>The probes between silos do not show that a silo has lost the database. Such a silo would stay active and keep its part
+of the grain directory, and after the next change of the membership it cannot bring that part up to date: calls to the
+grains registered there would fail on every replica until its database came back.</p>
+<p><code>SiloHeartbeatWatch</code> therefore runs in every backend silo. Every 5 s it writes the silo's own alive time and reads the
+membership table. An active peer whose alive time stood still through six such rounds in a row, about 30 s, is declared
+dead (<code>IClusterMembershipService.TryKill</code>). Its grains start on the other replicas, and it ends its process once it reads
+the table again, which can take a minute after its database is back.</p>
+<p>A round that fails or takes longer than 10 s starts the count again. A silo that cannot reach the table judges nobody, so
+an outage of the database for all replicas costs no silo its membership. The watch writes the alive time itself because
+Orleans waits up to 64 s between two attempts after an outage, and a replica that recovered first would take the others
+for cut off.</p>
+<p>The watch opens connections of its own, outside the pool that the Orleans stores share. A pool that is exhausted, or full
+of connections that went silent, therefore does not make a healthy silo look cut off.</p>
+<p>A silo judges only peers of its own build. The silos of a plugin pool have no such watch.</p>
 <h3 id="the-gate">The gate</h3>
 <p><code>IBackendCluster</code> is the one way code in the main host reaches the silo. <code>Grains</code> returns the silo's <code>IGrainFactory</code> once
 the silo is active. Before that the accessor throws <code>WorkflowHostStartingException</code>, which the API
@@ -331,7 +346,8 @@ serializable type carries an <code>[Alias]</code>.</p>
 grain is not reentrant, so a second sync of a repository waits for the first. A sync ends after ten minutes or when the
 replica that runs it stops, and its row records that it did not finish.</p>
 <p>Calls go one way: an index sync calls the sync grains of the repositories the index names, and a plugin repository's sync
-installs plugin updates. The install side never calls a sync grain (<a href="#work-for-one-thing-at-a-time">why</a>).</p>
+installs plugin updates. A sync that finds the index unchanged calls only those of its enabled repositories that were
+never synced. A failed repository waits for its own retry. The install side never calls a sync grain (<a href="#work-for-one-thing-at-a-time">why</a>).</p>
 <h3 id="the-workflow-grain">The workflow grain</h3>
 <p><code>WorkflowGrain</code>, one per workflow, decides when the workflow library's kernel is asked about that workflow's budget. Only
 <a href="#the-front-door">the front door</a> starts a run through it.</p>
@@ -635,7 +651,8 @@ is a new replica.</p>
 <p>Work that must run on one replica is a grain of the backend cluster, which has one activation. Reeve elects no
 coordinator and keeps no assignment map
 (<a href="../constraints/#exclusive-work-is-a-grain">constraint</a>). Orleans places the activation and moves it when its replica
-stops or dies. Two copies can run for a moment while a silo is dying, so an effect that must not happen twice is claimed
+stops or dies. Two copies can run while a silo is dying, and for as long as the cut lasts when a silo is
+<a href="#a-silo-cut-off-from-the-database">cut off from the database</a>, so an effect that must not happen twice is claimed
 with a conditional write in the database first. Periodic clean-up and refresh work is a maintenance step
 (<a href="#background-work">background work</a>).</p>
 <h3 id="the-workflow-sweeps-hold-a-session-lock">The workflow sweeps hold a session lock</h3>
@@ -747,8 +764,8 @@ time limit is two minutes when none is given.</li>
 </ol>
 <p>Rules for the class:</p>
 <ul>
-<li><strong>It can run again at any time.</strong> A run may be cut off in the middle, may start again on another replica and, for a
-moment while a replica is dying, may run twice. An effect that must not happen twice claims it with a conditional
+<li><strong>It can run again at any time.</strong> A run may be cut off in the middle, may start again on another replica and may
+run twice while a replica is dying. An effect that must not happen twice claims it with a conditional
 <code>UPDATE</code> first.</li>
 <li><strong>It throws on failure.</strong> It does not catch an error to log it. A step that works through a list finishes the other
 items first and then throws one error that names the ones that failed. A failed device-model job is the exception: it
@@ -901,7 +918,9 @@ refused, and background work waits.</p>
 again or leaves the cluster. Two changes are announced by nobody: one made directly in the database, past Reeve, and the
 loss of committed writes in a database failover. A replica reads the database's state after them with the next change of
 the group or at its restart. A replica that is cut off from the database keeps the last rights, plugins and settings it
-loaded for as long as the cut lasts. It stays in the load balancer, and its clients are judged by that state.</p>
+loaded for as long as the cut lasts. It stays in the load balancer, and its clients are judged by that state. The other
+replicas <a href="#a-silo-cut-off-from-the-database">declare it dead</a> after about 30 seconds: from then on it takes no part in the
+cluster, and it restarts once it reaches the database again.</p>
 <h3 id="groups-with-special-rules">Groups with special rules</h3>
 <p><strong>Resource indexes.</strong> The <code>Indexes</code> group watches only the configuration columns of <code>integration.resource_indexes</code>. The sync
 job writes the state columns (ETag, sync times, error, publisher key) on the same row. An update that touches only
