@@ -1209,9 +1209,30 @@ the same answer as <code>GetFreshnessAsync</code> and does not wait for its time
 served the request makes the call to your instance in its pool, so the handler runs once, in your pool. Reach a connection that another process holds the way your other commands do.
 One call per instance carries all of its sources in that removal. <code>RemainingSourceIds</code> is every source the instance
 still has, read after the commit.</p>
-<p>The host does not call it when the source went away because your plugin reported it (<code>IDeviceEventSink.DeviceRemovedAsync</code>), a merge or a detach moved it, or the removal was refused or rolled back. A source removed together with its plugin instance is not announced either.</p>
+<p>The host does not call it when the source went away because your plugin reported it (<code>IDeviceEventSink.DeviceRemovedAsync</code>), a merge or a detach moved it, or the removal was refused or rolled back. A source removed together with its plugin instance is not announced either; see the next section.</p>
 <p>The call is best-effort and happens once. The host does not wait for the call, bounds it to 30 seconds, logs a failure and never retries. A replica that stops between the commit and the call loses the notice. Make the handler idempotent and treat a failure as &quot;the device stays on the vendor side&quot;: log it, and let the source reappearing, if your plugin reports it again, be the operator's cue to retry. There is no persisted queue.</p>
 <p><code>DescribeSourceRemoval</code> returns what removing that source also does beyond deleting it in Reeve, or null. The removal dialogs of the physical device and of the logical device fetch it when they open (not with the device detail) and show it under your plugin's name as plain text, cut at 500 characters. The logical device's dialog shows a notice once per plugin, however many instances or sources repeat it. The host asks once per source, concurrently, and gives each call 2 seconds. An answer that is late, an exception (a cancellation included) or null shows nothing for that source, and the removal itself is never held up. Keep the method cheap and read local state only.</p>
+<h3 id="when-an-operator-deletes-your-instance">When an operator deletes your instance</h3>
+<p>A plugin that registered something outside Reeve (a client at a vendor, a pairing) implements <code>IInstanceRemovalHandler</code>
+(<code>Reeve.PluginAbstractions</code>):</p>
+<pre><code class="language-csharp">public sealed class MyPlugin : IInputPlugin, IInstanceRemovalHandler
+{
+    public string? DescribeInstanceRemoval() =&gt; &quot;Also signs this installation out at the vendor.&quot;;
+
+    public async Task OnInstanceRemovingAsync(CancellationToken ct)
+    {
+        await EndOwnWorkAsync();
+        await UnregisterAsync(ct);
+    }
+}
+</code></pre>
+<p>The host calls <code>OnInstanceRemovingAsync</code> on the running instance and stops and disposes it right after. Settings, secrets
+and granted network access work during the call. End your own background work first and register nothing again. The call has
+15 s; a failure or a timeout is audited as <code>plugin.removal_notice</code> and the instance is deleted anyway. The host calls it
+at most once per delete, but a delete can be repeated, so treat what is already gone as released. An instance that does
+not run is deleted without the call. Stopping, disabling, reloading, updating or moving an instance never calls it.</p>
+<p>The delete dialog shows the sentence of <code>DescribeInstanceRemoval</code>, cut at 500 characters. The host gives it 2 seconds; read
+local state only.</p>
 <h2 id="multi-step-configuration">Multi-step configuration</h2>
 <p>The multi-step flow is opt-in: implement the config-flow factory and return a non-null first step. Returning null falls back to the flat form, and the plugin metadata endpoint reports whether the flow is supported, so the frontend dispatches without per-plugin branching.</p>
 <p>Step kinds are form, informational message, polling, validate, OAuth, and client value (see <a href="#client-gated-flows-and-client-value-steps">client-gated flows</a>). A submit returns one of: next step, finish with the final configuration, retry with a correctable message, error, or poll again.</p>

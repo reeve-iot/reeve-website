@@ -849,6 +849,7 @@ the upgrade.</p>
 <p>Deployment-managed sections (<code>Managed:*</code>, see <a href="../managed-configuration/">managed configuration</a>) that a release introduces are ignored by a replica of the previous build. Declare a new section only after every replica runs the build that knows it, because during a roll an older replica keeps reading and writing the stored settings the section replaces. A set <code>Managed:Directory</code> that is missing or unreadable refuses the boot.</p>
 <h2 id="upgrading-one-replica-at-a-time">Upgrading one replica at a time</h2>
 <p>A release without a migration may replace the replicas one after another. Two builds then run side by side until the last old one is gone. A single replica has nothing to roll beside and restarts. The full stop works for these releases too, and is the simpler choice when a short downtime does not matter.</p>
+<p>When the new release provides a newer Reeve SDK, wait with every plugin version that needs it until all replicas and <a href="#the-pools-during-a-roll">pools</a> run the new build, and turn off the automatic update of plugins for that time. A replica of the previous build refuses such a version (<code>sdk_too_old</code>), and while it manages a pool, the instances of that plugin in the pool stop. The changelog names the SDK a release provides.</p>
 <p>In this page <code>&lt;fullname&gt;</code> is the release name, or <code>&lt;release&gt;-reeve</code> when the release name does not contain <code>reeve</code>.</p>
 <h3 id="helm">Helm</h3>
 <p>Set <code>backend.strategy: RollingUpdate</code> in the values. One extra pod starts, and an old one stops when the new one is
@@ -872,8 +873,8 @@ waits on backend readiness only, so no pool holds it.</p>
 <p>Pin the next release only once every backend pod runs the previous one and is ready. A rollback is a revert of that change. Leave self-heal on: neither strategy needs a scale by hand.</p>
 <h3 id="compose">Compose</h3>
 <p>A stack with one backend moves to the release you check out. Run this in <code>deploy/</code>:</p>
-<pre><code class="language-bash">git fetch --depth 1 origin tag v1.7.3
-git checkout v1.7.3
+<pre><code class="language-bash">git fetch --depth 1 origin tag v1.7.4
+git checkout v1.7.4
 docker compose pull
 docker compose up -d --wait
 </code></pre>
