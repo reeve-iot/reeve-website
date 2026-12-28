@@ -874,15 +874,16 @@ singleton is for work that has to keep state or connections between its runs.</p
 grain stops, and the stop waits for the work to end, so work that ignores it holds up the stop of the replica. What a
 grain needs around its work goes into <code>OnStartingAsync</code> and <code>OnStoppingAsync</code>; a start that throws fails the
 activation, is not followed by a stop and is tried again.</p>
-<p>Two copies can run for a moment while a silo is dying, because the replica that is cut off does not know yet that it
-was replaced. Work whose effect must not happen twice therefore claims it with a conditional <code>UPDATE</code> in the database
+<p>Two copies can run while a silo is dying, because the replica that is cut off does not know yet that it was replaced. One
+that is <a href="../cluster/#a-silo-cut-off-from-the-database">cut off from the database</a> learns it only when it reaches the
+database again. Work whose effect must not happen twice therefore claims it with a conditional <code>UPDATE</code> in the database
 first. No secret goes into the state of a grain, which is stored in plain text.</p>
 <h3 id="periodic-work-of-the-home-is-a-maintenance-step">Periodic work of the home is a maintenance step</h3>
 <p>A new periodic job that must run once in the home is a class that implements <code>IMaintenanceStep</code> and one
 <code>AddMaintenanceStep&lt;T&gt;(name, period, timeLimit)</code> line (<a href="../cluster/#adding-a-step">how to add one</a>). It brings no loop,
 timer, lease or retry of its own.</p>
 <ul>
-<li>A step can be repeated at any time and can run twice for a moment. Its effects are idempotent or claimed with a
+<li>A step can be repeated at any time and can run twice at once. Its effects are idempotent or claimed with a
 conditional <code>UPDATE</code>.</li>
 <li>A step throws when it fails, so that the failure is shown and raises the alert. It never logs an error and reports
 success.</li>
@@ -919,7 +920,7 @@ host that overwrites the static logger disconnects the sink of the host that sta
 <p>What a user may see or do is decided from the <code>access</code> state the replica holds, through <code>IConfigView&lt;AccessState&gt;</code>. The rules live on <code>AccessState</code> alone; <code>IAuthorizationService</code> and <code>DeviceAccessContextProvider</code> ask it, and a feature service neither repeats a rule nor keeps a copy, so a change is visible as soon as the replica has reloaded the state. A user the state does not hold has no rights; only the session's grant source asks the database for such a user. The household time zone is the one input from another state, the home. A replica without a loaded state refuses an access check with 503 and skips a push. A replica cut off from the database decides from the last state it loaded.</p>
 <h3 id="exclusive-work-is-a-grain">Exclusive work is a grain</h3>
 <p>Every replica, a single replica included, is a silo of the backend cluster. Reeve keeps no membership table, elects no coordinator and keeps no assignment map. Work that must run on one replica is a grain, whose one activation Orleans places: periodic work is a <a href="#periodic-work-of-the-home-is-a-maintenance-step">maintenance step</a>, and work that has to keep state or connections is a home singleton. An exclusion per key is a grain per key. No feature brings a lease or a lock table of its own.</p>
-<p>A holder cannot learn in time that it was replaced, so two activations can overlap for a moment while a silo is dying. Database effects are therefore conditioned on the stored row, and an effect outside the database is claimed there first or is safe to repeat. A workflow run's every commit is conditioned on its stored row. A plugin's connection lease is granted by the pool and ends when the instance's run ends. A flow step holds a turn of the flow's dialog grain, and what it writes after the turn or the flow ended is refused.</p>
+<p>A holder cannot learn in time that it was replaced, so two activations can overlap while a silo is dying, and for as long as the cut lasts when it is <a href="../cluster/#a-silo-cut-off-from-the-database">cut off from the database</a>. Database effects are therefore conditioned on the stored row, and an effect outside the database is claimed there first or is safe to repeat. A workflow run's every commit is conditioned on its stored row. A plugin's connection lease is granted by the pool and ends when the instance's run ends. A flow step holds a turn of the flow's dialog grain, and what it writes after the turn or the flow ended is refused.</p>
 <p>What a person sees of the replicas, their builds included, comes from the membership of the backend cluster through <a href="../cluster/#replica-status-and-alerting">the fleet reader</a>. Anything that must tell one process of a replica from the next keys on <code>ReplicaProcessIdentity.Local.ProcessId</code>.</p>
 <h3 id="a-replica-that-stops-starts-no-further-block">A replica that stops starts no further block</h3>
 <p>The workflow run grain asks <code>WorkflowRunEligibility</code> before each leaf, which answers no from <code>ApplicationStopping</code> on. A leaf that is running then finishes, and the activation moves to another silo (<a href="../cluster/#the-workflow-run-grain">the workflow run grain</a>). The start of a run by a trigger does not ask: the run is stored, and its run grain runs it where it can.</p>

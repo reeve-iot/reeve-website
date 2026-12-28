@@ -495,10 +495,10 @@ address can briefly see 429 until the earlier ones hand their permits back. That
 more than <code>MaxAttempts</code> permits per address at once.</p>
 <p>A blocked address gets 429 with <code>Retry-After</code> set to the seconds left in its window, the problem detail
 &quot;Too many failed sign-in attempts from this address. Try again later.&quot;, the audit event
-<code>auth.login.blocked</code> (no user id; the address in the description) and the metric outcome <code>locked</code>. The
+<code>auth.login.blocked</code> (no user id; the address in the description unless <code>Audit:LogSensitiveData</code> is off) and the metric outcome <code>locked</code>. The
 decision is taken before any account lookup or hash, so on a healthy replica the answer is the same for
 every name and password and tells nothing about either. Failed-login audit entries carry the source
-address in their description. No one can lock another person's password sign-in; a stream of wrong passwords
+address in their description, unless <a href="../secrets-and-audit/#the-audit-trail"><code>Audit:LogSensitiveData</code></a> is off. No one can lock another person's password sign-in; a stream of wrong passwords
 blocks only the address it is counted as. That is the client's own only when the forwarded-headers chain
 reaches it: when a proxy is not trusted, not counted, or hides the client, the counted address is a
 proxy's, and a block on it refuses everyone behind that proxy.</p>
@@ -920,7 +920,7 @@ which contains the network key, are mapped and never logged.</li>
 </tr>
 <tr>
 <td>Every user is refused with 429 at once, and no warning about an ignored <code>X-Forwarded-For</code></td>
-<td>The header was applied, but the entry <code>ForwardLimit</code> hops from the right is a proxy's for every client: a hop in front of the ingress is not counted, or a TCP proxy without PROXY protocol hides the client. An uncounted HTTP proxy that is trusted shows as the warning that the counted address is in the trusted networks while <code>X-Forwarded-For</code> still names an earlier hop. The blocked address in the <code>auth.login.blocked</code> audit entry, and in the backend's &quot;Password sign-ins from {address} are blocked&quot; log line, is then one of your own proxies or nodes. Count every hop in <code>ForwardLimit</code>, trust each one, and pass the client through TCP proxies with PROXY protocol.</td>
+<td>The header was applied, but the entry <code>ForwardLimit</code> hops from the right is a proxy's for every client: a hop in front of the ingress is not counted, or a TCP proxy without PROXY protocol hides the client. An uncounted HTTP proxy that is trusted shows as the warning that the counted address is in the trusted networks while <code>X-Forwarded-For</code> still names an earlier hop. The blocked address in the backend's &quot;Password sign-ins from {address} are blocked&quot; log line, and in the <code>auth.login.blocked</code> audit entry unless <code>Audit:LogSensitiveData</code> is off, is then one of your own proxies or nodes. Count every hop in <code>ForwardLimit</code>, trust each one, and pass the client through TCP proxies with PROXY protocol.</td>
 </tr>
 <tr>
 <td>A write or a realtime connection answers 403 with <code>cross_site_request_refused</code></td>

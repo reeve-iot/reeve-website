@@ -243,6 +243,9 @@ See <a href="../device-drivers/#source-removal-notices">device-drivers.md</a>.</
 not Offline as Offline and sets <code>OfflineByHost</code> on it. The instance's next successful start returns exactly the marked
 sources to Online. Any health report, discovery or state update from the driver clears the mark first, so the host never
 overwrites what the driver itself reported. A source held over a Degraded comes back Online.</p>
+<p>Recording and lifting take the model gate's locks on the sources and their devices before they write a row. A delete of
+the instance, a removal of a device or of one of its sources, a detach and a merge take the same locks, so each runs
+either before or after them.</p>
 <p>A state report from a running owner records the source Online, clears the mark and, when that changes the device's
 availability, sends the same availability change as a driver's availability report, so open browsers and phones leave
 the Offline reading without a refetch. The outage's own writes send theirs when they commit. The runtime service sends
@@ -333,7 +336,7 @@ vendor vocabulary onto that set and cannot invent a capability or a token. Addin
 <code>Coordinator</code>, <code>Siren</code>, <code>Humidifier</code>, <code>WaterHeater</code>, <code>Vacuum</code>, <code>SceneController</code>, <code>MediaPlayer</code>, <code>AlarmControlPanel</code>,
 <code>Unknown</code>, <code>Camera</code>, <code>Chime</code>, <code>Appliance</code>, <code>AirPurifier</code>, <code>EvCharger</code>, in ordinal order.</p>
 <ul>
-<li><code>SceneController</code> is stateless. <code>Unknown</code> is the absence of a classification.</li>
+<li><code>SceneController</code> is stateless except for <code>lastUsedDial</code>, the dial last turned or pressed. <code>Unknown</code> is the absence of a classification.</li>
 <li>Smoke and carbon monoxide share one record.</li>
 <li>A <code>Chime</code> plays a sound once and keeps no on/off state. <code>chime.command</code> is a write-only command with the single token
 <code>play</code>, so it has no state to restore and a scene never captures it; <code>chime.sound</code> and <code>chime.enabled</code> are settings.</li>
@@ -437,9 +440,12 @@ with no brightness) is null in the map, not absent from it.</p>
 <code>{locked, unlocked, jammed, unknown}</code>, <code>climate.mode</code> is <code>{system_off, heat, cool, auto, dry, fan_only}</code> and <code>cover.state</code>
 is <code>{open, close, stop}</code>. Tokens avoid a bare <code>on</code>/<code>off</code>; the canonical spellings are <code>system_off</code>, <code>stay_off</code> and
 <code>stopped</code>. Alternative spellings are accepted inbound through a closed alias table.</p>
-<p>A colour value is sRGB-canonical: red, green and blue are always populated. Hue/saturation and CIE coordinates are carried
-only when the vendor reports them natively, with a marker recording which representation the driver treated as
-authoritative. All colour-space conversion lives in the plugin.</p>
+<p>A colour value is sRGB-canonical: red, green and blue are always populated. Hue/saturation and CIE coordinates are
+optional, with a marker recording which representation is authoritative. A reported value carries them when the vendor
+reports them natively. A command carries what its sender worked in: the web colour controls can send hue and saturation
+beside the RGB they give, and the <code>AdjustHue</code> block always does, under the marker of the colour it started from and
+without CIE coordinates. Vendor colour spaces are converted in the plugin; between RGB and hue/saturation the clients and
+<code>AdjustHue</code> convert too.</p>
 <p>Ranges declared on the record are the type's bounds: percent 0-100, link quality 0-255, kelvin 1000-12000, an angle 0-360.
 Open-ended measurements (temperature, power, energy, illuminance, pressure) carry a unit and no range. Per-instance bounds
 come from the availability descriptor.</p>
@@ -626,10 +632,11 @@ timestamp is never gated, and the gate fails open on an unknown observed-at or a
 the host recorded Offline for an enabled instance's outage. A disabled instance's devices count nowhere.</li>
 </ul>
 <h2 id="momentary-events">Momentary events</h2>
-<p>Button presses and scene-controller activations carry no persisted state. They flow on a dedicated device-event channel and
-are readable from a read-only history endpoint scoped to the caller's accessible devices. A scene-controller button is a
-channel that exists only so each physical button is addressable and nameable. It has no value, so do not look for it in
-canonical state. A picker that offers only channels with canonical state is right for commands and wrong for a naming
+<p>Button presses, dial rotations and scene-controller activations carry no persisted state. They flow on a dedicated
+device-event channel and are readable from a read-only history endpoint scoped to the caller's accessible devices. A
+scene-controller button or dial is a channel that exists only so each physical control is addressable and nameable. It
+has no value, so do not look for it in canonical state. The exception on a scene controller is the device-level
+<code>scenecontroller.lastUsedDial</code>, which is state. A picker that offers only channels with canonical state is right for commands and wrong for a naming
 panel, which must reach every declared channel.</p>
 <p>A device event goes to its viewers in one call. A replica that has not loaded the access rules yet sends nothing. A removed device has no access
 rules left, so a holder of <code>devices.manage</code> can read its events even if it was hidden from them while it lived.</p>
@@ -723,6 +730,10 @@ channel-less switch has the never-commandable default endpoint 0, and <code>Unkn
 revalidation and workflow advisory locks first, then device rows, then automation rows, each ascending by id. Every path
 that records a source event takes the gate's locks before it locks a logical-device row. The gate never commits the
 transaction it was handed. A new writer of several workflow or automation rows must take them ascending.</p>
+<p>The gate's locks also lock every source row of the devices they cover, ascending by id, and are therefore taken before
+any device row. A health or discovery write saves its source row and then its device row without the gate; this order
+keeps a removal, detach, merge, delete, re-home or collapse that rewrites the other sources of the device from
+deadlocking with it.</p>
 <ul>
 <li>Row locks are <code>NO KEY UPDATE</code>, so a scan's finding insert does not wait.</li>
 <li>Plans are revalidated under the lock. An automation that gained a reference since the plan was built keeps it and is

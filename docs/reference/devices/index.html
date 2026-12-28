@@ -196,7 +196,7 @@ GitHub
 <p><code>PUT api/logical-devices/{id}/basic-tile</code> replaces the household-wide quick action, state line, Start visibility and <code>presentsAs</code> choice for a device. It needs <code>devices.manage</code>. Capability keys must be declared by the device's descriptor, so while a device has no descriptor only the key-free choices (<code>auto</code>, <code>none</code>) are accepted. Sending <code>auto</code> for every field resets the setting.</p>
 <p><code>presentsAs</code> is <code>auto</code>, <code>light</code> or <code>outlet</code>. The server refuses <code>light</code> on a device that is neither a Switch nor an Outlet, and <code>outlet</code> on anything but a Switch. An unrecognised stored value reads as <code>auto</code>.</p>
 <p><code>PUT api/logical-devices/{id}/average-temperature-exclusion</code> with <code>{ &quot;exclude&quot;: true|false }</code> keeps a device out of the room and home average temperature, or puts it back. It needs <code>devices.manage</code>. A body without <code>exclude</code> is a <code>400</code>. <code>exclude: true</code> is also a <code>400</code> for a device none of whose sources declares a Number capability ending in <code>.temperature</code> or <code>.currentTemperature</code>; <code>exclude: false</code> is always accepted. The flag starts true for a <code>WaterHeater</code> (its reading is the tank) and false for every other type, and is returned as <code>excludeFromAverageTemperature</code>, omitted when false.</p>
-<p>The typed device summary carries <code>lastEvent</code> (time and button) for scene controllers, taken from the last 90 days.</p>
+<p>The typed device summary carries, for scene controllers and from the last 90 days, <code>lastEvent</code> (time and button of the newest press or scene event) and <code>lastRotation</code> (time, button and steps of the newest dial rotation).</p>
 <h2 id="canonical-vocabulary">Canonical vocabulary</h2>
 <p>Device types, capabilities, value kinds, enum tokens and units are a closed set owned by the host: one strongly typed record per device type, with nested typed members for multi-component devices. A plugin maps its vendor vocabulary onto that set and cannot extend it. Persisted references in scenes, automations and workflow blocks need a contract that stays stable, so adding a type or capability is a change to Reeve itself.</p>
 <p>A capability key is a dotted path rooted at the lowercase device-type name, for example <code>light.isOn</code>. A channel member is <code>&lt;type&gt;.channels[&lt;number&gt;].&lt;leaf&gt;</code>, for example <code>outlet.channels[2].isOn</code>. The plugin assigns each channel an opaque number and a stable <code>SourceId</code>. State never defines channel membership. Keys are persisted by scenes, automations and workflow blocks, so they are stable identifiers. The bare channel-list key is never settable; command a specific member.</p>
@@ -354,11 +354,17 @@ GitHub
 </tbody>
 </table></div>
 <p>When no single source can take the command, the code comes from the closest source, in the order <code>controllability-lost</code>, <code>value-domain-changed</code>, <code>kind-changed</code>, <code>capability.missing</code>, <code>channel.missing</code>. A capability whose kind changed is not refused for that reason alone.</p>
-<p>Workflow device blocks surface the same codes. <code>SetProperty</code> raises <code>DeviceTargetException</code> carrying the code, which also leads the node's error message (<code>device.channel.missing: …</code>). A refusal with no code stays <code>InvalidDeviceCommandException</code>. <code>GetProperty</code> and <code>WaitForProperty</code> read the active source and never raise <code>device.target.unsupported-by-source</code>. All three raise <code>device.not-found</code> for an id that names no device. A read is refused up front only when no source of the device is still awaiting its description and none declares the key.</p>
+<p>Workflow device blocks surface the same codes. <code>AdjustProperty</code> and <code>AdjustHue</code> read as <code>GetProperty</code> does and write as <code>SetProperty</code> does. <code>SetProperty</code> raises <code>DeviceTargetException</code> carrying the code, which also leads the node's error message (<code>device.channel.missing: …</code>). A refusal with no code stays <code>InvalidDeviceCommandException</code>. <code>GetProperty</code> and <code>WaitForProperty</code> read the active source and never raise <code>device.target.unsupported-by-source</code>. All three raise <code>device.not-found</code> for an id that names no device. A read is refused up front only when no source of the device is still awaiting its description and none declares the key.</p>
 <h3 id="unmapped-properties">Unmapped properties</h3>
 <p>An unmapped vendor property is neither promoted into the typed model nor dropped. It appears as a structured value (vendor key, value type, value) that raw-property workflow blocks and the raw-property endpoint can read and write. Typed features (scenes, triggers, dashboards, cloud bridges) never use it. A property that is a reusable capability belongs in the canonical model, not here.</p>
 <h3 id="momentary-events">Momentary events</h3>
-<p>Button presses and scene-controller activations carry no persisted state. They flow on the event channel readable from <code>GET /api/events</code>, limited to the caller's accessible devices. Declared channels, including a scene controller's buttons, come from the descriptor.</p>
+<p>Button presses, dial rotations and scene-controller activations carry no persisted state. A dial is a channel of a scene
+controller. <code>dial.rotated</code> names it by its button index and carries <code>steps</code>, positive for clockwise. The read-only
+<code>scenecontroller.lastUsedDial</code> is the one value a remote does keep: the position of the dial last turned or pressed,
+counted from 1 among the dials in the order of the channel list. It works in triggers, conditions and history like any
+number. It is stored a moment after the event is delivered, so an automation that reacts to <code>dial.rotated</code> picks the
+dial by the event's button index, not by a condition on this value.</p>
+<p><code>GET /api/events</code> takes <code>rotations=exclude</code> to leave <code>dial.rotated</code> out and <code>rotations=latestPerButton</code> to return only the newest <code>dial.rotated</code> of each button index of each device. The events flow on the event channel readable from <code>GET /api/events</code>, limited to the caller's accessible devices. Declared channels, including a scene controller's buttons and dials, come from the descriptor.</p>
 <h2 id="per-source-surface">Per-source surface</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -561,7 +567,7 @@ GitHub
 <td><code>scenecontroller.channels</code>; nothing is raised while no source declares that list</td>
 </tr>
 <tr>
-<td>Scene action; workflow <code>SetProperty</code></td>
+<td>Scene action; workflow <code>SetProperty</code>, <code>AdjustProperty</code>, <code>AdjustHue</code></td>
 <td>Write</td>
 <td>as a state read, and the capability and channel must be controllable</td>
 </tr>

@@ -569,7 +569,7 @@ moves.</p>
 <td>The request</td>
 <td>The capability <code>plugin-install</code> is switched off</td>
 <td>The refusal of the capability switch</td>
-<td>Nothing is written and nothing stops; the permission is not asked. Rotating a pool's token and deleting a pool do not check the capability</td>
+<td>Nothing is written and nothing stops; the permission is not asked</td>
 </tr>
 <tr>
 <td>The request</td>
@@ -4529,8 +4529,8 @@ backend of the same version string.</p>
 <code>plugin-pool</code> (<a href="../applications/">applications</a>): the pool row names its application (<code>ApplicationId</code>), and the
 application's workload runs the pool process. Deploying a pool checks the capability <code>PluginInstall</code> and then the
 permission <code>IntegrationsManage</code>, as the assignment does, and the application's deploy checks <code>workloads.approve</code>.
-Rotating a token and deleting a pool check the permission only, so a deployment that switched the capability off can
-still revoke a leaked token and remove a pool; the list needs the permission only. The codes and texts of a refused
+Every other write of a pool checks the capability before the permission too, so a deployment that switched it off can
+neither revoke a leaked token nor remove a pool; the list needs the permission only. The codes and texts of a refused
 request live in <code>PoolRequestRefusals</code>; the exception is <code>PluginPoolRefusedException</code>. No answer holds a token.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -4588,8 +4588,7 @@ the one it replaced), answers 204 and answers a repeat 204 without writing; a se
 answers 409 <code>pool_default_changed</code>. Two concurrent requests for the same pool both succeed and each writes its audit
 entry; the flag ends the same. A change whose target or previous default is deleted meanwhile answers <code>pool_unknown</code>
 naming the pool that is gone. <code>DELETE api/plugins/pools/{id}/default</code> clears the flag and writes
-<code>plugin.pool.default-cleared</code>. Setting needs the capability <code>PluginInstall</code> and the permission, clearing the permission
-only; both answer <code>pool_unknown</code> as 404.
+<code>plugin.pool.default-cleared</code>. Both need the capability <code>PluginInstall</code> and the permission, and both answer <code>pool_unknown</code> as 404.
 <code>GET api/plugins/pools/unplaced</code> answers the plugin types this host offers that have no assignment row, each with its
 instances (<code>PluginPoolTypeResponse</code>); it needs the permission only.</p>
 <p>The assignment of a type, <code>PUT api/plugins/pools/{id}/types/{pluginTypeId}</code>, has no body and no contract record and is

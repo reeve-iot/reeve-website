@@ -402,8 +402,8 @@ keeps the screens visible and shows <em>Switched off by the deployment</em> wher
 </tr>
 <tr>
 <td><code>PluginInstall</code></td>
-<td>No installing, updating or uninstalling a plugin type. No creating, deleting, enabling or disabling a plugin instance. No changing a type's permissions. No auto-update choices. No abandoning or retrying a plugin's workload update. No deploying a plugin pool and no moving a type to a pool. Routes: <code>POST api/plugins/repositories/{id}/install</code>, <code>DELETE api/plugins/types/{id}</code>, <code>POST api/plugins/instances</code>, <code>PUT api/plugins/types/{id}/permissions</code>, <code>POST api/plugins/types/{id}/auto-update</code>, <code>api/workloads/updates</code>, <code>POST api/plugins/pools</code>, <code>PUT api/plugins/pools/{id}/types/{pluginTypeId}</code></td>
-<td>Lists, details, release lists, editing an instance's configuration, the options flow, reload and resync. Rotating a pool's token and deleting a pool. Widget and blueprint installs</td>
+<td>No installing, updating or uninstalling a plugin type. No creating, deleting, enabling or disabling a plugin instance. No changing a type's permissions. No auto-update choices. No abandoning or retrying a plugin's workload update. No renewing a plugin's workload consent. No change of a plugin pool: deploying, changing its replicas or required process count, stopping, starting, updating, deleting, spreading, giving it a new token, setting or clearing the default, moving a type to a pool. So a leaked pool token cannot be replaced from the panel until the switch is on and the host restarted. Routes: <code>POST api/plugins/repositories/{id}/install</code>, <code>DELETE api/plugins/types/{id}</code>, <code>POST api/plugins/instances</code>, <code>PUT api/plugins/types/{id}/permissions</code>, <code>POST api/plugins/types/{id}/auto-update</code>, <code>api/workloads/updates</code> for a plugin or a pool, <code>POST api/workloads/consent/{pluginTypeId}</code>, every write under <code>api/plugins/pools</code></td>
+<td>Lists, details, release lists, editing an instance's configuration, the options flow, reload and resync. Widget and blueprint installs. Commands and parameter edits on a pool's workload, which ask <code>WorkloadOperations</code>: a deployment that wants its pools untouched turns both off</td>
 </tr>
 <tr>
 <td><code>CustomRepositories</code></td>
@@ -412,8 +412,8 @@ keeps the screens visible and shows <em>Switched off by the deployment</em> wher
 </tr>
 <tr>
 <td><code>WorkloadOperations</code></td>
-<td>No changing a workload's resources, volume size or parameters. No relocating, switching to manual or observe-only. No approving references, purging retained volumes or deleting orphans. No rotating or revoking workload tokens. No revealing the live token in an artifact. No pausing reconciliation for all workloads. Routes: <code>PUT api/workloads/{id}/resources</code>, <code>PUT api/workloads/{id}/parameters</code>, <code>POST api/workloads/{id}/relocate/execute</code>, <code>POST api/workloads/{id}/rotate-token</code>, <code>POST api/workloads/{id}/artifacts/reveal</code>, <code>PUT api/integrations/workload-orchestrator/reconciliation-paused</code></td>
-<td>Lists, logs, restart, pause and resume of one workload, scan, redeploy, the relocate plan, marking a retained volume handled. Applying <code>Managed:*</code> settings and the reconciler</td>
+<td>No changing a workload's resources, volume size or parameters. No restarting, redeploying, scanning, pausing or resuming a workload. No relocating, switching to manual or observe-only. No approving references, purging retained volumes or marking them handled, or deleting orphans. No rotating or revoking workload tokens. No revealing the live token in an artifact. No pausing reconciliation for all workloads. No deploying, updating, starting, stopping or removing an application other than a plugin pool, nor abandoning its update. So an application can be deployed or removed only after the switch is on and the host restarted. Routes: <code>PUT api/workloads/{id}/resources</code>, <code>PUT api/workloads/{id}/parameters</code>, <code>POST api/workloads/{id}/restart</code>, <code>redeploy</code>, <code>scan</code>, <code>pause</code> and <code>resume</code>, <code>POST api/workloads/{id}/relocate/execute</code>, <code>POST api/workloads/{id}/rotate-token</code>, <code>POST api/workloads/{id}/artifacts/reveal</code>, <code>POST api/workloads/retained-volumes/{id}/reattach</code>, the writes under <code>api/applications</code>, <code>PUT api/integrations/workload-orchestrator/reconciliation-paused</code></td>
+<td>Lists, logs, previews, the relocate plan. Plugin pools (<code>PluginInstall</code>). Applying <code>Managed:*</code> settings and the reconciler</td>
 </tr>
 <tr>
 <td><code>AccountSelfService</code></td>
@@ -450,8 +450,15 @@ keeps the screens visible and shows <em>Switched off by the deployment</em> wher
 <td>No reading the host log: the replica log of the Cluster tab (<code>GET api/system/replicas/{replicaId}/logs</code>) and the diagnostics log (<code>GET api/admin/diagnostics/logs</code>). The Cluster tab shows <em>Switched off by the deployment</em> instead</td>
 <td>Workload logs and the audit log</td>
 </tr>
+<tr>
+<td><code>MatterPairing</code></td>
+<td>No changing the Matter bridge's configuration or identity, opening a commissioning window, removing a fabric or rotating the pairing code. Routes: <code>PUT api/integrations/matter-bridge</code> and <code>matter-bridge/identity</code>, <code>POST api/integrations/matter-bridge/commissioning/open</code> and <code>commissioning/rotate</code>, <code>POST api/integrations/matter-bridge/fabrics/{index}/remove</code></td>
+<td>Status, exposing devices and scenes, exported names, the on/off kind and resync</td>
+</tr>
 </tbody>
 </table></div>
+<p>The audit log has no switch: whoever holds <code>audit.view</code> reads and exports it. To keep sign-in data out of it, set
+<a href="../configuration/#history-and-retention"><code>Audit:LogSensitiveData</code></a> to <code>false</code>.</p>
 <p><code>PrivilegedInstall</code> covers the widening consent codes <code>privileged</code>, <code>capability.*</code>, <code>hostNetwork</code>, <code>hostDbus</code>,
 <code>tunDevice</code>, <code>device</code>, <code>deviceGroup</code>, <code>hostPath</code>, <code>appArmorProfile</code>, <code>networkMode.operatorNetwork</code> and
 <code>network.unfiltered</code>. Root in the container, a volume group, node-local state, a backend REST credential, mDNS and
@@ -740,6 +747,7 @@ token on it is sent only to the index and its child repositories.</p>
 <li>Rows of indexes the section does not declare are ignored: their entries are not offered, the panel does not list them, and their repositories are disabled.</li>
 <li>When a declared index has the URL of such a row, for example the official index, the step moves that row's repositories to the declared index.</li>
 <li>The official index is not seeded on the first start.</li>
+<li>Demo content installs from the official index only when the section declares it and it is enabled.</li>
 <li>The index API refuses to add, change or delete an index.</li>
 <li>Editing or disabling a widget or blueprint repository that an index owns is refused, and so is deleting a plugin, widget or blueprint repository that a declared index owns.</li>
 <li>Syncing an index by hand and the repository credentials stay available.</li>

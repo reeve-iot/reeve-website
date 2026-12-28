@@ -210,6 +210,10 @@ error code <code>invalid</code>. Both share the workload group id space, and the
 <p>The API lives under <code>api/applications</code> and needs <code>integrations.manage</code>. A plugin pool is deployed, deleted and updated
 through <code>api/plugins/pools</code> only (<a href="#plugin-pools">plugin pools</a>); the routes below answer it in the list, preview it,
 and start and stop it, and refuse to deploy, update or remove it with <code>409 invalid</code>.</p>
+<p>Deploying, updating, starting, stopping and removing an application need the <code>workload-operations</code> switch; starting and
+stopping a plugin pool, and updating the pools, need <code>plugin-install</code> instead
+(<a href="../../operations/managed-configuration/#capability-switches">capability switches</a>). The update the host starts on its
+own needs neither. Previews and reads need no switch.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -343,7 +347,7 @@ started, stopped nor removed while an update of it runs: the request ends in <co
 other changes. Of two simultaneous ones the last write stands, and a change to an application removed meanwhile is
 refused.</p>
 <p>The update is a workload update: <code>api/workloads/updates</code> reads its progress by the application's id and abandons it,
-which needs <code>workloads.approve</code> and, unlike a plugin update, not the <code>PluginInstall</code> switch. The host stage of
+which needs <code>workloads.approve</code> and the <code>workload-operations</code> switch, or <code>plugin-install</code> for a plugin pool. The host stage of
 the walk passes at once for an application, which loads no plugin code into the backend; like that stage for a plugin, it is the
 update's point of no return.</p>
 <p>An update is refused, and starts nothing, when:</p>
