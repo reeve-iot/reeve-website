@@ -366,6 +366,10 @@ tried again until its deadline, and then fails with the same reason.</p>
 <td>When an operator removes a device source or a whole device, the replica that served the DELETE tells the owning plugin (if it implements <code>IDeviceSourceRemovalHandler</code>) once the removal has committed, from a detached task bounded to 30 s. A replica that stops between the commit and the call, a timeout or a plugin failure leaves the plugin untold, and nothing retries.</td>
 </tr>
 <tr>
+<td>Plugin instance deletion notice</td>
+<td>The replica that served the DELETE tells the plugin (if it implements <code>IInstanceRemovalHandler</code>) and waits up to 15 s. If that replica stops meanwhile, the instance stays marked Deleting, and nothing continues on its own. Delete it again after 30 s on any replica; the plugin is then told again.</td>
+</tr>
+<tr>
 <td>Plugin permission grants</td>
 <td>A permission change reaches every replica as a change of the plugin configuration. The pool's supervisor reloads the instances of that type, and each replica rebuilds disagreeing plugin alert subscribers. The convergence repeats after 1, 5 and 15 seconds and then every 60 seconds until everything agrees. The supervisor retries a start that failed. An unreadable grant row keeps the old grant until the database answers. A start whose grant identity could not be resolved runs on an empty grant until the next change or restart corrects it. The reload is a stop and start, so a plugin holding work between calls loses it.</td>
 </tr>
